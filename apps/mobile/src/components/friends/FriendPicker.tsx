@@ -1,15 +1,14 @@
 // components/friends/FriendPicker.tsx
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, memo } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  FlatList,
   TextInput,
   Pressable,
+  ScrollView,
   Platform,
 } from 'react-native';
-import Animated, { FadeInDown, Layout } from 'react-native-reanimated';
 
 import { useTheme } from '../../providers/ThemeProvider';
 import { haptics } from '../../utils/haptics';
@@ -24,11 +23,13 @@ interface FriendPickerProps {
   selected: string[];
   onToggle: (userId: string) => void;
   onAddFriend?: () => void;
+  /** Optional. If provided, "Clear" calls this once instead of toggling each id. */
+  onClearAll?: () => void;
   compact?: boolean;
 }
 
-// ─── Individual Selectable Friend Row ────────────────────────
-function FriendPickerRow({
+// ─── Selectable row ──────────────────────────────────────────
+const FriendPickerRow = memo(function FriendPickerRow({
   friend,
   isSelected,
   onToggle,
@@ -40,25 +41,25 @@ function FriendPickerRow({
   const theme = useTheme();
   const styles = useMemo(() => createRowStyles(theme), [theme]);
 
+  const subtitle =
+    friend.tags && friend.tags.length > 0
+      ? friend.tags.slice(0, 2).join(', ')
+      : 'Travel buddy';
+
   return (
     <Pressable
       onPress={() => {
         haptics.light();
         onToggle(friend.userId);
       }}
-      style={({ pressed }) => [
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: isSelected }}
+      accessibilityLabel={friend.displayName}
+      style={({ pressed, hovered }: any) => [
         styles.row,
-        {
-          backgroundColor: isSelected
-            ? `${theme.colors.primary}12`
-            : theme.colors.surface,
-          borderColor: isSelected
-            ? theme.colors.primary
-            : theme.isDark
-              ? 'rgba(255,255,255,0.06)'
-              : 'rgba(15,23,42,0.05)',
-        },
-        pressed && { opacity: 0.88, transform: [{ scale: 0.985 }] },
+        isSelected && styles.rowSelected,
+        Platform.OS === 'web' && hovered && !isSelected && styles.rowHovered,
+        pressed && styles.rowPressed,
       ]}
     >
       <Avatar
@@ -75,105 +76,157 @@ function FriendPickerRow({
         >
           {friend.displayName}
         </Text>
-        {friend.tags && friend.tags.length > 0 ? (
-          <Text
-            style={[styles.tagText, { color: theme.colors.textTertiary }]}
-            numberOfLines={1}
-          >
-            {friend.tags.slice(0, 2).join(' · ')}
-          </Text>
-        ) : (
-          <Text style={[styles.tagText, { color: theme.colors.textTertiary }]}>
-            Travel Buddy
-          </Text>
-        )}
+        <Text
+          style={[styles.subText, { color: theme.colors.textTertiary }]}
+          numberOfLines={1}
+        >
+          {subtitle}
+        </Text>
       </View>
 
-      {/* Checkbox Indicator */}
       <View
         style={[
           styles.checkbox,
-          {
-            backgroundColor: isSelected ? theme.colors.primary : 'transparent',
-            borderColor: isSelected
-              ? theme.colors.primary
-              : theme.colors.textTertiary,
+          isSelected && {
+            backgroundColor: theme.colors.primary,
+            borderColor: theme.colors.primary,
           },
         ]}
       >
-        {isSelected && <AppIcon name="check" size={12} color="#FFFFFF" />}
+        {isSelected && <AppIcon name="check" size={13} color="#FFFFFF" />}
       </View>
+    </Pressable>
+  );
+});
+
+// ─── Selected chip (tray) ────────────────────────────────────
+function SelectedChip({
+  friend,
+  onRemove,
+}: {
+  friend: Friend;
+  onRemove: () => void;
+}) {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  const firstName = friend.displayName?.split(' ')[0] || friend.displayName;
+
+  return (
+    <Pressable
+      onPress={() => {
+        haptics.light();
+        onRemove();
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={`Remove ${friend.displayName}`}
+      style={({ pressed }) => [styles.chip, pressed && { opacity: 0.75 }]}
+      hitSlop={4}
+    >
+      <View style={styles.chipInitial}>
+        <Text style={styles.chipInitialText}>
+          {friend.displayName?.charAt(0)?.toUpperCase() || '?'}
+        </Text>
+      </View>
+      <Text
+        style={[styles.chipText, { color: theme.colors.textPrimary }]}
+        numberOfLines={1}
+      >
+        {firstName}
+      </Text>
+      <AppIcon name="x" size={12} color={theme.colors.textTertiary} />
     </Pressable>
   );
 }
 
-// ─── Main Component ──────────────────────────────────────────
+// ─── Main component ──────────────────────────────────────────
 export function FriendPicker({
   selected,
   onToggle,
   onAddFriend,
+  onClearAll,
   compact = false,
 }: FriendPickerProps) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   const [search, setSearch] = useState('');
+  const [focused, setFocused] = useState(false);
   const [friends] = useState<Friend[]>(() => friendsService.getAll());
   const [showAll, setShowAll] = useState(false);
 
+  const limit = compact ? 4 : 8;
+  const selectedSet = useMemo(() => new Set(selected), [selected]);
+
   const filteredFriends = useMemo(
-    () => (search ? friendsService.search(search) : friends),
+    () => (search.trim() ? friendsService.search(search.trim()) : friends),
     [search, friends],
   );
 
   const displayFriends = useMemo(
     () =>
-      showAll ? filteredFriends : filteredFriends.slice(0, compact ? 4 : 8),
-    [showAll, filteredFriends, compact],
+      showAll || search.trim()
+        ? filteredFriends
+        : filteredFriends.slice(0, limit),
+    [showAll, search, filteredFriends, limit],
   );
 
-  const handleClearAll = useCallback(() => {
+  const selectedFriends = useMemo(
+    () => friends.filter(f => selectedSet.has(f.userId)),
+    [friends, selectedSet],
+  );
+
+  const handleClear = useCallback(() => {
     haptics.light();
-    selected.forEach(id => onToggle(id));
-  }, [selected, onToggle]);
+    if (onClearAll) onClearAll();
+    else selected.forEach(id => onToggle(id));
+  }, [selected, onToggle, onClearAll]);
+
+  const hiddenCount = filteredFriends.length - displayFriends.length;
+  const canExpand = !search.trim() && filteredFriends.length > limit;
 
   return (
     <View style={styles.container}>
-      {/* Header Bar */}
+      {/* Header */}
       <View style={styles.headerRow}>
         <View style={styles.titleGroup}>
           <Text
-            style={[styles.headerLabel, { color: theme.colors.textTertiary }]}
+            style={[styles.headerTitle, { color: theme.colors.textPrimary }]}
           >
-            SELECT COMPANIONS
+            Companions
           </Text>
           <Text
-            style={[styles.headerSub, { color: theme.colors.textSecondary }]}
+            style={[styles.headerSub, { color: theme.colors.textTertiary }]}
           >
-            Choose members to split or invite
+            Choose who to invite or split with
           </Text>
         </View>
 
         {selected.length > 0 && (
-          <View style={styles.selectionBadgeGroup}>
+          <View style={styles.headerActions}>
             <View
               style={[
-                styles.countBadge,
-                { backgroundColor: `${theme.colors.primary}18` },
+                styles.countPill,
+                { backgroundColor: `${theme.colors.primary}14` },
               ]}
             >
               <Text
-                style={[styles.countBadgeText, { color: theme.colors.primary }]}
+                style={[styles.countPillText, { color: theme.colors.primary }]}
               >
-                {selected.length} Selected
+                {selected.length} selected
               </Text>
             </View>
             <Pressable
-              onPress={handleClearAll}
-              hitSlop={6}
-              style={styles.clearBtn}
+              onPress={handleClear}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Clear selection"
             >
-              <Text style={[styles.clearBtnText, { color: '#EF4444' }]}>
+              <Text
+                style={[
+                  styles.clearText,
+                  { color: theme.colors.textSecondary },
+                ]}
+              >
                 Clear
               </Text>
             </Pressable>
@@ -181,71 +234,97 @@ export function FriendPicker({
         )}
       </View>
 
-      {/* Embedded Search Input */}
-      <View
-        style={[styles.searchBox, { backgroundColor: theme.colors.surface }]}
-      >
-        <AppIcon name="search" size={15} color={theme.colors.textTertiary} />
+      {/* Selection tray */}
+      {selectedFriends.length > 0 && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.tray}
+          keyboardShouldPersistTaps="handled"
+        >
+          {selectedFriends.map(f => (
+            <SelectedChip
+              key={f.userId}
+              friend={f}
+              onRemove={() => onToggle(f.userId)}
+            />
+          ))}
+        </ScrollView>
+      )}
+
+      {/* Search */}
+      <View style={[styles.searchBox, focused && styles.searchBoxFocused]}>
+        <AppIcon
+          name="search"
+          size={15}
+          color={focused ? theme.colors.primary : theme.colors.textTertiary}
+        />
         <TextInput
           style={[styles.searchInput, { color: theme.colors.textPrimary }]}
-          placeholder="Filter friends by name..."
+          placeholder="Search friends"
           placeholderTextColor={theme.colors.textTertiary}
           value={search}
           onChangeText={setSearch}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          autoCorrect={false}
+          autoCapitalize="none"
+          returnKeyType="search"
+          accessibilityLabel="Search friends"
         />
         {search.length > 0 && (
-          <Pressable onPress={() => setSearch('')} hitSlop={6}>
-            <AppIcon name="x" size={13} color={theme.colors.textTertiary} />
+          <Pressable
+            onPress={() => setSearch('')}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Clear search"
+          >
+            <AppIcon name="x" size={14} color={theme.colors.textTertiary} />
           </Pressable>
         )}
       </View>
 
-      {/* Selectable Friend List */}
-      <FlatList
-        data={displayFriends}
-        keyExtractor={item => item.userId || item.id || item.displayName}
-        renderItem={({ item, index }) => (
-          <Animated.View
-            entering={FadeInDown.delay(index * 20)
-              .springify()
-              .damping(18)}
-            layout={Layout.springify()}
-          >
+      {/* List (plain map: this component is usually nested inside a ScrollView) */}
+      {displayFriends.length > 0 ? (
+        <View style={styles.list}>
+          {displayFriends.map(friend => (
             <FriendPickerRow
-              friend={item}
-              isSelected={selected.includes(item.userId)}
+              key={friend.userId || friend.displayName}
+              friend={friend}
+              isSelected={selectedSet.has(friend.userId)}
               onToggle={onToggle}
             />
-          </Animated.View>
-        )}
-        scrollEnabled={false}
-        contentContainerStyle={styles.listContent}
-        ListEmptyComponent={
-          <EmptyState
-            icon="👥"
-            title={search ? 'No friends found' : 'No friends added yet'}
-            description={
-              search
-                ? `No companions match "${search}".`
-                : 'Connect with friends to start splitting expenses.'
-            }
-            actionLabel={onAddFriend ? 'Add Friends' : undefined}
-            onAction={onAddFriend}
-          />
-        }
-      />
+          ))}
+        </View>
+      ) : (
+        <EmptyState
+          icon="👥"
+          title={search ? 'No friends found' : 'No friends yet'}
+          description={
+            search
+              ? `Nobody matches "${search}". Check the spelling or try a shorter name.`
+              : 'Add friends to invite them to trips and split expenses.'
+          }
+          actionLabel={onAddFriend && !search ? 'Add friends' : undefined}
+          onAction={onAddFriend}
+        />
+      )}
 
-      {/* Expand / Collapse Control */}
-      {filteredFriends.length > (compact ? 4 : 8) && (
+      {/* Expand / collapse */}
+      {canExpand && (
         <Pressable
           onPress={() => {
             haptics.light();
-            setShowAll(!showAll);
+            setShowAll(v => !v);
           }}
-          style={styles.expandBtn}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.expandBtn,
+            pressed && { opacity: 0.7 },
+          ]}
         >
-          <Text style={[styles.expandBtnText, { color: theme.colors.primary }]}>
-            {showAll ? 'Show Less' : `View All (${filteredFriends.length})`}
+          <Text style={[styles.expandText, { color: theme.colors.primary }]}>
+            {showAll ? 'Show fewer' : `Show ${hiddenCount} more`}
           </Text>
           <AppIcon
             name={showAll ? 'chevron-up' : 'chevron-down'}
@@ -258,134 +337,129 @@ export function FriendPicker({
   );
 }
 
-// ─── STYLES ──────────────────────────────────────────────────
-
+// ─── Styles ──────────────────────────────────────────────────
 function createStyles(theme: Theme) {
+  const hairline = theme.isDark
+    ? 'rgba(255,255,255,0.08)'
+    : 'rgba(15,23,42,0.08)';
+
   return StyleSheet.create({
-    container: {
-      gap: 12,
-    },
+    container: { gap: 12 },
+
     headerRow: {
       flexDirection: 'row',
       justifyContent: 'space-between',
-      alignItems: 'flex-end',
-      paddingHorizontal: 2,
+      alignItems: 'center',
+      gap: 12,
     },
-    titleGroup: {
-      gap: 2,
-    },
-    headerLabel: {
-      fontSize: 10,
-      fontWeight: '800',
-      letterSpacing: 0.8,
-    },
-    headerSub: {
-      fontSize: 12,
-      fontWeight: '500',
-    },
-    selectionBadgeGroup: {
+    titleGroup: { flex: 1, gap: 2 },
+    headerTitle: { fontSize: 16, fontWeight: '800', letterSpacing: -0.3 },
+    headerSub: { fontSize: 12, fontWeight: '500' },
+    headerActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    countPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+    countPillText: { fontSize: 12, fontWeight: '700' },
+    clearText: { fontSize: 12, fontWeight: '700' },
+
+    tray: { gap: 8, paddingRight: 4 },
+    chip: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 8,
-    },
-    countBadge: {
-      paddingHorizontal: 8,
-      paddingVertical: 3,
+      gap: 6,
+      paddingLeft: 4,
+      paddingRight: 10,
+      paddingVertical: 4,
       borderRadius: 999,
+      borderWidth: 1,
+      borderColor: hairline,
+      backgroundColor: theme.colors.surface,
+      maxWidth: 160,
     },
-    countBadgeText: {
-      fontSize: 11,
-      fontWeight: '800',
+    chipInitial: {
+      width: 22,
+      height: 22,
+      borderRadius: 11,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: theme.colors.primary,
     },
-    clearBtn: {
-      paddingVertical: 2,
-      paddingHorizontal: 4,
-    },
-    clearBtnText: {
-      fontSize: 11,
-      fontWeight: '700',
-    },
+    chipInitialText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800' },
+    chipText: { fontSize: 12, fontWeight: '700', flexShrink: 1 },
+
     searchBox: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 8,
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: 14,
+      gap: 10,
+      paddingHorizontal: 14,
+      height: 44,
+      borderRadius: 12,
       borderWidth: 1,
-      borderColor: theme.isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
+      borderColor: hairline,
+      backgroundColor: theme.colors.surface,
     },
+    searchBoxFocused: { borderColor: theme.colors.primary },
     searchInput: {
       flex: 1,
-      fontSize: 13,
+      fontSize: 14,
       fontWeight: '500',
       padding: 0,
+      ...Platform.select({ web: { outlineStyle: 'none' } as any }),
     },
-    listContent: {
-      gap: 8,
-    },
+
+    list: { gap: 8 },
+
     expandBtn: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       gap: 4,
-      paddingVertical: 8,
+      height: 40,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: hairline,
     },
-    expandBtnText: {
-      fontSize: 12,
-      fontWeight: '800',
-    },
+    expandText: { fontSize: 13, fontWeight: '700' },
   });
 }
 
 function createRowStyles(theme: Theme) {
+  const hairline = theme.isDark
+    ? 'rgba(255,255,255,0.08)'
+    : 'rgba(15,23,42,0.08)';
+
   return StyleSheet.create({
     row: {
       flexDirection: 'row',
       alignItems: 'center',
+      gap: 12,
       paddingHorizontal: 14,
       paddingVertical: 10,
-      borderRadius: 16,
+      minHeight: 60,
+      borderRadius: 14,
       borderWidth: 1,
-      gap: 12,
-
-      ...Platform.select({
-        web: {
-          boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
-        } as any,
-
-        default: {
-          shadowColor: '#000',
-
-          shadowOffset: {
-            width: 0,
-            height: 4,
-          },
-
-          shadowOpacity: 0.1,
-          shadowRadius: 10,
-          elevation: 4,
-        },
-      }),
+      borderColor: hairline,
+      backgroundColor: theme.colors.surface,
     },
-    infoCol: {
-      flex: 1,
-      gap: 2,
+    rowSelected: {
+      borderColor: theme.colors.primary,
+      backgroundColor: `${theme.colors.primary}0D`,
     },
-    nameText: {
-      fontSize: 13,
-      fontWeight: '800',
-      letterSpacing: -0.2,
+    rowHovered: {
+      backgroundColor: theme.isDark
+        ? 'rgba(255,255,255,0.04)'
+        : 'rgba(15,23,42,0.025)',
     },
-    tagText: {
-      fontSize: 11,
-      fontWeight: '500',
-    },
+    rowPressed: { opacity: 0.85 },
+    infoCol: { flex: 1, gap: 2 },
+    nameText: { fontSize: 14, fontWeight: '700', letterSpacing: -0.2 },
+    subText: { fontSize: 12, fontWeight: '500' },
     checkbox: {
       width: 22,
       height: 22,
       borderRadius: 11,
       borderWidth: 1.5,
+      borderColor: theme.isDark
+        ? 'rgba(255,255,255,0.28)'
+        : 'rgba(15,23,42,0.22)',
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -393,34 +467,17 @@ function createRowStyles(theme: Theme) {
 }
 // // components/friends/FriendPicker.tsx
 // import React, { useState, useMemo, useCallback } from 'react';
-// import {
-//   View,
-//   StyleSheet,
-//   FlatList,
-//   TextInput,
-//   Platform,
-// } from 'react-native';
+// import { View, Text, StyleSheet, FlatList, TextInput, Pressable, Platform } from 'react-native';
 // import Animated, { FadeInDown, Layout } from 'react-native-reanimated';
 
 // import { useTheme } from '../../providers/ThemeProvider';
-// import { useResponsive } from '../../hooks/useResponsive';
 // import { haptics } from '../../utils/haptics';
 // import { friendsService, Friend } from '../../services/friends/friends.service';
 
-// import { GlassCard } from '../ui/GlassCard';
-// import { Typography } from '../ui/Typography';
-// import { Badge } from '../ui/Badge';
-// import { Button } from '../ui/Button';
-// import { InteractiveWrapper } from '../ui/InteractiveWrapper';
 // import { Avatar } from '../ui/Avatar';
 // import { EmptyState } from '../ui/EmptyState';
-// import { SearchBar } from '../ui/SearchBar';
 // import AppIcon from '../common/AppIcon';
-
 // import type { Theme } from '../../theme';
-
-// // ─── Constants ───────────────────────────────────────────────
-// const WEB = Platform.OS === 'web';
 
 // interface FriendPickerProps {
 //   selected: string[];
@@ -429,8 +486,8 @@ function createRowStyles(theme: Theme) {
 //   compact?: boolean;
 // }
 
-// // ─── Friend Row ──────────────────────────────────────────────
-// function FriendRow({
+// // ─── Individual Selectable Friend Row ────────────────────────
+// function FriendPickerRow({
 //   friend,
 //   isSelected,
 //   onToggle,
@@ -440,55 +497,56 @@ function createRowStyles(theme: Theme) {
 //   onToggle: (userId: string) => void;
 // }) {
 //   const theme = useTheme();
+//   const styles = useMemo(() => createRowStyles(theme), [theme]);
 
 //   return (
-//     <Animated.View entering={FadeInDown.springify().damping(18)} layout={Layout.springify()}>
-//       <InteractiveWrapper
-//         onPress={() => {
-//           haptics.light();
-//           onToggle(friend.userId);
-//         }}
+//     <Pressable
+//       onPress={() => {
+//         haptics.light();
+//         onToggle(friend.userId);
+//       }}
+//       style={({ pressed }) => [
+//         styles.row,
+//         {
+//           backgroundColor: isSelected ? `${theme.colors.primary}12` : theme.colors.surface,
+//           borderColor: isSelected ? theme.colors.primary : theme.isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.05)',
+//         },
+//         pressed && { opacity: 0.88, transform: [{ scale: 0.985 }] },
+//       ]}
+//     >
+//       <Avatar
+//         url={friend.photoURL}
+//         fallback={friend.displayName?.charAt(0)?.toUpperCase() || '?'}
+//         size="md"
+//         ringColor={isSelected ? theme.colors.primary : undefined}
+//       />
+
+//       <View style={styles.infoCol}>
+//         <Text style={[styles.nameText, { color: theme.colors.textPrimary }]} numberOfLines={1}>
+//           {friend.displayName}
+//         </Text>
+//         {friend.tags && friend.tags.length > 0 ? (
+//           <Text style={[styles.tagText, { color: theme.colors.textTertiary }]} numberOfLines={1}>
+//             {friend.tags.slice(0, 2).join(' · ')}
+//           </Text>
+//         ) : (
+//           <Text style={[styles.tagText, { color: theme.colors.textTertiary }]}>Travel Buddy</Text>
+//         )}
+//       </View>
+
+//       {/* Checkbox Indicator */}
+//       <View
+//         style={[
+//           styles.checkbox,
+//           {
+//             backgroundColor: isSelected ? theme.colors.primary : 'transparent',
+//             borderColor: isSelected ? theme.colors.primary : theme.colors.textTertiary,
+//           },
+//         ]}
 //       >
-//         <View
-//           style={[
-//             rowStyles(theme).container,
-//             isSelected && rowStyles(theme).containerSelected,
-//           ]}
-//         >
-//           {/* Avatar */}
-//           <Avatar
-//             url={friend.photoURL}
-//             fallback={friend.displayName?.charAt(0)?.toUpperCase() || '?'}
-//             size="md"
-//             ringColor={isSelected ? theme.colors.primary : undefined}
-//           />
-
-//           {/* Info */}
-//           <View style={{ flex: 1, gap: 2 }}>
-//             <Typography variant="bodySm" weight="bold" color="textPrimary" numberOfLines={1}>
-//               {friend.displayName}
-//             </Typography>
-//             {friend.tags && friend.tags.length > 0 && (
-//               <Typography variant="caption" color="textTertiary" numberOfLines={1}>
-//                 {friend.tags.slice(0, 2).join(', ')}
-//               </Typography>
-//             )}
-//           </View>
-
-//           {/* Check Circle */}
-//           <View
-//             style={[
-//               rowStyles(theme).checkCircle,
-//               isSelected && rowStyles(theme).checkCircleSelected,
-//             ]}
-//           >
-//             {isSelected && (
-//               <AppIcon name="check" size={12} color={theme.colors.textInverse} />
-//             )}
-//           </View>
-//         </View>
-//       </InteractiveWrapper>
-//     </Animated.View>
+//         {isSelected && <AppIcon name="check" size={12} color="#FFFFFF" />}
+//       </View>
+//     </Pressable>
 //   );
 // }
 
@@ -500,10 +558,10 @@ function createRowStyles(theme: Theme) {
 //   compact = false,
 // }: FriendPickerProps) {
 //   const theme = useTheme();
-//   const { isDesktop } = useResponsive();
+//   const styles = useMemo(() => createStyles(theme), [theme]);
 
 //   const [search, setSearch] = useState('');
-//   const [friends, setFriends] = useState<Friend[]>(() => friendsService.getAll());
+//   const [friends] = useState<Friend[]>(() => friendsService.getAll());
 //   const [showAll, setShowAll] = useState(false);
 
 //   const filteredFriends = useMemo(
@@ -521,68 +579,76 @@ function createRowStyles(theme: Theme) {
 //     selected.forEach((id) => onToggle(id));
 //   }, [selected, onToggle]);
 
-//   const renderFriend = useCallback(
-//     ({ item }: { item: Friend }) => (
-//       <FriendRow
-//         friend={item}
-//         isSelected={selected.includes(item.userId)}
-//         onToggle={onToggle}
-//       />
-//     ),
-//     [selected, onToggle]
-//   );
-
-//   const keyExtractor = useCallback(
-//     (item: Friend) => item.userId || item.id || item.displayName,
-//     []
-//   );
-
 //   return (
-//     <View style={{ gap: theme.spacing.md }}>
-//       {/* Header */}
-//       <View>
-//         <Typography variant="caption" weight="semibold" color="textSecondary" style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>
-//           Select Friends
-//         </Typography>
+//     <View style={styles.container}>
+//       {/* Header Bar */}
+//       <View style={styles.headerRow}>
+//         <View style={styles.titleGroup}>
+//           <Text style={[styles.headerLabel, { color: theme.colors.textTertiary }]}>
+//             SELECT COMPANIONS
+//           </Text>
+//           <Text style={[styles.headerSub, { color: theme.colors.textSecondary }]}>
+//             Choose members to split or invite
+//           </Text>
+//         </View>
+
+//         {selected.length > 0 && (
+//           <View style={styles.selectionBadgeGroup}>
+//             <View style={[styles.countBadge, { backgroundColor: `${theme.colors.primary}18` }]}>
+//               <Text style={[styles.countBadgeText, { color: theme.colors.primary }]}>
+//                 {selected.length} Selected
+//               </Text>
+//             </View>
+//             <Pressable onPress={handleClearAll} hitSlop={6} style={styles.clearBtn}>
+//               <Text style={[styles.clearBtnText, { color: '#EF4444' }]}>Clear</Text>
+//             </Pressable>
+//           </View>
+//         )}
 //       </View>
 
-//       {/* Search */}
-//       <SearchBar
-//         value={search}
-//         onChangeText={setSearch}
-//         onClear={() => setSearch('')}
-//         placeholder="Search friends…"
-//       />
+//       {/* Embedded Search Input */}
+//       <View style={[styles.searchBox, { backgroundColor: theme.colors.surface }]}>
+//         <AppIcon name="search" size={15} color={theme.colors.textTertiary} />
+//         <TextInput
+//           style={[styles.searchInput, { color: theme.colors.textPrimary }]}
+//           placeholder="Filter friends by name..."
+//           placeholderTextColor={theme.colors.textTertiary}
+//           value={search}
+//           onChangeText={setSearch}
+//         />
+//         {search.length > 0 && (
+//           <Pressable onPress={() => setSearch('')} hitSlop={6}>
+//             <AppIcon name="x" size={13} color={theme.colors.textTertiary} />
+//           </Pressable>
+//         )}
+//       </View>
 
-//       {/* Selected Count + Clear */}
-//       {selected.length > 0 && (
-//         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-//           <Badge label={`${selected.length} selected`} variant="primary" />
-//           <InteractiveWrapper onPress={handleClearAll}>
-//             <View style={{ paddingVertical: 4, paddingHorizontal: 8 }}>
-//               <Typography variant="caption" weight="bold" color="danger">
-//                 Clear All
-//               </Typography>
-//             </View>
-//           </InteractiveWrapper>
-//         </View>
-//       )}
-
-//       {/* Friend List */}
+//       {/* Selectable Friend List */}
 //       <FlatList
 //         data={displayFriends}
-//         keyExtractor={keyExtractor}
-//         renderItem={renderFriend}
+//         keyExtractor={(item) => item.userId || item.id || item.displayName}
+//         renderItem={({ item, index }) => (
+//           <Animated.View
+//             entering={FadeInDown.delay(index * 20).springify().damping(18)}
+//             layout={Layout.springify()}
+//           >
+//             <FriendPickerRow
+//               friend={item}
+//               isSelected={selected.includes(item.userId)}
+//               onToggle={onToggle}
+//             />
+//           </Animated.View>
+//         )}
 //         scrollEnabled={false}
-//         contentContainerStyle={{ gap: theme.spacing.sm }}
+//         contentContainerStyle={styles.listContent}
 //         ListEmptyComponent={
 //           <EmptyState
 //             icon="👥"
-//             title={search ? 'No friends found' : 'No friends yet'}
+//             title={search ? 'No friends found' : 'No friends added yet'}
 //             description={
 //               search
-//                 ? 'Try a different search term.'
-//                 : 'Add friends to quickly split expenses.'
+//                 ? `No companions match "${search}".`
+//                 : 'Connect with friends to start splitting expenses.'
 //             }
 //             actionLabel={onAddFriend ? 'Add Friends' : undefined}
 //             onAction={onAddFriend}
@@ -590,57 +656,159 @@ function createRowStyles(theme: Theme) {
 //         }
 //       />
 
-//       {/* Show More / Less */}
-//       {filteredFriends.length > displayFriends.length && (
-//         <InteractiveWrapper
+//       {/* Expand / Collapse Control */}
+//       {filteredFriends.length > (compact ? 4 : 8) && (
+//         <Pressable
 //           onPress={() => {
 //             haptics.light();
 //             setShowAll(!showAll);
 //           }}
+//           style={styles.expandBtn}
 //         >
-//           <View style={{ alignItems: 'center', paddingVertical: theme.spacing.sm }}>
-//             <Typography variant="bodySm" weight="bold" color="primary">
-//               {showAll
-//                 ? 'Show Less ↑'
-//                 : `Show All (${filteredFriends.length}) ↓`}
-//             </Typography>
-//           </View>
-//         </InteractiveWrapper>
+//           <Text style={[styles.expandBtnText, { color: theme.colors.primary }]}>
+//             {showAll ? 'Show Less' : `View All (${filteredFriends.length})`}
+//           </Text>
+//           <AppIcon
+//             name={showAll ? 'chevron-up' : 'chevron-down'}
+//             size={14}
+//             color={theme.colors.primary}
+//           />
+//         </Pressable>
 //       )}
 //     </View>
 //   );
 // }
 
-// // ─── Row Styles ──────────────────────────────────────────────
-// function rowStyles(theme: Theme) {
+// // ─── STYLES ──────────────────────────────────────────────────
+
+// function createStyles(theme: Theme) {
 //   return StyleSheet.create({
 //     container: {
+//       gap: 12,
+//     },
+//     headerRow: {
+//       flexDirection: 'row',
+//       justifyContent: 'space-between',
+//       alignItems: 'flex-end',
+//       paddingHorizontal: 2,
+//     },
+//     titleGroup: {
+//       gap: 2,
+//     },
+//     headerLabel: {
+//       fontSize: 10,
+//       fontWeight: '800',
+//       letterSpacing: 0.8,
+//     },
+//     headerSub: {
+//       fontSize: 12,
+//       fontWeight: '500',
+//     },
+//     selectionBadgeGroup: {
 //       flexDirection: 'row',
 //       alignItems: 'center',
-//       gap: theme.spacing.md,
-//       paddingVertical: theme.spacing.md,
-//       paddingHorizontal: theme.spacing.lg,
-//       borderRadius: theme.borderRadius.xl,
-//       backgroundColor: theme.colors.primaryBg,
+//       gap: 8,
+//     },
+//     countBadge: {
+//       paddingHorizontal: 8,
+//       paddingVertical: 3,
+//       borderRadius: 999,
+//     },
+//     countBadgeText: {
+//       fontSize: 11,
+//       fontWeight: '800',
+//     },
+//     clearBtn: {
+//       paddingVertical: 2,
+//       paddingHorizontal: 4,
+//     },
+//     clearBtnText: {
+//       fontSize: 11,
+//       fontWeight: '700',
+//     },
+//     searchBox: {
+//       flexDirection: 'row',
+//       alignItems: 'center',
+//       gap: 8,
+//       paddingHorizontal: 12,
+//       paddingVertical: 8,
+//       borderRadius: 14,
 //       borderWidth: 1,
-//       borderColor: theme.colors.borderLight,
+//       borderColor: theme.isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
 //     },
-//     containerSelected: {
-//       borderColor: theme.colors.primary,
-//       backgroundColor: theme.colors.primaryBg,
+//     searchInput: {
+//       flex: 1,
+//       fontSize: 13,
+//       fontWeight: '500',
+//       padding: 0,
 //     },
-//     checkCircle: {
-//       width: 24,
-//       height: 24,
-//       borderRadius: 12,
-//       borderWidth: 2,
-//       borderColor: theme.colors.borderStrong,
+//     listContent: {
+//       gap: 8,
+//     },
+//     expandBtn: {
+//       flexDirection: 'row',
 //       alignItems: 'center',
 //       justifyContent: 'center',
+//       gap: 4,
+//       paddingVertical: 8,
 //     },
-//     checkCircleSelected: {
-//       backgroundColor: theme.colors.primary,
-//       borderColor: theme.colors.primary,
+//     expandBtnText: {
+//       fontSize: 12,
+//       fontWeight: '800',
+//     },
+//   });
+// }
+
+// function createRowStyles(theme: Theme) {
+//   return StyleSheet.create({
+//     row: {
+//       flexDirection: 'row',
+//       alignItems: 'center',
+//       paddingHorizontal: 14,
+//       paddingVertical: 10,
+//       borderRadius: 16,
+//       borderWidth: 1,
+//       gap: 12,
+
+//       ...Platform.select({
+//         web: {
+//           boxShadow: '0 2px 8px rgba(0,0,0,0.02)'
+//         } as any,
+
+//         default: {
+//           shadowColor: "#000",
+
+//           shadowOffset: {
+//             width: 0,
+//             height: 4
+//           },
+
+//           shadowOpacity: 0.1,
+//           shadowRadius: 10,
+//           elevation: 4
+//         }
+//       })
+//     },
+//     infoCol: {
+//       flex: 1,
+//       gap: 2,
+//     },
+//     nameText: {
+//       fontSize: 13,
+//       fontWeight: '800',
+//       letterSpacing: -0.2,
+//     },
+//     tagText: {
+//       fontSize: 11,
+//       fontWeight: '500',
+//     },
+//     checkbox: {
+//       width: 22,
+//       height: 22,
+//       borderRadius: 11,
+//       borderWidth: 1.5,
+//       alignItems: 'center',
+//       justifyContent: 'center',
 //     },
 //   });
 // }

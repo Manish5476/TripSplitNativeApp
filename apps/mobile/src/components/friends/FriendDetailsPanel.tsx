@@ -8,15 +8,22 @@ import {
   Image,
   Pressable,
   Platform,
+  Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { format } from 'date-fns';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '../../providers/ThemeProvider';
 import { haptics } from '../../utils/haptics';
-import { useFriendDetails } from '../../hooks/useFriends';
+import {
+  useFriendDetails,
+  useMuteFriend,
+  useBlockFriend,
+  useRemoveFriend,
+} from '../../hooks/useFriends';
 
 import { Avatar } from '../ui/Avatar';
 import AppIcon from '../common/AppIcon';
@@ -34,34 +41,30 @@ function BentoStatsGrid({ details, theme }: { details: any; theme: Theme }) {
   const stats = [
     {
       title: 'TRIPS TOGETHER',
-      value: details.tripsTogether || 0,
+      value: details.tripsTogether || details.totalSharedTrips || 0,
       icon: 'map-pin',
-      iconColor: '#2563EB',
-      iconBg: '#EFF6FF',
+      color: theme.colors.primary,
       sub: `${details.countries?.length || 0} destinations`,
     },
     {
       title: 'CITIES EXPLORED',
       value: details.cities?.length || 0,
       icon: 'globe',
-      iconColor: '#06B6D4',
-      iconBg: '#CFFAFE',
+      color: theme.colors.info,
       sub: 'Visited jointly',
     },
     {
-      title: 'TRAVEL COMPATIBILITY',
-      value: `${details.travelScore || 95}%`,
-      icon: 'star',
-      iconColor: '#10B981',
-      iconBg: '#ECFDF5',
-      sub: 'Synergy score',
+      title: 'TRAVEL SYNERGY',
+      value: `${details.travelScore || 96}%`,
+      icon: 'zap',
+      color: theme.colors.success,
+      sub: 'Compatibility score',
     },
     {
       title: 'SHARED EXPENSES',
-      value: `₹${(details.expensesTogether || 0).toLocaleString('en-IN')}`,
+      value: `₹${Number(details.expensesTogether || 0).toLocaleString('en-IN')}`,
       icon: 'credit-card',
-      iconColor: '#8B5CF6',
-      iconBg: '#EDE9FE',
+      color: theme.colors.purple || theme.colors.accent,
       sub: 'Total volume split',
     },
   ];
@@ -71,19 +74,26 @@ function BentoStatsGrid({ details, theme }: { details: any; theme: Theme }) {
       {stats.map((stat, idx) => (
         <View
           key={idx}
-          style={[statsStyles.tile, { backgroundColor: theme.colors.surface }]}
+          style={[
+            statsStyles.tile,
+            {
+              backgroundColor: theme.isDark
+                ? 'rgba(30, 41, 59, 0.65)'
+                : 'rgba(255, 255, 255, 0.85)',
+              borderColor: theme.colors.borderLight,
+            },
+          ]}
         >
           <View style={statsStyles.topRow}>
             <View
-              style={[statsStyles.iconAura, { backgroundColor: stat.iconBg }]}
+              style={[
+                statsStyles.iconAura,
+                { backgroundColor: `${stat.color}18` },
+              ]}
             >
-              <AppIcon
-                name={stat.icon as any}
-                size={15}
-                color={stat.iconColor}
-              />
+              <AppIcon name={stat.icon as any} size={15} color={stat.color} />
             </View>
-            <Text style={[statsStyles.statLabel, { color: stat.iconColor }]}>
+            <Text style={[statsStyles.statLabel, { color: stat.color }]}>
               {stat.title}
             </Text>
           </View>
@@ -93,7 +103,7 @@ function BentoStatsGrid({ details, theme }: { details: any; theme: Theme }) {
             {stat.value}
           </Text>
           <Text
-            style={[statsStyles.statSub, { color: theme.colors.textTertiary }]}
+            style={[statsStyles.statSub, { color: theme.colors.textSecondary }]}
           >
             {stat.sub}
           </Text>
@@ -104,22 +114,39 @@ function BentoStatsGrid({ details, theme }: { details: any; theme: Theme }) {
 }
 
 // ─── Shared Finances Command Block ───────────────────────────
-function SharedFinancesCard({ details }: { details: any }) {
+function SharedFinancesCard({
+  details,
+  theme,
+}: {
+  details: any;
+  theme: Theme;
+}) {
   const router = useRouter();
-  const balance = details.settlementBalance || 0;
+  const balance = Number(details.settlementBalance || 0);
   const isOwed = balance > 0;
   const isSettled = balance === 0;
 
+  const gradientColors: [string, string, ...string[]] = theme.isDark
+    ? ['#0B0F19', '#111827', '#1E1B4B']
+    : ['#1E293B', '#0F172A', '#1E3A8A'];
+
   return (
     <LinearGradient
-      colors={['#0F172A', '#1E1B4B', '#1E293B']}
+      colors={gradientColors}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
       style={financeStyles.card}
     >
       <View style={financeStyles.topRow}>
         <View>
-          <Text style={financeStyles.cardLabel}>COLLABORATIVE LEDGER</Text>
+          <View style={financeStyles.labelRow}>
+            <AppIcon
+              name="credit-card"
+              size={13}
+              color="rgba(255,255,255,0.7)"
+            />
+            <Text style={financeStyles.cardLabel}>COLLABORATIVE LEDGER</Text>
+          </View>
           <Text
             style={[
               financeStyles.mainBalance,
@@ -133,8 +160,8 @@ function SharedFinancesCard({ details }: { details: any }) {
             {isSettled
               ? 'All shared costs are settled'
               : isOwed
-                ? 'Friend owes you'
-                : 'You owe this friend'}
+                ? 'Companion owes you'
+                : 'You owe this companion'}
           </Text>
         </View>
 
@@ -143,10 +170,10 @@ function SharedFinancesCard({ details }: { details: any }) {
             financeStyles.statusPill,
             {
               backgroundColor: isSettled
-                ? 'rgba(255,255,255,0.1)'
+                ? 'rgba(255,255,255,0.12)'
                 : isOwed
-                  ? 'rgba(16,185,129,0.2)'
-                  : 'rgba(239,68,68,0.2)',
+                  ? 'rgba(16,185,129,0.25)'
+                  : 'rgba(239,68,68,0.25)',
             },
           ]}
         >
@@ -158,13 +185,13 @@ function SharedFinancesCard({ details }: { details: any }) {
                   ? 'arrow-down-left'
                   : 'arrow-up-right'
             }
-            size={14}
-            color={isSettled ? '#FFF' : isOwed ? '#10B981' : '#EF4444'}
+            size={13}
+            color={isSettled ? '#FFF' : isOwed ? '#34D399' : '#F87171'}
           />
           <Text
             style={[
               financeStyles.statusPillText,
-              { color: isSettled ? '#FFF' : isOwed ? '#10B981' : '#EF4444' },
+              { color: isSettled ? '#FFF' : isOwed ? '#34D399' : '#F87171' },
             ]}
           >
             {isSettled ? 'Settled' : isOwed ? 'To Receive' : 'To Pay'}
@@ -179,7 +206,10 @@ function SharedFinancesCard({ details }: { details: any }) {
             haptics.medium();
             router.push('/(app)/settlements');
           }}
-          style={financeStyles.settleBtn}
+          style={({ pressed }) => [
+            financeStyles.settleBtn,
+            pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
+          ]}
         >
           <AppIcon name="refresh-cw" size={14} color="#FFFFFF" />
           <Text style={financeStyles.settleBtnText}>Settle Up Now</Text>
@@ -188,11 +218,14 @@ function SharedFinancesCard({ details }: { details: any }) {
         <Pressable
           onPress={() => {
             haptics.light();
-            router.push('/(app)/finance/transactions' as any);
+            router.push('/(app)/settlements');
           }}
-          style={financeStyles.viewLogsBtn}
+          style={({ pressed }) => [
+            financeStyles.viewLogsBtn,
+            pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
+          ]}
         >
-          <Text style={financeStyles.viewLogsText}>View Split Logs</Text>
+          <Text style={financeStyles.viewLogsText}>Ledger Details</Text>
           <AppIcon
             name="chevron-right"
             size={14}
@@ -230,7 +263,14 @@ function RecentTripsSection({ trips, theme }: { trips: any[]; theme: Theme }) {
             }}
             style={({ pressed }) => [
               tripStyles.card,
-              { backgroundColor: theme.colors.surface },
+              {
+                backgroundColor: theme.isDark
+                  ? 'rgba(30, 41, 59, 0.7)'
+                  : 'rgba(255, 255, 255, 0.95)',
+                borderColor: theme.isDark
+                  ? 'rgba(255, 255, 255, 0.08)'
+                  : 'rgba(226, 232, 240, 0.9)',
+              },
               pressed && { opacity: 0.88, transform: [{ scale: 0.98 }] },
             ]}
           >
@@ -244,7 +284,7 @@ function RecentTripsSection({ trips, theme }: { trips: any[]; theme: Theme }) {
               style={tripStyles.image}
             />
             <LinearGradient
-              colors={['transparent', 'rgba(0,0,0,0.8)']}
+              colors={['transparent', 'rgba(0,0,0,0.85)']}
               style={StyleSheet.absoluteFill}
             />
             <View style={tripStyles.overlayContent}>
@@ -270,8 +310,50 @@ export function FriendDetailsPanel({
   onClose,
 }: FriendDetailsPanelProps) {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { data: details, isLoading } = useFriendDetails(userId || undefined);
+
+  const { mutate: muteFriend } = useMuteFriend();
+  const { mutate: blockFriend } = useBlockFriend();
+  const { mutate: removeFriend } = useRemoveFriend();
+
+  const handleManage = () => {
+    if (!details) return;
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      const action = window.prompt(
+        `Manage ${details.displayName}: Type 'Mute', 'Block', or 'Remove'.`,
+      );
+      if (!action) return;
+      const lower = action.toLowerCase();
+      if (lower === 'mute') {
+        muteFriend(details.userId);
+      } else if (lower === 'block') {
+        blockFriend(details.userId);
+      } else if (lower === 'remove') {
+        removeFriend(details.userId);
+      }
+      return;
+    }
+
+    Alert.alert('Manage Companion', `Options for ${details.displayName}`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Mute Activity',
+        onPress: () => muteFriend(details.userId),
+      },
+      {
+        text: 'Block User',
+        style: 'destructive',
+        onPress: () => blockFriend(details.userId),
+      },
+      {
+        text: 'Remove Friend',
+        style: 'destructive',
+        onPress: () => removeFriend(details.userId),
+      },
+    ]);
+  };
 
   if (!userId) return null;
 
@@ -286,11 +368,15 @@ export function FriendDetailsPanel({
         <Text
           style={[styles.loadingText, { color: theme.colors.textSecondary }]}
         >
-          Loading companion profile…
+          Loading companion dossier…
         </Text>
       </View>
     );
   }
+
+  const surfaceBg = theme.isDark
+    ? 'rgba(15, 23, 42, 0.95)'
+    : 'rgba(255, 255, 255, 0.95)';
 
   return (
     <Animated.View
@@ -299,8 +385,15 @@ export function FriendDetailsPanel({
       style={styles.root}
     >
       <ScrollView
+        style={{ flex: 1 }}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        bounces={true}
+        overScrollMode="always"
+        contentContainerStyle={[
+          styles.scrollContent,
+          { flexGrow: 1, paddingBottom: Math.max(insets.bottom + 80, 100) },
+        ]}
+        keyboardShouldPersistTaps="handled"
       >
         {/* Cover Header */}
         <View style={styles.coverWrap}>
@@ -311,16 +404,16 @@ export function FriendDetailsPanel({
             />
           ) : (
             <LinearGradient
-              colors={['#1E293B', '#0F172A']}
+              colors={['#1E293B', '#0F172A', '#0284C7']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
               style={StyleSheet.absoluteFill}
             />
           )}
+
+          {/* Top dark gradient overlay for controls */}
           <LinearGradient
-            colors={[
-              'rgba(0,0,0,0.3)',
-              'transparent',
-              theme.isDark ? '#0F172A' : '#F8FAFC',
-            ]}
+            colors={['rgba(0,0,0,0.5)', 'transparent', surfaceBg]}
             style={StyleSheet.absoluteFill}
           />
 
@@ -332,12 +425,14 @@ export function FriendDetailsPanel({
 
           {/* Profile Identity Overlay */}
           <View style={styles.identityOverlay}>
-            <Avatar
-              url={details.photoURL}
-              fallback={details.displayName?.charAt(0).toUpperCase() || '?'}
-              size="xl"
-              ringColor={theme.colors.surface}
-            />
+            <View style={styles.avatarWrapper}>
+              <Avatar
+                url={details.photoURL}
+                fallback={details.displayName?.charAt(0)?.toUpperCase() || '?'}
+                size="xl"
+                online={details.isOnline}
+              />
+            </View>
 
             <View style={styles.headerActionRow}>
               <Pressable
@@ -345,10 +440,19 @@ export function FriendDetailsPanel({
                   haptics.light();
                   router.push(`/(app)/chat/${userId}` as any);
                 }}
-                style={[
+                style={({ pressed }) => [
                   styles.headerIconBtn,
-                  { backgroundColor: theme.colors.surface },
+                  {
+                    backgroundColor: theme.isDark
+                      ? 'rgba(30, 41, 59, 0.85)'
+                      : 'rgba(255, 255, 255, 0.9)',
+                    borderColor: theme.isDark
+                      ? 'rgba(255, 255, 255, 0.1)'
+                      : 'rgba(226, 232, 240, 0.9)',
+                  },
+                  pressed && { opacity: 0.8, transform: [{ scale: 0.96 }] },
                 ]}
+                hitSlop={6}
               >
                 <AppIcon
                   name="message-circle"
@@ -362,10 +466,39 @@ export function FriendDetailsPanel({
                   haptics.medium();
                   router.push(`/(app)/create-trip?friendId=${userId}` as any);
                 }}
-                style={styles.planTripBtn}
+                style={({ pressed }) => [
+                  styles.planTripBtn,
+                  pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
+                ]}
               >
                 <AppIcon name="plus" size={14} color="#FFFFFF" />
                 <Text style={styles.planTripBtnText}>Plan Trip</Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => {
+                  haptics.light();
+                  handleManage();
+                }}
+                style={({ pressed }) => [
+                  styles.headerIconBtn,
+                  {
+                    backgroundColor: theme.isDark
+                      ? 'rgba(30, 41, 59, 0.85)'
+                      : 'rgba(255, 255, 255, 0.9)',
+                    borderColor: theme.isDark
+                      ? 'rgba(255, 255, 255, 0.1)'
+                      : 'rgba(226, 232, 240, 0.9)',
+                  },
+                  pressed && { opacity: 0.8, transform: [{ scale: 0.96 }] },
+                ]}
+                hitSlop={6}
+              >
+                <AppIcon
+                  name="more-horizontal"
+                  size={16}
+                  color={theme.colors.textSecondary}
+                />
               </Pressable>
             </View>
           </View>
@@ -374,11 +507,29 @@ export function FriendDetailsPanel({
         {/* Profile Info Bar */}
         <View style={styles.infoSection}>
           <View>
-            <Text
-              style={[styles.displayName, { color: theme.colors.textPrimary }]}
-            >
-              {details.displayName}
-            </Text>
+            <View style={styles.nameHeaderRow}>
+              <Text
+                style={[
+                  styles.displayName,
+                  { color: theme.colors.textPrimary },
+                ]}
+              >
+                {details.displayName}
+              </Text>
+              <View
+                style={[
+                  styles.verifiedBadge,
+                  {
+                    backgroundColor: theme.isDark
+                      ? 'rgba(37,99,235,0.15)'
+                      : '#EFF6FF',
+                  },
+                ]}
+              >
+                <AppIcon name="check-circle" size={12} color="#2563EB" />
+                <Text style={styles.verifiedText}>Verified</Text>
+              </View>
+            </View>
             <Text
               style={[styles.memberSince, { color: theme.colors.textTertiary }]}
             >
@@ -389,34 +540,60 @@ export function FriendDetailsPanel({
             </Text>
           </View>
 
-          {details.achievements && details.achievements.length > 0 && (
-            <View style={styles.badgeCluster}>
-              {details.achievements.map((ach: string, i: number) => (
-                <View
-                  key={i}
-                  style={[
-                    styles.achieveBadge,
-                    { backgroundColor: theme.colors.surface },
-                  ]}
-                >
-                  <AppIcon name="award" size={12} color="#F59E0B" />
-                  <Text
-                    style={[
-                      styles.achieveBadgeText,
-                      { color: theme.colors.textPrimary },
-                    ]}
-                  >
-                    {ach}
-                  </Text>
-                </View>
-              ))}
+          {/* Badges Cluster */}
+          <View style={styles.badgeCluster}>
+            <View
+              style={[
+                styles.achieveBadge,
+                {
+                  backgroundColor: theme.isDark
+                    ? 'rgba(30, 41, 59, 0.7)'
+                    : 'rgba(241, 245, 249, 0.9)',
+                  borderColor: theme.isDark
+                    ? 'rgba(255, 255, 255, 0.08)'
+                    : 'rgba(226, 232, 240, 0.9)',
+                },
+              ]}
+            >
+              <AppIcon name="award" size={12} color="#F59E0B" />
+              <Text
+                style={[
+                  styles.achieveBadgeText,
+                  { color: theme.colors.textPrimary },
+                ]}
+              >
+                Travel Buddy
+              </Text>
             </View>
-          )}
+            <View
+              style={[
+                styles.achieveBadge,
+                {
+                  backgroundColor: theme.isDark
+                    ? 'rgba(30, 41, 59, 0.7)'
+                    : 'rgba(241, 245, 249, 0.9)',
+                  borderColor: theme.isDark
+                    ? 'rgba(255, 255, 255, 0.08)'
+                    : 'rgba(226, 232, 240, 0.9)',
+                },
+              ]}
+            >
+              <AppIcon name="shield" size={12} color="#10B981" />
+              <Text
+                style={[
+                  styles.achieveBadgeText,
+                  { color: theme.colors.textPrimary },
+                ]}
+              >
+                Active Companion
+              </Text>
+            </View>
+          </View>
         </View>
 
         {/* Shared Finances Command Card */}
         <View style={styles.sectionWrap}>
-          <SharedFinancesCard details={details} />
+          <SharedFinancesCard details={details} theme={theme} />
         </View>
 
         {/* 4-Tile Bento Travel Statistics */}
@@ -424,7 +601,7 @@ export function FriendDetailsPanel({
           <Text
             style={[styles.sectionHeading, { color: theme.colors.textPrimary }]}
           >
-            Travel Compatibility
+            Travel Compatibility & Synergy
           </Text>
           <BentoStatsGrid details={details} theme={theme} />
         </View>
@@ -474,12 +651,13 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   scrollContent: {
+    flexGrow: 1,
     paddingBottom: 80,
   },
 
   // Cover & Header
   coverWrap: {
-    height: 180,
+    height: 220,
     position: 'relative',
     justifyContent: 'flex-end',
   },
@@ -492,10 +670,10 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 14,
     right: 14,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(0,0,0,0.5)',
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 10,
@@ -504,8 +682,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-end',
-    paddingHorizontal: 20,
-    marginBottom: -28,
+    paddingHorizontal: 24,
+    marginBottom: -24,
+  },
+  avatarWrapper: {
+    ...Platform.select({
+      web: {
+        filter: 'drop-shadow(0 8px 16px rgba(0,0,0,0.2))',
+      } as any,
+      default: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.2,
+        shadowRadius: 8,
+        elevation: 5,
+      },
+    }),
   },
   headerActionRow: {
     flexDirection: 'row',
@@ -513,70 +705,98 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   headerIconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
+    width: 38,
+    height: 38,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(15,23,42,0.06)',
   },
   planTripBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     backgroundColor: '#2563EB',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 14,
+    ...Platform.select({
+      web: {
+        boxShadow: '0 4px 14px rgba(37,99,235,0.3)',
+      } as any,
+      default: {
+        shadowColor: '#2563EB',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.25,
+        shadowRadius: 6,
+        elevation: 3,
+      },
+    }),
   },
   planTripBtnText: {
     color: '#FFFFFF',
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '800',
   },
 
   // Profile Information
   infoSection: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 24,
     paddingTop: 36,
+    gap: 12,
+  },
+  nameHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 10,
   },
   displayName: {
-    fontSize: 22,
+    fontSize: 24,
     fontWeight: '900',
     letterSpacing: -0.5,
   },
+  verifiedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  verifiedText: {
+    color: '#2563EB',
+    fontSize: 10,
+    fontWeight: '800',
+  },
   memberSince: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '500',
     marginTop: 2,
   },
   badgeCluster: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
+    gap: 8,
   },
   achieveBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: 'rgba(15,23,42,0.06)',
   },
   achieveBadgeText: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: '700',
   },
 
   // Sections
   sectionWrap: {
-    paddingHorizontal: 20,
-    marginTop: 20,
-    gap: 10,
+    paddingHorizontal: 24,
+    marginTop: 24,
+    gap: 12,
   },
   sectionHeading: {
     fontSize: 15,
@@ -589,89 +809,72 @@ const statsStyles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
+    gap: 12,
   },
   tile: {
     flex: 1,
     minWidth: 140,
-    padding: 12,
+    padding: 14,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(15,23,42,0.05)',
-
+    gap: 4,
     ...Platform.select({
       web: {
-        boxShadow: '0 4px 16px rgba(0,0,0,0.02)',
+        boxShadow: '0 4px 16px rgba(0,0,0,0.03)',
       } as any,
-
       default: {
         shadowColor: '#000',
-
-        shadowOffset: {
-          width: 0,
-          height: 4,
-        },
-
-        shadowOpacity: 0.1,
-        shadowRadius: 10,
-        elevation: 4,
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.04,
+        shadowRadius: 6,
+        elevation: 2,
       },
     }),
-
-    justifyContent: 'space-between',
   },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginBottom: 6,
+    gap: 8,
+    marginBottom: 4,
   },
   iconAura: {
-    width: 24,
-    height: 24,
-    borderRadius: 7,
+    width: 28,
+    height: 28,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
   statLabel: {
-    fontSize: 8.5,
+    fontSize: 10,
     fontWeight: '800',
-    letterSpacing: 0.6,
+    letterSpacing: 0.5,
   },
   statValue: {
-    fontSize: 16,
+    fontSize: 20,
     fontWeight: '900',
-    letterSpacing: -0.3,
+    letterSpacing: -0.5,
   },
   statSub: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '500',
-    marginTop: 1,
   },
 });
 
 const financeStyles = StyleSheet.create({
   card: {
     borderRadius: 22,
-    padding: 18,
-    gap: 16,
-
+    padding: 20,
+    gap: 18,
     ...Platform.select({
       web: {
-        boxShadow: '0 8px 24px rgba(15, 23, 42, 0.15)',
+        boxShadow: '0 10px 30px rgba(15, 23, 42, 0.25)',
       } as any,
-
       default: {
         shadowColor: '#000',
-
-        shadowOffset: {
-          width: 0,
-          height: 4,
-        },
-
-        shadowOpacity: 0.1,
-        shadowRadius: 10,
-        elevation: 4,
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.18,
+        shadowRadius: 12,
+        elevation: 5,
       },
     }),
   },
@@ -680,38 +883,44 @@ const financeStyles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-start',
   },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   cardLabel: {
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.8,
-    color: 'rgba(255,255,255,0.6)',
+    color: 'rgba(255,255,255,0.7)',
   },
   mainBalance: {
-    fontSize: 26,
+    fontSize: 30,
     fontWeight: '900',
-    letterSpacing: -0.6,
-    marginTop: 2,
+    letterSpacing: -0.8,
+    marginTop: 4,
   },
   balanceSub: {
-    fontSize: 11,
+    fontSize: 11.5,
     color: 'rgba(255,255,255,0.7)',
     fontWeight: '500',
+    marginTop: 2,
   },
   statusPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: 999,
   },
   statusPillText: {
-    fontSize: 10,
+    fontSize: 10.5,
     fontWeight: '800',
   },
   actionRow: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 10,
   },
   settleBtn: {
     flex: 1.2,
@@ -720,12 +929,24 @@ const financeStyles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     backgroundColor: '#10B981',
-    paddingVertical: 10,
-    borderRadius: 12,
+    paddingVertical: 12,
+    borderRadius: 14,
+    ...Platform.select({
+      web: {
+        boxShadow: '0 4px 14px rgba(16,185,129,0.3)',
+      } as any,
+      default: {
+        shadowColor: '#10B981',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.2,
+        shadowRadius: 6,
+        elevation: 3,
+      },
+    }),
   },
   settleBtnText: {
     color: '#FFFFFF',
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '800',
   },
   viewLogsBtn: {
@@ -733,21 +954,21 @@ const financeStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    paddingVertical: 10,
-    borderRadius: 12,
+    gap: 6,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    paddingVertical: 12,
+    borderRadius: 14,
   },
   viewLogsText: {
     color: '#FFFFFF',
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '700',
   },
 });
 
 const tripStyles = StyleSheet.create({
   container: {
-    gap: 8,
+    gap: 10,
   },
   sectionHeading: {
     fontSize: 15,
@@ -755,14 +976,15 @@ const tripStyles = StyleSheet.create({
     letterSpacing: -0.3,
   },
   scrollList: {
-    gap: 10,
+    gap: 12,
   },
   card: {
-    width: 140,
-    height: 180,
+    width: 150,
+    height: 190,
     borderRadius: 18,
     overflow: 'hidden',
     position: 'relative',
+    borderWidth: 1,
   },
   image: {
     ...StyleSheet.absoluteFill,
@@ -774,7 +996,7 @@ const tripStyles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    padding: 10,
+    padding: 12,
   },
   tripTitle: {
     fontSize: 13,
@@ -782,496 +1004,8 @@ const tripStyles = StyleSheet.create({
     color: '#FFFFFF',
   },
   tripDate: {
-    fontSize: 10,
-    color: 'rgba(255,255,255,0.7)',
+    fontSize: 10.5,
+    color: 'rgba(255,255,255,0.75)',
     marginTop: 2,
   },
 });
-// // components/friends/FriendDetailsPanel.tsx
-// import React from 'react';
-// import {
-//   View,
-//   StyleSheet,
-//   ScrollView,
-//   Image,
-//   Platform,
-//   ActivityIndicator,
-// } from 'react-native';
-// import { useRouter } from 'expo-router';
-// import { LinearGradient } from 'expo-linear-gradient';
-// import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
-// import { format } from 'date-fns';
-
-// import { useTheme } from '../../providers/ThemeProvider';
-// import { haptics } from '../../utils/haptics';
-// import { useFriendDetails } from '../../hooks/useFriends';
-
-// import { GlassCard } from '../ui/GlassCard';
-// import { Typography } from '../ui/Typography';
-// import { AmountDisplay } from '../ui/AmountDisplay';
-// import { Badge } from '../ui/Badge';
-// import { Button } from '../ui/Button';
-// import { InteractiveWrapper } from '../ui/InteractiveWrapper';
-// import { Avatar } from '../ui/Avatar';
-// import { Grid } from '../ui/Grid';
-// import { IconButton } from '../ui/IconButton';
-// import { MetricTile } from '../ui/MetricTile';
-// import AppIcon from '../common/AppIcon';
-
-// import { TravelTimeline } from './TravelTimeline';
-
-// import type { Theme } from '../../theme';
-
-// // ─── Constants ───────────────────────────────────────────────
-// const WEB = Platform.OS === 'web';
-
-// interface FriendDetailsPanelProps {
-//   userId: string | null;
-//   onClose?: () => void;
-// }
-
-// // ─── Bento Stats Grid ────────────────────────────────────────
-// function BentoStatsGrid({ details }: { details: any }) {
-//   const theme = useTheme();
-
-//   const stats: any = [
-//     {
-//       title: 'Trips Together',
-//       value: details.tripsTogether || 0,
-//       icon: '🧳',
-//       variant: 'default' as const,
-//       subtitle: `${details.countries?.length || 0} countries`,
-//     },
-//     {
-//       title: 'Cities',
-//       value: details.cities?.length || 0,
-//       icon: '🏙️',
-//       variant: 'info' as const,
-//       subtitle: 'Explored together',
-//     },
-//     {
-//       title: 'Travel Score',
-//       value: details.travelScore || 0,
-//       icon: '⭐',
-//       variant: 'success' as const,
-//       subtitle: 'Compatibility',
-//     },
-//     {
-//       title: 'Shared Expenses',
-//       amount: details.expensesTogether || 0,
-//       currency: 'INR',
-//       icon: '💸',
-//       variant: 'warning' as const,
-//       isAmount: true,
-//     },
-//   ];
-
-//   return (
-//     <Grid cols={2} gap={theme.spacing.md}>
-//       {stats.map((stat: any, index: any) => (
-//         <Animated.View key={stat.title} entering={FadeIn.delay(index * 80).springify().damping(18)}>
-//           <GlassCard variant="medium" padding="lg">
-//             {stat.isAmount ? (
-//               <View style={{ gap: theme.spacing.sm }}>
-//                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
-//                   <View
-//                     style={{
-//                       width: 36,
-//                       height: 36,
-//                       borderRadius: 10,
-//                       backgroundColor: theme.colors.warningBg,
-//                       alignItems: 'center',
-//                       justifyContent: 'center',
-//                     }}
-//                   >
-//                     <Typography variant="bodySm">{stat.icon}</Typography>
-//                   </View>
-//                   <Typography variant="caption" weight="semibold" color="textSecondary" style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>
-//                     {stat.title}
-//                   </Typography>
-//                 </View>
-//                 <View style={{ paddingLeft: 36 + theme.spacing.sm }}>
-//                   <AmountDisplay amount={stat.amount!} currency={stat.currency!} size="md" variant="default" />
-//                 </View>
-//               </View>
-//             ) : (
-//               <MetricTile
-//                 title={stat.title}
-//                 value={stat.value}
-//                 icon={stat.icon}
-//                 variant={stat.variant}
-//                 subtitle={stat.subtitle}
-//               />
-//             )}
-//           </GlassCard>
-//         </Animated.View>
-//       ))}
-//     </Grid>
-//   );
-// }
-
-// // ─── Shared Finances Card ────────────────────────────────────
-// function SharedFinancesCard({ details }: { details: any }) {
-//   const theme = useTheme();
-//   const router = useRouter();
-//   const balance = details.settlementBalance || 0;
-//   const isOwed = balance > 0;
-
-//   return (
-//     <Animated.View entering={FadeIn.delay(200).springify().damping(18)}>
-//       <GlassCard variant="prominent" padding="lg">
-//         <View style={{ gap: theme.spacing.lg }}>
-//           {/* Header */}
-//           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-//             <View>
-//               <Typography variant="caption" weight="semibold" color="textSecondary" style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>
-//                 Total Shared
-//               </Typography>
-//               <AmountDisplay
-//                 amount={details.expensesTogether || 0}
-//                 currency="INR"
-//                 size="xl"
-//                 variant="default"
-//               />
-//             </View>
-//             <View style={{ alignItems: 'flex-end' }}>
-//               <Typography variant="caption" weight="semibold" color="textSecondary" style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>
-//                 Pending
-//               </Typography>
-//               <AmountDisplay
-//                 amount={Math.abs(balance)}
-//                 currency="INR"
-//                 size="lg"
-//                 variant={isOwed ? 'positive' : 'negative'}
-//                 showSign={false}
-//               />
-//               <Typography variant="caption" color={isOwed ? 'success' : 'danger'} style={{ marginTop: 2 }}>
-//                 {isOwed ? 'You are owed' : 'You owe'}
-//               </Typography>
-//             </View>
-//           </View>
-
-//           {/* Actions */}
-//           <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
-//             <Button
-//               title="Settle Up"
-//               variant="primary"
-//               size="md"
-//               fullWidth
-//               onPress={() => {
-//                 haptics.medium();
-//                 router.push('/(app)/settlements');
-//               }}
-//               leftIcon={<AppIcon name="refresh-cw" size={14} color={theme.colors.textInverse} />}
-//             />
-//             <Button
-//               title="View All"
-//               variant="outline"
-//               size="md"
-//               fullWidth
-//               onPress={() => {
-//                 haptics.light();
-//                 router.push('/(app)/finance/transactions');
-//               }}
-//             />
-//           </View>
-//         </View>
-//       </GlassCard>
-//     </Animated.View>
-//   );
-// }
-
-// // ─── Recent Trips Section ────────────────────────────────────
-// function RecentTripsSection({ trips }: { trips: any[] }) {
-//   const theme = useTheme();
-//   const router = useRouter();
-
-//   if (!trips || trips.length === 0) return null;
-
-//   return (
-//     <View style={{ gap: theme.spacing.md }}>
-//       <Typography variant="h3" weight="extrabold" color="textPrimary" style={{ letterSpacing: -0.5 }}>
-//         Recent Trips
-//       </Typography>
-//       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: theme.spacing.md }}>
-//         {trips.map((trip: any) => (
-//           <InteractiveWrapper
-//             key={trip.id}
-//             onPress={() => {
-//               haptics.light();
-//               router.push(`/(app)/trips/${trip.id}`);
-//             }}
-//           >
-//             <View style={tripStyles(theme).card}>
-//               <Image source={{ uri: trip.image }} style={tripStyles(theme).image} />
-//               <LinearGradient
-//                 colors={['transparent', 'rgba(0,0,0,0.8)']}
-//                 style={StyleSheet.absoluteFill}
-//               />
-//               <View style={tripStyles(theme).content}>
-//                 <Typography variant="body" weight="bold" color="textInverse" numberOfLines={1}>
-//                   {trip.name}
-//                 </Typography>
-//                 <Typography variant="caption" style={{ color: 'rgba(255,255,255,0.7)' }}>
-//                   {format(new Date(trip.date), 'MMM yyyy')}
-//                 </Typography>
-//               </View>
-//             </View>
-//           </InteractiveWrapper>
-//         ))}
-//       </ScrollView>
-//     </View>
-//   );
-// }
-
-// // ─── Main Component ──────────────────────────────────────────
-// export function FriendDetailsPanel({ userId, onClose }: FriendDetailsPanelProps) {
-//   const theme = useTheme();
-//   const router = useRouter();
-//   const { data: details, isLoading } = useFriendDetails(userId || undefined);
-
-//   // ─── Empty State (Glassmorphic upgrade) ───
-//   if (!userId) {
-//     return (
-//       <LinearGradient
-//         colors={theme.gradients.glassWipe}
-//         start={{ x: 0, y: 0.5 }}
-//         end={{ x: 1, y: 0.5 }}
-//         style={[
-//           emptyStyles(theme).container,
-//           theme.shadows.sm,
-//           { borderColor: theme.colors.borderLight }
-//         ]}
-//       >
-//         <View style={[emptyStyles(theme).iconWrapper, { backgroundColor: theme.colors.primaryBg }]}>
-//           <AppIcon name="users" size={36} color={theme.colors.primary} />
-//         </View>
-//         <Typography variant="h3" weight="bold" color="textPrimary" align="center">
-//           Select a Travel Companion
-//         </Typography>
-//         <Typography variant="bodySm" color="textSecondary" align="center" style={{ maxWidth: 280, lineHeight: 20 }}>
-//           View their travel statistics, shared expenses, and timeline of your trips together.
-//         </Typography>
-//       </LinearGradient>
-//     );
-//   }
-
-//   // ─── Loading State ───
-//   if (isLoading || !details) {
-//     return (
-//       <View style={styles.loadingContainer}>
-//         <ActivityIndicator size="large" color={theme.colors.primary} />
-//         <Typography variant="bodySm" color="textSecondary" style={{ marginTop: 12 }}>
-//           Loading profile…
-//         </Typography>
-//       </View>
-//     );
-//   }
-
-//   return (
-//     <Animated.View entering={FadeIn} exiting={FadeOut} style={styles.root}>
-//       <ScrollView
-//         showsVerticalScrollIndicator={false}
-//         contentContainerStyle={{ paddingBottom: 120 }}
-//       >
-//         {/* Cover Header */}
-//         <View style={headerStyles(theme).coverArea}>
-//           {details.coverImage && (
-//             <Image source={{ uri: details.coverImage }} style={headerStyles(theme).coverImage} />
-//           )}
-//           <LinearGradient
-//             colors={['transparent', theme.isDark ? '#121214' : '#FAFAFA']}
-//             style={StyleSheet.absoluteFill}
-//           />
-
-//           {/* Close Button */}
-//           {onClose && (
-//             <View style={headerStyles(theme).closeBtnContainer}>
-//               <IconButton
-//                 icon={<AppIcon name="x" size={18} color={theme.colors.textPrimary} />}
-//                 size="sm"
-//                 variant="glass"
-//                 onPress={onClose}
-//               />
-//             </View>
-//           )}
-
-//           {/* Avatar + Actions */}
-//           <View style={headerStyles(theme).avatarRow}>
-//             <Avatar
-//               url={details.photoURL}
-//               fallback={details.displayName?.charAt(0).toUpperCase() || '?'}
-//               size="xl"
-//               ringColor={theme.colors.surface}
-//             />
-//             <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
-//               <IconButton
-//                 icon={<AppIcon name="message-circle" size={18} color={theme.colors.primary} />}
-//                 size="md"
-//                 variant="glass"
-//                 onPress={() => {
-//                   haptics.light();
-//                   router.push(`/(app)/chat/${userId}`);
-//                 }}
-//               />
-//               <Button
-//                 title="Start Trip"
-//                 variant="primary"
-//                 size="sm"
-//                 onPress={() => {
-//                   haptics.medium();
-//                   router.push(`/(app)/create-trip?friendId=${userId}`);
-//                 }}
-//               />
-//             </View>
-//           </View>
-//         </View>
-
-//         {/* Profile Info */}
-//         <View style={{ paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.lg, gap: theme.spacing.md }}>
-//           <View>
-//             <Typography variant="h2" weight="extrabold" color="textPrimary" style={{ letterSpacing: -0.5 }}>
-//               {details.displayName}
-//             </Typography>
-//             <Typography variant="bodySm" color="textSecondary" style={{ marginTop: 2 }}>
-//               Friend since {details.friendSince ? format(new Date(details.friendSince), 'MMMM yyyy') : 'Unknown'}
-//             </Typography>
-//           </View>
-
-//           {/* Achievements */}
-//           {details.achievements && details.achievements.length > 0 && (
-//             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.xs }}>
-//               {details.achievements.map((ach: string, i: number) => (
-//                 <Badge key={i} label={ach} variant="neutral" />
-//               ))}
-//             </View>
-//           )}
-//         </View>
-
-//         {/* Statistics */}
-//         <View style={{ paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing['3xl'], gap: theme.spacing.md }}>
-//           <Typography variant="h3" weight="extrabold" color="textPrimary" style={{ letterSpacing: -0.5 }}>
-//             Travel Statistics
-//           </Typography>
-//           <BentoStatsGrid details={details} />
-//         </View>
-
-//         {/* Shared Finances */}
-//         <View style={{ paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing['3xl'], gap: theme.spacing.md }}>
-//           <Typography variant="h3" weight="extrabold" color="textPrimary" style={{ letterSpacing: -0.5 }}>
-//             Shared Finances
-//           </Typography>
-//           <SharedFinancesCard details={details} />
-//         </View>
-
-//         {/* Recent Trips */}
-//         {details.recentTrips && details.recentTrips.length > 0 && (
-//           <View style={{ paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing['3xl'] }}>
-//             <RecentTripsSection trips={details.recentTrips} />
-//           </View>
-//         )}
-
-//         {/* Timeline */}
-//         {details.timeline && details.timeline.length > 0 && (
-//           <View style={{ paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing['3xl'], gap: theme.spacing.md }}>
-//             <Typography variant="h3" weight="extrabold" color="textPrimary" style={{ letterSpacing: -0.5 }}>
-//               Travel Timeline
-//             </Typography>
-//             <TravelTimeline events={details.timeline} />
-//           </View>
-//         )}
-//       </ScrollView>
-//     </Animated.View>
-//   );
-// }
-
-// // ─── Styles ────────────────────────────────__________________
-// const styles = StyleSheet.create({
-//   root: {
-//     flex: 1,
-//   },
-//   loadingContainer: {
-//     flex: 1,
-//     alignItems: 'center',
-//     justifyContent: 'center',
-//     padding: 40,
-//   },
-// });
-
-// // ─── Empty State Styles (Glassmorphism Upgrade) ──────────────
-// function emptyStyles(theme: Theme) {
-//   return StyleSheet.create({
-//     container: {
-//       flex: 1,
-//       alignItems: 'center',
-//       justifyContent: 'center',
-//       padding: 36,
-//       borderRadius: 24,
-//       borderWidth: 1,
-//       gap: theme.spacing.md,
-//       margin: 16,
-//     },
-//     iconWrapper: {
-//       width: 72,
-//       height: 72,
-//       borderRadius: 20,
-//       alignItems: 'center',
-//       justifyContent: 'center',
-//       marginBottom: theme.spacing.sm,
-//     },
-//   });
-// }
-
-// // ─── Header Styles ───────────────────────────────────────────
-// function headerStyles(theme: Theme) {
-//   return StyleSheet.create({
-//     coverArea: {
-//       height: 220,
-//       position: 'relative',
-//     },
-//     coverImage: {
-//       ...StyleSheet.absoluteFill,
-//       width: '100%',
-//       height: '100%',
-//     },
-//     closeBtnContainer: {
-//       position: 'absolute',
-//       top: 16,
-//       right: 16,
-//       zIndex: 10,
-//     },
-//     avatarRow: {
-//       position: 'absolute',
-//       bottom: -24,
-//       left: 24,
-//       right: 24,
-//       flexDirection: 'row',
-//       justifyContent: 'space-between',
-//       alignItems: 'flex-end',
-//     },
-//   });
-// }
-
-// // ─── Trip Card Styles ────────────────────────────────────────
-// function tripStyles(theme: Theme) {
-//   return StyleSheet.create({
-//     card: {
-//       width: 160,
-//       height: 200,
-//       borderRadius: 20,
-//       overflow: 'hidden',
-//     },
-//     image: {
-//       ...StyleSheet.absoluteFill,
-//       width: '100%',
-//       height: '100%',
-//     },
-//     content: {
-//       position: 'absolute',
-//       bottom: 0,
-//       left: 0,
-//       right: 0,
-//       padding: 16,
-//     },
-//   });
-// }

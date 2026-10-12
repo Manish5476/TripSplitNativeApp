@@ -136,7 +136,7 @@ export function HeroSection({ onStartTrip }: HeroSectionProps) {
   const { isDesktop } = useResponsive();
 
   const [activeIdx, setActiveIdx] = useState(0);
-  const activeDest = DESTS[activeIdx] || DESTS[0]!;
+  const activeDest = DESTS[activeIdx];
 
   const floatY = useSharedValue(0);
   const glowScale = useSharedValue(1);
@@ -205,7 +205,7 @@ export function HeroSection({ onStartTrip }: HeroSectionProps) {
           >
             <TripSplitLogo size={18} />
             <Text style={styles.badgeText}>
-              THE SMARTER WAY TO TRAVEL TOGETHER
+              SPLIT BILLS INSTANTLY FOR GROUPS &amp; TRAVEL
             </Text>
           </Animated.View>
 
@@ -258,7 +258,7 @@ export function HeroSection({ onStartTrip }: HeroSectionProps) {
                 pressed && styles.secondaryButtonPressed,
               ]}
             >
-              <Text style={styles.secondaryButtonText}>Explore TripSplit</Text>
+              <Text style={styles.secondaryButtonText}>Explore Wakeru</Text>
             </Pressable>
           </Animated.View>
 

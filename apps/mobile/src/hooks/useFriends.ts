@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { friendsApi } from '../services/api/friends.api';
+import { showToast } from '../utils/toast';
 
 // ============================================================
 // Get Friends List
@@ -82,6 +83,7 @@ export function useSendFriendRequest() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['friends'] });
+      showToast.success('Request Sent', 'Friend request sent successfully.');
     },
   });
 }
@@ -98,8 +100,10 @@ export function useAcceptFriendRequest() {
       return friendsApi.acceptRequest(requestId);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['friends', 'list'] });
-      queryClient.invalidateQueries({ queryKey: ['friends', 'requests'] });
+      queryClient.invalidateQueries({ queryKey: ['friends'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      showToast.success('Friend Added! 🎉', 'You are now friends.');
     },
   });
 }
@@ -116,7 +120,10 @@ export function useDeclineFriendRequest() {
       return friendsApi.declineRequest(requestId);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['friends', 'requests'] });
+      queryClient.invalidateQueries({ queryKey: ['friends'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      showToast.info('Request Declined');
     },
   });
 }
@@ -133,7 +140,10 @@ export function useRemoveFriend() {
       return friendsApi.removeFriend(friendUserId);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['friends', 'list'] });
+      queryClient.invalidateQueries({ queryKey: ['friends'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      showToast.info('Friend Removed');
     },
   });
 }
@@ -182,7 +192,10 @@ export function useBlockFriend() {
       return friendsApi.blockFriend(friendUserId);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['friends', 'list'] });
+      queryClient.invalidateQueries({ queryKey: ['friends'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      showToast.info('User Blocked');
     },
   });
 }
@@ -199,7 +212,10 @@ export function useMuteFriend() {
       return friendsApi.muteFriend(friendUserId);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['friends', 'list'] });
+      queryClient.invalidateQueries({ queryKey: ['friends'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      showToast.info('Friend Updated');
     },
   });
 }
@@ -217,6 +233,9 @@ export function useSendTripInvite() {
     }) => {
       return friendsApi.sendTripInvite(data);
     },
+    onSuccess: () => {
+      showToast.success('Invite Sent! ✉️', 'Trip invitation has been sent.');
+    },
   });
 }
 
@@ -232,6 +251,7 @@ export function useRespondToTripInvite() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['friends', 'trip-invites'] });
+      showToast.success('Response Sent');
     },
   });
 }

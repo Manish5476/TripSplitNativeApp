@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { radius, shadow } from '../theme/tokens';
 import AppIcon from '../../common/AppIcon';
+import { APP_NAME } from '../../../config/branding';
 import { InteractiveSplitter } from '../screens/InteractiveSplitter';
 import { TripPlannerSection } from '../screens/TripPlannerSection';
 import { TripStoryShowcase } from '../screens/TripStoryShowcase';
@@ -79,7 +80,7 @@ export function FeatureDetailModal({
               <View style={styles.badgePill}>
                 <Text style={styles.badgePillText}>INTERACTIVE DEMO</Text>
               </View>
-              <Text style={styles.modalTitle}>TripSplit Live Preview</Text>
+              <Text style={styles.modalTitle}>{APP_NAME} Live Preview</Text>
             </View>
             <Pressable onPress={onClose} style={styles.closeBtn}>
               <AppIcon name="x" size={20} color="#0F172A" />

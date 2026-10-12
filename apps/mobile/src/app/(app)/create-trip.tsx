@@ -829,7 +829,7 @@ export default function CreateTripScreen() {
     const map = new Map<string, any>();
 
     // Seed with high-quality supported currencies
-    SUPPORTED_CURRENCIES.forEach((sc: any) => {
+    SUPPORTED_CURRENCIES.forEach(sc => {
       map.set(sc.code, {
         code: sc.code,
         symbol: sc.symbol,
@@ -1590,7 +1590,7 @@ export default function CreateTripScreen() {
 
           {/* Quick Add Budget Pills */}
           <View style={screenStyles.quickBudgetRow}>
-            {getQuickBudgets(formData.baseCurrency).map((item: any) => (
+            {getQuickBudgets(formData.baseCurrency).map(item => (
               <Pressable
                 key={item.amount}
                 onPress={() => handleAddBudget(item.amount)}

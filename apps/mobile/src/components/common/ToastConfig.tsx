@@ -7,7 +7,7 @@ import {
   Platform,
   Dimensions,
 } from 'react-native';
-import Toast from 'react-native-toast-message';
+import Toast, { ToastConfig, BaseToastProps } from 'react-native-toast-message';
 import { GlassCard } from '../ui/GlassCard';
 import AppIcon from './AppIcon';
 import { useTheme } from '../../providers/ThemeProvider';
@@ -19,19 +19,8 @@ export interface ToastAction {
   onPress: () => void;
 }
 
-export type ToastConfigParams<Props = any> = {
-  text1?: string;
-  text2?: string;
-  onPress?: () => void;
-  props?: Props;
-  [key: string]: any;
-};
-
-interface CustomToastItemProps {
+interface CustomToastItemProps extends BaseToastProps {
   toastType: 'success' | 'error' | 'warning' | 'info';
-  text1?: string;
-  text2?: string;
-  onPress?: () => void;
   props?: {
     action?: ToastAction;
     [key: string]: any;
@@ -203,22 +192,11 @@ function CustomToastItem({
   );
 }
 
-export const toastConfig: Record<
-  string,
-  (params: ToastConfigParams<any>) => React.ReactNode
-> = {
-  success: (props: ToastConfigParams<any>) => (
-    <CustomToastItem {...props} toastType="success" />
-  ),
-  error: (props: ToastConfigParams<any>) => (
-    <CustomToastItem {...props} toastType="error" />
-  ),
-  warning: (props: ToastConfigParams<any>) => (
-    <CustomToastItem {...props} toastType="warning" />
-  ),
-  info: (props: ToastConfigParams<any>) => (
-    <CustomToastItem {...props} toastType="info" />
-  ),
+export const toastConfig: ToastConfig = {
+  success: props => <CustomToastItem {...props} toastType="success" />,
+  error: props => <CustomToastItem {...props} toastType="error" />,
+  warning: props => <CustomToastItem {...props} toastType="warning" />,
+  info: props => <CustomToastItem {...props} toastType="info" />,
 };
 
 const styles = StyleSheet.create({

@@ -13,10 +13,52 @@ export function useTravelPlan(tripId: string) {
   return useQuery({
     queryKey: [...queryKeys.trips.detail(tripId), 'plan'],
     queryFn: async () => {
-      const response = await tripsApi.getTravelPlan(tripId);
-      // API returns: { status, data: { ...planFields } }
-      // apiClient.get() unwraps axios .data, so `response` = { status, data: planObject }
-      return response.data as unknown as ITravelPlan;
+      try {
+        const response = await tripsApi.getTravelPlan(tripId);
+        const plan = response.data as unknown as ITravelPlan;
+        if (plan) {
+          const { getLocalDatabase } = require('../db');
+          await getLocalDatabase()
+            .setSyncMetadata(`plan_${tripId}`, JSON.stringify(plan))
+            .catch(() => {});
+        }
+        return plan;
+      } catch {
+        try {
+          const { getLocalDatabase } = require('../db');
+          const cached = await getLocalDatabase().getSyncMetadata(
+            `plan_${tripId}`,
+          );
+          if (cached) {
+            return JSON.parse(cached) as ITravelPlan;
+          }
+        } catch {}
+
+        return {
+          tripId,
+          budgetOverview: {
+            total: 0,
+            spent: 0,
+            currency: 'INR',
+            flights: 0,
+            accommodation: 0,
+            transport: 0,
+            food: 0,
+            activities: 0,
+            shopping: 0,
+            miscellaneous: 0,
+          },
+          checklist: [],
+          packingList: [],
+          flightDetails: [],
+          accommodationDetails: [],
+          transportDetails: [],
+          itinerary: [],
+          importantContacts: [],
+          documents: [],
+          notes: '',
+        } as unknown as ITravelPlan;
+      }
     },
     enabled: !!tripId,
   });
@@ -27,10 +69,10 @@ export function useUpdateTravelPlan(tripId: string) {
   return useMutation({
     mutationFn: (data: Partial<ITravelPlan>) =>
       tripsApi.updateTravelPlan(tripId, data),
-    onSuccess: (response: any) => {
+    onSuccess: response => {
       queryClient.setQueryData(
         [...queryKeys.trips.detail(tripId), 'plan'],
-        response?.data,
+        response.data,
       );
     },
   });
@@ -66,13 +108,35 @@ export function useAddChecklistItem(tripId: string) {
 
 export function useToggleChecklistItem(tripId: string) {
   const queryClient = useQueryClient();
+  const queryKey = [...queryKeys.trips.detail(tripId), 'plan'];
+
   return useMutation({
     mutationFn: (itemId: string) =>
       tripsApi.toggleChecklistItem(tripId, itemId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: [...queryKeys.trips.detail(tripId), 'plan'],
-      });
+    onMutate: async (itemId: string) => {
+      await queryClient.cancelQueries({ queryKey });
+      const previousPlan = queryClient.getQueryData<ITravelPlan>(queryKey);
+
+      if (previousPlan?.checklist) {
+        queryClient.setQueryData<ITravelPlan>(queryKey, {
+          ...previousPlan,
+          checklist: previousPlan.checklist.map((item: any) => {
+            const isMatch =
+              item._id === itemId || item.id === itemId || item.item === itemId;
+            return isMatch ? { ...item, checked: !item.checked } : item;
+          }),
+        });
+      }
+
+      return { previousPlan };
+    },
+    onError: (_err, _itemId, context) => {
+      if (context?.previousPlan) {
+        queryClient.setQueryData(queryKey, context.previousPlan);
+      }
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey });
     },
   });
 }
@@ -283,6 +347,19 @@ export function useAddTransport(tripId: string) {
   });
 }
 
+export function useUpdateTransport(tripId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ transportId, data }: { transportId: string; data: any }) =>
+      tripsApi.updateTransport(tripId, transportId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: [...queryKeys.trips.detail(tripId), 'plan'],
+      });
+    },
+  });
+}
+
 // ───────────────────────────────────────────────────────────────────────────
 // PACKING LIST HOOKS
 // ───────────────────────────────────────────────────────────────────────────
@@ -301,6 +378,8 @@ export function useAddPackingItem(tripId: string) {
 
 export function useTogglePackingItem(tripId: string) {
   const queryClient = useQueryClient();
+  const queryKey = [...queryKeys.trips.detail(tripId), 'plan'];
+
   return useMutation({
     mutationFn: ({
       categoryId,
@@ -309,10 +388,42 @@ export function useTogglePackingItem(tripId: string) {
       categoryId: string;
       itemId: string;
     }) => tripsApi.togglePackingItem(tripId, categoryId, itemId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: [...queryKeys.trips.detail(tripId), 'plan'],
-      });
+    onMutate: async ({ categoryId, itemId }) => {
+      await queryClient.cancelQueries({ queryKey });
+      const previousPlan = queryClient.getQueryData<ITravelPlan>(queryKey);
+
+      if (previousPlan?.packingList) {
+        queryClient.setQueryData<ITravelPlan>(queryKey, {
+          ...previousPlan,
+          packingList: previousPlan.packingList.map((cat: any) => {
+            const isCatMatch =
+              cat._id === categoryId ||
+              cat.id === categoryId ||
+              cat.category === categoryId;
+            if (!isCatMatch) return cat;
+            return {
+              ...cat,
+              items: (cat.items || []).map((item: any) => {
+                const isItemMatch =
+                  item._id === itemId ||
+                  item.id === itemId ||
+                  item.name === itemId;
+                return isItemMatch ? { ...item, checked: !item.checked } : item;
+              }),
+            };
+          }),
+        });
+      }
+
+      return { previousPlan };
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previousPlan) {
+        queryClient.setQueryData(queryKey, context.previousPlan);
+      }
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey });
     },
   });
 }
@@ -449,11 +560,11 @@ export function useActivateTrip(tripId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => tripsApi.activateTravelPlan(tripId),
-    onSuccess: (response: any) => {
+    onSuccess: response => {
       queryClient.invalidateQueries({ queryKey: queryKeys.trips.all });
       queryClient.setQueryData(
         queryKeys.trips.detail(tripId),
-        response?.data?.trip,
+        response.data?.trip,
       );
     },
   });
@@ -544,20 +655,25 @@ export function usePlanMutations(tripId: string) {
   const updatePlan = useUpdateTravelPlan(tripId);
   const updateBudget = useUpdateBudget(tripId);
   const addChecklist = useAddChecklistItem(tripId);
+  const updateChecklist = useUpdateChecklistItem(tripId);
   const toggleChecklist = useToggleChecklistItem(tripId);
   const deleteChecklist = useDeleteChecklistItem(tripId);
   const addItinerary = useAddItineraryDay(tripId);
+  const updateItinerary = useUpdateItineraryDay(tripId);
   const deleteItinerary = useDeleteItineraryDay(tripId);
   const generateItinerary = useGenerateItinerary(tripId);
   const addFlight = useAddFlight(tripId);
+  const updateFlight = useUpdateFlight(tripId);
   const deleteFlight = useDeleteFlight(tripId);
   const addHotel = useAddAccommodation(tripId);
+  const updateHotel = useUpdateAccommodation(tripId);
   const deleteHotel = useDeleteAccommodation(tripId);
   const addTransport = useAddTransport(tripId);
-  const deleteTransport = useDeleteTransport(tripId); // ← Add this
+  const updateTransport = useUpdateTransport(tripId);
+  const deleteTransport = useDeleteTransport(tripId);
   const addPacking = useAddPackingItem(tripId);
   const togglePacking = useTogglePackingItem(tripId);
-  const deletePacking = useDeletePackingItem(tripId); // ← Add this
+  const deletePacking = useDeletePackingItem(tripId);
   const addContact = useAddContact(tripId);
   const updateContact = useUpdateContact(tripId);
   const deleteContact = useDeleteContact(tripId);
@@ -573,26 +689,31 @@ export function usePlanMutations(tripId: string) {
 
     // Checklist
     addChecklistItem: addChecklist.mutate,
+    updateChecklistItem: updateChecklist.mutate,
     toggleChecklistItem: toggleChecklist.mutate,
     deleteChecklistItem: deleteChecklist.mutate,
 
     // Itinerary
     addItineraryDay: addItinerary.mutate,
+    updateItineraryDay: updateItinerary.mutate,
     deleteItineraryDay: deleteItinerary.mutate,
     generateItinerary: generateItinerary.mutate,
 
     // Bookings
     addFlight: addFlight.mutate,
+    updateFlight: updateFlight.mutate,
     deleteFlight: deleteFlight.mutate,
     addHotel: addHotel.mutate,
+    updateHotel: updateHotel.mutate,
     deleteHotel: deleteHotel.mutate,
     addTransport: addTransport.mutate,
-    deleteTransport: deleteTransport.mutate, // ← Add this
+    updateTransport: updateTransport.mutate,
+    deleteTransport: deleteTransport.mutate,
 
     // Packing
     addPackingItem: addPacking.mutate,
     togglePackingItem: togglePacking.mutate,
-    deletePackingItem: deletePacking.mutate, // ← Add this
+    deletePackingItem: deletePacking.mutate,
     initializePackingList: initializePacking.mutate,
 
     // Contacts
@@ -610,19 +731,24 @@ export function usePlanMutations(tripId: string) {
       updatePlan.isPending ||
       updateBudget.isPending ||
       addChecklist.isPending ||
+      updateChecklist.isPending ||
       toggleChecklist.isPending ||
       deleteChecklist.isPending ||
       addItinerary.isPending ||
+      updateItinerary.isPending ||
       deleteItinerary.isPending ||
       addFlight.isPending ||
+      updateFlight.isPending ||
       deleteFlight.isPending ||
       addHotel.isPending ||
+      updateHotel.isPending ||
       deleteHotel.isPending ||
       addTransport.isPending ||
-      deleteTransport.isPending || // ← Add this
+      updateTransport.isPending ||
+      deleteTransport.isPending ||
       addPacking.isPending ||
       togglePacking.isPending ||
-      deletePacking.isPending || // ← Add this
+      deletePacking.isPending ||
       addContact.isPending ||
       updateContact.isPending ||
       deleteContact.isPending ||

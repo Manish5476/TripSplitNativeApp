@@ -4,7 +4,7 @@ import { View, StyleSheet, ViewStyle } from 'react-native';
 import { useTheme } from '../../providers/ThemeProvider';
 import { Typography } from './Typography';
 
-// Added 'info', 'sponsored', and 'verified' and explicitly typed the union
+// Added 'info', 'sponsored', 'verified' and explicitly typed the union
 export type BadgeVariant =
   | 'primary'
   | 'success'
@@ -34,18 +34,18 @@ export function Badge({ label, variant = 'neutral', style }: BadgeProps) {
     accent: { bg: `${theme.colors.accent}20`, text: theme.colors.accent },
     // Added Info variant
     info: { bg: theme.colors.infoBg, text: theme.colors.info },
-    sponsored: {
-      bg: `${theme.colors.accent || '#8B5CF6'}25`,
-      text: theme.colors.accent || '#8B5CF6',
-    },
-    verified: {
-      bg: theme.colors.successBg || 'rgba(16, 185, 129, 0.15)',
-      text: theme.colors.success || '#10B981',
-    },
     // Fixed Neutral to use the proper textTertiary color instead of hardcoded
     neutral: {
       bg: theme.isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
       text: theme.colors.textTertiary,
+    },
+    sponsored: {
+      bg: theme.isDark ? 'rgba(245, 158, 11, 0.15)' : '#FEF3C7',
+      text: '#D97706',
+    },
+    verified: {
+      bg: theme.isDark ? 'rgba(16, 185, 129, 0.15)' : '#D1FAE5',
+      text: '#059669',
     },
   };
 

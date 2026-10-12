@@ -217,44 +217,21 @@ export function ExpenseCardPremium({
               >
                 {expense.title || categoryConfig.label}
               </Text>
-              <View style={styles.metaRow}>
-                <Text
-                  style={[
-                    styles.metaText,
-                    { color: theme.colors.textSecondary },
-                  ]}
-                >
-                  {isYouPayer
+              <Text
+                style={[styles.metaText, { color: theme.colors.textSecondary }]}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+              >
+                {[
+                  isYouPayer
                     ? 'You paid'
-                    : `Paid by ${expense.paidByName ? expense.paidByName.split(' ')[0] : 'User'}`}
-                </Text>
-                <Text
-                  style={[styles.metaDot, { color: theme.colors.textTertiary }]}
-                >
-                  •
-                </Text>
-                <Text
-                  style={[
-                    styles.metaText,
-                    { color: theme.colors.textTertiary },
-                  ]}
-                >
-                  {categoryConfig.label}
-                </Text>
-                <Text
-                  style={[styles.metaDot, { color: theme.colors.textTertiary }]}
-                >
-                  •
-                </Text>
-                <Text
-                  style={[
-                    styles.metaText,
-                    { color: theme.colors.textTertiary },
-                  ]}
-                >
-                  {timeAgo}
-                </Text>
-              </View>
+                    : `Paid by ${expense.paidByName ? expense.paidByName.split(' ')[0] : 'User'}`,
+                  categoryConfig.label,
+                  timeAgo,
+                ]
+                  .filter(Boolean)
+                  .join(' • ')}
+              </Text>
             </View>
 
             {/* Right: Amount + Status */}
@@ -319,6 +296,8 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     gap: 2,
+    minWidth: 0,
+    overflow: 'hidden',
   },
   title: {
     fontSize: 14,

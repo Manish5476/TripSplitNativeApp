@@ -8,6 +8,7 @@ import { Avatar } from '../ui/Avatar';
 import { GlassCard } from '../ui/GlassCard';
 import { Badge } from '../ui/Badge';
 import { InteractiveWrapper } from './InteractiveWrapper';
+import AppIcon from '../common/AppIcon';
 
 // --- RESTORED INTERFACES ---
 type SettlementStatus = 'pending' | 'initiated' | 'confirmed' | 'disputed';
@@ -70,12 +71,11 @@ export function SettlementCard({ transaction, onPress }: SettlementCardProps) {
                 { backgroundColor: theme.colors.border },
               ]}
             />
-            <Typography
-              variant="bodySm"
-              style={{ color: theme.colors.textTertiary }}
-            >
-              →
-            </Typography>
+            <AppIcon
+              name="arrow-right"
+              size={12}
+              color={theme.colors.textTertiary}
+            />
             <View
               style={[
                 styles.arrowLine,

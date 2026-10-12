@@ -17,7 +17,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { lightTheme, darkTheme, fontFamilies, type FontPreset, type Theme } from './theme';
-import { themePresets } from './theme/presets';
+import { themePresets, darkForestTheme, darkAuroraTheme } from './theme/presets';
 
 export { lightTheme, darkTheme, Theme, themePresets };
 export type ThemeMode = 'light' | 'dark' | 'amoled' | 'system';
@@ -40,18 +40,21 @@ export function ThemeProvider({
   const systemScheme = useColorScheme();
 
   const theme = useMemo(() => {
+    const isDark =
+      mode === 'dark' || mode === 'amoled' || (mode === 'system' && systemScheme === 'dark');
     let base: Theme;
 
     // Custom presets (e.g., from Expo's themePresets)
-    if (preset && !['light', 'dark'].includes(preset) && preset in themePresets) {
+    if (preset === 'forest' && isDark) {
+      base = darkForestTheme;
+    } else if (preset === 'aurora' && isDark) {
+      base = darkAuroraTheme;
+    } else if (preset && !['light', 'dark'].includes(preset) && preset in themePresets) {
       base = themePresets[preset as keyof typeof themePresets];
-    } else if (mode === 'dark' || mode === 'amoled') {
+    } else if (isDark) {
       base = themePresets.dark || darkTheme;
-    } else if (mode === 'light') {
-      base = themePresets.light || lightTheme;
     } else {
-      base =
-        systemScheme === 'dark' ? themePresets.dark || darkTheme : themePresets.light || lightTheme;
+      base = themePresets.light || lightTheme;
     }
 
     const selectedFont = fontFamilies[fontPreset] ?? fontFamilies.system;

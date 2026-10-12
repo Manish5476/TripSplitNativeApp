@@ -151,7 +151,7 @@ export function Button({
       paddingHorizontal: sizeStyles.paddingHorizontal,
       borderRadius: sizeStyles.borderRadius,
       opacity: disabled ? 0.6 : 1,
-      alignSelf: fullWidth ? 'stretch' : 'flex-start',
+      alignSelf: fullWidth ? 'stretch' : 'auto',
     },
     style,
   ];
@@ -163,10 +163,7 @@ export function Button({
       onPress={onPress}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
-      style={[
-        animatedStyle,
-        { alignSelf: fullWidth ? 'stretch' : 'flex-start' },
-      ]}
+      style={[animatedStyle, { alignSelf: fullWidth ? 'stretch' : 'auto' }]}
       {...props}
     >
       <View style={buttonStyles}>

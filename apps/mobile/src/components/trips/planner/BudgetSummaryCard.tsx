@@ -1,10 +1,11 @@
-import React from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+// src/components/trips/planner/BudgetSummaryCard.tsx
+import React, { useMemo } from 'react';
+import { View, Text, StyleSheet, Pressable, Platform } from 'react-native';
 import { useTheme } from '../../../providers/ThemeProvider';
-import { GlassCard } from '../../ui/GlassCard';
 import AppIcon from '../../common/AppIcon';
-import { LinearGradient } from 'expo-linear-gradient';
 import { formatCompactCurrency } from '../../../formatters/currency';
+import { haptics } from '../../../utils/haptics';
+import type { Theme } from '../../../theme';
 
 interface BudgetBreakdownItem {
   label: string;
@@ -25,476 +26,298 @@ interface BudgetSummaryCardProps {
 export function BudgetSummaryCard({
   total,
   spent,
-  currency,
   breakdown,
   onEdit,
   onSetReminder,
 }: BudgetSummaryCardProps) {
   const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
+  const remaining = Math.max(0, total - spent);
   const utilization =
     total > 0 ? Math.min(Math.round((spent / total) * 100), 100) : 0;
   const isOverBudget = spent > total;
-  const budgetColor = isOverBudget
-    ? theme.colors.danger
+  const budgetStatusColor = isOverBudget
+    ? '#EF4444'
     : utilization > 80
-      ? theme.colors.warning
-      : theme.colors.success;
+      ? '#F59E0B'
+      : '#10B981';
 
-  const filteredBreakdown = breakdown.filter(b => b.value > 0);
+  const activeBreakdown = breakdown.filter(b => b.value > 0);
 
   return (
-    <GlassCard style={styles.container} intensity={theme.isDark ? 10 : 80}>
-      <View style={styles.header}>
+    <View style={styles.cardContainer}>
+      {/* Header */}
+      <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
           <View
-            style={[styles.iconBox, { backgroundColor: budgetColor + '20' }]}
-          >
-            <AppIcon name="credit-card" size={16} color={budgetColor} />
-          </View>
-          <Text style={[styles.title, { color: theme.colors.textPrimary }]}>
-            Budget Overview
-          </Text>
-        </View>
-        {onEdit && (
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            {onSetReminder && (
-              <Pressable
-                onPress={onSetReminder}
-                style={[
-                  styles.editBtn,
-                  { backgroundColor: theme.colors.warning + '15' },
-                ]}
-              >
-                <AppIcon name="bell" size={12} color={theme.colors.warning} />
-                <Text
-                  style={[styles.editBtnText, { color: theme.colors.warning }]}
-                >
-                  Set Alert
-                </Text>
-              </Pressable>
-            )}
-            <Pressable
-              onPress={onEdit}
-              style={[
-                styles.editBtn,
-                { backgroundColor: theme.colors.primaryLight + '15' },
-              ]}
-            >
-              <AppIcon name="edit-2" size={12} color={theme.colors.primary} />
-              <Text
-                style={[styles.editBtnText, { color: theme.colors.primary }]}
-              >
-                Edit
-              </Text>
-            </Pressable>
-          </View>
-        )}
-      </View>
-
-      {/* Rectangular KPI Cards Strip */}
-      <View style={styles.kpiStrip}>
-        <View
-          style={[
-            styles.kpiTile,
-            {
-              backgroundColor: theme.colors.surface,
-              borderColor: theme.isDark
-                ? 'rgba(255,255,255,0.08)'
-                : 'rgba(0,0,0,0.05)',
-            },
-          ]}
-        >
-          <View style={styles.kpiHeaderRow}>
-            <View style={[styles.kpiIconWrap, { backgroundColor: '#EFF6FF' }]}>
-              <AppIcon name="wallet" size={13} color="#2563EB" />
-            </View>
-            <View
-              style={[
-                styles.kpiBadgePill,
-                { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' },
-              ]}
-            >
-              <Text style={[styles.kpiBadgeText, { color: '#2563EB' }]}>
-                BUDGET
-              </Text>
-            </View>
-          </View>
-          <Text
-            style={[styles.kpiValue, { color: theme.colors.textPrimary }]}
-            numberOfLines={1}
-          >
-            {formatCompactCurrency(total)}
-          </Text>
-          <Text style={[styles.kpiSub, { color: theme.colors.textTertiary }]}>
-            Trip limit
-          </Text>
-        </View>
-
-        <View
-          style={[
-            styles.kpiTile,
-            {
-              backgroundColor: theme.colors.surface,
-              borderColor: theme.isDark
-                ? 'rgba(255,255,255,0.08)'
-                : 'rgba(0,0,0,0.05)',
-            },
-          ]}
-        >
-          <View style={styles.kpiHeaderRow}>
-            <View style={[styles.kpiIconWrap, { backgroundColor: '#FEF2F2' }]}>
-              <AppIcon name="credit-card" size={13} color="#EF4444" />
-            </View>
-            <View
-              style={[
-                styles.kpiBadgePill,
-                { backgroundColor: '#FEF2F2', borderColor: '#FECACA' },
-              ]}
-            >
-              <Text style={[styles.kpiBadgeText, { color: '#EF4444' }]}>
-                SPENT
-              </Text>
-            </View>
-          </View>
-          <Text
-            style={[styles.kpiValue, { color: theme.colors.textPrimary }]}
-            numberOfLines={1}
-          >
-            {formatCompactCurrency(spent)}
-          </Text>
-          <Text style={[styles.kpiSub, { color: theme.colors.textTertiary }]}>
-            {utilization}% utilized
-          </Text>
-        </View>
-
-        <View
-          style={[
-            styles.kpiTile,
-            {
-              backgroundColor: theme.colors.surface,
-              borderColor: theme.isDark
-                ? 'rgba(255,255,255,0.08)'
-                : 'rgba(0,0,0,0.05)',
-            },
-          ]}
-        >
-          <View style={styles.kpiHeaderRow}>
-            <View style={[styles.kpiIconWrap, { backgroundColor: '#ECFDF5' }]}>
-              <AppIcon name="pie-chart" size={13} color="#10B981" />
-            </View>
-            <View
-              style={[
-                styles.kpiBadgePill,
-                { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' },
-              ]}
-            >
-              <Text style={[styles.kpiBadgeText, { color: '#10B981' }]}>
-                REMAINING
-              </Text>
-            </View>
-          </View>
-          <Text
-            style={[styles.kpiValue, { color: theme.colors.textPrimary }]}
-            numberOfLines={1}
-          >
-            {formatCompactCurrency(Math.max(total - spent, 0))}
-          </Text>
-          <Text
             style={[
-              styles.kpiSub,
-              {
-                color: isOverBudget
-                  ? theme.colors.danger
-                  : theme.colors.textTertiary,
-              },
+              styles.iconBadge,
+              { backgroundColor: `${budgetStatusColor}15` },
             ]}
           >
-            {isOverBudget ? 'Over budget' : 'Remaining'}
-          </Text>
-        </View>
-      </View>
-
-      <View style={styles.barSection}>
-        <View
-          style={[
-            styles.barTrack,
-            { backgroundColor: theme.colors.borderLight },
-          ]}
-        >
-          <View
-            style={[
-              styles.barFill,
-              {
-                backgroundColor: budgetColor,
-                width: `${Math.min(utilization, 100)}%`,
-              },
-            ]}
-          />
-        </View>
-        {isOverBudget && (
-          <View
-            style={[
-              styles.alertBanner,
-              {
-                backgroundColor: theme.colors.danger + '15',
-                borderColor: theme.colors.danger + '30',
-              },
-            ]}
-          >
-            <AppIcon
-              name="alert-triangle"
-              size={14}
-              color={theme.colors.danger}
-            />
-            <Text style={[styles.alertText, { color: theme.colors.danger }]}>
-              Budget exceeded!
+            <AppIcon name="credit-card" size={14} color={budgetStatusColor} />
+          </View>
+          <View>
+            <Text style={styles.cardTitle}>Budget Overview</Text>
+            <Text style={styles.cardSubtitle}>
+              {utilization}% of {formatCompactCurrency(total)} utilized
             </Text>
           </View>
-        )}
+        </View>
+
+        <View style={styles.headerActions}>
+          {onSetReminder ? (
+            <Pressable
+              onPress={() => {
+                haptics.light();
+                onSetReminder();
+              }}
+              style={({ pressed }) => [
+                styles.headerBtn,
+                pressed && styles.pressedState,
+              ]}
+              hitSlop={8}
+            >
+              <AppIcon
+                name="bell"
+                size={13}
+                color={theme.colors.textSecondary}
+              />
+            </Pressable>
+          ) : null}
+
+          {onEdit ? (
+            <Pressable
+              onPress={() => {
+                haptics.light();
+                onEdit();
+              }}
+              style={({ pressed }) => [
+                styles.headerBtn,
+                pressed && styles.pressedState,
+              ]}
+              hitSlop={8}
+            >
+              <AppIcon
+                name="edit-2"
+                size={13}
+                color={theme.colors.textSecondary}
+              />
+            </Pressable>
+          ) : null}
+        </View>
       </View>
 
-      {filteredBreakdown.length > 0 && (
-        <View style={styles.breakdownGrid}>
-          {filteredBreakdown.map((item, i) => (
-            <View
-              key={i}
-              style={[
-                styles.breakdownItem,
-                {
-                  borderColor: theme.colors.borderLight,
-                  backgroundColor: theme.colors.neutralBg + '50',
-                },
-              ]}
-            >
+      {/* Progress Bar */}
+      <View style={styles.progressTrack}>
+        <View
+          style={[
+            styles.progressFill,
+            {
+              width: `${Math.max(utilization, 2)}%`,
+              backgroundColor: budgetStatusColor,
+            },
+          ]}
+        />
+      </View>
+
+      {/* 3 KPI Summary Tiles */}
+      <View style={styles.kpiRow}>
+        <View style={styles.kpiTile}>
+          <Text style={styles.kpiLabel}>TOTAL LIMIT</Text>
+          <Text style={styles.kpiValue}>{formatCompactCurrency(total)}</Text>
+        </View>
+        <View style={styles.kpiDivider} />
+        <View style={styles.kpiTile}>
+          <Text style={styles.kpiLabel}>SPENT</Text>
+          <Text style={[styles.kpiValue, { color: budgetStatusColor }]}>
+            {formatCompactCurrency(spent)}
+          </Text>
+        </View>
+        <View style={styles.kpiDivider} />
+        <View style={styles.kpiTile}>
+          <Text style={styles.kpiLabel}>REMAINING</Text>
+          <Text style={styles.kpiValue}>
+            {formatCompactCurrency(remaining)}
+          </Text>
+        </View>
+      </View>
+
+      {/* Category Breakdown Chips */}
+      {activeBreakdown.length > 0 && (
+        <View style={styles.breakdownRow}>
+          {activeBreakdown.map(item => (
+            <View key={item.label} style={styles.categoryChip}>
               <View
-                style={[
-                  styles.breakdownIcon,
-                  { backgroundColor: item.color + '15' },
-                ]}
-              >
-                <AppIcon name={item.icon as any} size={12} color={item.color} />
-              </View>
-              <View style={styles.breakdownTextWrap}>
-                <Text
-                  style={[
-                    styles.breakdownLabel,
-                    { color: theme.colors.textTertiary },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {item.label}
-                </Text>
-                <Text
-                  style={[
-                    styles.breakdownValue,
-                    { color: theme.colors.textPrimary },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {formatCompactCurrency(item.value)}
-                </Text>
-              </View>
+                style={[styles.categoryDot, { backgroundColor: item.color }]}
+              />
+              <Text style={styles.categoryName}>{item.label}</Text>
+              <Text style={styles.categoryAmount}>
+                {formatCompactCurrency(item.value)}
+              </Text>
             </View>
           ))}
         </View>
       )}
-    </GlassCard>
+    </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    borderRadius: 24,
-    marginBottom: 20,
-    overflow: 'hidden',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 20,
-    paddingBottom: 16,
-  },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  iconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: '700',
-    letterSpacing: -0.3,
-  },
-  editBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-  },
-  editBtnText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  amountsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    paddingHorizontal: 20,
-    paddingBottom: 16,
-  },
-  amountCol: {
-    flex: 1,
-  },
-  amountColRight: {
-    alignItems: 'flex-end',
-    gap: 8,
-  },
-  amountLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 4,
-  },
-  mainAmount: {
-    fontSize: 32,
-    fontWeight: '900',
-    letterSpacing: -1,
-  },
-  spentLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  utilBadge: {
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 20,
-  },
-  utilText: {
-    fontSize: 16,
-    fontWeight: '800',
-  },
-  barSection: {
-    paddingHorizontal: 20,
-    paddingBottom: 20,
-    gap: 10,
-  },
-  barTrack: {
-    height: 8,
-    borderRadius: 4,
-    overflow: 'hidden',
-    width: '100%',
-  },
-  barFill: {
-    height: '100%',
-    borderRadius: 4,
-  },
-  alertBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  alertText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  kpiStrip: {
-    flexDirection: 'row',
-    gap: 10,
-    paddingHorizontal: 20,
-    paddingBottom: 16,
-  },
-  kpiTile: {
-    flex: 1,
-    minHeight: 78,
-    borderRadius: 16,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderWidth: 1,
-    justifyContent: 'space-between',
-  },
-  kpiHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 4,
-  },
-  kpiIconWrap: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  kpiBadgePill: {
-    paddingHorizontal: 5,
-    paddingVertical: 1.5,
-    borderRadius: 6,
-    borderWidth: 1,
-  },
-  kpiBadgeText: {
-    fontSize: 8.5,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  kpiValue: {
-    fontSize: 17,
-    fontWeight: '900',
-    letterSpacing: -0.4,
-  },
-  kpiSub: {
-    fontSize: 10,
-    fontWeight: '500',
-    marginTop: 1,
-  },
-  breakdownGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingHorizontal: 16,
-    paddingBottom: 16,
-    gap: 8,
-  },
-  breakdownItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    flexBasis: '48%',
-    flexGrow: 1,
-  },
-  breakdownIcon: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  breakdownTextWrap: {
-    flex: 1,
-  },
-  breakdownLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    marginBottom: 2,
-  },
-  breakdownValue: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
-});
+// ─── Styles ───────────────────────────────────────────────────
+
+const createStyles = (theme: Theme) =>
+  StyleSheet.create({
+    cardContainer: {
+      backgroundColor: theme.colors.surface,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.08)'
+        : 'rgba(0, 0, 0, 0.06)',
+      padding: 14,
+      gap: 12,
+      ...Platform.select({
+        web: {
+          boxShadow: theme.isDark
+            ? '0 1px 3px rgba(0,0,0,0.2)'
+            : '0 1px 2px rgba(0,0,0,0.03)',
+        } as any,
+        default: {},
+      }),
+    },
+    headerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    headerLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 9,
+    },
+    iconBadge: {
+      width: 30,
+      height: 30,
+      borderRadius: 8,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    cardTitle: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: theme.colors.textPrimary,
+    },
+    cardSubtitle: {
+      fontSize: 11,
+      fontWeight: '400',
+      color: theme.colors.textSecondary,
+    },
+    headerActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    headerBtn: {
+      width: 28,
+      height: 28,
+      borderRadius: 7,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.05)'
+        : 'rgba(0, 0, 0, 0.03)',
+    },
+    pressedState: {
+      opacity: 0.7,
+      transform: [{ scale: 0.96 }],
+    },
+
+    // Progress
+    progressTrack: {
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.06)'
+        : 'rgba(0, 0, 0, 0.05)',
+      overflow: 'hidden',
+    },
+    progressFill: {
+      height: '100%',
+      borderRadius: 3,
+    },
+
+    // 3 KPI Tiles
+    kpiRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: 8,
+      paddingHorizontal: 10,
+      borderRadius: 10,
+      backgroundColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.02)'
+        : 'rgba(0, 0, 0, 0.02)',
+      borderWidth: 1,
+      borderColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.04)'
+        : 'rgba(0, 0, 0, 0.03)',
+    },
+    kpiTile: {
+      flex: 1,
+      alignItems: 'center',
+      gap: 2,
+    },
+    kpiLabel: {
+      fontSize: 9,
+      fontWeight: '700',
+      color: theme.colors.textTertiary,
+      letterSpacing: 0.4,
+    },
+    kpiValue: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: theme.colors.textPrimary,
+    },
+    kpiDivider: {
+      width: 1,
+      height: 20,
+      backgroundColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.06)'
+        : 'rgba(0, 0, 0, 0.05)',
+    },
+
+    // Breakdown Chips
+    breakdownRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 6,
+      paddingTop: 2,
+    },
+    categoryChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 7,
+      paddingVertical: 3,
+      borderRadius: 5,
+      backgroundColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.04)'
+        : 'rgba(0, 0, 0, 0.03)',
+    },
+    categoryDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+    },
+    categoryName: {
+      fontSize: 10,
+      fontWeight: '500',
+      color: theme.colors.textSecondary,
+    },
+    categoryAmount: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: theme.colors.textPrimary,
+    },
+  });

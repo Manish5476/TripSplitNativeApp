@@ -1,4 +1,4 @@
-// components/trips/planner/WizardForms.tsx
+// src/components/trips/planner/WizardForms.tsx
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
@@ -12,17 +12,16 @@ import {
   ScrollView,
   useWindowDimensions,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import Animated, { ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { useTheme } from '../../../providers/ThemeProvider';
 import DateTimePicker, {
   DateTimePickerEvent,
 } from '@react-native-community/datetimepicker';
 import { format, isValid } from 'date-fns';
-import { GlassCard } from '../../ui/GlassCard';
 import AppIcon from '../../common/AppIcon';
 import GlobalLoader from '../../common/GlobalLoader';
 import { haptics } from '../../../utils/haptics';
+import type { Theme } from '../../../theme';
 
 export interface FieldConfig {
   key: string;
@@ -69,9 +68,7 @@ export function PremiumWizardForm({
 }: WizardProps) {
   const theme = useTheme();
   const { width } = useWindowDimensions();
-
   const isDesktop = width >= 768;
-  const isWideLayout = isDesktop;
 
   const [values, setValues] = useState<Record<string, string>>({});
   const [focusedField, setFocusedField] = useState<string | null>(null);
@@ -123,47 +120,21 @@ export function PremiumWizardForm({
       }
     });
 
-    if (values.checkIn && values.checkOut) {
-      if (new Date(values.checkOut) < new Date(values.checkIn)) {
-        newErrors.checkOut = 'Check-out cannot be before Check-in';
-        hasError = true;
-      }
-    }
-
     setErrors(newErrors);
     return !hasError;
   };
 
   const handleSave = () => {
-    haptics.light();
-    if (validateAll()) {
-      onSave(values);
-    }
-  };
-
-  const handleDateChange = (
-    event: DateTimePickerEvent,
-    selectedDate?: Date,
-  ) => {
-    if (event.type === 'dismissed' || !selectedDate) {
-      setShowPicker(null);
+    if (!validateAll()) {
+      haptics.warning();
       return;
     }
-    if (showPicker) {
-      const key = showPicker.key;
-      if (showPicker.mode === 'date') {
-        const dateStr = format(selectedDate, 'yyyy-MM-dd');
-        handleValueChange(key, dateStr);
-      } else {
-        const timeStr = format(selectedDate, 'HH:mm');
-        handleValueChange(key, timeStr);
-      }
-      setShowPicker(null);
-    }
+    haptics.success();
+    onSave(values);
   };
 
-  const handleValueChange = (key: string, value: string) => {
-    setValues(prev => ({ ...prev, [key]: value }));
+  const setFieldValue = (key: string, val: string) => {
+    setValues(prev => ({ ...prev, [key]: val }));
     if (errors[key]) {
       setErrors(prev => {
         const next = { ...prev };
@@ -173,46 +144,25 @@ export function PremiumWizardForm({
     }
   };
 
-  const handleWebDateChange = (key: string, rawValue: string) => {
-    if (!rawValue) {
-      handleValueChange(key, '');
-      return;
+  const onPickerChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
+    if (Platform.OS === 'android') setShowPicker(null);
+    if (event.type === 'dismissed' || !selectedDate || !showPicker) return;
+
+    if (showPicker.mode === 'date') {
+      setFieldValue(showPicker.key, selectedDate.toISOString());
+    } else {
+      const timeStr = `${String(selectedDate.getHours()).padStart(2, '0')}:${String(
+        selectedDate.getMinutes(),
+      ).padStart(2, '0')}`;
+      setFieldValue(showPicker.key, timeStr);
     }
-    handleValueChange(key, rawValue);
+    if (Platform.OS === 'ios') setShowPicker(null);
   };
 
-  const formatInputValue = (val: string, mode: 'date' | 'time') => {
-    if (!val) return '';
-    try {
-      if (mode === 'date') {
-        const d = new Date(val);
-        if (isValid(d)) return format(d, 'yyyy-MM-dd');
-      }
-    } catch {}
-    return val;
-  };
-
-  const formatDisplayValue = (val: string, mode: 'date' | 'time') => {
-    if (!val) return '';
-    try {
-      if (mode === 'date') {
-        const d = new Date(val);
-        if (isValid(d)) return format(d, 'MMM d, yyyy');
-      } else if (mode === 'time') {
-        if (val.includes('T')) {
-          const d = new Date(val);
-          if (isValid(d)) return format(d, 'hh:mm a');
-        }
-        const [h, m] = val.split(':').map(Number);
-        if (!isNaN(h) && !isNaN(m)) {
-          const ampm = h >= 12 ? 'PM' : 'AM';
-          const h12 = h % 12 || 12;
-          return `${h12}:${m < 10 ? '0' + m : m} ${ampm}`;
-        }
-      }
-    } catch {}
-    return val;
-  };
+  const styles = useMemo(
+    () => createStyles(theme, isDesktop),
+    [theme, isDesktop],
+  );
 
   if (!visible) return null;
 
@@ -225,608 +175,452 @@ export function PremiumWizardForm({
     >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.overlay}
+        style={styles.modalOverlay}
       >
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
 
         <Animated.View
-          entering={ZoomIn.duration(220).springify().damping(18)}
-          style={[
-            styles.dialogContainer,
-            { maxWidth: isWideLayout ? 540 : '92%' },
-          ]}
+          entering={isDesktop ? ZoomIn.duration(160) : FadeIn.duration(160)}
+          style={styles.modalContainer}
         >
-          <View
-            style={[
-              styles.card,
-              {
-                backgroundColor: theme.isDark ? '#1E293B' : '#FFFFFF',
-                borderColor: theme.isDark
-                  ? 'rgba(255, 255, 255, 0.1)'
-                  : 'rgba(0, 0, 0, 0.08)',
-              },
-            ]}
-          >
-            {/* Header */}
-            <View
-              style={[
-                styles.header,
-                {
-                  borderBottomColor: theme.isDark
-                    ? 'rgba(255,255,255,0.06)'
-                    : 'rgba(0,0,0,0.06)',
-                },
-              ]}
-            >
-              <View style={styles.headerTitleRow}>
-                <LinearGradient
-                  colors={[`${iconColor}25`, `${iconColor}08`]}
-                  style={[
-                    styles.headerIconBubble,
-                    { borderColor: `${iconColor}40` },
-                  ]}
-                >
-                  <AppIcon name={icon as any} size={18} color={iconColor} />
-                </LinearGradient>
-                <View style={styles.headerTextWrap}>
-                  <Text
-                    style={[styles.title, { color: theme.colors.textPrimary }]}
-                  >
-                    {title}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.subtitle,
-                      { color: theme.colors.textSecondary },
-                    ]}
-                  >
-                    Fill in the details below
-                  </Text>
-                </View>
-              </View>
-
-              <Pressable
-                onPress={onClose}
-                style={({ pressed }) => [
-                  styles.closeBtn,
-                  {
-                    backgroundColor: theme.isDark
-                      ? 'rgba(255,255,255,0.08)'
-                      : '#F1F5F9',
-                  },
-                  pressed && { opacity: 0.6 },
-                ]}
-                hitSlop={10}
+          {/* Header */}
+          <View style={styles.modalHeader}>
+            <View style={styles.headerLeft}>
+              <View
+                style={[styles.iconAura, { backgroundColor: `${iconColor}14` }]}
               >
-                <AppIcon
-                  name="x"
-                  size={15}
-                  color={theme.colors.textSecondary}
-                />
-              </Pressable>
+                <AppIcon name={icon as any} size={15} color={iconColor} />
+              </View>
+              <Text style={styles.modalTitle} numberOfLines={1}>
+                {title}
+              </Text>
             </View>
 
-            {/* Form Fields */}
-            <ScrollView
-              style={styles.scrollArea}
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.formContent}
-              keyboardShouldPersistTaps="handled"
+            <Pressable
+              onPress={onClose}
+              style={({ pressed }) => [
+                styles.closeBtn,
+                pressed && styles.pressedState,
+              ]}
+              hitSlop={10}
             >
-              <View style={styles.grid}>
-                {fields.map(f => {
-                  const isFocused =
-                    focusedField === f.key || showPicker?.key === f.key;
-                  const hasError = !!errors[f.key];
-                  const wrapperStyle =
-                    isWideLayout && f.halfWidth
-                      ? styles.halfWidth
-                      : styles.fullWidth;
-                  const activeBorderColor = hasError
-                    ? '#EF4444'
-                    : isFocused
-                      ? '#EA580C'
-                      : theme.isDark
-                        ? 'rgba(255,255,255,0.08)'
-                        : 'rgba(0,0,0,0.06)';
+              <AppIcon name="x" size={14} color={theme.colors.textSecondary} />
+            </Pressable>
+          </View>
 
+          {/* Fields List */}
+          <ScrollView
+            style={styles.modalBody}
+            contentContainerStyle={styles.modalBodyContent}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            <View style={styles.fieldsGrid}>
+              {fields.map(field => {
+                const val = values[field.key] || '';
+                const error = errors[field.key];
+                const isFocused = focusedField === field.key;
+
+                if (field.type === 'select') {
                   return (
                     <View
-                      key={f.key}
-                      style={[styles.fieldWrapper, wrapperStyle]}
+                      key={field.key}
+                      style={[
+                        styles.fieldWrapper,
+                        field.halfWidth && styles.fieldHalf,
+                      ]}
                     >
-                      <Text
-                        style={[
-                          styles.fieldLabel,
-                          { color: theme.colors.textSecondary },
-                        ]}
-                      >
-                        {f.label.toUpperCase()}
-                      </Text>
-
-                      <View
-                        style={[
-                          styles.inputContainer,
-                          {
-                            backgroundColor: theme.isDark
-                              ? 'rgba(15, 23, 42, 0.6)'
-                              : '#F8FAFC',
-                            borderColor: activeBorderColor,
-                            borderWidth: 1.5,
-                          },
-                        ]}
-                      >
-                        <View style={styles.iconBox}>
-                          <AppIcon
-                            name={f.icon as any}
-                            size={15}
-                            color={
-                              isFocused ? '#EA580C' : theme.colors.textTertiary
-                            }
-                          />
-                        </View>
-
-                        {f.type === 'select' && f.options ? (
-                          <ScrollView
-                            horizontal
-                            showsHorizontalScrollIndicator={false}
-                            contentContainerStyle={styles.optionsScroll}
-                          >
-                            {f.options.map(opt => {
-                              const selected = values[f.key] === opt;
-                              return (
-                                <Pressable
-                                  key={opt}
-                                  onPress={() => {
-                                    haptics.light();
-                                    handleValueChange(f.key, opt);
-                                  }}
-                                  style={[
-                                    styles.optionChip,
-                                    selected
-                                      ? {
-                                          backgroundColor: '#EA580C',
-                                          borderColor: '#EA580C',
-                                        }
-                                      : {
-                                          backgroundColor: theme.isDark
-                                            ? 'rgba(255,255,255,0.06)'
-                                            : '#FFFFFF',
-                                          borderColor: theme.isDark
-                                            ? 'rgba(255,255,255,0.08)'
-                                            : 'rgba(0,0,0,0.06)',
-                                        },
-                                  ]}
-                                >
-                                  <Text
-                                    style={[
-                                      styles.optionChipText,
-                                      {
-                                        color: selected
-                                          ? '#FFFFFF'
-                                          : theme.colors.textPrimary,
-                                        fontWeight: selected ? '800' : '600',
-                                      },
-                                    ]}
-                                  >
-                                    {opt.charAt(0).toUpperCase() + opt.slice(1)}
-                                  </Text>
-                                  {selected && (
-                                    <AppIcon
-                                      name="check"
-                                      size={11}
-                                      color="#FFFFFF"
-                                    />
-                                  )}
-                                </Pressable>
-                              );
-                            })}
-                          </ScrollView>
-                        ) : f.type === 'date' || f.type === 'time' ? (
-                          Platform.OS === 'web' ? (
-                            <View style={styles.webDateWrap}>
-                              {/* @ts-ignore */}
-                              <input
-                                type={f.type}
-                                style={{
-                                  flex: 1,
-                                  backgroundColor: 'transparent',
-                                  border: 'none',
-                                  color: theme.colors.textPrimary,
-                                  fontSize: 14,
-                                  fontWeight: '600',
-                                  outline: 'none',
-                                  colorScheme: theme.isDark ? 'dark' : 'light',
-                                  width: '100%',
-                                  padding: 0,
-                                  margin: 0,
-                                  fontFamily: 'inherit',
-                                  cursor: 'pointer',
-                                }}
-                                onFocus={() => setFocusedField(f.key)}
-                                onBlur={() => setFocusedField(null)}
-                                onChange={(e: any) =>
-                                  handleWebDateChange(f.key, e.target.value)
-                                }
-                                value={formatInputValue(
-                                  values[f.key] || '',
-                                  f.type as 'date' | 'time',
-                                )}
-                              />
-                              {values[f.key] ? (
-                                <Text
-                                  style={[
-                                    styles.dateFormattedPreview,
-                                    { color: theme.colors.textTertiary },
-                                  ]}
-                                >
-                                  {formatDisplayValue(
-                                    values[f.key],
-                                    f.type as 'date' | 'time',
-                                  )}
-                                </Text>
-                              ) : null}
-                            </View>
-                          ) : (
+                      <Text style={styles.fieldLabel}>{field.label}</Text>
+                      <View style={styles.selectOptionsRow}>
+                        {field.options?.map(opt => {
+                          const isSelected = val === opt;
+                          return (
                             <Pressable
-                              onPress={() =>
-                                setShowPicker({
-                                  key: f.key,
-                                  mode: f.type as 'date' | 'time',
-                                })
-                              }
-                              style={styles.pickerPressable}
+                              key={opt}
+                              onPress={() => setFieldValue(field.key, opt)}
+                              style={[
+                                styles.selectPill,
+                                isSelected && styles.selectPillActive,
+                              ]}
                             >
                               <Text
                                 style={[
-                                  styles.inputText,
-                                  {
-                                    color: values[f.key]
-                                      ? theme.colors.textPrimary
-                                      : theme.colors.textTertiary,
-                                  },
+                                  styles.selectPillText,
+                                  isSelected && styles.selectPillTextActive,
                                 ]}
                               >
-                                {values[f.key]
-                                  ? formatDisplayValue(
-                                      values[f.key],
-                                      f.type as 'date' | 'time',
-                                    )
-                                  : f.placeholder}
+                                {opt}
                               </Text>
-                              <AppIcon
-                                name="chevron-down"
-                                size={16}
-                                color={theme.colors.textTertiary}
-                              />
                             </Pressable>
-                          )
-                        ) : (
-                          <TextInput
-                            style={[
-                              styles.inputText,
-                              {
-                                color: theme.colors.textPrimary,
-                                minHeight: f.multiline ? 70 : 42,
-                                textAlignVertical: f.multiline
-                                  ? 'top'
-                                  : 'center',
-                              },
-                            ]}
-                            placeholder={f.placeholder}
-                            placeholderTextColor={theme.colors.textTertiary}
-                            value={values[f.key] || ''}
-                            onChangeText={t => handleValueChange(f.key, t)}
-                            onFocus={() => setFocusedField(f.key)}
-                            onBlur={() => setFocusedField(null)}
-                            multiline={f.multiline}
-                            numberOfLines={f.multiline ? 3 : 1}
-                            keyboardType={
-                              f.type === 'number' ? 'decimal-pad' : 'default'
-                            }
-                          />
-                        )}
+                          );
+                        })}
                       </View>
-
-                      {hasError && (
-                        <Text style={styles.errorText}>{errors[f.key]}</Text>
-                      )}
                     </View>
                   );
-                })}
-              </View>
-            </ScrollView>
+                }
 
-            {/* Footer Buttons */}
-            <View
-              style={[
-                styles.footer,
-                {
-                  borderTopColor: theme.isDark
-                    ? 'rgba(255,255,255,0.06)'
-                    : 'rgba(0,0,0,0.06)',
-                },
+                if (field.type === 'date' || field.type === 'time') {
+                  let displayVal = val;
+                  if (field.type === 'date' && val) {
+                    const d = new Date(val);
+                    if (isValid(d)) displayVal = format(d, 'EEE, MMM d, yyyy');
+                  }
+
+                  return (
+                    <View
+                      key={field.key}
+                      style={[
+                        styles.fieldWrapper,
+                        field.halfWidth && styles.fieldHalf,
+                      ]}
+                    >
+                      <Text style={styles.fieldLabel}>{field.label}</Text>
+                      <Pressable
+                        onPress={() =>
+                          setShowPicker({
+                            key: field.key,
+                            mode: field.type as 'date' | 'time',
+                          })
+                        }
+                        style={[
+                          styles.inputContainer,
+                          error && styles.inputError,
+                        ]}
+                      >
+                        <AppIcon
+                          name={field.icon as any}
+                          size={13}
+                          color={theme.colors.textTertiary}
+                        />
+                        <Text
+                          style={[
+                            styles.inputText,
+                            !displayVal && { color: theme.colors.textTertiary },
+                          ]}
+                        >
+                          {displayVal || field.placeholder}
+                        </Text>
+                      </Pressable>
+                      {error ? (
+                        <Text style={styles.errorText}>{error}</Text>
+                      ) : null}
+                    </View>
+                  );
+                }
+
+                return (
+                  <View
+                    key={field.key}
+                    style={[
+                      styles.fieldWrapper,
+                      field.halfWidth && styles.fieldHalf,
+                    ]}
+                  >
+                    <Text style={styles.fieldLabel}>{field.label}</Text>
+                    <View
+                      style={[
+                        styles.inputContainer,
+                        isFocused && styles.inputFocused,
+                        error && styles.inputError,
+                        field.multiline && styles.inputMultiline,
+                      ]}
+                    >
+                      <AppIcon
+                        name={field.icon as any}
+                        size={13}
+                        color={
+                          isFocused
+                            ? theme.colors.primary
+                            : theme.colors.textTertiary
+                        }
+                      />
+                      <TextInput
+                        style={[
+                          styles.textInputField,
+                          field.multiline && {
+                            height: 60,
+                            textAlignVertical: 'top',
+                          },
+                        ]}
+                        placeholder={field.placeholder}
+                        placeholderTextColor={theme.colors.textTertiary}
+                        value={val}
+                        onChangeText={t => setFieldValue(field.key, t)}
+                        onFocus={() => setFocusedField(field.key)}
+                        onBlur={() => setFocusedField(null)}
+                        keyboardType={
+                          field.type === 'number' ? 'numeric' : 'default'
+                        }
+                        multiline={field.multiline}
+                      />
+                    </View>
+                    {error ? (
+                      <Text style={styles.errorText}>{error}</Text>
+                    ) : null}
+                  </View>
+                );
+              })}
+            </View>
+          </ScrollView>
+
+          {/* Footer Actions */}
+          <View style={styles.modalFooter}>
+            <Pressable
+              onPress={onClose}
+              disabled={isLoading}
+              style={({ pressed }) => [
+                styles.footerCancelBtn,
+                pressed && styles.pressedState,
               ]}
             >
-              <Pressable
-                onPress={onClose}
-                style={({ pressed }) => [
-                  styles.btnCancel,
-                  {
-                    backgroundColor: theme.isDark
-                      ? 'rgba(255, 255, 255, 0.06)'
-                      : '#F1F5F9',
-                  },
-                  pressed && { opacity: 0.7 },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.btnCancelText,
-                    { color: theme.colors.textSecondary },
-                  ]}
-                >
-                  Cancel
-                </Text>
-              </Pressable>
+              <Text style={styles.footerCancelText}>Cancel</Text>
+            </Pressable>
 
-              <Pressable
-                onPress={handleSave}
-                disabled={isLoading}
-                style={({ pressed, hovered }: any) => [
-                  styles.btnPrimary,
-                  Platform.OS === 'web' && hovered && { opacity: 0.92 },
-                  pressed && { transform: [{ scale: 0.98 }] },
-                  isLoading && { opacity: 0.7 },
-                ]}
-              >
-                {isLoading ? (
-                  <GlobalLoader variant="inline" color="#FFFFFF" size="small" />
-                ) : (
-                  <>
-                    <AppIcon name="check" size={15} color="#FFFFFF" />
-                    <Text style={styles.btnPrimaryText}>Save Details</Text>
-                  </>
-                )}
-              </Pressable>
-            </View>
-
-            {Platform.OS !== 'web' && showPicker && (
-              <DateTimePicker
-                value={
-                  values[showPicker.key]
-                    ? new Date(values[showPicker.key])
-                    : new Date()
-                }
-                mode={showPicker.mode}
-                display="default"
-                onChange={handleDateChange}
-              />
-            )}
+            <Pressable
+              onPress={handleSave}
+              disabled={isLoading}
+              style={({ pressed }) => [
+                styles.footerSaveBtn,
+                isLoading && { opacity: 0.7 },
+                pressed && styles.pressedState,
+              ]}
+            >
+              {isLoading ? (
+                <GlobalLoader variant="inline" size="small" color="#FFFFFF" />
+              ) : (
+                <Text style={styles.footerSaveText}>Save</Text>
+              )}
+            </Pressable>
           </View>
+
+          {/* Native Date Picker */}
+          {showPicker && (
+            <DateTimePicker
+              value={
+                values[showPicker.key] &&
+                isValid(new Date(values[showPicker.key]))
+                  ? new Date(values[showPicker.key])
+                  : new Date()
+              }
+              mode={showPicker.mode}
+              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+              onChange={onPickerChange}
+            />
+          )}
         </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
   );
 }
 
-const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.65)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 16,
-  } as any,
-  dialogContainer: {
-    width: '100%',
-    maxHeight: '90%',
-  },
-  card: {
-    borderRadius: 24,
-    overflow: 'hidden',
-    borderWidth: 1.5,
+const createStyles = (theme: Theme, isDesktop: boolean) =>
+  StyleSheet.create({
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: 'rgba(0, 0, 0, 0.45)',
+      justifyContent: isDesktop ? 'center' : 'flex-end',
+      alignItems: 'center',
+      padding: isDesktop ? 20 : 0,
+    },
+    modalContainer: {
+      width: isDesktop ? 480 : '100%',
+      maxHeight: isDesktop ? '85%' : '88%',
+      backgroundColor: theme.colors.surface,
+      borderRadius: isDesktop ? 16 : 0,
+      borderTopLeftRadius: 16,
+      borderTopRightRadius: 16,
+      borderWidth: isDesktop ? 1 : 0,
+      borderColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.08)'
+        : 'rgba(0, 0, 0, 0.06)',
+      overflow: 'hidden',
+      ...Platform.select({
+        web: {
+          boxShadow: '0 8px 32px rgba(0,0,0,0.24)',
+        } as any,
+        default: {},
+      }),
+    },
+    modalHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.06)'
+        : 'rgba(0, 0, 0, 0.04)',
+    },
+    headerLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      flex: 1,
+    },
+    iconAura: {
+      width: 28,
+      height: 28,
+      borderRadius: 7,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    modalTitle: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: theme.colors.textPrimary,
+    },
+    closeBtn: {
+      width: 28,
+      height: 28,
+      borderRadius: 7,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.05)'
+        : 'rgba(0, 0, 0, 0.03)',
+    },
+    pressedState: {
+      opacity: 0.7,
+      transform: [{ scale: 0.97 }],
+    },
 
-    ...Platform.select({
-      web: {
-        boxShadow: '0 24px 60px rgba(0, 0, 0, 0.35)',
-      } as any,
+    // Body
+    modalBody: {
+      flexGrow: 0,
+    },
+    modalBodyContent: {
+      padding: 16,
+    },
+    fieldsGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 12,
+    },
+    fieldWrapper: {
+      width: '100%',
+      gap: 4,
+    },
+    fieldHalf: {
+      width: isDesktop ? '48%' : '100%',
+    },
+    fieldLabel: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: theme.colors.textSecondary,
+    },
+    inputContainer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      height: 38,
+      paddingHorizontal: 10,
+      borderRadius: 8,
+      backgroundColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.03)'
+        : 'rgba(0, 0, 0, 0.02)',
+      borderWidth: 1,
+      borderColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.08)'
+        : 'rgba(0, 0, 0, 0.08)',
+    },
+    inputMultiline: {
+      height: 'auto',
+      minHeight: 68,
+      alignItems: 'flex-start',
+      paddingVertical: 8,
+    },
+    inputFocused: {
+      borderColor: theme.colors.primary,
+      backgroundColor: `${theme.colors.primary}06`,
+    },
+    inputError: {
+      borderColor: theme.colors.danger,
+    },
+    textInputField: {
+      flex: 1,
+      fontSize: 13,
+      color: theme.colors.textPrimary,
+      padding: 0,
+    },
+    inputText: {
+      fontSize: 13,
+      color: theme.colors.textPrimary,
+    },
+    errorText: {
+      fontSize: 10,
+      color: theme.colors.danger,
+      marginTop: 2,
+    },
 
-      default: {
-        shadowColor: '#000',
+    // Select Pills
+    selectOptionsRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 6,
+      paddingTop: 2,
+    },
+    selectPill: {
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 6,
+      backgroundColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.04)'
+        : 'rgba(0, 0, 0, 0.04)',
+      borderWidth: 1,
+      borderColor: 'transparent',
+    },
+    selectPillActive: {
+      backgroundColor: `${theme.colors.primary}12`,
+      borderColor: theme.colors.primary,
+    },
+    selectPillText: {
+      fontSize: 11,
+      fontWeight: '500',
+      color: theme.colors.textSecondary,
+    },
+    selectPillTextActive: {
+      fontWeight: '600',
+      color: theme.colors.primary,
+    },
 
-        shadowOffset: {
-          width: 0,
-          height: 4,
-        },
-
-        shadowOpacity: 0.1,
-        shadowRadius: 10,
-        elevation: 4,
-      },
-    }),
-  } as any,
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-  },
-  headerTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    flex: 1,
-  },
-  headerIconBubble: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTextWrap: {
-    flex: 1,
-    gap: 2,
-  },
-  title: {
-    fontSize: 16,
-    fontWeight: '800',
-    letterSpacing: -0.3,
-  },
-  subtitle: {
-    fontSize: 11,
-    fontWeight: '500',
-  },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  scrollArea: {
-    maxHeight: 460,
-  },
-  formContent: {
-    padding: 20,
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  fieldWrapper: {
-    gap: 5,
-  },
-  fullWidth: {
-    width: '100%',
-  },
-  halfWidth: {
-    width: '48.2%',
-  },
-  fieldLabel: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-  },
-  inputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    minHeight: 46,
-  },
-  iconBox: {
-    marginRight: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  inputText: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '600',
-    paddingVertical: 8,
-  },
-  optionsScroll: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 6,
-  },
-  optionChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-    borderWidth: 1,
-    gap: 4,
-    cursor: 'pointer',
-  } as any,
-  optionChipText: {
-    fontSize: 11,
-  },
-  webDateWrap: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 6,
-  },
-  dateFormattedPreview: {
-    fontSize: 11,
-    fontWeight: '700',
-    marginLeft: 8,
-  },
-  pickerPressable: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  errorText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#EF4444',
-    marginTop: 2,
-  },
-  footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: 10,
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    borderTopWidth: 1,
-  },
-  btnCancel: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 12,
-    cursor: 'pointer',
-  } as any,
-  btnCancelText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  btnPrimary: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: '#EA580C',
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 12,
-
-    ...Platform.select({
-      web: {
-        boxShadow: '0 4px 16px rgba(234, 88, 12, 0.35)',
-      } as any,
-
-      default: {
-        shadowColor: '#000',
-
-        shadowOffset: {
-          width: 0,
-          height: 4,
-        },
-
-        shadowOpacity: 0.1,
-        shadowRadius: 10,
-        elevation: 4,
-      },
-    }),
-
-    cursor: 'pointer',
-  } as any,
-  btnPrimaryText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '800',
-  },
-});
+    // Footer
+    modalFooter: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'flex-end',
+      gap: 8,
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      borderTopWidth: 1,
+      borderTopColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.06)'
+        : 'rgba(0, 0, 0, 0.04)',
+    },
+    footerCancelBtn: {
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 8,
+      backgroundColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.05)'
+        : 'rgba(0, 0, 0, 0.04)',
+    },
+    footerCancelText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: theme.colors.textSecondary,
+    },
+    footerSaveBtn: {
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      borderRadius: 8,
+      backgroundColor: theme.colors.primary,
+      minWidth: 64,
+      alignItems: 'center',
+    },
+    footerSaveText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: '#FFFFFF',
+    },
+  });

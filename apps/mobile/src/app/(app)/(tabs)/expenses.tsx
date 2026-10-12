@@ -500,8 +500,7 @@ function ExpensesList({
   refetch: () => void;
   extraBottomPadding?: number;
 }) {
-  const { isDesktop: isWideViewport, isTablet } = useResponsive();
-  const isDesktop = Platform.OS === 'web' && isWideViewport;
+  const { isDesktop, isTablet } = useResponsive();
   const { isAdFree } = useAds();
 
   return (
@@ -609,10 +608,7 @@ function ExpensesList({
 export default function MyExpensesDashboard() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { isDesktop: isWideViewport } = useResponsive();
-  // The React Navigation shell is mobile on Android/iOS, including
-  // landscape. Restrict the split desktop layout to the web shell.
-  const isDesktop = Platform.OS === 'web' && isWideViewport;
+  const { isDesktop } = useResponsive();
   const { user } = useAuthStore();
 
   const [filterType, setFilterType] = useState<string>('all');
@@ -768,7 +764,7 @@ export default function MyExpensesDashboard() {
     totalLent: 0,
     netBalance: 0,
   };
-  const totalSpent = (data?.pages?.[0] as any)?.totalAmount || 0;
+  const totalSpent = data?.pages?.[0]?.totalAmount || 0;
   const pendingCount = rawExpenses.filter((e: any) => !e.isSettled).length;
 
   const handleDateSelect = useCallback(

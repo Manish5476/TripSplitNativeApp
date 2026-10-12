@@ -9,9 +9,10 @@ const REVIEWS = [
     id: '1',
     stars: 5,
     quote:
-      '“TripSplit made our Europe trip so smooth! No more Excel sheets or awkward money conversations.”',
+      '“Wakeru made our Europe trip unbelievably stress-free. No more chaotic Excel sheets, no guessing Euro exchange rates, and nobody had to chase anyone for dinner money.”',
     name: 'Rohan Verma',
     location: 'Mumbai, India',
+    trip: 'Paris & Rome · 4 Friends',
     avatar:
       'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80',
   },
@@ -19,9 +20,10 @@ const REVIEWS = [
     id: '2',
     stars: 5,
     quote:
-      '“The UPI settlement feature is a game changer. Super fast and convenient!”',
+      '“The 1-Tap UPI settlement collapsed 12 messy debts into 2 simple QR payments. Genuinely the cleanest travel fintech app we’ve ever used.”',
     name: 'Ananya Mehta',
     location: 'Bangalore, India',
+    trip: 'Bali Expedition · 6 Friends',
     avatar:
       'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&q=80',
   },
@@ -29,9 +31,10 @@ const REVIEWS = [
     id: '3',
     stars: 5,
     quote:
-      '“Finally an app that does everything travelers actually need. Love it!”',
+      '“Snapping the receipt and having AI parse out dishes, taxes, and tips in seconds was magical. Everyone just tapped what they ate.”',
     name: 'Karan Singh',
     location: 'Delhi, India',
+    trip: 'Tokyo & Kyoto · 3 Friends',
     avatar:
       'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&q=80',
   },
@@ -56,31 +59,18 @@ export function TestimonialsSection() {
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.eyebrowPill}>
-            <Text style={styles.eyebrowText}>LOVED BY TRAVELERS</Text>
+            <Text style={styles.eyebrowText}>LOVED BY 50,000+ TRAVELERS</Text>
           </View>
           <Text style={styles.sectionTitle}>
-            Real stories from real travelers
+            Real stories from global journeys
           </Text>
         </View>
 
-        {/* Reviews Cards Container with Left/Right Arrows */}
+        {/* Reviews Cards Container */}
         <View style={styles.carouselRow}>
-          {/* Left Arrow */}
-          {isRowLayout && (
-            <Pressable
-              onPress={prevReview}
-              style={({ pressed }) => [
-                styles.arrowBtn,
-                pressed && styles.arrowBtnPressed,
-              ]}
-            >
-              <AppIcon name="chevron-left" size={18} color="#0F172A" />
-            </Pressable>
-          )}
-
           {/* Cards */}
           <View style={styles.cardsRow}>
-            {REVIEWS.map((r, i) => (
+            {REVIEWS.map(r => (
               <View
                 key={r.id}
                 style={[
@@ -88,13 +78,18 @@ export function TestimonialsSection() {
                   isRowLayout ? styles.cardDesktop : styles.cardMobile,
                 ]}
               >
-                {/* 5 Stars */}
-                <View style={styles.starsRow}>
-                  {[...Array(r.stars)].map((_, s) => (
-                    <Text key={s} style={styles.starText}>
-                      ★
-                    </Text>
-                  ))}
+                {/* Top Row: Stars & Trip Badge */}
+                <View style={styles.cardTopRow}>
+                  <View style={styles.starsRow}>
+                    {[...Array(r.stars)].map((_, s) => (
+                      <Text key={s} style={styles.starText}>
+                        ★
+                      </Text>
+                    ))}
+                  </View>
+                  <View style={styles.tripBadge}>
+                    <Text style={styles.tripBadgeText}>{r.trip}</Text>
+                  </View>
                 </View>
 
                 {/* Quote */}
@@ -104,39 +99,26 @@ export function TestimonialsSection() {
                 <View style={styles.profileRow}>
                   <Image source={{ uri: r.avatar }} style={styles.avatar} />
                   <View>
-                    <Text style={styles.nameText}>{r.name}</Text>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 4,
+                      }}
+                    >
+                      <Text style={styles.nameText}>{r.name}</Text>
+                      <AppIcon
+                        name="check-circle-2"
+                        size={13}
+                        color="#10B981"
+                      />
+                    </View>
                     <Text style={styles.locationText}>{r.location}</Text>
                   </View>
                 </View>
               </View>
             ))}
           </View>
-
-          {/* Right Arrow */}
-          {isRowLayout && (
-            <Pressable
-              onPress={nextReview}
-              style={({ pressed }) => [
-                styles.arrowBtn,
-                pressed && styles.arrowBtnPressed,
-              ]}
-            >
-              <AppIcon name="chevron-right" size={18} color="#0F172A" />
-            </Pressable>
-          )}
-        </View>
-
-        {/* Pagination indicator dots */}
-        <View style={styles.dotsRow}>
-          {REVIEWS.map((_, i) => (
-            <View
-              key={i}
-              style={[
-                styles.dot,
-                i === activeIdx ? styles.dotActive : styles.dotInactive,
-              ]}
-            />
-          ))}
         </View>
       </View>
     </View>
@@ -230,10 +212,26 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
 
+  cardTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+  },
+  tripBadge: {
+    backgroundColor: 'rgba(37, 99, 235, 0.08)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radius.pill,
+  },
+  tripBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#2563EB',
+  },
   starsRow: {
     flexDirection: 'row',
     gap: 2,
-    marginBottom: 14,
   },
   starText: {
     fontSize: 16,

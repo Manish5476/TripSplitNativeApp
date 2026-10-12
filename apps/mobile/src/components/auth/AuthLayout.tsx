@@ -189,6 +189,7 @@ export default function AuthLayout({
             styles.mobileScrollContent,
             {
               paddingTop: insets.top + theme.spacing['4xl'],
+              paddingBottom: Math.max(insets.bottom, 24) + 24,
             },
           ]}
           showsVerticalScrollIndicator={false}
@@ -196,10 +197,7 @@ export default function AuthLayout({
         >
           <GlassCard
             intensity={theme.isDark ? 20 : 40}
-            style={[
-              styles.mobileFloatingCard,
-              { marginBottom: insets.bottom > 0 ? insets.bottom : 24 },
-            ]}
+            style={styles.mobileFloatingCard}
           >
             {/* Mobile Header */}
             <View style={styles.mobileHeader}>

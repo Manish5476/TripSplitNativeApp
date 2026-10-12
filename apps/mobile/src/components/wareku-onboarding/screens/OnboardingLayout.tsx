@@ -192,7 +192,6 @@ export default function OnboardingLayout({
           tint="dark"
           intensity={50}
           style={[StyleSheet.absoluteFill, styles.glassBg]}
-          experimentalBlurMethod="dimezisBlurView"
         />
         <LinearGradient
           colors={['rgba(11,18,32,0.4)', 'rgba(11,18,32,0.95)']}

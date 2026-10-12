@@ -177,51 +177,58 @@ export function FinanceStreakCard({
 function createStyles(theme: Theme) {
   return StyleSheet.create({
     loadingContainer: {
-      minHeight: 200,
+      minHeight: 140,
       justifyContent: 'center',
+      borderRadius: 20,
     },
     loadingContent: {
       alignItems: 'center',
       gap: theme.spacing[2],
     },
     card: {
-      minHeight: 200,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.08)'
+        : 'rgba(0, 0, 0, 0.06)',
     },
     content: {
-      flex: 1,
-      justifyContent: 'space-between',
-      gap: theme.spacing[3],
+      gap: 12,
     },
     header: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: theme.spacing[2],
+      gap: 10,
     },
     iconWrapper: {
-      width: theme.spacing[8], // 32px
-      height: theme.spacing[8],
-      borderRadius: theme.borderRadius.lg, // 12px
+      width: 32,
+      height: 32,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: 'rgba(245, 158, 11, 0.3)',
       alignItems: 'center',
       justifyContent: 'center',
     },
     statsRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      marginVertical: theme.spacing[1], // 4px
+      paddingVertical: 4,
     },
     statColumn: {
       flex: 1,
       alignItems: 'center',
-      gap: theme.spacing[1],
+      gap: 2,
     },
     divider: {
       width: 1,
-      height: theme.spacing[8], // 32px
-      backgroundColor: theme.colors.border,
-      marginHorizontal: theme.spacing[2],
+      height: 28,
+      backgroundColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.1)'
+        : 'rgba(0, 0, 0, 0.08)',
+      marginHorizontal: 12,
     },
     progressContainer: {
-      gap: theme.spacing[1],
+      gap: 4,
     },
     progressHeader: {
       flexDirection: 'row',

@@ -82,7 +82,7 @@ export function WakeruLogo({
             },
           ]}
         >
-          WAKERU
+          TripSplit
         </Text>
       )}
     </View>

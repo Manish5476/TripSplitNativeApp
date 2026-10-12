@@ -21,3 +21,5 @@ export { SegmentedControl } from './SegmentedControl';
 export { GlobalHeader } from './GlobalHeader';
 export { AppSidebar } from './AppSidebar';
 export { AppShell } from './AppShell';
+export { SyncStatusIndicator } from './SyncStatusIndicator';
+export { ExpenseCard } from './ExpenseCard';

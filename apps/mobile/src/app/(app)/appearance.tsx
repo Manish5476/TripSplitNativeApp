@@ -619,7 +619,7 @@ export default function AppearanceScreen() {
             { id: 'typography', label: 'Typography & Cards', icon: 'type' },
           ]}
           activeTab={activeCategory}
-          onChange={(tab: 'theme' | 'canvas' | 'typography') => {
+          onChange={tab => {
             haptics.selection();
             setActiveCategory(tab);
           }}

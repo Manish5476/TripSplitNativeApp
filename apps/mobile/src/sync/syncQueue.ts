@@ -13,7 +13,7 @@ export class SyncQueueManager {
    * Calculates exponential backoff delay in milliseconds.
    */
   static getBackoffDelayMs(retryCount: number): number {
-    return Math.min(1000 * Math.pow(2, retryCount), 300000);
+    return Math.min(1000 * Math.pow(2, retryCount), 30000);
   }
 
   async enqueue(
@@ -40,7 +40,7 @@ export class SyncQueueManager {
     const items = await this.db.getPendingSyncQueue(forceRetry);
     const now = Date.now();
 
-    return items.filter((item: LocalSyncQueueItem) => {
+    return items.filter(item => {
       if (forceRetry) return true;
       if (!item.lastAttemptAt) return true;
       const lastAttempt = new Date(item.lastAttemptAt).getTime();

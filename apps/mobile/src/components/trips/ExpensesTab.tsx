@@ -1,7 +1,7 @@
 // components/trips/ExpensesTab.tsx
 import React, { useState, useMemo, useCallback } from 'react';
-import { View, StyleSheet, FlatList, RefreshControl } from 'react-native';
-import { router } from 'expo-router';
+import { View, StyleSheet } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 // Hooks & Stores
@@ -13,6 +13,7 @@ import { useAuthStore } from '../../stores/auth.store';
 
 // UI Components
 import GlobalLoader from '../common/GlobalLoader';
+import AppIcon from '../common/AppIcon';
 import { GlassCard } from '../ui/GlassCard';
 import { Typography } from '../ui/Typography';
 import { InteractiveWrapper } from '../ui/InteractiveWrapper';
@@ -30,10 +31,12 @@ function ListFooter({
   isFetchingNextPage,
   hasNextPage,
   total,
+  onLoadMore,
 }: {
   isFetchingNextPage: boolean;
   hasNextPage: boolean;
   total: number;
+  onLoadMore?: () => void;
 }) {
   const theme = useTheme();
   const styles = useStyles();
@@ -52,20 +55,42 @@ function ListFooter({
       </View>
     );
   }
+  if (hasNextPage && onLoadMore) {
+    return (
+      <InteractiveWrapper onPress={onLoadMore}>
+        <View
+          style={[
+            styles.footerEnd,
+            {
+              paddingVertical: 12,
+              backgroundColor: theme.colors.surface,
+              borderRadius: 12,
+              marginTop: 12,
+            },
+          ]}
+        >
+          <AppIcon name="arrow-down" size={14} color={theme.colors.primary} />
+          <Typography
+            variant="caption"
+            weight="bold"
+            color="primary"
+            style={{ letterSpacing: 0.5, marginLeft: 6 }}
+          >
+            Load more expenses
+          </Typography>
+        </View>
+      </InteractiveWrapper>
+    );
+  }
   if (!hasNextPage && total > 0) {
     return (
       <View style={styles.footerEnd}>
-        {/* FIX: was AppIcon name="check-circle" — rendered as a blank
-                    box in earlier screens because AppIcon's glyph wasn't
-                    loading. Typography+emoji always renders. */}
-        <Typography variant="caption" color="success">
-          ✅
-        </Typography>
+        <AppIcon name="circle-check" size={14} color={theme.colors.success} />
         <Typography
           variant="caption"
           weight="bold"
           color="textTertiary"
-          style={{ letterSpacing: 0.5 }}
+          style={{ letterSpacing: 0.5, marginLeft: 6 }}
         >
           All {total} expenses loaded
         </Typography>
@@ -85,6 +110,14 @@ export default function ExpensesTab({ tripId }: { tripId: string }) {
 
   const { data: trip } = useTrip(tripId);
 
+  const queryFilter = useMemo(
+    () => ({
+      ...(category !== 'all' && category !== 'archived' ? { category } : {}),
+      ...(category === 'archived' ? { isArchived: true } : {}),
+    }),
+    [category],
+  );
+
   const {
     data,
     isLoading,
@@ -93,19 +126,58 @@ export default function ExpensesTab({ tripId }: { tripId: string }) {
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  } = useInfiniteTripExpenses(tripId, {
-    ...(category !== 'all' && category !== 'archived' ? { category } : {}),
-    ...(category === 'archived' ? { isArchived: true } : {}),
-  });
+  } = useInfiniteTripExpenses(tripId, queryFilter);
 
-  const expenses = useMemo(
-    () => data?.pages?.flatMap((page: any) => page?.expenses || []) ?? [],
-    [data],
+  useFocusEffect(
+    useCallback(() => {
+      refetch();
+    }, [refetch]),
   );
 
+  const expenses = useMemo(() => {
+    if (!data?.pages) return [];
+    const seen = new Set<string>();
+    const uniqueList: any[] = [];
+
+    for (const page of data.pages) {
+      const pageExpenses = (page as any)?.expenses;
+      if (Array.isArray(pageExpenses)) {
+        for (const exp of pageExpenses) {
+          if (!exp) continue;
+          const key = String(exp._id || exp.id || exp.clientOperationId || '');
+          if (key && !seen.has(key)) {
+            seen.add(key);
+            uniqueList.push(exp);
+          } else if (!key) {
+            uniqueList.push(exp);
+          }
+        }
+      }
+    }
+    return uniqueList;
+  }, [data]);
+
+  const userIdentifiers = useMemo(() => {
+    const ids = [currentUser?._id, currentUser?.firebaseUid].filter(
+      Boolean,
+    ) as string[];
+    const myMember = trip?.members?.find(
+      (m: any) =>
+        (currentUser?._id && m.userId === currentUser._id) ||
+        (currentUser?.firebaseUid && m.userId === currentUser.firebaseUid) ||
+        (currentUser?.email &&
+          m.email &&
+          m.email.toLowerCase() === currentUser.email.toLowerCase()),
+    );
+    if (myMember?.userId && !ids.includes(myMember.userId)) {
+      ids.push(myMember.userId);
+    }
+    return ids;
+  }, [currentUser, trip?.members]);
+
   const dashboard = useMemo(() => {
-    return generateDashboardUI(expenses, trip, currentUser?._id, sortBy);
-  }, [expenses, trip, currentUser, sortBy]);
+    return generateDashboardUI(expenses, trip, userIdentifiers, sortBy);
+  }, [expenses, trip, userIdentifiers, sortBy]);
 
   const total: number =
     data?.pages?.[data.pages.length - 1]?.pagination?.total ?? 0;
@@ -170,8 +242,7 @@ export default function ExpensesTab({ tripId }: { tripId: string }) {
             { backgroundColor: theme.colors.overlayLight },
           ]}
         >
-          {/* FIX: was AppIcon name="credit-card" — same blank-glyph issue */}
-          <Typography variant="h1">💳</Typography>
+          <AppIcon name="credit-card" size={32} color={theme.colors.primary} />
         </View>
         <Typography
           variant="h3"
@@ -205,9 +276,12 @@ export default function ExpensesTab({ tripId }: { tripId: string }) {
                 { backgroundColor: theme.colors.primary },
               ]}
             >
-              <Typography variant="body" color="textInverse">
-                ➕
-              </Typography>
+              <AppIcon
+                name="plus"
+                size={16}
+                color={theme.colors.textInverse}
+                style={{ marginRight: 6 }}
+              />
               <Typography
                 variant="bodySm"
                 weight="extrabold"
@@ -225,32 +299,20 @@ export default function ExpensesTab({ tripId }: { tripId: string }) {
 
   return (
     <View style={[styles.container, { backgroundColor: 'transparent' }]}>
-      <FlatList
-        data={dashboard.isEmpty ? [] : [{ key: 'timeline' }]}
-        keyExtractor={item => item.key}
-        renderItem={() => <ExpenseTimeline groups={dashboard.groups} />}
-        ListHeaderComponent={renderHeader()}
-        ListEmptyComponent={renderEmptyState()}
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefetching && !isFetchingNextPage}
-            onRefresh={refetch}
-            tintColor={theme.colors.primary}
-            colors={[theme.colors.primary]}
-          />
-        }
-        onEndReached={handleEndReached}
-        onEndReachedThreshold={0.3}
-        ListFooterComponent={
-          <ListFooter
-            isFetchingNextPage={isFetchingNextPage}
-            hasNextPage={!!hasNextPage}
-            total={total}
-          />
-        }
-      />
+      <View style={styles.listContent}>
+        {renderHeader()}
+        {dashboard.isEmpty ? (
+          renderEmptyState()
+        ) : (
+          <ExpenseTimeline groups={dashboard.groups} />
+        )}
+        <ListFooter
+          isFetchingNextPage={isFetchingNextPage}
+          hasNextPage={!!hasNextPage}
+          total={total}
+          onLoadMore={handleEndReached}
+        />
+      </View>
     </View>
   );
 }
@@ -327,299 +389,3 @@ const useStyles = () => {
     },
   });
 };
-
-// // components/trips/ExpensesTab.tsx
-// import React, { useState, useMemo, useCallback } from 'react';
-// import { View, Text, StyleSheet, FlatList, RefreshControl, Platform, Pressable, PressableStateCallbackType } from 'react-native';
-// import { router } from 'expo-router';
-// import Animated, { FadeInDown } from 'react-native-reanimated';
-
-// // Hooks & Stores
-// import { useInfiniteTripExpenses, useTrip } from '../../hooks';
-// import { useTheme } from '../../providers/ThemeProvider';
-// import { useResponsive } from '../../hooks/useResponsive';
-// import { haptics } from '../../utils/haptics';
-// import { useAuthStore } from '../../stores/auth.store';
-
-// // UI Components
-// import GlobalLoader from '../common/GlobalLoader';
-// import AppIcon  from '../common/AppIcon';
-// import { GlassCard } from '../ui/GlassCard';
-
-// import { generateDashboardUI } from './Expenses/ExpenseMappers';
-// import { SortOption } from './Expenses/ExpenseMappers';
-// import { TripFinancialHero } from './Expenses/TripFinancialHero';
-// import { SettlementOverview } from './Expenses/SettlementOverview';
-// import { CategoryFilters } from './Expenses/CategoryFilters';
-// import { CategoryAnalytics } from './Expenses/CategoryAnalytics';
-// import { ExpenseTimeline } from './Expenses/ExpenseTimeline';
-
-// type WebPressableState = PressableStateCallbackType & { hovered?: boolean, pressed?: boolean };
-
-// function ListFooter({ isFetchingNextPage, hasNextPage, total }: {
-//     isFetchingNextPage: boolean;
-//     hasNextPage: boolean;
-//     total: number;
-// }) {
-//     const theme = useTheme();
-//     const styles = useStyles();
-
-//     if (isFetchingNextPage) {
-//         return (
-//             <View style={styles.footerLoader}>
-//                 <GlobalLoader variant="inline" size="small" color={theme.colors.primary}  />
-//                 <Text style={[styles.footerText, { color: theme.colors.textSecondary }]}>Loading more…</Text>
-//             </View>
-//         );
-//     }
-//     if (!hasNextPage && total > 0) {
-//         return (
-//             <View style={styles.footerEnd}>
-//                 <AppIcon name="check-circle" size={14} color={theme.colors.success} />
-//                 <Text style={[styles.footerEndText, { color: theme.colors.textTertiary }]}>
-//                     All {total} expenses loaded
-//                 </Text>
-//             </View>
-//         );
-//     }
-//     return null;
-// }
-
-// export default function ExpensesTab({ tripId }: { tripId: string }) {
-//     const theme = useTheme();
-//     const styles = useStyles();
-//     const { isMobile } = useResponsive();
-//     const [category, setCategory] = useState('all');
-//     const [sortBy, setSortBy] = useState<SortOption>('date_desc');
-//     const currentUser = useAuthStore(state => state.user);
-
-//     const { data: trip } = useTrip(tripId);
-
-//     const {
-//         data,
-//         isLoading,
-//         isRefetching,
-//         refetch,
-//         fetchNextPage,
-//         hasNextPage,
-//         isFetchingNextPage,
-//     } = useInfiniteTripExpenses(
-//         tripId,
-//         {
-//             ...(category !== 'all' && category !== 'archived' ? { category } : {}),
-//             ...(category === 'archived' ? { isArchived: true } : {})
-//         }
-//     );
-
-//     const expenses = useMemo(
-//         () => data?.pages?.flatMap((page: any) => page?.expenses || []) ?? [],
-//         [data]
-//     );
-
-//     const dashboard = useMemo(() => {
-//         return generateDashboardUI(expenses, trip, currentUser?._id, sortBy);
-//     }, [expenses, trip, currentUser, sortBy]);
-
-//     const total: number = data?.pages?.[data.pages.length - 1]?.pagination?.total ?? 0;
-
-//     const handleEndReached = useCallback(() => {
-//         if (hasNextPage && !isFetchingNextPage) {
-//             fetchNextPage();
-//         }
-//     }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
-
-//     if (isLoading && !isRefetching) {
-//         return (
-//             <View style={[styles.loadingContainer, { backgroundColor: 'transparent' }]}>
-//                 <GlobalLoader variant="inline" size="large" color={theme.colors.primary}  />
-//                 <Text style={[styles.loadingText, { color: theme.colors.textSecondary }]}>Analyzing finances…</Text>
-//             </View>
-//         );
-//     }
-
-//     const renderHeader = () => (
-//         <View style={styles.headerSection}>
-//             <TripFinancialHero hero={dashboard.hero} />
-//             <SettlementOverview settlement={dashboard.settlement} />
-//             {category === 'all' && dashboard.analytics.length > 0 && (
-//                 <CategoryAnalytics analytics={dashboard.analytics} />
-//             )}
-//             <CategoryFilters
-//                 selectedCategory={category}
-//                 onSelectCategory={setCategory}
-//                 sortBy={sortBy}
-//                 onSelectSort={setSortBy}
-//             />
-//         </View>
-//     );
-
-//     const renderEmptyState = () => (
-//         <Animated.View entering={FadeInDown.duration(500).springify()} style={styles.emptyContainer}>
-//             <GlassCard intensity={theme.isDark ? 15 : 8} style={styles.emptyCard}>
-//                 <View style={[styles.emptyIconWrap, { backgroundColor: theme.colors.overlayLight }]}>
-//                     <AppIcon name="credit-card" size={36} color={theme.colors.textTertiary} />
-//                 </View>
-//                 <Text style={[styles.emptyTitle, { color: theme.colors.textPrimary }]}>
-//                     No Expenses Found
-//                 </Text>
-//                 <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
-//                     {category === 'all'
-//                         ? "You haven't added any expenses yet."
-//                         : `No expenses found in the ${category} category.`}
-//                 </Text>
-//                 {category === 'all' && (
-//                     <Pressable
-//                         style={({ hovered, pressed }: WebPressableState) => [
-//                             styles.emptyAddBtn,
-//                             { backgroundColor: theme.colors.primary },
-//                             Platform.OS === 'web' && hovered && styles.hoverLift,
-//                             pressed && { transform: [{ scale: 0.95 }] }
-//                         ]}
-//                         onPress={() => { haptics.medium(); router.push(`/(app)/trips/${tripId}/add-expense`); }}
-//                     >
-//                         <AppIcon name="plus" size={16} color="#FFF" />
-//                         <Text style={[styles.emptyAddBtnText, { color: '#FFF' }]}>Add Your First Expense</Text>
-//                     </Pressable>
-//                 )}
-//             </GlassCard>
-//         </Animated.View>
-//     );
-
-//     return (
-//         <View style={[styles.container, { backgroundColor: 'transparent' }]}>
-//             <FlatList
-//                 data={dashboard.isEmpty ? [] : [{ key: 'timeline' }]}
-//                 keyExtractor={(item) => item.key}
-//                 renderItem={() => <ExpenseTimeline groups={dashboard.groups} />}
-//                 ListHeaderComponent={renderHeader()}
-//                 ListEmptyComponent={renderEmptyState()}
-//                 contentContainerStyle={styles.listContent}
-//                 showsVerticalScrollIndicator={false}
-//                 refreshControl={
-//                     <RefreshControl
-//                         refreshing={isRefetching && !isFetchingNextPage}
-//                         onRefresh={refetch}
-//                         tintColor={theme.colors.primary}
-//                         colors={[theme.colors.primary]}
-//                     />
-//                 }
-//                 onEndReached={handleEndReached}
-//                 onEndReachedThreshold={0.3}
-//                 ListFooterComponent={
-//                     <ListFooter
-//                         isFetchingNextPage={isFetchingNextPage}
-//                         hasNextPage={!!hasNextPage}
-//                         total={total}
-//                     />
-//                 }
-//             />
-//         </View>
-//     );
-// }
-
-// const useStyles = () => {
-//     const theme = useTheme();
-//     const { isMobile } = useResponsive();
-
-//     return StyleSheet.create({
-//         container: { flex: 1 },
-//         listContent: {
-//             paddingHorizontal: isMobile ? 16 : 24,
-//             paddingTop: 24,
-//             paddingBottom: 100,
-//             width: '100%',
-//             maxWidth: 800,
-//             alignSelf: 'center',
-//         },
-//         headerSection: {
-//             marginBottom: 8,
-//         },
-//         hoverLift: {
-//             transform: [{ translateY: -2 }],
-//             ...(Platform.OS === 'web' ? { transition: 'transform 0.2s ease, box-shadow 0.2s ease', cursor: 'pointer' } : {}),
-//         } as any,
-
-//         // Loading & Empty States
-//         loadingContainer: {
-//             flex: 1,
-//             justifyContent: 'center',
-//             alignItems: 'center',
-//             gap: 16,
-//             paddingVertical: 100,
-//         },
-//         loadingText: {
-//             fontSize: 14,
-//             fontWeight: '700',
-//             letterSpacing: 0.5,
-//         },
-//         emptyContainer: {
-//             paddingVertical: 40,
-//         },
-//         emptyCard: {
-//             alignItems: 'center',
-//             paddingVertical: 60,
-//             paddingHorizontal: 24,
-//             borderRadius: 32,
-//             borderWidth: 1,
-//             borderColor: theme.isDark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.2)',
-//         },
-//         emptyIconWrap: {
-//             width: 80,
-//             height: 80,
-//             borderRadius: 40,
-//             alignItems: 'center',
-//             justifyContent: 'center',
-//             marginBottom: 20
-//         },
-//         emptyTitle: {
-//             fontSize: 22,
-//             fontWeight: '900',
-//             marginBottom: 8,
-//             letterSpacing: -0.5
-//         },
-//         emptyText: {
-//             fontSize: 15,
-//             textAlign: 'center',
-//             lineHeight: 24,
-//             marginBottom: 32
-//         },
-//         emptyAddBtn: {
-//             flexDirection: 'row',
-//             alignItems: 'center',
-//             gap: 10,
-//             paddingHorizontal: 28,
-//             paddingVertical: 16,
-//             borderRadius: 100,
-//         },
-//         emptyAddBtnText: {
-//             fontSize: 15,
-//             fontWeight: '800',
-//             letterSpacing: 0.5,
-//         },
-
-//         // Pagination Footer
-//         footerLoader: {
-//             flexDirection: 'row',
-//             alignItems: 'center',
-//             justifyContent: 'center',
-//             gap: 12,
-//             paddingVertical: 32,
-//         },
-//         footerText: {
-//             fontSize: 13,
-//             fontWeight: '700'
-//         },
-//         footerEnd: {
-//             flexDirection: 'row',
-//             alignItems: 'center',
-//             justifyContent: 'center',
-//             gap: 8,
-//             paddingVertical: 32
-//         },
-//         footerEndText: {
-//             fontSize: 12,
-//             fontWeight: '700',
-//             letterSpacing: 0.5
-//         },
-//     });
-// };

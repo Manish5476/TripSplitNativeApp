@@ -6,6 +6,9 @@ import {
   RefreshControl,
   Platform,
   Switch,
+  Alert,
+  Share,
+  Pressable,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import Animated, {
@@ -13,12 +16,19 @@ import Animated, {
   FadeInUp,
   Layout,
 } from 'react-native-reanimated';
+import * as Clipboard from 'expo-clipboard';
+import { format } from 'date-fns';
 
 import { useTheme } from '../../providers/ThemeProvider';
 import { useResponsive } from '../../hooks/useResponsive';
 import { haptics } from '../../utils/haptics';
-import { useDebtSummary, useDebtDetails } from '../../hooks/useFinance';
+import {
+  useDebtSummary,
+  useDebtDetails,
+  useSettleDebt,
+} from '../../hooks/useFinance';
 import { safeFormatCurrency } from '../../utils/formatters';
+import { APP_NAME } from '../../config/branding';
 
 import { GlassCard } from '../ui/GlassCard';
 import { Typography } from '../ui/Typography';
@@ -43,23 +53,11 @@ const WEB = Platform.OS === 'web';
 type DebtStatus =
   'pending' | 'initiated' | 'confirmed' | 'disputed' | 'settled';
 
-const STATUS_CONFIG: Record<
-  DebtStatus,
-  { label: string; variant: 'warning' | 'info' | 'success' | 'danger' }
-> = {
-  pending: { label: 'Pending', variant: 'warning' },
-  initiated: { label: 'Initiated', variant: 'info' },
-  confirmed: { label: 'Confirmed', variant: 'success' },
-  disputed: { label: 'Disputed', variant: 'danger' },
-  settled: { label: 'Settled', variant: 'success' },
-};
-
-const STATUS_FILTERS = [
+const DEBT_FILTERS = [
   { key: 'all', label: 'All' },
+  { key: 'lent', label: 'Money Lent' },
+  { key: 'borrowed', label: 'Money Borrowed' },
   { key: 'pending', label: 'Pending' },
-  { key: 'initiated', label: 'Initiated' },
-  { key: 'confirmed', label: 'Confirmed' },
-  { key: 'disputed', label: 'Disputed' },
   { key: 'settled', label: 'Settled' },
 ];
 
@@ -138,39 +136,50 @@ function BentoSummaryCards({
   const theme = useTheme();
   const { isMobile } = useResponsive();
 
+  const isNetPositive = netBalance >= 0;
+
   const stats = [
     {
-      icon: 'banknote',
-      iconBg: theme.colors.primaryBg,
-      iconColor: theme.colors.primary,
-      label: 'Net Balance',
+      icon: 'activity',
+      iconBg: isNetPositive
+        ? 'rgba(16, 185, 129, 0.12)'
+        : 'rgba(239, 68, 68, 0.12)',
+      iconColor: isNetPositive ? '#10B981' : '#EF4444',
+      badgeLabel: isNetPositive ? 'SURPLUS' : 'DEFICIT',
+      badgeColor: isNetPositive ? '#10B981' : '#EF4444',
+      label: 'NET POSITION',
       amount: Math.abs(netBalance),
-      variant: netBalance >= 0 ? ('positive' as const) : ('negative' as const),
-      subtitle:
-        netBalance >= 0 ? 'You are owed this amount' : 'You owe this amount',
+      variant: isNetPositive ? ('positive' as const) : ('negative' as const),
+      subtitle: isNetPositive
+        ? 'Overall receivable balance'
+        : 'Overall payable balance',
     },
     {
-      icon: 'arrow-down',
-      iconBg: theme.colors.successBg,
-      iconColor: theme.colors.success,
-      label: 'You are Owed',
-      amount: totalOwed,
+      icon: 'arrow-down-left',
+      iconBg: 'rgba(16, 185, 129, 0.12)',
+      iconColor: '#10B981',
+      badgeLabel: 'RECEIVABLE',
+      badgeColor: '#10B981',
+      label: 'MONEY LENT',
+      amount: pendingOwed > 0 ? pendingOwed : totalOwed,
       variant: 'positive' as const,
       subtitle:
         pendingOwed > 0
-          ? `${safeFormatCurrency(pendingOwed)} pending`
+          ? `${safeFormatCurrency(pendingOwed)} awaiting collection`
           : 'All cleared',
     },
     {
-      icon: 'arrow-up',
-      iconBg: theme.colors.dangerBg,
-      iconColor: theme.colors.danger,
-      label: 'You Owe',
-      amount: totalOwing,
+      icon: 'arrow-up-right',
+      iconBg: 'rgba(239, 68, 68, 0.12)',
+      iconColor: '#EF4444',
+      badgeLabel: 'PAYABLE',
+      badgeColor: '#EF4444',
+      label: 'MONEY BORROWED',
+      amount: pendingOwing > 0 ? pendingOwing : totalOwing,
       variant: 'negative' as const,
       subtitle:
         pendingOwing > 0
-          ? `${safeFormatCurrency(pendingOwing)} pending`
+          ? `${safeFormatCurrency(pendingOwing)} remaining to repay`
           : 'All cleared',
     },
   ];
@@ -201,31 +210,59 @@ function BentoSummaryCards({
           style={{
             flexDirection: 'row',
             alignItems: 'center',
-            gap: theme.spacing[2],
+            justifyContent: 'space-between',
           }}
         >
           <View
             style={{
-              width: 36,
-              height: 36,
-              borderRadius: theme.borderRadius.full,
-              backgroundColor: stat.iconBg,
+              flexDirection: 'row',
               alignItems: 'center',
-              justifyContent: 'center',
+              gap: theme.spacing[2],
             }}
           >
-            <AppIcon name={stat.icon as any} size={16} color={stat.iconColor} />
+            <View
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: theme.borderRadius.full,
+                backgroundColor: stat.iconBg,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <AppIcon
+                name={stat.icon as any}
+                size={15}
+                color={stat.iconColor}
+              />
+            </View>
+            <Typography
+              variant="caption"
+              weight="semibold"
+              color="textSecondary"
+              style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}
+            >
+              {stat.label}
+            </Typography>
           </View>
-          <Typography
-            variant="caption"
-            weight="semibold"
-            color="textSecondary"
-            style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}
+          <View
+            style={{
+              paddingHorizontal: 7,
+              paddingVertical: 2,
+              borderRadius: 6,
+              backgroundColor: stat.iconBg,
+            }}
           >
-            {stat.label}
-          </Typography>
+            <Typography
+              variant="caption"
+              weight="bold"
+              style={{ color: stat.badgeColor, fontSize: 10 }}
+            >
+              {stat.badgeLabel}
+            </Typography>
+          </View>
         </View>
-        <View style={{ paddingLeft: 44 }}>
+        <View style={{ paddingLeft: 42 }}>
           <AmountDisplay
             amount={stat.amount}
             currency="INR"
@@ -245,26 +282,24 @@ function BentoSummaryCards({
     </React.Fragment>
   );
 
-  if (isMobile) {
-    return (
-      <Animated.View entering={FadeInDown.delay(100).springify().damping(18)}>
-        <GlassCard variant="medium" padding="lg">
-          <View style={{ gap: theme.spacing[2] }}>
-            {stats.map((stat, index) => renderStat(stat, index))}
-          </View>
-        </GlassCard>
-      </Animated.View>
-    );
-  }
-
   return (
     <Animated.View entering={FadeInDown.delay(100).springify().damping(18)}>
       <GlassCard variant="medium" padding="lg">
-        <View
-          style={{ flexDirection: 'row', alignItems: 'stretch', width: '100%' }}
-        >
-          {stats.map((stat, index) => renderStat(stat, index))}
-        </View>
+        {isMobile ? (
+          <View style={{ gap: theme.spacing[2] }}>
+            {stats.map((stat, index) => renderStat(stat, index))}
+          </View>
+        ) : (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'stretch',
+              width: '100%',
+            }}
+          >
+            {stats.map((stat, index) => renderStat(stat, index))}
+          </View>
+        )}
       </GlassCard>
     </Animated.View>
   );
@@ -429,7 +464,16 @@ function PersonCard({ user }: { user: any }) {
               size="sm"
               onPress={() => {
                 haptics.medium();
-                router.push('/(app)/settlements' as any);
+                if (isOwed) {
+                  const msg = `Hey ${user.name || 'Friend'}, gentle reminder about the ${safeFormatCurrency(absNet)} outstanding balance on ${APP_NAME}. Let me know when you can settle!`;
+                  Clipboard.setStringAsync(msg);
+                  Alert.alert(
+                    'Reminder Copied',
+                    'Reminder message copied to clipboard! You can paste it in WhatsApp or SMS.',
+                  );
+                } else {
+                  router.push('/(app)/settlements' as any);
+                }
               }}
             />
           )}
@@ -440,7 +484,17 @@ function PersonCard({ user }: { user: any }) {
 }
 
 // ─── Transaction Card ────────────────────────────────────────
-function TransactionCard({ debt }: { debt: any }) {
+function TransactionCard({
+  debt,
+  onSettle,
+  onRemind,
+  isSettling,
+}: {
+  debt: any;
+  onSettle: (debtId: string, name: string, amount: number) => void;
+  onRemind: (debt: any) => void;
+  isSettling: boolean;
+}) {
   const theme = useTheme();
   const isFromUser = debt.fromName === 'You';
   const isToUser = debt.toName === 'You';
@@ -451,11 +505,14 @@ function TransactionCard({ debt }: { debt: any }) {
   else if (isToUser) otherPersonName = debt.fromName;
   else otherPersonName = lentFlag ? debt.fromName : debt.toName;
 
-  const amount = debt.amountBase || debt.amount;
+  const amount = Number(debt.amountBase || debt.amount || 0);
   const status = debt.status as DebtStatus;
-  const statusConfig = STATUS_CONFIG[status] || STATUS_CONFIG.pending;
+  const isSettled = status === 'settled';
   const title =
-    debt.reason || debt.tripId?.title || debt.tripTitle || 'Independent Debt';
+    debt.reason || debt.tripId?.title || debt.tripTitle || 'Personal Debt';
+  const dateFormatted = debt.createdAt
+    ? format(new Date(debt.createdAt), 'dd MMM yyyy')
+    : '';
 
   return (
     <Animated.View
@@ -463,63 +520,161 @@ function TransactionCard({ debt }: { debt: any }) {
       layout={Layout.springify()}
     >
       <GlassCard variant="medium" padding="lg">
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: theme.spacing[3],
-          }}
-        >
-          {/* Icon */}
+        <View style={{ gap: theme.spacing[3] }}>
+          {/* Main Info Row */}
           <View
             style={{
-              width: 44,
-              height: 44,
-              borderRadius: theme.borderRadius.full,
-              backgroundColor: lentFlag
-                ? theme.colors.successBg
-                : theme.colors.dangerBg,
+              flexDirection: 'row',
               alignItems: 'center',
-              justifyContent: 'center',
+              gap: theme.spacing[3],
             }}
           >
-            <AppIcon
-              name={lentFlag ? 'arrow-down-left' : 'arrow-up-right'}
-              size={20}
-              color={lentFlag ? theme.colors.success : theme.colors.danger}
-            />
+            {/* Icon */}
+            <View
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: theme.borderRadius.full,
+                backgroundColor: lentFlag
+                  ? 'rgba(16, 185, 129, 0.12)'
+                  : 'rgba(239, 68, 68, 0.12)',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <AppIcon
+                name={lentFlag ? 'arrow-down-left' : 'arrow-up-right'}
+                size={20}
+                color={lentFlag ? '#10B981' : '#EF4444'}
+              />
+            </View>
+
+            {/* Info */}
+            <View style={{ flex: 1 }}>
+              <View
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+              >
+                <Typography
+                  variant="caption"
+                  weight="bold"
+                  color={lentFlag ? 'success' : 'danger'}
+                  style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}
+                >
+                  {lentFlag ? 'Lent to' : 'Borrowed from'}
+                </Typography>
+              </View>
+              <Typography
+                variant="body"
+                weight="bold"
+                color="textPrimary"
+                numberOfLines={1}
+              >
+                {otherPersonName || 'Unknown'}
+              </Typography>
+              <Typography
+                variant="caption"
+                color="textSecondary"
+                numberOfLines={1}
+              >
+                {title}
+                {dateFormatted ? ` · ${dateFormatted}` : ''}
+              </Typography>
+            </View>
+
+            {/* Amount + Status */}
+            <View style={{ alignItems: 'flex-end', gap: theme.spacing[1] }}>
+              <AmountDisplay
+                amount={amount}
+                currency="INR"
+                size="sm"
+                variant={lentFlag ? 'positive' : 'negative'}
+                showSign
+              />
+              <Badge
+                label={
+                  isSettled
+                    ? 'Settled ✓'
+                    : lentFlag
+                      ? 'Awaiting Return'
+                      : 'To Repay'
+                }
+                variant={
+                  isSettled ? 'success' : lentFlag ? 'warning' : 'danger'
+                }
+              />
+            </View>
           </View>
 
-          {/* Info */}
-          <View style={{ flex: 1 }}>
-            <Typography
-              variant="body"
-              weight="bold"
-              color="textPrimary"
-              numberOfLines={1}
+          {/* Action Row - Settle & Remind Buttons */}
+          {!isSettled && (
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'flex-end',
+                alignItems: 'center',
+                gap: theme.spacing[2],
+                paddingTop: theme.spacing[2],
+                borderTopWidth: 1,
+                borderTopColor: theme.isDark
+                  ? 'rgba(255,255,255,0.06)'
+                  : 'rgba(0,0,0,0.06)',
+              }}
             >
-              {otherPersonName || 'Unknown'}
-            </Typography>
-            <Typography
-              variant="caption"
-              color="textSecondary"
-              numberOfLines={1}
-            >
-              {title}
-            </Typography>
-          </View>
+              {lentFlag && (
+                <Pressable
+                  onPress={() => onRemind(debt)}
+                  style={({ pressed }) => [
+                    debtsActionStyles.btnSecondary,
+                    {
+                      borderColor: theme.isDark
+                        ? 'rgba(255,255,255,0.14)'
+                        : theme.colors.border,
+                      backgroundColor: theme.isDark
+                        ? 'rgba(255,255,255,0.06)'
+                        : 'rgba(0,0,0,0.03)',
+                    },
+                    pressed && { opacity: 0.7 },
+                  ]}
+                  hitSlop={4}
+                >
+                  <AppIcon
+                    name="bell"
+                    size={13}
+                    color={theme.colors.textSecondary}
+                  />
+                  <Typography
+                    variant="caption"
+                    weight="bold"
+                    color="textSecondary"
+                  >
+                    Remind
+                  </Typography>
+                </Pressable>
+              )}
 
-          {/* Amount + Status */}
-          <View style={{ alignItems: 'flex-end', gap: theme.spacing[1] }}>
-            <AmountDisplay
-              amount={amount}
-              currency="INR"
-              size="sm"
-              variant={lentFlag ? 'positive' : 'negative'}
-              showSign
-            />
-            <Badge label={statusConfig.label} variant={statusConfig.variant} />
-          </View>
+              <Pressable
+                onPress={() =>
+                  onSettle(debt._id, otherPersonName || 'Friend', amount)
+                }
+                disabled={isSettling}
+                style={({ pressed }) => [
+                  debtsActionStyles.btnPrimary,
+                  { backgroundColor: '#10B981' },
+                  pressed && { opacity: 0.8 },
+                ]}
+                hitSlop={4}
+              >
+                <AppIcon name="check" size={13} color="#FFFFFF" />
+                <Typography
+                  variant="caption"
+                  weight="bold"
+                  style={{ color: '#FFFFFF' }}
+                >
+                  Mark Settled
+                </Typography>
+              </Pressable>
+            </View>
+          )}
         </View>
       </GlassCard>
     </Animated.View>
@@ -551,9 +706,13 @@ export function FinanceDebts() {
   } = useDebtDetails({
     tripId: selectedTrip,
     status:
-      selectedStatus === 'all' ? undefined : (selectedStatus as DebtStatus),
+      selectedStatus === 'pending' || selectedStatus === 'settled'
+        ? (selectedStatus as DebtStatus)
+        : undefined,
     includeTrips,
   });
+
+  const { mutate: settleDebt, isPending: isSettling } = useSettleDebt();
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -562,9 +721,119 @@ export function FinanceDebts() {
     setRefreshing(false);
   }, [refetchSummary, refetchDetails]);
 
+  const handleSettle = useCallback(
+    (debtId: string, name: string, amount: number) => {
+      haptics.medium();
+      Alert.alert(
+        'Settle Debt',
+        `Mark debt of ₹${amount.toLocaleString('en-IN')} with ${name} as fully settled?`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Mark Settled',
+            style: 'default',
+            onPress: () => {
+              settleDebt(debtId, {
+                onSuccess: () => {
+                  haptics.success();
+                  Alert.alert(
+                    'Settled!',
+                    `Debt with ${name} has been marked as settled.`,
+                  );
+                  refetchSummary();
+                  refetchDetails();
+                },
+                onError: (err: any) => {
+                  Alert.alert(
+                    'Error',
+                    err?.message || 'Failed to settle debt.',
+                  );
+                },
+              });
+            },
+          },
+        ],
+      );
+    },
+    [settleDebt, refetchSummary, refetchDetails],
+  );
+
+  const handleRemind = useCallback(async (debt: any) => {
+    haptics.light();
+    const isFromUser = debt.fromName === 'You';
+    const isToUser = debt.toName === 'You';
+    const otherPersonName = isFromUser
+      ? debt.toName
+      : isToUser
+        ? debt.fromName
+        : debt.name || 'Friend';
+    const amount = Number(debt.amountBase || debt.amount || 0);
+    const reason = debt.reason || debt.tripName || 'our shared expense';
+    const message = `Hey ${otherPersonName}! Friendly reminder regarding the ₹${amount.toLocaleString('en-IN')} for "${reason}" via ${APP_NAME}. Let me know once you're able to settle!`;
+
+    Alert.alert(
+      'Send Reminder',
+      `Remind ${otherPersonName} about ₹${amount.toLocaleString('en-IN')}?`,
+      [
+        {
+          text: 'Copy Message',
+          onPress: async () => {
+            try {
+              await Clipboard.setStringAsync(message);
+              haptics.success();
+              Alert.alert('Copied!', 'Reminder message copied to clipboard.');
+            } catch (e) {
+              // fallback
+            }
+          },
+        },
+        {
+          text: 'Share / WhatsApp',
+          onPress: async () => {
+            try {
+              if (Platform.OS === 'web') {
+                const url = `https://wa.me/?text=${encodeURIComponent(message)}`;
+                if (typeof window !== 'undefined') {
+                  window.open(url, '_blank');
+                }
+              } else {
+                await Share.share({ message });
+              }
+            } catch (e) {
+              await Clipboard.setStringAsync(message);
+              Alert.alert('Copied!', 'Reminder message copied to clipboard.');
+            }
+          },
+        },
+        { text: 'Cancel', style: 'cancel' },
+      ],
+    );
+  }, []);
+
   const summary = summaryData || {};
   const details = detailsData || {};
-  const transactions = details?.transactions || [];
+  const rawTransactions = details?.transactions || [];
+
+  const transactions = useMemo(() => {
+    if (selectedStatus === 'lent') {
+      return rawTransactions.filter(
+        (d: any) => d.type === 'lent' || d.toName === 'You',
+      );
+    }
+    if (selectedStatus === 'borrowed') {
+      return rawTransactions.filter(
+        (d: any) => d.type === 'borrowed' || d.fromName === 'You',
+      );
+    }
+    if (selectedStatus === 'pending') {
+      return rawTransactions.filter((d: any) => d.status === 'pending');
+    }
+    if (selectedStatus === 'settled') {
+      return rawTransactions.filter((d: any) => d.status === 'settled');
+    }
+    return rawTransactions;
+  }, [rawTransactions, selectedStatus]);
+
   const totalOwed = summary?.totalOwed || 0;
   const totalOwing = summary?.totalOwing || 0;
   const byTrip = summary?.byTrip || [];
@@ -575,7 +844,7 @@ export function FinanceDebts() {
   const isLoading = summaryLoading || detailsLoading;
   const gridCols = isDesktop ? (width >= 1200 ? 3 : 2) : 1;
 
-  if (isLoading) {
+  if (isLoading && !refreshing) {
     return (
       <View style={styles.centerContainer}>
         <GlobalLoader
@@ -634,7 +903,7 @@ export function FinanceDebts() {
                   style={{ marginTop: theme.spacing[1] }}
                 >
                   {hasDebts
-                    ? 'Track what you owe and are owed'
+                    ? 'Track money lent and borrowed with friends'
                     : 'All settled up!'}
                 </Typography>
               </View>
@@ -697,7 +966,7 @@ export function FinanceDebts() {
                       Include Trip Expenses
                     </Typography>
                     <Typography variant="caption" color="textTertiary">
-                      Show trip-related debts
+                      Show trip-related split debts
                     </Typography>
                   </View>
                 </View>
@@ -796,7 +1065,7 @@ export function FinanceDebts() {
                   color="textPrimary"
                   style={{ letterSpacing: -0.5 }}
                 >
-                  People
+                  Active Contacts
                 </Typography>
                 <View style={{ gap: theme.spacing[3] }}>
                   {byUser.map((user: any) => (
@@ -807,7 +1076,7 @@ export function FinanceDebts() {
             )}
 
             {/* Transactions */}
-            {transactions.length > 0 && (
+            {rawTransactions.length > 0 && (
               <View style={{ gap: theme.spacing[3] }}>
                 <Typography
                   variant="h3"
@@ -815,16 +1084,22 @@ export function FinanceDebts() {
                   color="textPrimary"
                   style={{ letterSpacing: -0.5 }}
                 >
-                  Transactions ({transactions.length})
+                  Records ({transactions.length})
                 </Typography>
                 <FilterTabBar
-                  options={STATUS_FILTERS}
+                  options={DEBT_FILTERS}
                   activeKey={selectedStatus}
                   onChange={setSelectedStatus}
                 />
                 <View style={{ gap: theme.spacing[3] }}>
                   {transactions.map((debt: any) => (
-                    <TransactionCard key={debt._id} debt={debt} />
+                    <TransactionCard
+                      key={debt._id}
+                      debt={debt}
+                      onSettle={handleSettle}
+                      onRemind={handleRemind}
+                      isSettling={isSettling}
+                    />
                   ))}
                 </View>
               </View>
@@ -838,7 +1113,7 @@ export function FinanceDebts() {
                 <EmptyState
                   icon="check-circle"
                   title="All Settled Up!"
-                  description="You have no pending debts. Keep it up!"
+                  description="You have no pending debts or money owed. Keep it up!"
                   actionLabel="Add Debt"
                   onAction={() => {
                     haptics.light();
@@ -866,6 +1141,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 40,
+  },
+});
+
+const debtsActionStyles = StyleSheet.create({
+  btnPrimary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+  },
+  btnSecondary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    borderWidth: 1,
   },
 });
 

@@ -62,14 +62,16 @@ export function FeatureDirectorySection({
       <View style={styles.sectionInner}>
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.eyebrow}>CAPABILITY DIRECTORY</Text>
+          <View style={styles.eyebrowPill}>
+            <Text style={styles.eyebrow}>COMPREHENSIVE OS CAPABILITIES</Text>
+          </View>
           <Text
             style={[
               styles.headline,
               isDesktop ? styles.headlineDesktop : styles.headlineMobile,
             ]}
           >
-            Built for everything travel throws at you.
+            Built for everything group travel throws at you.
           </Text>
         </View>
 
@@ -87,7 +89,9 @@ export function FeatureDirectorySection({
               <View style={styles.itemsList}>
                 {dir.items.map((item, i) => (
                   <View key={i} style={styles.itemRow}>
-                    <Text style={styles.itemBullet}>·</Text>
+                    <Text style={[styles.itemBullet, { color: dir.color }]}>
+                      ✦
+                    </Text>
                     <Text style={styles.itemText}>{item}</Text>
                   </View>
                 ))}
@@ -101,7 +105,7 @@ export function FeatureDirectorySection({
           onPress={onOpenDemo}
           style={({ pressed }) => [
             styles.openDemoBtn,
-            pressed && { opacity: 0.85 },
+            pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
           ]}
         >
           <Text style={styles.openDemoText}>Open Interactive Simulator</Text>
@@ -133,13 +137,21 @@ const styles = StyleSheet.create({
     maxWidth: 720,
     marginBottom: 48,
   },
+  eyebrowPill: {
+    backgroundColor: '#EFF6FF',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(37, 99, 235, 0.15)',
+  },
   eyebrow: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#64748B',
-    letterSpacing: 1,
+    color: '#2563EB',
+    letterSpacing: 0.8,
     textTransform: 'uppercase',
-    marginBottom: 12,
   },
   headline: {
     color: '#0F172A',
@@ -159,27 +171,32 @@ const styles = StyleSheet.create({
   directoryGrid: {
     width: '100%',
     flexDirection: 'column',
-    gap: 24,
+    gap: 20,
     marginBottom: 48,
   },
   gridDesktop: {
     flexDirection: 'row',
-    gap: 32,
+    gap: 20,
     justifyContent: 'space-between',
   },
 
   directoryCol: {
     flex: 1,
     minWidth: 220,
+    backgroundColor: '#F8FAFC',
+    padding: 20,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(15, 23, 42, 0.05)',
   },
   catHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     marginBottom: 16,
-    paddingBottom: 8,
+    paddingBottom: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: '#E2E8F0',
   },
   catDot: {
     width: 8,
@@ -201,29 +218,28 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   itemBullet: {
-    fontSize: 16,
+    fontSize: 10,
     lineHeight: 20,
-    color: '#94A3B8',
-    fontWeight: '800',
+    fontWeight: '900',
   },
   itemText: {
     flex: 1,
-    fontSize: 14,
-    lineHeight: 22,
+    fontSize: 13.5,
+    lineHeight: 20,
     color: '#334155',
-    fontWeight: '500',
+    fontWeight: '600',
   },
 
   openDemoBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#F8FAFC',
-    paddingHorizontal: 24,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 26,
     paddingVertical: 14,
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#CBD5E1',
     ...shadow.soft,
   },
   openDemoText: {

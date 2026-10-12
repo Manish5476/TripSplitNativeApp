@@ -1,6 +1,6 @@
 // src/components/trips/StopDetails/FinancialSummary.tsx
 import React from 'react';
-import { View, Text, StyleSheet, Platform } from 'react-native';
+import { View, Text, StyleSheet, Dimensions, Platform } from 'react-native';
 import { useTheme } from '../../../providers/ThemeProvider';
 import { GlassCard } from '../../ui';
 import AppIcon from '../../common/AppIcon';
@@ -157,23 +157,25 @@ export function FinancialSummary({ data }: Props) {
 const styles = StyleSheet.create({
   container: {
     width: '100%',
-    marginVertical: 12,
+    marginVertical: 8,
   },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
+    gap: 10,
+    justifyContent: 'space-between',
   },
   cardWrapper: {
-    flex: 1,
-    minWidth: 160,
+    width: '48.5%',
+    flexGrow: 1,
+    minWidth: 140,
   },
   card: {
-    padding: 16,
-    gap: 8,
-    borderRadius: 20,
+    padding: 14,
+    gap: 6,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: 'rgba(255, 255, 255, 0.12)',
 
     ...Platform.select({
       web: {

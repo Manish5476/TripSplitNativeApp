@@ -136,10 +136,8 @@ export default function ProfileScreen() {
 
   const [refreshing, setRefreshing] = useState(false);
 
-  // Keep native landscape in the same document flow as the floating mobile
-  // navigation; the two-column web composition is reserved for the web shell.
-  const isDesktop = Platform.OS === 'web' && width >= 860;
-  const isWideDesktop = Platform.OS === 'web' && width >= 1180;
+  const isDesktop = width >= 860;
+  const isWideDesktop = width >= 1180;
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);

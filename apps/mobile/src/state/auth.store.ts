@@ -1,11 +1,14 @@
 import { create } from 'zustand';
 import auth from '@react-native-firebase/auth';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
-import { authApi } from '@/core/api/services';
+import { authApi, usersApi } from '@/services/api';
 import { storage } from '@/core/storage';
 import { IUser } from '@/types/user.types';
 import { TokenPair } from '@/types/auth.types';
 import { config } from '@/config';
+import { useThemeStore } from './theme.store';
+import { validateRegistrationAntiSpam } from '@/utils/antiSpam';
+import { normalizeApiError } from '@/utils/error';
 
 try {
   GoogleSignin.configure({
@@ -17,6 +20,22 @@ try {
 } catch (e) {
   console.warn('GoogleSignin configure warning:', e);
 }
+
+const fetchAndApplyPreferences = async () => {
+  try {
+    const response = await usersApi.getPreferences();
+    if (response.success && response.data) {
+      const prefs = (response.data as any).preferences || response.data;
+      if (prefs.appearance || prefs.theme) {
+        useThemeStore
+          .getState()
+          .hydrateFromBackend(prefs.appearance, prefs.theme);
+      }
+    }
+  } catch {
+    // Keep current local appearance if preferences read fails
+  }
+};
 
 export interface AuthStore {
   user: IUser | null;
@@ -78,16 +97,20 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
         try {
           const response = await authApi.getProfile();
           if (response.success && response.data?.user) {
+            storage.setObject('cached_user', response.data.user);
             set({
               user: response.data.user,
               isAuthenticated: true,
               isLoading: false,
               isInitialized: true,
             });
+            fetchAndApplyPreferences();
             return;
           }
-        } catch {
-          if (storedTokens.refreshToken) {
+        } catch (profileError: any) {
+          const status =
+            profileError?.response?.status || profileError?.statusCode;
+          if (status === 401 && storedTokens.refreshToken) {
             try {
               const refreshResponse = await authApi.refreshToken(
                 storedTokens.refreshToken,
@@ -98,8 +121,28 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
 
                 const profileResponse = await authApi.getProfile();
                 if (profileResponse.success && profileResponse.data?.user) {
+                  storage.setObject('cached_user', profileResponse.data.user);
                   set({
                     user: profileResponse.data.user,
+                    isAuthenticated: true,
+                    isLoading: false,
+                    isInitialized: true,
+                  });
+                  fetchAndApplyPreferences();
+                  return;
+                }
+              }
+            } catch (refreshErr: any) {
+              const refreshStatus =
+                refreshErr?.response?.status || refreshErr?.statusCode;
+              if (refreshStatus === 401 || refreshStatus === 403) {
+                await storage.clearTokens();
+                storage.delete('cached_user');
+              } else {
+                const cachedUser = storage.getObject<IUser>('cached_user');
+                if (cachedUser) {
+                  set({
+                    user: cachedUser,
                     isAuthenticated: true,
                     isLoading: false,
                     isInitialized: true,
@@ -107,8 +150,17 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
                   return;
                 }
               }
-            } catch {
-              await storage.clearTokens();
+            }
+          } else {
+            const cachedUser = storage.getObject<IUser>('cached_user');
+            if (cachedUser) {
+              set({
+                user: cachedUser,
+                isAuthenticated: true,
+                isLoading: false,
+                isInitialized: true,
+              });
+              return;
             }
           }
         }
@@ -138,12 +190,37 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
         email,
         password,
       );
+      try {
+        await userCredential.user.reload();
+      } catch {}
+
+      if (!userCredential.user.emailVerified) {
+        try {
+          await userCredential.user.sendEmailVerification();
+        } catch {}
+        await auth().signOut();
+        set({
+          user: null,
+          tokens: null,
+          firebaseUser: null,
+          isAuthenticated: false,
+          isLoading: false,
+        });
+        const verifyErr: any = new Error(
+          'Please verify your email address before logging in. We have sent a fresh verification link to your inbox.',
+        );
+        verifyErr.code = 'EMAIL_NOT_VERIFIED';
+        verifyErr.email = email;
+        throw verifyErr;
+      }
+
       const idToken = await userCredential.user.getIdToken(true);
 
       const response = await authApi.login(idToken);
       if (response.success && response.data) {
         const { user, tokens } = response.data;
         await storage.saveTokens(tokens);
+        storage.setObject('cached_user', user);
 
         set({
           user,
@@ -152,13 +229,15 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
           isAuthenticated: true,
           isLoading: false,
         });
+        fetchAndApplyPreferences();
       } else {
         throw new Error(response.message || 'Login failed');
       }
     } catch (error: any) {
+      const normalized = normalizeApiError(error);
       set({
         isLoading: false,
-        error: error.message || 'Login failed. Please try again.',
+        error: normalized.message,
       });
       throw error;
     }
@@ -174,6 +253,17 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     try {
       set({ isLoading: true, error: null });
 
+      const antiSpam = validateRegistrationAntiSpam(
+        email,
+        displayName,
+        password,
+      );
+      if (!antiSpam.valid) {
+        throw new Error(
+          antiSpam.error || 'Registration failed anti-spam validation.',
+        );
+      }
+
       const userCredential = await auth().createUserWithEmailAndPassword(
         email,
         password,
@@ -186,27 +276,31 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
         phoneNumber: phoneNumber || undefined,
       });
 
-      if (response.success && response.data) {
-        const { user, tokens } = response.data;
-        await storage.saveTokens(tokens);
-
-        set({
-          user,
-          tokens,
-          firebaseUser: createdFirebaseUser,
-          isAuthenticated: true,
-          isLoading: false,
-        });
-      } else {
+      if (!response.success) {
         throw new Error(response.message || 'Registration failed');
       }
+
+      try {
+        await createdFirebaseUser.sendEmailVerification();
+      } catch {}
+
+      await auth().signOut();
+
+      set({
+        user: null,
+        tokens: null,
+        firebaseUser: null,
+        isAuthenticated: false,
+        isLoading: false,
+      });
     } catch (error: any) {
       if (createdFirebaseUser) {
         await createdFirebaseUser.delete().catch(() => {});
       }
+      const normalized = normalizeApiError(error);
       set({
         isLoading: false,
-        error: error.message || 'Registration failed. Please try again.',
+        error: normalized.message,
       });
       throw error;
     }

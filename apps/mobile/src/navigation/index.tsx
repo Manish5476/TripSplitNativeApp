@@ -4,8 +4,10 @@ import { navigationRef } from './navigationRef';
 import { useAuthSession } from '@/features/authentication/presentation/hooks/AuthSessionProvider';
 import { GuestNavigator } from './GuestNavigator';
 import { AuthenticatedNavigator } from './AuthenticatedNavigator';
-import { View, ActivityIndicator, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { useTheme } from '@tripsplit/design-system';
+import GlobalLoader from '../components/common/GlobalLoader';
+import { GlobalBackground } from '../components/ui/GlobalBackground';
 
 import { useAuthStore } from '@/state/auth.store';
 
@@ -79,14 +81,20 @@ export function RootNavigator() {
     initialize();
   }, [initialize]);
 
-  if (!isHydrated && !isInitialized) {
-    console.log('>>> [BOOT] RootNavigator: waiting for hydration/init');
+  if (!isInitialized) {
+    console.log('>>> [BOOT] RootNavigator: waiting for initialization');
     return (
-      <View
-        style={[styles.loading, { backgroundColor: theme.colors.background }]}
-      >
-        <ActivityIndicator size="large" color={theme.colors.primary} />
-      </View>
+      <GlobalBackground>
+        <View
+          style={[styles.loading, { backgroundColor: theme.colors.background }]}
+        >
+          <GlobalLoader
+            variant="inline"
+            size="large"
+            color={theme.colors.primary}
+          />
+        </View>
+      </GlobalBackground>
     );
   }
 

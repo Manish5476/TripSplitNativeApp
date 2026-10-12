@@ -30,13 +30,12 @@ export function AmountDisplay({
 }: AmountDisplayProps) {
   const theme = useTheme();
 
-  const safeAmount = typeof amount === 'number' && !isNaN(amount) ? amount : 0;
-  const absAmount = Math.abs(safeAmount);
+  const absAmount = Math.abs(amount);
 
   // Format the number with proper separators
   const formatNumber = (num: number): string => {
     const parts = num.toFixed(2).split('.');
-    parts[0] = (parts[0] || '').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     return parts.join('.');
   };
 
@@ -81,7 +80,7 @@ export function AmountDisplay({
   const color = getVariantColor();
   const sign = showSign && amount < 0 ? '−' : showSign && amount > 0 ? '+' : '';
 
-  const currencySymbol = getCurrencySymbol(currency || 'INR');
+  const currencySymbol = getCurrencySymbol(currency);
 
   return (
     <View style={[styles.container, style]}>

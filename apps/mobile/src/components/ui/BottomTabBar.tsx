@@ -1,7 +1,12 @@
 // src/components/navigation/BottomTabBar.tsx
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, TouchableOpacity, StyleSheet, Text } from 'react-native';
-import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import {
+  View,
+  TouchableOpacity,
+  StyleSheet,
+  Platform,
+  Text,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   useSharedValue,
@@ -15,12 +20,28 @@ import { GlassCard } from './GlassCard';
 import { haptics } from '../../utils/haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 
+export interface BottomTabBarProps {
+  state: {
+    index: number;
+    routes: Array<{ key: string; name: string; params?: any }>;
+  };
+  descriptors: Record<string, { options: any }>;
+  navigation: {
+    emit: (event: {
+      type: string;
+      target: string;
+      canPreventDefault?: boolean;
+    }) => { defaultPrevented: boolean };
+    navigate: (name: string, params?: any) => void;
+  };
+}
+
 const TAB_BAR_HEIGHT = 70;
 const FAB_SIZE = 60;
 
 export function BottomTabBar({
   state,
-  descriptors: _descriptors,
+  descriptors,
   navigation,
 }: BottomTabBarProps) {
   const theme = useTheme();
@@ -44,8 +65,8 @@ export function BottomTabBar({
   };
 
   useEffect(() => {
-    const timer = setTimeout(() => setIsVisible(false), 3500);
-    return () => clearTimeout(timer);
+    // Keep tab bar persistently visible
+    setIsVisible(true);
   }, [state.index]);
 
   useEffect(() => {
@@ -107,6 +128,7 @@ export function BottomTabBar({
       >
         <GlassCard style={styles.pillContainer} intensity={30}>
           {state.routes.map((route, index) => {
+            const { options } = descriptors[route.key];
             const isFocused = state.index === index;
 
             if (route.name === 'create')

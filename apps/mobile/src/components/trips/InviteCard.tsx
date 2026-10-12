@@ -6,6 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { format } from 'date-fns';
 import { ITrip } from '../../types/trip.types';
 import { useTheme } from '../../providers/ThemeProvider';
+import { getTripCoverImage } from '../../utils/tripImage';
 
 interface InviteCardProps {
   trip: ITrip;
@@ -39,14 +40,12 @@ export const InviteCard = forwardRef<View, InviteCardProps>(
       ['#38bdf8', '#3b82f6'],
     ];
     const gradient = gradients[trip.title.length % gradients.length];
+    const coverImage = getTripCoverImage(trip);
 
     return (
       <View ref={ref} style={styles.container}>
-        {trip.coverImage ? (
-          <Image
-            source={{ uri: trip.coverImage }}
-            style={StyleSheet.absoluteFill}
-          />
+        {coverImage ? (
+          <Image source={{ uri: coverImage }} style={StyleSheet.absoluteFill} />
         ) : (
           <LinearGradient
             colors={

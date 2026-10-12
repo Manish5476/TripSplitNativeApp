@@ -22,7 +22,6 @@ import { useTheme } from '../../providers/ThemeProvider';
 import { haptics } from '../../utils/haptics';
 import { useCreateDebt } from '../../hooks/useFinance';
 
-import { GlassCard } from '../ui/GlassCard';
 import { Typography } from '../ui/Typography';
 import { Button } from '../ui/Button';
 import { InteractiveWrapper } from '../ui/InteractiveWrapper';
@@ -34,6 +33,9 @@ import type { Theme } from '../../theme';
 // ─── Constants ───────────────────────────────────────────────
 const WEB = Platform.OS === 'web';
 const SLIDE_UP_DISTANCE = 300;
+const QUICK_REASONS = ['Dinner', 'Rent', 'Groceries', 'Trip', 'Loan'];
+
+type FieldKey = 'reason' | 'name' | 'search' | null;
 
 interface AddDebtModalProps {
   visible: boolean;
@@ -52,6 +54,7 @@ export function AddDebtModal({ visible, onClose }: AddDebtModalProps) {
   const [name, setName] = useState('');
   const [selectedFriendId, setSelectedFriendId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [focused, setFocused] = useState<FieldKey>(null);
 
   // Animation
   const translateY = useSharedValue(SLIDE_UP_DISTANCE);
@@ -97,6 +100,9 @@ export function AddDebtModal({ visible, onClose }: AddDebtModalProps) {
 
   const { mutate: createDebt, isPending } = useCreateDebt();
 
+  const isLent = type === 'lent';
+  const accent = isLent ? theme.colors.success : theme.colors.danger;
+
   const handleSave = () => {
     if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) {
       Alert.alert('Error', 'Please enter a valid amount');
@@ -140,6 +146,7 @@ export function AddDebtModal({ visible, onClose }: AddDebtModalProps) {
     setName('');
     setSelectedFriendId(null);
     setSearchQuery('');
+    setFocused(null);
   };
 
   const handleClose = () => {
@@ -156,6 +163,16 @@ export function AddDebtModal({ visible, onClose }: AddDebtModalProps) {
     Number(amount) > 0 &&
     reason.trim().length > 0 &&
     (!!selectedFriendId || name.trim().length > 0);
+
+  const fieldStyle = (key: Exclude<FieldKey, null>) => [
+    styles.inputWrapper,
+    focused === key && {
+      borderColor: theme.colors.primary,
+      backgroundColor: theme.colors.surface,
+    },
+  ];
+
+  const hasFriends = friends.length > 0;
 
   return (
     <Modal
@@ -180,7 +197,7 @@ export function AddDebtModal({ visible, onClose }: AddDebtModalProps) {
         <Animated.View style={[styles.container, modalAnimatedStyle]}>
           <KeyboardAvoidingView
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            style={{ flex: 1 }}
+            style={{ flexShrink: 1 }}
           >
             {/* Handle */}
             <View style={styles.handleContainer}>
@@ -194,14 +211,19 @@ export function AddDebtModal({ visible, onClose }: AddDebtModalProps) {
 
             {/* Header */}
             <View style={styles.header}>
-              <View>
-                <Typography variant="h3" weight="bold" color="textPrimary">
-                  Add Debt
+              <View style={{ flex: 1 }}>
+                <Typography
+                  variant="h3"
+                  weight="bold"
+                  color="textPrimary"
+                  style={styles.noSelect}
+                >
+                  Add debt
                 </Typography>
                 <Typography
                   variant="bodySm"
                   color="textSecondary"
-                  style={{ marginTop: theme.spacing[1] }}
+                  style={[styles.noSelect, { marginTop: 2 }]}
                 >
                   Track money you lent or borrowed
                 </Typography>
@@ -210,7 +232,7 @@ export function AddDebtModal({ visible, onClose }: AddDebtModalProps) {
                 <View style={styles.closeBtn}>
                   <AppIcon
                     name="x"
-                    size={20}
+                    size={18}
                     color={theme.colors.textSecondary}
                   />
                 </View>
@@ -219,37 +241,39 @@ export function AddDebtModal({ visible, onClose }: AddDebtModalProps) {
 
             {/* Form */}
             <ScrollView
+              style={{ flexShrink: 1 }}
               showsVerticalScrollIndicator={false}
-              contentContainerStyle={{
-                gap: theme.spacing[5],
-                paddingBottom: theme.spacing[5],
-              }}
+              contentContainerStyle={styles.formContent}
               keyboardShouldPersistTaps="handled"
             >
-              {/* Type Toggle */}
-              <GlassCard variant="subtle" padding="xs">
-                <View style={{ flexDirection: 'row', gap: theme.spacing[1] }}>
-                  <InteractiveWrapper
-                    onPress={() => {
-                      haptics.light();
-                      setType('lent');
-                    }}
-                    style={{ flex: 1 }}
-                  >
-                    <View
+              {/* Type toggle */}
+              <View style={styles.segment}>
+                {(['lent', 'borrowed'] as const).map(t => {
+                  const active = type === t;
+                  const color =
+                    t === 'lent' ? theme.colors.success : theme.colors.danger;
+                  return (
+                    <Pressable
+                      key={t}
+                      onPress={() => {
+                        haptics.light();
+                        setType(t);
+                      }}
                       style={[
-                        styles.toggleBtn,
-                        type === 'lent' && {
-                          backgroundColor: theme.colors.success,
+                        styles.segmentBtn,
+                        active && {
+                          backgroundColor: color,
                           ...theme.shadows.sm,
                         },
                       ]}
                     >
                       <AppIcon
-                        name="arrow-down"
+                        name={
+                          t === 'lent' ? 'arrow-up-right' : 'arrow-down-left'
+                        }
                         size={16}
                         color={
-                          type === 'lent'
+                          active
                             ? theme.colors.textInverse
                             : theme.colors.textSecondary
                         }
@@ -257,84 +281,50 @@ export function AddDebtModal({ visible, onClose }: AddDebtModalProps) {
                       <Typography
                         variant="bodySm"
                         weight="bold"
-                        color={
-                          type === 'lent' ? 'textInverse' : 'textSecondary'
-                        }
+                        color={active ? 'textInverse' : 'textSecondary'}
+                        style={styles.noSelect}
                       >
-                        I Lent
+                        {t === 'lent' ? 'I lent' : 'I borrowed'}
                       </Typography>
-                    </View>
-                  </InteractiveWrapper>
-                  <InteractiveWrapper
-                    onPress={() => {
-                      haptics.light();
-                      setType('borrowed');
-                    }}
-                    style={{ flex: 1 }}
-                  >
-                    <View
-                      style={[
-                        styles.toggleBtn,
-                        type === 'borrowed' && {
-                          backgroundColor: theme.colors.danger,
-                          ...theme.shadows.sm,
-                        },
-                      ]}
-                    >
-                      <AppIcon
-                        name="arrow-up"
-                        size={16}
-                        color={
-                          type === 'borrowed'
-                            ? theme.colors.textInverse
-                            : theme.colors.textSecondary
-                        }
-                      />
-                      <Typography
-                        variant="bodySm"
-                        weight="bold"
-                        color={
-                          type === 'borrowed' ? 'textInverse' : 'textSecondary'
-                        }
-                      >
-                        I Borrowed
-                      </Typography>
-                    </View>
-                  </InteractiveWrapper>
-                </View>
-              </GlassCard>
+                    </Pressable>
+                  );
+                })}
+              </View>
 
               {/* Amount */}
-              <View style={{ alignItems: 'center', gap: theme.spacing[2] }}>
+              <View
+                style={[
+                  styles.amountCard,
+                  {
+                    backgroundColor: `${accent}12`,
+                    borderColor: `${accent}30`,
+                  },
+                ]}
+              >
                 <Typography
                   variant="caption"
                   weight="semibold"
-                  color="textSecondary"
-                  style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}
+                  style={{ color: accent }}
                 >
-                  Amount
+                  {isLent ? 'They owe you' : 'You owe them'}
                 </Typography>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
+                <View style={styles.amountRow}>
                   <Typography
-                    variant="display"
-                    weight="black"
-                    color="textPrimary"
-                    style={{ lineHeight: 1 }}
+                    variant="h1"
+                    weight="bold"
+                    style={{ color: accent, opacity: 0.7 }}
                   >
                     ₹
                   </Typography>
                   <TextInput
-                    style={styles.amountInput}
+                    style={[
+                      styles.amountInput,
+                      { color: amount ? theme.colors.textPrimary : undefined },
+                    ]}
                     value={amount}
                     onChangeText={setAmount}
                     keyboardType="decimal-pad"
-                    placeholder="0.00"
+                    placeholder="0"
                     placeholderTextColor={theme.colors.textTertiary}
                     autoFocus
                   />
@@ -342,24 +332,15 @@ export function AddDebtModal({ visible, onClose }: AddDebtModalProps) {
               </View>
 
               {/* Reason */}
-              <View style={{ gap: theme.spacing[2] }}>
+              <View style={styles.section}>
                 <Typography
-                  variant="caption"
+                  variant="bodySm"
                   weight="semibold"
-                  color="textSecondary"
-                  style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}
+                  color="textPrimary"
                 >
                   What is this for?
                 </Typography>
-                <View
-                  style={[
-                    styles.inputWrapper,
-                    {
-                      backgroundColor: theme.colors.primaryBg,
-                      borderColor: theme.colors.border,
-                    },
-                  ]}
-                >
+                <View style={fieldStyle('reason')}>
                   <AppIcon
                     name="file-text"
                     size={18}
@@ -369,36 +350,66 @@ export function AddDebtModal({ visible, onClose }: AddDebtModalProps) {
                     style={styles.input}
                     value={reason}
                     onChangeText={setReason}
-                    placeholder="e.g., Dinner, Rent, Loan..."
+                    onFocus={() => setFocused('reason')}
+                    onBlur={() => setFocused(null)}
+                    placeholder="e.g. Dinner, rent, loan"
                     placeholderTextColor={theme.colors.textTertiary}
                   />
                 </View>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: theme.spacing[2] }}
+                  keyboardShouldPersistTaps="handled"
+                >
+                  {QUICK_REASONS.map(r => {
+                    const active =
+                      reason.trim().toLowerCase() === r.toLowerCase();
+                    return (
+                      <Pressable
+                        key={r}
+                        onPress={() => {
+                          haptics.light();
+                          setReason(r);
+                        }}
+                        style={[
+                          styles.quickChip,
+                          active && {
+                            backgroundColor: `${theme.colors.primary}18`,
+                            borderColor: theme.colors.primary,
+                          },
+                        ]}
+                      >
+                        <Typography
+                          variant="caption"
+                          weight="semibold"
+                          color={active ? 'primary' : 'textSecondary'}
+                          style={styles.noSelect}
+                        >
+                          {r}
+                        </Typography>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
               </View>
 
-              {/* Who is involved? */}
-              <View style={{ gap: theme.spacing[3] }}>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                  }}
-                >
+              {/* Who */}
+              <View style={styles.section}>
+                <View style={styles.sectionHeader}>
                   <Typography
-                    variant="caption"
+                    variant="bodySm"
                     weight="semibold"
-                    color="textSecondary"
-                    style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}
+                    color="textPrimary"
                   >
-                    Who is involved?
+                    {isLent ? 'Who owes you?' : 'Who do you owe?'}
                   </Typography>
-                  {friends.length > 0 && (
+                  {hasFriends && (
                     <View
                       style={[
                         styles.searchWrapper,
-                        {
-                          backgroundColor: theme.colors.primaryBg,
-                          borderColor: theme.colors.border,
+                        focused === 'search' && {
+                          borderColor: theme.colors.primary,
                         },
                       ]}
                     >
@@ -411,33 +422,25 @@ export function AddDebtModal({ visible, onClose }: AddDebtModalProps) {
                         style={styles.searchInput}
                         value={searchQuery}
                         onChangeText={setSearchQuery}
-                        placeholder="Search..."
+                        onFocus={() => setFocused('search')}
+                        onBlur={() => setFocused(null)}
+                        placeholder="Search friends"
                         placeholderTextColor={theme.colors.textTertiary}
                       />
                     </View>
                   )}
                 </View>
 
-                {/* Friends List */}
                 {friendsLoading ? (
-                  <View
-                    style={{
-                      paddingVertical: theme.spacing[6],
-                      alignItems: 'center',
-                    }}
-                  >
-                    <Typography variant="bodySm" color="textTertiary">
-                      Loading friends…
-                    </Typography>
-                  </View>
-                ) : (
+                  <Typography variant="bodySm" color="textTertiary">
+                    Loading friends…
+                  </Typography>
+                ) : hasFriends ? (
                   <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={{
-                      gap: theme.spacing[3],
-                      paddingHorizontal: theme.spacing[1],
-                    }}
+                    contentContainerStyle={{ gap: theme.spacing[3] }}
+                    keyboardShouldPersistTaps="handled"
                   >
                     {filteredFriends.map((friend: any) => {
                       const isSelected = selectedFriendId === friend._id;
@@ -488,41 +491,21 @@ export function AddDebtModal({ visible, onClose }: AddDebtModalProps) {
                         </InteractiveWrapper>
                       );
                     })}
-                    {filteredFriends.length === 0 && !friendsLoading && (
-                      <View style={{ paddingVertical: theme.spacing[3] }}>
-                        <Typography
-                          variant="caption"
-                          color="textTertiary"
-                          style={{ fontStyle: 'italic' }}
-                        >
-                          No friends found
-                        </Typography>
-                      </View>
+                    {filteredFriends.length === 0 && (
+                      <Typography
+                        variant="caption"
+                        color="textTertiary"
+                        style={{ paddingVertical: theme.spacing[3] }}
+                      >
+                        No friends match "{searchQuery}"
+                      </Typography>
                     )}
                   </ScrollView>
-                )}
-              </View>
+                ) : null}
 
-              {/* Manual Name */}
-              {!selectedFriendId && (
-                <View style={{ gap: theme.spacing[2] }}>
-                  <Typography
-                    variant="caption"
-                    weight="semibold"
-                    color="textSecondary"
-                    style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}
-                  >
-                    Or enter manually
-                  </Typography>
-                  <View
-                    style={[
-                      styles.inputWrapper,
-                      {
-                        backgroundColor: theme.colors.primaryBg,
-                        borderColor: theme.colors.border,
-                      },
-                    ]}
-                  >
+                {/* Manual name: always visible when no friend is picked */}
+                {!selectedFriendId && (
+                  <View style={fieldStyle('name')}>
                     <AppIcon
                       name="user"
                       size={18}
@@ -532,12 +515,21 @@ export function AddDebtModal({ visible, onClose }: AddDebtModalProps) {
                       style={styles.input}
                       value={name}
                       onChangeText={setName}
-                      placeholder="Enter name..."
+                      onFocus={() => setFocused('name')}
+                      onBlur={() => setFocused(null)}
+                      placeholder={
+                        hasFriends ? 'Or type a name' : 'Type a name'
+                      }
                       placeholderTextColor={theme.colors.textTertiary}
                     />
                   </View>
-                </View>
-              )}
+                )}
+                {!friendsLoading && !hasFriends && (
+                  <Typography variant="caption" color="textTertiary">
+                    Add friends to pick them here next time.
+                  </Typography>
+                )}
+              </View>
             </ScrollView>
 
             {/* Footer */}
@@ -545,7 +537,7 @@ export function AddDebtModal({ visible, onClose }: AddDebtModalProps) {
               style={[styles.footer, { borderTopColor: theme.colors.border }]}
             >
               <Button
-                title="Save Debt"
+                title="Save debt"
                 variant="primary"
                 size="lg"
                 fullWidth
@@ -573,10 +565,12 @@ export function AddDebtModal({ visible, onClose }: AddDebtModalProps) {
 // ============================================================
 
 function modalStyles(theme: Theme) {
+  const PAD = theme.spacing[6];
+
   return StyleSheet.create({
     overlay: {
       flex: 1,
-      justifyContent: 'flex-end',
+      justifyContent: WEB ? 'center' : 'flex-end',
     },
     container: {
       backgroundColor: theme.colors.surface,
@@ -586,12 +580,14 @@ function modalStyles(theme: Theme) {
       ...(WEB
         ? {
             width: 520,
+            maxWidth: '94%',
             alignSelf: 'center',
-            marginBottom: theme.spacing[5],
             borderRadius: theme.borderRadius['3xl'],
+            overflow: 'hidden',
           }
         : {}),
     },
+    noSelect: (WEB ? { userSelect: 'none' } : {}) as any,
     handleContainer: {
       alignItems: 'center',
       paddingTop: theme.spacing[3],
@@ -606,7 +602,7 @@ function modalStyles(theme: Theme) {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'flex-start',
-      paddingHorizontal: theme.spacing[6],
+      paddingHorizontal: PAD,
       paddingBottom: theme.spacing[4],
     },
     closeBtn: {
@@ -619,7 +615,21 @@ function modalStyles(theme: Theme) {
         ? 'rgba(255,255,255,0.08)'
         : 'rgba(0,0,0,0.05)',
     },
-    toggleBtn: {
+    formContent: {
+      paddingHorizontal: PAD,
+      paddingBottom: theme.spacing[5],
+      gap: theme.spacing[5],
+    },
+    segment: {
+      flexDirection: 'row',
+      padding: 4,
+      gap: 4,
+      borderRadius: theme.borderRadius.xl,
+      backgroundColor: theme.isDark
+        ? 'rgba(255,255,255,0.06)'
+        : 'rgba(0,0,0,0.04)',
+    },
+    segmentBtn: {
       flex: 1,
       flexDirection: 'row',
       alignItems: 'center',
@@ -627,21 +637,47 @@ function modalStyles(theme: Theme) {
       gap: theme.spacing[2],
       paddingVertical: theme.spacing[3],
       borderRadius: theme.borderRadius.lg,
+      ...(WEB ? ({ cursor: 'pointer' } as any) : {}),
+    },
+    amountCard: {
+      alignItems: 'center',
+      gap: theme.spacing[1],
+      paddingVertical: theme.spacing[5],
+      paddingHorizontal: theme.spacing[4],
+      borderRadius: theme.borderRadius['2xl'],
+      borderWidth: 1,
+    },
+    amountRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: theme.spacing[1],
     },
     amountInput: {
-      fontSize: theme.typography.fontSize['5xl'], // 48
-      fontWeight: theme.typography.fontWeight.black, // 900
-      minWidth: 150,
+      fontSize: theme.typography.fontSize['5xl'],
+      fontWeight: theme.typography.fontWeight.bold,
+      minWidth: 120,
       padding: 0,
-      marginLeft: theme.spacing[1],
       color: theme.colors.textPrimary,
       fontFamily: theme.typography.fontFamily.sans,
       textAlign: 'center',
+      ...(WEB ? ({ outlineStyle: 'none' } as any) : {}),
+    },
+    section: {
+      gap: theme.spacing[3],
+    },
+    sectionHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      gap: theme.spacing[3],
     },
     inputWrapper: {
       flexDirection: 'row',
       alignItems: 'center',
-      borderWidth: 1,
+      borderWidth: 1.5,
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.primaryBg,
       borderRadius: theme.borderRadius.lg,
       paddingHorizontal: theme.spacing[4],
       minHeight: 52,
@@ -649,27 +685,41 @@ function modalStyles(theme: Theme) {
     },
     input: {
       flex: 1,
-      fontSize: theme.typography.fontSize.sm, // 14/15
+      fontSize: theme.typography.fontSize.sm,
       fontWeight: theme.typography.fontWeight.medium,
-      height: '100%',
       color: theme.colors.textPrimary,
       fontFamily: theme.typography.fontFamily.sans,
+      paddingVertical: theme.spacing[3],
+      ...(WEB ? ({ outlineStyle: 'none' } as any) : {}),
+    },
+    quickChip: {
+      paddingHorizontal: theme.spacing[3],
+      paddingVertical: theme.spacing[2],
+      borderRadius: theme.borderRadius.full,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      backgroundColor: theme.isDark
+        ? 'rgba(255,255,255,0.04)'
+        : 'rgba(0,0,0,0.02)',
     },
     searchWrapper: {
       flexDirection: 'row',
       alignItems: 'center',
       borderWidth: 1,
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.primaryBg,
       borderRadius: theme.borderRadius.lg,
       paddingHorizontal: theme.spacing[2],
       height: 36,
-      width: 150,
+      width: 160,
       gap: theme.spacing[2],
     },
     searchInput: {
       flex: 1,
-      fontSize: theme.typography.fontSize.xs, // 12/13
+      fontSize: theme.typography.fontSize.xs,
       color: theme.colors.textPrimary,
       fontFamily: theme.typography.fontFamily.sans,
+      ...(WEB ? ({ outlineStyle: 'none' } as any) : {}),
     },
     friendChip: {
       alignItems: 'center',
@@ -681,16 +731,14 @@ function modalStyles(theme: Theme) {
       width: 88,
     },
     footer: {
-      padding: theme.spacing[6],
-      paddingBottom:
-        Platform.OS === 'ios' ? theme.spacing[10] : theme.spacing[6],
+      paddingHorizontal: PAD,
+      paddingTop: theme.spacing[4],
+      paddingBottom: Platform.OS === 'ios' ? theme.spacing[10] : PAD,
       borderTopWidth: 1,
     },
   });
 }
-
-// // components/finance/AddDebtModal.tsx
-// import React, { useState, useEffect, useRef } from 'react';
+// import React, { useState, useEffect } from 'react';
 // import {
 //   View,
 //   StyleSheet,
@@ -700,7 +748,6 @@ function modalStyles(theme: Theme) {
 //   KeyboardAvoidingView,
 //   Platform,
 //   Alert,
-//   Image,
 //   Pressable,
 // } from 'react-native';
 // import Animated, {
@@ -708,7 +755,6 @@ function modalStyles(theme: Theme) {
 //   useAnimatedStyle,
 //   withSpring,
 //   withTiming,
-//   FadeInUp,
 // } from 'react-native-reanimated';
 // import { useQuery } from '@tanstack/react-query';
 
@@ -718,10 +764,8 @@ function modalStyles(theme: Theme) {
 
 // import { GlassCard } from '../ui/GlassCard';
 // import { Typography } from '../ui/Typography';
-// import { Badge } from '../ui/Badge';
 // import { Button } from '../ui/Button';
 // import { InteractiveWrapper } from '../ui/InteractiveWrapper';
-// import { IconButton } from '../ui/IconButton';
 // import { Avatar } from '../ui/Avatar';
 // import AppIcon from '../common/AppIcon';
 
@@ -729,6 +773,7 @@ function modalStyles(theme: Theme) {
 
 // // ─── Constants ───────────────────────────────────────────────
 // const WEB = Platform.OS === 'web';
+// const SLIDE_UP_DISTANCE = 300;
 
 // interface AddDebtModalProps {
 //   visible: boolean;
@@ -738,6 +783,7 @@ function modalStyles(theme: Theme) {
 // // ─── Main Component ──────────────────────────────────────────
 // export function AddDebtModal({ visible, onClose }: AddDebtModalProps) {
 //   const theme = useTheme();
+//   const styles = modalStyles(theme);
 
 //   // Form State
 //   const [type, setType] = useState<'lent' | 'borrowed'>('lent');
@@ -748,15 +794,15 @@ function modalStyles(theme: Theme) {
 //   const [searchQuery, setSearchQuery] = useState('');
 
 //   // Animation
-//   const translateY = useSharedValue(300);
+//   const translateY = useSharedValue(SLIDE_UP_DISTANCE);
 //   const backdropOpacity = useSharedValue(0);
 
 //   useEffect(() => {
 //     if (visible) {
-//       translateY.value = withSpring(0, { damping: 20, stiffness: 200 });
+//       translateY.value = withSpring(0, theme.animation.easing.spring);
 //       backdropOpacity.value = withTiming(1, { duration: 250 });
 //     } else {
-//       translateY.value = withTiming(300, { duration: 200 });
+//       translateY.value = withTiming(SLIDE_UP_DISTANCE, { duration: 200 });
 //       backdropOpacity.value = withTiming(0, { duration: 200 });
 //     }
 //   }, [visible]);
@@ -790,7 +836,7 @@ function modalStyles(theme: Theme) {
 //   const { mutate: createDebt, isPending } = useCreateDebt();
 
 //   const handleSave = () => {
-//     if (!amount || isNaN(Number(amount))) {
+//     if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) {
 //       Alert.alert('Error', 'Please enter a valid amount');
 //       return;
 //     }
@@ -835,6 +881,7 @@ function modalStyles(theme: Theme) {
 //   };
 
 //   const handleClose = () => {
+//     haptics.light();
 //     resetForm();
 //     onClose();
 //   };
@@ -852,52 +899,47 @@ function modalStyles(theme: Theme) {
 //     <Modal visible={visible} transparent animationType="none" onRequestClose={handleClose}>
 //       <View style={styles.overlay}>
 //         {/* Backdrop */}
-//         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.55)' }, backdropAnimatedStyle]}>
+//         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.overlay }, backdropAnimatedStyle]}>
 //           <Pressable style={StyleSheet.absoluteFill} onPress={handleClose} />
 //         </Animated.View>
 
 //         {/* Modal Content */}
-//         <Animated.View
-//           style={[
-//             modalStyles(theme).container,
-//             modalAnimatedStyle,
-//           ]}
-//         >
+//         <Animated.View style={[styles.container, modalAnimatedStyle]}>
 //           <KeyboardAvoidingView
 //             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
 //             style={{ flex: 1 }}
 //           >
 //             {/* Handle */}
-//             <View style={modalStyles(theme).handleContainer}>
-//               <View style={[modalStyles(theme).handle, { backgroundColor: theme.colors.borderStrong }]} />
+//             <View style={styles.handleContainer}>
+//               <View style={[styles.handle, { backgroundColor: theme.colors.borderStrong }]} />
 //             </View>
 
 //             {/* Header */}
-//             <View style={modalStyles(theme).header}>
+//             <View style={styles.header}>
 //               <View>
 //                 <Typography variant="h3" weight="bold" color="textPrimary">
 //                   Add Debt
 //                 </Typography>
-//                 <Typography variant="bodySm" color="textSecondary" style={{ marginTop: 2 }}>
+//                 <Typography variant="bodySm" color="textSecondary" style={{ marginTop: theme.spacing[1] }}>
 //                   Track money you lent or borrowed
 //                 </Typography>
 //               </View>
-//               <IconButton
-//                 icon={<AppIcon name="x" size={20} color={theme.colors.textPrimary} />}
-//                 size="sm"
-//                 variant="ghost"
-//                 onPress={handleClose}
-//               />
+//               <InteractiveWrapper onPress={handleClose} hoverElevation={false}>
+//                 <View style={styles.closeBtn}>
+//                   <AppIcon name="x" size={20} color={theme.colors.textSecondary} />
+//                 </View>
+//               </InteractiveWrapper>
 //             </View>
 
 //             {/* Form */}
 //             <ScrollView
 //               showsVerticalScrollIndicator={false}
-//               contentContainerStyle={{ gap: theme.spacing.xl, paddingBottom: theme.spacing.xl }}
+//               contentContainerStyle={{ gap: theme.spacing[5], paddingBottom: theme.spacing[5] }}
+//               keyboardShouldPersistTaps="handled"
 //             >
 //               {/* Type Toggle */}
 //               <GlassCard variant="subtle" padding="xs">
-//                 <View style={{ flexDirection: 'row', gap: 4 }}>
+//                 <View style={{ flexDirection: 'row', gap: theme.spacing[1] }}>
 //                   <InteractiveWrapper
 //                     onPress={() => {
 //                       haptics.light();
@@ -907,9 +949,8 @@ function modalStyles(theme: Theme) {
 //                   >
 //                     <View
 //                       style={[
-//                         toggleStyles(theme).btn,
-//                         type === 'lent' && toggleStyles(theme).btnActive,
-//                         type === 'lent' && { backgroundColor: theme.colors.success },
+//                         styles.toggleBtn,
+//                         type === 'lent' && { backgroundColor: theme.colors.success, ...theme.shadows.sm },
 //                       ]}
 //                     >
 //                       <AppIcon
@@ -935,9 +976,8 @@ function modalStyles(theme: Theme) {
 //                   >
 //                     <View
 //                       style={[
-//                         toggleStyles(theme).btn,
-//                         type === 'borrowed' && toggleStyles(theme).btnActive,
-//                         type === 'borrowed' && { backgroundColor: theme.colors.danger },
+//                         styles.toggleBtn,
+//                         type === 'borrowed' && { backgroundColor: theme.colors.danger, ...theme.shadows.sm },
 //                       ]}
 //                     >
 //                       <AppIcon
@@ -958,16 +998,16 @@ function modalStyles(theme: Theme) {
 //               </GlassCard>
 
 //               {/* Amount */}
-//               <View style={{ alignItems: 'center', gap: theme.spacing.sm }}>
+//               <View style={{ alignItems: 'center', gap: theme.spacing[2] }}>
 //                 <Typography variant="caption" weight="semibold" color="textSecondary" style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>
 //                   Amount
 //                 </Typography>
 //                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
-//                   <Typography variant="display" weight="extrabold" color="textPrimary">
+//                   <Typography variant="display" weight="black" color="textPrimary" style={{ lineHeight: 1 }}>
 //                     ₹
 //                   </Typography>
 //                   <TextInput
-//                     style={amountStyles(theme).input}
+//                     style={styles.amountInput}
 //                     value={amount}
 //                     onChangeText={setAmount}
 //                     keyboardType="decimal-pad"
@@ -979,14 +1019,14 @@ function modalStyles(theme: Theme) {
 //               </View>
 
 //               {/* Reason */}
-//               <View style={{ gap: theme.spacing.xs }}>
+//               <View style={{ gap: theme.spacing[2] }}>
 //                 <Typography variant="caption" weight="semibold" color="textSecondary" style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>
 //                   What is this for?
 //                 </Typography>
-//                 <View style={[inputStyles(theme).wrapper, { backgroundColor: theme.colors.primaryBg, borderColor: theme.colors.borderLight }]}>
-//                   <AppIcon name="file-text" size={18} color={theme.colors.textSecondary} />
+//                 <View style={[styles.inputWrapper, { backgroundColor: theme.colors.primaryBg, borderColor: theme.colors.border }]}>
+//                   <AppIcon name="file-text" size={18} color={theme.colors.textTertiary} />
 //                   <TextInput
-//                     style={inputStyles(theme).input}
+//                     style={styles.input}
 //                     value={reason}
 //                     onChangeText={setReason}
 //                     placeholder="e.g., Dinner, Rent, Loan..."
@@ -996,16 +1036,16 @@ function modalStyles(theme: Theme) {
 //               </View>
 
 //               {/* Who is involved? */}
-//               <View style={{ gap: theme.spacing.md }}>
+//               <View style={{ gap: theme.spacing[3] }}>
 //                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
 //                   <Typography variant="caption" weight="semibold" color="textSecondary" style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>
 //                     Who is involved?
 //                   </Typography>
 //                   {friends.length > 0 && (
-//                     <View style={[inputStyles(theme).searchWrapper, { backgroundColor: theme.colors.primaryBg, borderColor: theme.colors.borderLight }]}>
-//                       <AppIcon name="search" size={12} color={theme.colors.textTertiary} />
+//                     <View style={[styles.searchWrapper, { backgroundColor: theme.colors.primaryBg, borderColor: theme.colors.border }]}>
+//                       <AppIcon name="search" size={14} color={theme.colors.textTertiary} />
 //                       <TextInput
-//                         style={inputStyles(theme).searchInput}
+//                         style={styles.searchInput}
 //                         value={searchQuery}
 //                         onChangeText={setSearchQuery}
 //                         placeholder="Search..."
@@ -1017,14 +1057,14 @@ function modalStyles(theme: Theme) {
 
 //                 {/* Friends List */}
 //                 {friendsLoading ? (
-//                   <View style={{ paddingVertical: theme.spacing.xl, alignItems: 'center' }}>
+//                   <View style={{ paddingVertical: theme.spacing[6], alignItems: 'center' }}>
 //                     <Typography variant="bodySm" color="textTertiary">Loading friends…</Typography>
 //                   </View>
 //                 ) : (
 //                   <ScrollView
 //                     horizontal
 //                     showsHorizontalScrollIndicator={false}
-//                     contentContainerStyle={{ gap: theme.spacing.md }}
+//                     contentContainerStyle={{ gap: theme.spacing[3], paddingHorizontal: theme.spacing[1] }}
 //                   >
 //                     {filteredFriends.map((friend: any) => {
 //                       const isSelected = selectedFriendId === friend._id;
@@ -1042,8 +1082,8 @@ function modalStyles(theme: Theme) {
 //                         >
 //                           <View
 //                             style={[
-//                               friendStyles(theme).chip,
-//                               isSelected && friendStyles(theme).chipSelected,
+//                               styles.friendChip,
+//                               isSelected && { borderColor: theme.colors.primary, backgroundColor: `${theme.colors.primary}15` },
 //                             ]}
 //                           >
 //                             <Avatar
@@ -1058,7 +1098,7 @@ function modalStyles(theme: Theme) {
 //                               color={isSelected ? 'primary' : 'textPrimary'}
 //                               numberOfLines={1}
 //                               align="center"
-//                               style={{ marginTop: theme.spacing.sm, maxWidth: 72 }}
+//                               style={{ marginTop: theme.spacing[2], maxWidth: 72 }}
 //                             >
 //                               {friendName}
 //                             </Typography>
@@ -1067,7 +1107,7 @@ function modalStyles(theme: Theme) {
 //                       );
 //                     })}
 //                     {filteredFriends.length === 0 && !friendsLoading && (
-//                       <View style={{ paddingVertical: theme.spacing.md }}>
+//                       <View style={{ paddingVertical: theme.spacing[3] }}>
 //                         <Typography variant="caption" color="textTertiary" style={{ fontStyle: 'italic' }}>
 //                           No friends found
 //                         </Typography>
@@ -1079,14 +1119,14 @@ function modalStyles(theme: Theme) {
 
 //               {/* Manual Name */}
 //               {!selectedFriendId && (
-//                 <View style={{ gap: theme.spacing.xs }}>
+//                 <View style={{ gap: theme.spacing[2] }}>
 //                   <Typography variant="caption" weight="semibold" color="textSecondary" style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>
 //                     Or enter manually
 //                   </Typography>
-//                   <View style={[inputStyles(theme).wrapper, { backgroundColor: theme.colors.primaryBg, borderColor: theme.colors.borderLight }]}>
-//                     <AppIcon name="user" size={18} color={theme.colors.textSecondary} />
+//                   <View style={[styles.inputWrapper, { backgroundColor: theme.colors.primaryBg, borderColor: theme.colors.border }]}>
+//                     <AppIcon name="user" size={18} color={theme.colors.textTertiary} />
 //                     <TextInput
-//                       style={inputStyles(theme).input}
+//                       style={styles.input}
 //                       value={name}
 //                       onChangeText={setName}
 //                       placeholder="Enter name..."
@@ -1098,7 +1138,7 @@ function modalStyles(theme: Theme) {
 //             </ScrollView>
 
 //             {/* Footer */}
-//             <View style={[footerStyles(theme).container, { borderTopColor: theme.colors.borderLight }]}>
+//             <View style={[styles.footer, { borderTopColor: theme.colors.border }]}>
 //               <Button
 //                 title="Save Debt"
 //                 variant="primary"
@@ -1117,17 +1157,16 @@ function modalStyles(theme: Theme) {
 //   );
 // }
 
-// // ─── Styles ──────────────────────────────────────────────────
-// const styles = StyleSheet.create({
-//   overlay: {
-//     flex: 1,
-//     justifyContent: 'flex-end',
-//   },
-// });
+// // ============================================================
+// // STYLES
+// // ============================================================
 
-// // ─── Modal Styles ────────────────────────────────────────────
 // function modalStyles(theme: Theme) {
 //   return StyleSheet.create({
+//     overlay: {
+//       flex: 1,
+//       justifyContent: 'flex-end',
+//     },
 //     container: {
 //       backgroundColor: theme.colors.surface,
 //       borderTopLeftRadius: theme.borderRadius['3xl'],
@@ -1135,87 +1174,70 @@ function modalStyles(theme: Theme) {
 //       maxHeight: '90%',
 //       ...(WEB
 //         ? {
-//             width: 520,
-//             alignSelf: 'center',
-//             marginBottom: 20,
-//             borderRadius: theme.borderRadius['3xl'],
-//           }
+//           width: 520,
+//           alignSelf: 'center',
+//           marginBottom: theme.spacing[5],
+//           borderRadius: theme.borderRadius['3xl'],
+//         }
 //         : {}),
 //     },
 //     handleContainer: {
 //       alignItems: 'center',
-//       paddingTop: 12,
-//       paddingBottom: 8,
+//       paddingTop: theme.spacing[3],
+//       paddingBottom: theme.spacing[2],
 //     },
 //     handle: {
 //       width: 40,
-//       height: 5,
-//       borderRadius: 3,
+//       height: 4,
+//       borderRadius: 2,
 //     },
 //     header: {
 //       flexDirection: 'row',
 //       justifyContent: 'space-between',
 //       alignItems: 'flex-start',
-//       paddingHorizontal: 24,
-//       paddingBottom: 16,
+//       paddingHorizontal: theme.spacing[6],
+//       paddingBottom: theme.spacing[4],
 //     },
-//   });
-// }
-
-// // ─── Toggle Styles ───────────────────────────────────────────
-// function toggleStyles(theme: Theme) {
-//   return StyleSheet.create({
-//     btn: {
+//     closeBtn: {
+//       width: 32,
+//       height: 32,
+//       borderRadius: theme.borderRadius.full,
+//       alignItems: 'center',
+//       justifyContent: 'center',
+//       backgroundColor: theme.isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)',
+//     },
+//     toggleBtn: {
 //       flex: 1,
 //       flexDirection: 'row',
 //       alignItems: 'center',
 //       justifyContent: 'center',
-//       gap: 8,
-//       paddingVertical: 12,
+//       gap: theme.spacing[2],
+//       paddingVertical: theme.spacing[3],
 //       borderRadius: theme.borderRadius.lg,
 //     },
-//     btnActive: {
-//       shadowColor: '#000',
-//       shadowOffset: { width: 0, height: 2 },
-//       shadowOpacity: 0.15,
-//       shadowRadius: 6,
-//       elevation: 3,
-//     },
-//   });
-// }
-
-// // ─── Amount Styles ───────────────────────────────────────────
-// function amountStyles(theme: Theme) {
-//   return StyleSheet.create({
-//     input: {
-//       fontSize: 48,
-//       fontWeight: '900',
+//     amountInput: {
+//       fontSize: theme.typography.fontSize['5xl'], // 48
+//       fontWeight: theme.typography.fontWeight.black, // 900
 //       minWidth: 150,
 //       padding: 0,
-//       marginLeft: 4,
+//       marginLeft: theme.spacing[1],
 //       color: theme.colors.textPrimary,
 //       fontFamily: theme.typography.fontFamily.sans,
 //       textAlign: 'center',
 //     },
-//   });
-// }
-
-// // ─── Input Styles ────────────────────────────────────────────
-// function inputStyles(theme: Theme) {
-//   return StyleSheet.create({
-//     wrapper: {
+//     inputWrapper: {
 //       flexDirection: 'row',
 //       alignItems: 'center',
 //       borderWidth: 1,
 //       borderRadius: theme.borderRadius.lg,
-//       paddingHorizontal: 16,
-//       height: 52,
-//       gap: 12,
+//       paddingHorizontal: theme.spacing[4],
+//       minHeight: 52,
+//       gap: theme.spacing[3],
 //     },
 //     input: {
 //       flex: 1,
-//       fontSize: 15,
-//       fontWeight: '500',
+//       fontSize: theme.typography.fontSize.sm, // 14/15
+//       fontWeight: theme.typography.fontWeight.medium,
 //       height: '100%',
 //       color: theme.colors.textPrimary,
 //       fontFamily: theme.typography.fontFamily.sans,
@@ -1225,45 +1247,29 @@ function modalStyles(theme: Theme) {
 //       alignItems: 'center',
 //       borderWidth: 1,
 //       borderRadius: theme.borderRadius.lg,
-//       paddingHorizontal: 10,
+//       paddingHorizontal: theme.spacing[2],
 //       height: 36,
 //       width: 150,
-//       gap: 6,
+//       gap: theme.spacing[2],
 //     },
 //     searchInput: {
 //       flex: 1,
-//       fontSize: 13,
+//       fontSize: theme.typography.fontSize.xs, // 12/13
 //       color: theme.colors.textPrimary,
 //       fontFamily: theme.typography.fontFamily.sans,
 //     },
-//   });
-// }
-
-// // ─── Friend Styles ───────────────────────────────────────────
-// function friendStyles(theme: Theme) {
-//   return StyleSheet.create({
-//     chip: {
+//     friendChip: {
 //       alignItems: 'center',
-//       padding: 12,
+//       padding: theme.spacing[3],
 //       borderRadius: theme.borderRadius.xl,
 //       borderWidth: 2,
-//       borderColor: theme.colors.borderLight,
+//       borderColor: theme.colors.border,
 //       backgroundColor: theme.colors.primaryBg,
 //       width: 88,
 //     },
-//     chipSelected: {
-//       borderColor: theme.colors.primary,
-//       backgroundColor: theme.colors.primaryBg,
-//     },
-//   });
-// }
-
-// // ─── Footer Styles ───────────────────────────────────────────
-// function footerStyles(theme: Theme) {
-//   return StyleSheet.create({
-//     container: {
-//       padding: 24,
-//       paddingBottom: Platform.OS === 'ios' ? 40 : 24,
+//     footer: {
+//       padding: theme.spacing[6],
+//       paddingBottom: Platform.OS === 'ios' ? theme.spacing[10] : theme.spacing[6],
 //       borderTopWidth: 1,
 //     },
 //   });

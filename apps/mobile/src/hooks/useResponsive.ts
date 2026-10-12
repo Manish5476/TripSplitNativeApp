@@ -76,7 +76,7 @@ export function resolveResponsive<T>(
     // Find the best matching breakpoint (current or smaller)
     for (let i = currentIndex; i >= 0; i--) {
       const bp = bpOrder[i];
-      if (bp && (value as any)[bp] !== undefined) {
+      if ((value as any)[bp] !== undefined) {
         return (value as any)[bp];
       }
     }

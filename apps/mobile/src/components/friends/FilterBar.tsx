@@ -1,10 +1,7 @@
 // components/friends/FilterBar.tsx
 import React, { useMemo } from 'react';
-import { ScrollView, View, Text, StyleSheet, Pressable } from 'react-native';
-import { useTheme } from '../../providers/ThemeProvider';
-import { haptics } from '../../utils/haptics';
-import AppIcon from '../common/AppIcon';
-import type { Theme } from '../../theme';
+import { View } from 'react-native';
+import { TripTabs, TripTabItem } from '../ui/TripTabs';
 
 export type FilterOption =
   | 'All'
@@ -42,107 +39,26 @@ export function FilterBar({
   activeFilter,
   onSelectFilter,
 }: FilterBarProps) {
-  const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const tabs: TripTabItem<FilterOption>[] = useMemo(
+    () =>
+      filters.map(filter => ({
+        id: filter,
+        label: filter,
+        icon: FILTER_ICONS[filter] || 'tag',
+      })),
+    [filters],
+  );
 
   return (
-    <View style={styles.container}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
-        {filters.map(filter => {
-          const isActive = activeFilter === filter;
-          const iconName = FILTER_ICONS[filter] || 'tag';
-
-          return (
-            <Pressable
-              key={filter}
-              onPress={() => {
-                haptics.light();
-                onSelectFilter(filter);
-              }}
-              style={({ pressed }) => [
-                styles.filterPill,
-                isActive
-                  ? { backgroundColor: theme.colors.primary }
-                  : {
-                      backgroundColor: theme.colors.surface,
-                      borderColor: theme.isDark
-                        ? 'rgba(255, 255, 255, 0.06)'
-                        : 'rgba(15, 23, 42, 0.05)',
-                    },
-                pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
-              ]}
-            >
-              {filter === 'Online' && (
-                <View
-                  style={[
-                    styles.onlineIndicator,
-                    { backgroundColor: isActive ? '#FFFFFF' : '#10B981' },
-                  ]}
-                />
-              )}
-
-              {filter !== 'Online' && (
-                <AppIcon
-                  name={iconName as any}
-                  size={12}
-                  color={isActive ? '#FFFFFF' : theme.colors.textSecondary}
-                />
-              )}
-
-              <Text
-                style={[
-                  styles.filterText,
-                  {
-                    color: isActive ? '#FFFFFF' : theme.colors.textSecondary,
-                    fontWeight: isActive ? '800' : '600',
-                  },
-                ]}
-                numberOfLines={1}
-              >
-                {filter}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+    <View style={{ marginVertical: 4 }}>
+      <TripTabs<FilterOption>
+        tabs={tabs}
+        activeTab={activeFilter}
+        onChange={onSelectFilter}
+        variant="segmented"
+        size="sm"
+        scrollable
+      />
     </View>
   );
-}
-
-function createStyles(theme: Theme) {
-  return StyleSheet.create({
-    container: {
-      width: '100%',
-    },
-    scrollContent: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      paddingHorizontal: 2,
-    },
-    filterPill: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 6,
-      paddingVertical: 6,
-      paddingHorizontal: 12,
-      borderRadius: 999,
-      borderWidth: 1,
-      minHeight: 32,
-    },
-    filterText: {
-      fontSize: 11.5,
-      letterSpacing: -0.2,
-    },
-    onlineIndicator: {
-      width: 6,
-      height: 6,
-      borderRadius: 3,
-    },
-  });
 }

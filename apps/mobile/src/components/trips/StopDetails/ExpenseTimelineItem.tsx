@@ -50,7 +50,7 @@ export function ExpenseTimelineItem({
 
   const catConfig = useMemo(() => {
     const key = (item.category || 'other').toLowerCase();
-    return (CATEGORY_MAP[key] || CATEGORY_MAP.other)!;
+    return CATEGORY_MAP[key] || CATEGORY_MAP.other;
   }, [item.category]);
 
   const formattedAmount = useMemo(() => {
@@ -115,7 +115,7 @@ export function ExpenseTimelineItem({
                   ]}
                   numberOfLines={1}
                 >
-                  Paid by {item.paidBy?.split(' ')[0] || 'Member'} Â·{' '}
+                  Paid by {item.paidBy?.split(' ')[0] || 'Member'} ·{' '}
                   {item.dateFormatted}
                 </Text>
               </View>

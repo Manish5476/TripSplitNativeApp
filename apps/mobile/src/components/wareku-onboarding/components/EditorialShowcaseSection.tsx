@@ -4,6 +4,7 @@ import { colors, radius, shadow } from '../theme/tokens';
 import { useResponsive } from '../theme/useResponsive';
 import { IconCheck } from '../icons/LandingIcons';
 import AppIcon from '../../common/AppIcon';
+import { APP_NAME } from '../../../config/branding';
 
 const STOPS = [
   {
@@ -110,7 +111,7 @@ export function EditorialShowcaseSection() {
           </Text>
 
           <Text style={styles.description}>
-            TripSplit connects every piece of your journey into one cohesive,
+            {APP_NAME} connects every piece of your journey into one cohesive,
             effortless experience. No more disconnected spreadsheets, lost
             receipts, or lingering payment debts.
           </Text>

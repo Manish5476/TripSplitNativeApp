@@ -49,16 +49,81 @@ const CATEGORY_COLORS: Record<string, string> = {
   archived: '#9CA3AF',
 };
 
+export type UserIdentifierInput =
+  | string
+  | (string | undefined | null)[]
+  | { _id?: string; firebaseUid?: string; email?: string }
+  | undefined
+  | null;
+
+export function resolveUserIdentifiers(input: UserIdentifierInput): string[] {
+  if (!input) return [];
+  if (Array.isArray(input)) {
+    return input.filter(
+      (id): id is string => typeof id === 'string' && id.trim().length > 0,
+    );
+  }
+  if (typeof input === 'object') {
+    const list: string[] = [];
+    if (input._id) list.push(input._id);
+    if (input.firebaseUid) list.push(input.firebaseUid);
+    return list;
+  }
+  return [String(input)];
+}
+
+export function matchesUser(
+  targetId: string | undefined | null,
+  userIds: string[],
+): boolean {
+  if (!targetId || userIds.length === 0) return false;
+  const target = String(targetId).toLowerCase().trim();
+  return userIds.some(uid => String(uid).toLowerCase().trim() === target);
+}
+
+export function deduplicateExpenses(expenses: IExpense[]): IExpense[] {
+  if (!expenses || expenses.length === 0) return [];
+  const uniqueExpenses: IExpense[] = [];
+  const seenKeys = new Set<string>();
+
+  for (const exp of expenses) {
+    if (!exp) continue;
+    const idKey = String(
+      exp._id || (exp as any).id || (exp as any).clientOperationId || '',
+    );
+
+    // Time window fingerprint (3-minute bucket) to suppress dual-dispatch rapid duplicates
+    const timeBucket = exp.date
+      ? Math.round(new Date(exp.date).getTime() / 180000)
+      : 0;
+    const contentFingerprint = `${(exp.title || '').trim().toLowerCase()}_${exp.amountLocal || 0}_${exp.paidBy || ''}_${timeBucket}`;
+
+    if (idKey && seenKeys.has(idKey)) {
+      continue;
+    }
+    if (contentFingerprint && seenKeys.has(contentFingerprint)) {
+      continue;
+    }
+
+    if (idKey) seenKeys.add(idKey);
+    if (contentFingerprint) seenKeys.add(contentFingerprint);
+    uniqueExpenses.push(exp);
+  }
+
+  return uniqueExpenses;
+}
+
 function getExpenseStatus(
   expense: IExpense,
-  currentUserId: string | undefined,
+  currentUserIdInput: UserIdentifierInput,
 ): { label: string; variant: 'success' | 'warning' | 'danger' | undefined } {
   if (expense.isSettled) return { label: 'Settled', variant: 'success' };
-  const mySplit = expense.splits?.find(
-    (s: ISplit) => s.userId === currentUserId,
+  const userIds = resolveUserIdentifiers(currentUserIdInput);
+  const isPayer = matchesUser(expense.paidBy, userIds);
+  const mySplit = expense.splits?.find((s: ISplit) =>
+    matchesUser(s.userId, userIds),
   );
-  if (expense.paidBy === currentUserId)
-    return { label: 'You Paid', variant: 'success' };
+  if (isPayer) return { label: 'You Paid', variant: 'success' };
   if (mySplit && mySplit.amountLocal > 0 && !mySplit.isPaid)
     return { label: 'You Owe', variant: 'warning' };
   return { label: 'Pending', variant: 'warning' };
@@ -66,11 +131,12 @@ function getExpenseStatus(
 
 export function mapExpensesToGroups(
   expenses: IExpense[],
-  currentUserId: string | undefined,
+  currentUserId: UserIdentifierInput,
   sortBy: SortOption = 'date_desc',
 ): ExpenseGroupUI[] {
   if (!expenses || expenses.length === 0) return [];
 
+  const uniqueExpenses = deduplicateExpenses(expenses);
   const groups: {
     date: Date;
     items: ExpenseUI[];
@@ -78,7 +144,7 @@ export function mapExpensesToGroups(
     formattedDate: string;
   }[] = [];
 
-  expenses.forEach(exp => {
+  uniqueExpenses.forEach(exp => {
     const expDate = new Date(exp.date);
     const existingGroup = groups.find(g => isSameDay(g.date, expDate));
 
@@ -181,9 +247,30 @@ export function mapExpensesToGroups(
 export function generateDashboardUI(
   expenses: IExpense[],
   trip: ITrip | null | undefined,
-  currentUserId: string | undefined,
+  currentUserIdInput: UserIdentifierInput,
   sortBy: SortOption = 'date_desc',
 ): ExpensesDashboardUI {
+  const uniqueExpenses = deduplicateExpenses(expenses);
+
+  // Resolve all possible user ID aliases for the current user
+  const userIds = resolveUserIdentifiers(currentUserIdInput);
+  if (trip?.members && userIds.length > 0) {
+    trip.members.forEach((m: any) => {
+      if (
+        m.userId &&
+        (matchesUser(m.userId, userIds) || matchesUser(m.email, userIds))
+      ) {
+        if (
+          !userIds.some(
+            id => String(id).toLowerCase() === String(m.userId).toLowerCase(),
+          )
+        ) {
+          userIds.push(m.userId);
+        }
+      }
+    });
+  }
+
   // Calculate Financial Hero & Settlement
   let totalTripSpend = 0;
   let youPaid = 0;
@@ -192,28 +279,32 @@ export function generateDashboardUI(
 
   const categoryTotals: Record<string, number> = {};
 
-  expenses.forEach(exp => {
-    const amt = exp.amountLocal || 0;
+  uniqueExpenses.forEach(exp => {
+    if (exp.isArchived) return;
+    const amt = exp.amountBase ?? exp.amountLocal ?? 0;
     totalTripSpend += amt;
 
     // Category distribution
     const cat = exp.category || 'other';
     categoryTotals[cat] = (categoryTotals[cat] || 0) + amt;
 
-    if (exp.paidBy === currentUserId) {
+    const isPayer = matchesUser(exp.paidBy, userIds);
+
+    if (isPayer) {
       youPaid += amt;
       // Calculate how much others owe you for this expense
       exp.splits?.forEach((s: ISplit) => {
-        if (s.userId !== currentUserId && !s.isPaid) {
-          totalOwedToYou += s.amountLocal || 0;
+        const isMe = matchesUser(s.userId, userIds);
+        if (!isMe && !s.isPaid) {
+          totalOwedToYou += s.amountBase ?? s.amountLocal ?? 0;
         }
       });
     } else {
-      const mySplit = exp.splits?.find(
-        (s: ISplit) => s.userId === currentUserId,
+      const mySplit = exp.splits?.find((s: ISplit) =>
+        matchesUser(s.userId, userIds),
       );
       if (mySplit && !mySplit.isPaid) {
-        youOwe += mySplit.amountLocal || 0;
+        youOwe += mySplit.amountBase ?? mySplit.amountLocal ?? 0;
       }
     }
   });
@@ -222,8 +313,8 @@ export function generateDashboardUI(
   const balanceStatus =
     netBalance > 0 ? 'positive' : netBalance < 0 ? 'negative' : 'neutral';
 
-  let budgetRemaining;
-  let budgetStatus: 'healthy' | 'warning' | 'danger' | undefined;
+  let budgetRemaining = undefined;
+  let budgetStatus: 'healthy' | 'warning' | 'danger' | undefined = undefined;
 
   if (trip?.totalBudget && trip.totalBudget > 0) {
     budgetRemaining = trip.totalBudget - totalTripSpend;
@@ -278,7 +369,7 @@ export function generateDashboardUI(
     }))
     .sort((a, b) => b.amount - a.amount);
 
-  const groups = mapExpensesToGroups(expenses, currentUserId, sortBy);
+  const groups = mapExpensesToGroups(expenses, userIds, sortBy);
 
   return {
     hero,

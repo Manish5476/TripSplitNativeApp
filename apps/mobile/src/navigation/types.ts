@@ -77,6 +77,7 @@ export type RootStackParamList = {
   BookingDetail: { id: string };
   ReservationDetail: { id: string };
   VendorHub: undefined;
+  VendorBusinessCreate: undefined;
   VendorBusinessManage: { id: string };
   AdminBusinesses: undefined;
   AdminPlans: undefined;

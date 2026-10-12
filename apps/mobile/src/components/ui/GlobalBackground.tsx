@@ -155,7 +155,7 @@ export function GlobalBackground({
         );
         if (match) {
           const [_, r, g, b, a] = match;
-          return `rgba(${r}, ${g}, ${b}, ${parseFloat(a || '1') * opacity})`;
+          return `rgba(${r}, ${g}, ${b}, ${parseFloat(a) * opacity})`;
         }
       }
       if (color.startsWith('#')) {
@@ -243,10 +243,17 @@ export function GlobalBackground({
   const colorBackground = (
     <View style={StyleSheet.absoluteFill}>
       <View
-        style={[{ ...StyleSheet.absoluteFill, backgroundColor }]}
-        pointerEvents="none"
+        style={[
+          {
+            ...StyleSheet.absoluteFill,
+            backgroundColor,
+            pointerEvents: 'none' as const,
+          },
+        ]}
       />
-      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      <View
+        style={[StyleSheet.absoluteFill, { pointerEvents: 'none' as const }]}
+      >
         <LinearGradient
           colors={gradientColors}
           start={{ x: 0, y: 0 }}

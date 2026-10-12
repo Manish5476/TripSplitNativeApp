@@ -21,14 +21,43 @@ export interface ReminderAPIModel {
   escalationInterval: number;
   channels?: string[];
   triggerCount: number;
+  amount?: number;
+  currency?: string;
   cancelledAt?: string;
   customDays?: number;
 }
 
-export function extractAmount(message: string): string | null {
-  if (!message) return null;
-  const match = message.match(/₹([\d,]+(\.\d+)?)/);
-  return match && match[1] ? match[1] : null;
+export function extractAmount(
+  message?: string,
+  title?: string,
+  rawAmount?: number | string,
+): string | null {
+  if (rawAmount !== undefined && rawAmount !== null && rawAmount !== '') {
+    const num = Number(rawAmount);
+    if (!isNaN(num) && num > 0) {
+      return num.toLocaleString('en-IN');
+    }
+  }
+  const combined = `${title || ''} ${message || ''}`.trim();
+  if (!combined) return null;
+
+  // Match currency symbols like ₹, Rs, Rs., INR before or after amount
+  const match = combined.match(
+    /(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d+)?)|([\d,]+(?:\.\d+)?)\s*(?:₹|rs\.?|inr|\/-)/i,
+  );
+  if (match) {
+    return match[1] || match[2] || null;
+  }
+
+  // Look for numbers preceded by settlement keywords like pay, owe, due, amount, for, split
+  const keywordMatch = combined.match(
+    /(?:pay|settle|due|owe|for|split)\s+(?:of\s+)?(?:about\s+)?₹?\s*([\d,]+(?:\.\d+)?)/i,
+  );
+  if (keywordMatch) {
+    return keywordMatch[1];
+  }
+
+  return null;
 }
 
 export function getInitials(name?: string): string {

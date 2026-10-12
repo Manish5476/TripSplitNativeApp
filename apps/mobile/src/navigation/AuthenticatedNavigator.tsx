@@ -88,6 +88,7 @@ import BookingsScreen from '../app/(app)/bookings/index';
 import BookingDetailScreen from '../app/(app)/bookings/[id]';
 import ReservationDetailScreen from '../app/(app)/reservations/[id]';
 import VendorHubScreen from '../app/(app)/vendor/index';
+import VendorBusinessCreateScreen from '../app/(app)/vendor/business/create';
 import VendorBusinessManageScreen from '../app/(app)/vendor/business/[id]';
 import AdminBusinessesScreen from '../app/(app)/admin/businesses';
 import AdminPlansScreen from '../app/(app)/admin/plans/index';
@@ -462,6 +463,10 @@ export function AuthenticatedNavigator() {
                     <Stack.Screen
                       name="VendorHub"
                       component={VendorHubScreen}
+                    />
+                    <Stack.Screen
+                      name="VendorBusinessCreate"
+                      component={VendorBusinessCreateScreen}
                     />
                     <Stack.Screen
                       name="VendorBusinessManage"

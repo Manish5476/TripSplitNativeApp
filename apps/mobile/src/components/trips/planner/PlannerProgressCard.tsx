@@ -1,18 +1,15 @@
+// src/components/trips/planner/PlannerProgressCard.tsx
 import React, { useMemo } from 'react';
-import { View, StyleSheet } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-
+import { View, Text, StyleSheet, Platform } from 'react-native';
 import { useTheme } from '../../../providers/ThemeProvider';
-import { GlassCard } from '../../ui/GlassCard';
-import { Typography } from '../../ui/Typography';
 import AppIcon from '../../common/AppIcon';
 import type { Theme } from '../../../theme';
 
 interface PlannerProgressCardProps {
-  planningProgress: number; // 0-100
+  planningProgress: number;
   bookingsCount: number;
   bookingsTotal: number;
-  packingProgress: number; // 0-100
+  packingProgress: number;
   tasksCompleted: number;
   tasksTotal: number;
 }
@@ -28,190 +25,161 @@ export function PlannerProgressCard({
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  // Calculate effective totals to avoid division by zero or weird UI states
   const effectiveBookingsTotal = bookingsTotal || Math.max(bookingsCount, 4);
   const effectiveTasksTotal = tasksTotal || Math.max(tasksCompleted, 1);
-  const safePlanningProgress = Math.min(planningProgress, 100);
-  const safePackingProgress = Math.min(packingProgress, 100);
+  const safeProgress = Math.min(Math.round(planningProgress), 100);
 
   return (
-    <GlassCard variant="medium" padding="lg" style={styles.container}>
+    <View style={styles.cardContainer}>
       {/* Header */}
-      <View style={styles.header}>
+      <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
-          <View
-            style={[
-              styles.iconBox,
-              { backgroundColor: `${theme.colors.primary}15` },
-            ]}
-          >
+          <View style={styles.iconBadge}>
             <AppIcon
               name="bar-chart-2"
-              size={18}
+              size={13}
               color={theme.colors.primary}
             />
           </View>
-          <Typography variant="body" weight="bold" color="textPrimary">
-            Planning Progress
-          </Typography>
+          <Text style={styles.cardTitle}>Trip Readiness</Text>
         </View>
-        <Typography
-          variant="h3"
-          weight="extrabold"
-          color="primary"
-          style={{ letterSpacing: -0.5 }}
-        >
-          {safePlanningProgress}%
-        </Typography>
+        <Text style={styles.progressPercent}>{safeProgress}%</Text>
       </View>
 
-      {/* Main Progress Bar */}
-      <View
-        style={[
-          styles.progressTrack,
-          {
-            backgroundColor: theme.isDark
-              ? 'rgba(255,255,255,0.08)'
-              : 'rgba(0,0,0,0.06)',
-          },
-        ]}
-      >
-        <LinearGradient
-          colors={
-            theme.gradients.primary as readonly [string, string, ...string[]]
-          }
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          style={[styles.progressFill, { width: `${safePlanningProgress}%` }]}
+      {/* Progress Bar */}
+      <View style={styles.progressTrack}>
+        <View
+          style={[
+            styles.progressFill,
+            { width: `${Math.max(safeProgress, 2)}%` },
+          ]}
         />
       </View>
 
-      {/* Divider */}
-      <View
-        style={[styles.divider, { backgroundColor: theme.colors.border }]}
-      />
-
-      {/* Stats Row */}
+      {/* Mini Stats Row */}
       <View style={styles.statsRow}>
-        {/* Bookings */}
         <View style={styles.statItem}>
-          <Typography
-            variant="caption"
-            weight="semibold"
-            color="textSecondary"
-            style={styles.statLabel}
-          >
-            Bookings
-          </Typography>
-          <View style={styles.statValueRow}>
-            <Typography variant="h3" weight="extrabold" color="textPrimary">
-              {bookingsCount}
-            </Typography>
-            <Typography variant="caption" weight="medium" color="textTertiary">
-              / {effectiveBookingsTotal}
-            </Typography>
-          </View>
+          <Text style={styles.statLabel}>BOOKINGS</Text>
+          <Text style={styles.statValue}>
+            {bookingsCount}
+            <Text style={styles.statTotal}> / {effectiveBookingsTotal}</Text>
+          </Text>
         </View>
 
-        {/* Packing */}
+        <View style={styles.statDivider} />
+
         <View style={styles.statItem}>
-          <Typography
-            variant="caption"
-            weight="semibold"
-            color="textSecondary"
-            style={styles.statLabel}
-          >
-            Packing
-          </Typography>
-          <View style={styles.statValueRow}>
-            <Typography variant="h3" weight="extrabold" color="textPrimary">
-              {safePackingProgress}%
-            </Typography>
-          </View>
+          <Text style={styles.statLabel}>PACKING</Text>
+          <Text style={styles.statValue}>{packingProgress}%</Text>
         </View>
 
-        {/* Tasks */}
+        <View style={styles.statDivider} />
+
         <View style={styles.statItem}>
-          <Typography
-            variant="caption"
-            weight="semibold"
-            color="textSecondary"
-            style={styles.statLabel}
-          >
-            Tasks
-          </Typography>
-          <View style={styles.statValueRow}>
-            <Typography variant="h3" weight="extrabold" color="textPrimary">
-              {tasksCompleted}
-            </Typography>
-            <Typography variant="caption" weight="medium" color="textTertiary">
-              / {effectiveTasksTotal}
-            </Typography>
-          </View>
+          <Text style={styles.statLabel}>TASKS</Text>
+          <Text style={styles.statValue}>
+            {tasksCompleted}
+            <Text style={styles.statTotal}> / {effectiveTasksTotal}</Text>
+          </Text>
         </View>
       </View>
-    </GlassCard>
+    </View>
   );
 }
 
-// ============================================================
-// STYLES
-// ============================================================
-
-function createStyles(theme: Theme) {
-  return StyleSheet.create({
-    container: {
-      marginBottom: theme.spacing[5],
+const createStyles = (theme: Theme) =>
+  StyleSheet.create({
+    cardContainer: {
+      backgroundColor: theme.colors.surface,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.08)'
+        : 'rgba(0, 0, 0, 0.06)',
+      padding: 13,
+      gap: 10,
+      ...Platform.select({
+        web: {
+          boxShadow: theme.isDark
+            ? '0 1px 3px rgba(0,0,0,0.2)'
+            : '0 1px 2px rgba(0,0,0,0.03)',
+        } as any,
+        default: {},
+      }),
     },
-    header: {
+    headerRow: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      marginBottom: theme.spacing[4],
     },
     headerLeft: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: theme.spacing[3],
+      gap: 8,
     },
-    iconBox: {
-      width: theme.spacing[8], // 32px
-      height: theme.spacing[8],
-      borderRadius: theme.borderRadius.lg, // 12px
+    iconBadge: {
+      width: 26,
+      height: 26,
+      borderRadius: 7,
+      backgroundColor: `${theme.colors.primary}12`,
       alignItems: 'center',
       justifyContent: 'center',
     },
+    cardTitle: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: theme.colors.textPrimary,
+    },
+    progressPercent: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: theme.colors.primary,
+    },
     progressTrack: {
-      height: theme.spacing[2], // 8px
-      borderRadius: theme.borderRadius.full,
+      height: 5,
+      borderRadius: 2.5,
+      backgroundColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.06)'
+        : 'rgba(0, 0, 0, 0.05)',
       overflow: 'hidden',
-      marginBottom: theme.spacing[5],
     },
     progressFill: {
       height: '100%',
-      borderRadius: theme.borderRadius.full,
-    },
-    divider: {
-      height: 1,
-      marginBottom: theme.spacing[4],
+      borderRadius: 2.5,
+      backgroundColor: theme.colors.primary,
     },
     statsRow: {
       flexDirection: 'row',
+      alignItems: 'center',
       justifyContent: 'space-between',
-      gap: theme.spacing[4],
+      paddingTop: 2,
     },
     statItem: {
       flex: 1,
-      gap: theme.spacing[1],
+      alignItems: 'center',
+      gap: 2,
     },
     statLabel: {
-      textTransform: 'uppercase',
-      letterSpacing: 0.5,
+      fontSize: 9,
+      fontWeight: '700',
+      color: theme.colors.textTertiary,
+      letterSpacing: 0.4,
     },
-    statValueRow: {
-      flexDirection: 'row',
-      alignItems: 'baseline', // Ensures the main number and "/ total" align perfectly at the bottom
-      gap: theme.spacing[1],
+    statValue: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: theme.colors.textPrimary,
+    },
+    statTotal: {
+      fontSize: 10,
+      fontWeight: '500',
+      color: theme.colors.textTertiary,
+    },
+    statDivider: {
+      width: 1,
+      height: 16,
+      backgroundColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.06)'
+        : 'rgba(0, 0, 0, 0.05)',
     },
   });
-}

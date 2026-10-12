@@ -515,6 +515,13 @@ export default function AppLayout() {
                     }}
                   />
                   <Stack.Screen
+                    name="vendor/business/create"
+                    options={{
+                      headerShown: false,
+                      animation: 'slide_from_right',
+                    }}
+                  />
+                  <Stack.Screen
                     name="vendor/business/[id]"
                     options={{
                       headerShown: false,
@@ -524,6 +531,20 @@ export default function AppLayout() {
                   {/* Admin Operations */}
                   <Stack.Screen
                     name="admin/businesses"
+                    options={{
+                      headerShown: false,
+                      animation: 'slide_from_right',
+                    }}
+                  />
+                  <Stack.Screen
+                    name="admin/plans/index"
+                    options={{
+                      headerShown: false,
+                      animation: 'slide_from_right',
+                    }}
+                  />
+                  <Stack.Screen
+                    name="admin/plans/[id]"
                     options={{
                       headerShown: false,
                       animation: 'slide_from_right',

@@ -389,6 +389,11 @@ export function mapPathToRoute(
 
   if (cleanPath === 'vendor' || cleanPath === '(app)/vendor')
     return { name: 'VendorHub', params: queryParams };
+  if (
+    cleanPath === 'vendor/business/create' ||
+    cleanPath === '(app)/vendor/business/create'
+  )
+    return { name: 'VendorBusinessCreate', params: queryParams };
   const vendorBizMatch = cleanPath.match(
     /^(?:\(app\)\/)?vendor\/business\/([^/]+)$/,
   );

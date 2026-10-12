@@ -12,6 +12,7 @@ const CURRENCIES = [
     name: 'Euro',
     exampleSpend: '€45.00',
     inr: '₹4,104',
+    country: 'Europe 🇪🇺',
   },
   {
     code: 'USD',
@@ -20,6 +21,7 @@ const CURRENCIES = [
     name: 'US Dollar',
     exampleSpend: '$60.00',
     inr: '₹5,070',
+    country: 'United States 🇺🇸',
   },
   {
     code: 'GBP',
@@ -28,6 +30,16 @@ const CURRENCIES = [
     name: 'British Pound',
     exampleSpend: '£32.00',
     inr: '₹3,468',
+    country: 'United Kingdom 🇬🇧',
+  },
+  {
+    code: 'JPY',
+    symbol: '¥',
+    rate: 0.58,
+    name: 'Japanese Yen',
+    exampleSpend: '¥8,500',
+    inr: '₹4,930',
+    country: 'Japan 🇯🇵',
   },
   {
     code: 'AED',
@@ -36,6 +48,7 @@ const CURRENCIES = [
     name: 'UAE Dirham',
     exampleSpend: '150 AED',
     inr: '₹3,450',
+    country: 'Dubai / UAE 🇦🇪',
   },
   {
     code: 'THB',
@@ -44,6 +57,16 @@ const CURRENCIES = [
     name: 'Thai Baht',
     exampleSpend: '1,200 ฿',
     inr: '₹2,820',
+    country: 'Thailand 🇹🇭',
+  },
+  {
+    code: 'SGD',
+    symbol: 'S$',
+    rate: 64.2,
+    name: 'Singapore Dollar',
+    exampleSpend: 'S$75.00',
+    inr: '₹4,815',
+    country: 'Singapore 🇸🇬',
   },
 ];
 
@@ -56,19 +79,24 @@ export function MultiCurrencyShowcase() {
       <View style={styles.sectionInner}>
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.eyebrow}>REAL-TIME FX ENGINE</Text>
+          <View style={styles.eyebrowPill}>
+            <Text style={styles.eyebrow}>REAL-TIME FX ENGINE</Text>
+          </View>
           <Text
             style={[
               styles.headline,
               isDesktop ? styles.headlineDesktop : styles.headlineMobile,
             ]}
           >
-            Six currencies.{'\n'}
-            <Text style={styles.headlineAccent}>One clear balance.</Text>
+            Seven currencies.{'\n'}
+            <Text style={styles.headlineAccent}>
+              One crystal-clear balance.
+            </Text>
           </Text>
           <Text style={styles.subheadline}>
-            Pay in Euros, split in Pounds, and settle back home in Rupees.
-            TripSplit locks in accurate interbank rates automatically.
+            Pay in Euros across Paris, split in Pounds through London, and
+            settle back home in Rupees. Wakeru locks in live interbank
+            mid-market exchange rates automatically with 0% hidden spread.
           </Text>
         </View>
 
@@ -103,26 +131,37 @@ export function MultiCurrencyShowcase() {
         {/* Conversion Visual Stage */}
         <View style={styles.conversionStage}>
           <View style={styles.convLeft}>
+            <View style={styles.countryTag}>
+              <Text style={styles.countryTagText}>{activeCur.country}</Text>
+            </View>
             <Text style={styles.convLabel}>
               Paid abroad in {activeCur.name}
             </Text>
             <Text style={styles.convAmount}>{activeCur.exampleSpend}</Text>
-            <Text style={styles.convSub}>Local merchant price</Text>
+            <Text style={styles.convSub}>Local merchant card receipt</Text>
           </View>
 
           <View style={styles.convArrowBox}>
             <View style={styles.arrowCircle}>
               <AppIcon name="arrow-right" size={18} color="#2563EB" />
             </View>
-            <Text style={styles.rateTag}>
-              1 {activeCur.code} = ₹{activeCur.rate}
-            </Text>
+            <View style={styles.rateBadge}>
+              <Text style={styles.rateTag}>
+                1 {activeCur.code} = ₹{activeCur.rate}
+              </Text>
+              <Text style={styles.rateSub}>Mid-market · 0% FX spread</Text>
+            </View>
           </View>
 
           <View style={styles.convRight}>
+            <View style={[styles.countryTag, { backgroundColor: '#EFF6FF' }]}>
+              <Text style={[styles.countryTagText, { color: '#2563EB' }]}>
+                Home Currency 🇮🇳
+              </Text>
+            </View>
             <Text style={styles.convLabel}>Converted to Home Currency</Text>
             <Text style={styles.convAmountHome}>{activeCur.inr}</Text>
-            <Text style={styles.convSub}>Added to group split</Text>
+            <Text style={styles.convSub}>Added to shared group split</Text>
           </View>
         </View>
       </View>
@@ -149,13 +188,21 @@ const styles = StyleSheet.create({
     maxWidth: 760,
     marginBottom: 44,
   },
+  eyebrowPill: {
+    backgroundColor: '#EFF6FF',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(37, 99, 235, 0.15)',
+  },
   eyebrow: {
     fontSize: 11,
     fontWeight: '800',
     color: '#2563EB',
-    letterSpacing: 1,
+    letterSpacing: 0.8,
     textTransform: 'uppercase',
-    marginBottom: 12,
   },
   headline: {
     color: '#0F172A',
@@ -187,7 +234,7 @@ const styles = StyleSheet.create({
   streamBar: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 14,
+    gap: 12,
     justifyContent: 'center',
     marginBottom: 36,
   },
@@ -196,8 +243,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     backgroundColor: '#F8FAFC',
-    paddingHorizontal: 18,
-    paddingVertical: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: '#E2E8F0',
@@ -244,6 +291,19 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 200,
   },
+  countryTag: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    marginBottom: 8,
+  },
+  countryTagText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#475569',
+  },
   convRight: {
     flex: 1,
     minWidth: 200,
@@ -255,13 +315,13 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   convAmount: {
-    fontSize: 30,
+    fontSize: 32,
     fontWeight: '900',
     color: '#0F172A',
     marginTop: 4,
   },
   convAmountHome: {
-    fontSize: 30,
+    fontSize: 32,
     fontWeight: '900',
     color: '#2563EB',
     marginTop: 4,
@@ -276,9 +336,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   arrowCircle: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
@@ -286,9 +346,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     ...shadow.soft,
   },
+  rateBadge: {
+    alignItems: 'center',
+    gap: 2,
+  },
   rateTag: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: '#2563EB',
+  },
+  rateSub: {
+    fontSize: 9.5,
+    fontWeight: '600',
+    color: '#059669',
   },
 });

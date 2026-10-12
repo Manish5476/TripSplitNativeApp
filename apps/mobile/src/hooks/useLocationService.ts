@@ -1,5 +1,17 @@
 import { useState, useCallback } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { locationApi } from '../services/api/location.api';
+
+export function useSupportedCountries() {
+  return useQuery({
+    queryKey: ['location', 'supported-countries'],
+    queryFn: async () => {
+      const response = await locationApi.getSupportedCountries();
+      return (response.data?.data || []) as any[];
+    },
+    staleTime: 1000 * 60 * 60, // 1 hour
+  });
+}
 
 export function useLocationService() {
   const [loading, setLoading] = useState(false);

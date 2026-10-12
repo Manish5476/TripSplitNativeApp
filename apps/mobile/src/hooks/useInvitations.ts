@@ -15,7 +15,7 @@ export function usePendingInvitations() {
       if (Array.isArray(response)) return response;
       if (response?.data?.invitations) return response.data.invitations;
       if (Array.isArray(response?.data)) return response.data;
-      if ((response as any)?.invitations) return (response as any).invitations;
+      if (response?.invitations) return response.invitations;
 
       return [];
     },
@@ -43,7 +43,7 @@ export function useSendInvitation() {
         email,
         message,
       });
-      return response.data?.invitation || (response as any)?.invitation;
+      return response.data?.invitation || response?.invitation;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['invitations'] });
@@ -112,7 +112,7 @@ export function useSentInvitations(options?: { enabled?: boolean }) {
       if (Array.isArray(response)) return response;
       if (response?.data?.invitations) return response.data.invitations;
       if (Array.isArray(response?.data)) return response.data;
-      if ((response as any)?.invitations) return (response as any).invitations;
+      if (response?.invitations) return response.invitations;
       return [];
     },
     staleTime: 10000,

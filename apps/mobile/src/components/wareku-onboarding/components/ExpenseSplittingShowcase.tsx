@@ -1,196 +1,184 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { colors, radius, shadow } from '../theme/tokens';
+import { radius, shadow } from '../theme/tokens';
 import { useResponsive } from '../theme/useResponsive';
 import AppIcon from '../../common/AppIcon';
 
-const SPLIT_MODES = [
-  { id: 'equal', name: '1/N Equal', desc: 'Even split among all members' },
-  {
-    id: 'shares',
-    name: 'Shares (Ratios)',
-    desc: 'Weighted splits for couples or families',
-  },
-  {
-    id: 'percentage',
-    name: 'Percentage %',
-    desc: 'Custom percentage allocation',
-  },
-  { id: 'exact', name: 'Exact Items', desc: 'Item-by-item line claim' },
-];
-
 export function ExpenseSplittingShowcase() {
   const { isDesktop, isTablet, isWide } = useResponsive();
-  const [selectedMode, setSelectedMode] = useState('equal');
-  const [amount, setAmount] = useState(4800);
-
   const isRowLayout = isDesktop || isWide;
+  const [selectedPayer, setSelectedPayer] = useState('Manish');
 
-  const members = [
-    {
-      name: 'Rahul',
-      paid: true,
-      share:
-        selectedMode === 'equal'
-          ? '₹1,200'
-          : selectedMode === 'shares'
-            ? '₹1,600'
-            : '₹1,440',
-    },
-    {
-      name: 'Sarah',
-      paid: false,
-      share:
-        selectedMode === 'equal'
-          ? '₹1,200'
-          : selectedMode === 'shares'
-            ? '₹800'
-            : '₹960',
-    },
-    {
-      name: 'Arjun',
-      paid: false,
-      share:
-        selectedMode === 'equal'
-          ? '₹1,200'
-          : selectedMode === 'shares'
-            ? '₹1,600'
-            : '₹1,440',
-    },
-    {
-      name: 'Nehal',
-      paid: false,
-      share:
-        selectedMode === 'equal'
-          ? '₹1,200'
-          : selectedMode === 'shares'
-            ? '₹800'
-            : '₹960',
-    },
-  ];
+  // Realistic Group Expense Math Demo
+  const totalAmount = 18500;
+  const yourShare = 12300;
+  const owedToYou = 6200;
 
   return (
-    <View style={styles.sectionOuter}>
-      <View
-        style={[styles.sectionInner, isRowLayout && styles.sectionInnerDesktop]}
-      >
-        {/* LEFT: Large Editorial Copy */}
-        <View style={[styles.copyCol, isRowLayout && styles.copyColDesktop]}>
-          <Text style={styles.eyebrow}>SMART EXPENSE SPLITTING</Text>
+    <View style={styles.sectionOuter} id="expenses">
+      <View style={styles.sectionInner}>
+        {/* Header */}
+        <View style={styles.header}>
+          <View style={styles.eyebrowPill}>
+            <Text style={styles.eyebrow}>EXPENSE TRACKING & SPLITTING</Text>
+          </View>
           <Text
             style={[
               styles.headline,
               isDesktop ? styles.headlineDesktop : styles.headlineMobile,
             ]}
           >
-            Everyone pays their share.{'\n'}
-            <Text style={styles.headlineAccent}>Nobody does the math.</Text>
+            Stop doing travel math{'\n'}
+            <Text style={styles.headlineAccent}>in group chats.</Text>
           </Text>
-
-          <Text style={styles.description}>
-            Whether it's an equal split for the Airbnb, custom shares for
-            couples, or itemized dinner tabs — TripSplit handles any split
-            formula in seconds.
+          <Text style={styles.subheadline}>
+            Someone paid for flights. Someone paid for dinner. Someone already
+            transferred money. TripSplit keeps track of the entire chain so
+            nobody loses a single rupee.
           </Text>
-
-          {/* Interactive Split Mode Selector */}
-          <View style={styles.modesList}>
-            {SPLIT_MODES.map(mode => {
-              const active = mode.id === selectedMode;
-              return (
-                <Pressable
-                  key={mode.id}
-                  onPress={() => setSelectedMode(mode.id)}
-                  style={[styles.modeItem, active && styles.modeItemActive]}
-                >
-                  <View
-                    style={[styles.radioCircle, active && styles.radioActive]}
-                  >
-                    {active && <View style={styles.radioInner} />}
-                  </View>
-                  <View style={styles.modeTextCol}>
-                    <Text
-                      style={[styles.modeName, active && styles.modeNameActive]}
-                    >
-                      {mode.name}
-                    </Text>
-                    <Text style={styles.modeDesc}>{mode.desc}</Text>
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
         </View>
 
-        {/* RIGHT: Live Interactive Product Showcase */}
+        {/* 2-Column Product Showcase */}
         <View
-          style={[styles.visualCol, isRowLayout && styles.visualColDesktop]}
+          style={[styles.showcaseRow, isRowLayout && styles.showcaseRowDesktop]}
         >
-          <View style={styles.cardContainer}>
-            {/* Header */}
-            <View style={styles.cardTop}>
-              <View style={styles.expenseTypeTag}>
-                <Text style={{ fontSize: 13 }}>🍽️</Text>
-                <Text style={styles.expenseTagText}>Dinner at Dishoom</Text>
-              </View>
-              <Text style={styles.currencyPill}>INR (₹)</Text>
-            </View>
-
-            {/* Amount Visual */}
-            <View style={styles.amountDisplay}>
-              <Text style={styles.amountLabel}>Total Bill Amount</Text>
-              <View style={styles.amountAdjustRow}>
-                <Pressable
-                  onPress={() => setAmount(p => Math.max(1000, p - 400))}
-                  style={styles.adjustBtn}
-                >
-                  <Text style={styles.adjustBtnText}>−</Text>
-                </Pressable>
-                <Text style={styles.amountBig}>
-                  ₹{amount.toLocaleString('en-IN')}
-                </Text>
-                <Pressable
-                  onPress={() => setAmount(p => p + 400)}
-                  style={styles.adjustBtn}
-                >
-                  <Text style={styles.adjustBtnText}>+</Text>
-                </Pressable>
-              </View>
-            </View>
-
-            {/* Paid Upfront Row */}
-            <View style={styles.payerRow}>
-              <Text style={styles.payerLabel}>Paid upfront by:</Text>
-              <View style={styles.payerBadge}>
-                <Text style={styles.payerBadgeText}>👑 Rahul</Text>
-              </View>
-            </View>
-
-            {/* Split Members Result */}
-            <View style={styles.membersList}>
-              {members.map((m, idx) => (
-                <View key={idx} style={styles.memberRow}>
-                  <View style={styles.memberNameWrap}>
-                    <View
-                      style={[
-                        styles.avatarDot,
-                        { backgroundColor: idx === 0 ? '#2563EB' : '#64748B' },
-                      ]}
-                    >
-                      <Text style={styles.avatarLetter}>{m.name[0]}</Text>
-                    </View>
-                    <Text style={styles.memberName}>{m.name}</Text>
-                  </View>
-                  <Text style={styles.memberShare}>{m.share}</Text>
+          {/* Left Column: Financial UI Demonstration (Demo Content Clearly Labeled) */}
+          <View
+            style={[styles.ledgerCol, isRowLayout && styles.ledgerColDesktop]}
+          >
+            <View style={styles.ledgerCard}>
+              <View style={styles.demoWatermarkRow}>
+                <View style={styles.demoBadge}>
+                  <Text style={styles.demoBadgeText}>
+                    DEMONSTRATION PREVIEW
+                  </Text>
                 </View>
-              ))}
-            </View>
+                <Text style={styles.demoCurrency}>INR (₹) Group Ledger</Text>
+              </View>
 
-            <View style={styles.instantBadge}>
-              <AppIcon name="sparkles" size={13} color="#2563EB" />
-              <Text style={styles.instantText}>
-                Balances updated automatically across all devices
-              </Text>
+              {/* 3 Metric Summary Boxes */}
+              <View style={styles.metricsSummaryGrid}>
+                <View style={styles.metricItem}>
+                  <Text style={styles.metricItemLabel}>You paid</Text>
+                  <Text style={[styles.metricItemValue, { color: '#0F172A' }]}>
+                    ₹18,500
+                  </Text>
+                </View>
+                <View style={styles.metricItem}>
+                  <Text style={styles.metricItemLabel}>Your share</Text>
+                  <Text style={[styles.metricItemValue, { color: '#475569' }]}>
+                    ₹12,300
+                  </Text>
+                </View>
+                <View style={[styles.metricItem, styles.metricHighlight]}>
+                  <Text style={styles.metricItemLabel}>Owed to you</Text>
+                  <Text style={[styles.metricItemValue, { color: '#10B981' }]}>
+                    +₹6,200
+                  </Text>
+                </View>
+              </View>
+
+              {/* Real Resolution: Your Trip Balance */}
+              <View style={styles.balanceResolveCard}>
+                <View style={styles.balanceResolveHeader}>
+                  <View style={styles.resolveDot} />
+                  <Text style={styles.balanceResolveTitle}>
+                    Your Net Trip Balance
+                  </Text>
+                </View>
+                <View style={styles.resolveBodyRow}>
+                  <View>
+                    <Text style={styles.resolveAmount}>+₹6,200</Text>
+                    <Text style={styles.resolveSub}>
+                      2 friends will settle this directly
+                    </Text>
+                  </View>
+                  <View style={styles.statusPill}>
+                    <AppIcon name="check" size={13} color="#10B981" />
+                    <Text style={styles.statusPillText}>Balanced</Text>
+                  </View>
+                </View>
+              </View>
+            </View>
+          </View>
+
+          {/* Right Column: Detailed Split Without Spreadsheet Breakdown */}
+          <View
+            style={[
+              styles.breakdownCol,
+              isRowLayout && styles.breakdownColDesktop,
+            ]}
+          >
+            <View style={styles.breakdownCard}>
+              <View style={styles.breakdownHeader}>
+                <View style={styles.headerTag}>
+                  <Text style={{ fontSize: 13 }}>🍽️</Text>
+                  <Text style={styles.headerTagText}>
+                    Dinner for the whole crew
+                  </Text>
+                </View>
+                <Text style={styles.dishTotal}>₹3,000</Text>
+              </View>
+
+              {/* Payer Row */}
+              <View style={styles.payerRow}>
+                <View style={styles.payerAvatar}>
+                  <Text style={styles.payerAvatarText}>M</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.payerTitle}>Manish paid upfront</Text>
+                  <Text style={styles.payerSub}>
+                    Split equally among 3 people
+                  </Text>
+                </View>
+                <View style={styles.splitTag}>
+                  <Text style={styles.splitTagText}>3 People</Text>
+                </View>
+              </View>
+
+              <View style={styles.divider} />
+
+              {/* Exact Share List */}
+              <View style={styles.shareList}>
+                <View style={styles.shareItem}>
+                  <View style={styles.shareLeft}>
+                    <View
+                      style={[styles.shareDot, { backgroundColor: '#2563EB' }]}
+                    />
+                    <Text style={styles.shareName}>Your share</Text>
+                  </View>
+                  <Text style={styles.shareVal}>₹1,000</Text>
+                </View>
+
+                <View style={styles.shareItem}>
+                  <View style={styles.shareLeft}>
+                    <View
+                      style={[styles.shareDot, { backgroundColor: '#06B6D4' }]}
+                    />
+                    <Text style={styles.shareName}>Rahul owes</Text>
+                  </View>
+                  <Text style={styles.shareValOwes}>₹1,000</Text>
+                </View>
+
+                <View style={styles.shareItem}>
+                  <View style={styles.shareLeft}>
+                    <View
+                      style={[styles.shareDot, { backgroundColor: '#8B5CF6' }]}
+                    />
+                    <Text style={styles.shareName}>Nehal owes</Text>
+                  </View>
+                  <Text style={styles.shareValOwes}>₹1,000</Text>
+                </View>
+              </View>
+
+              {/* Clear Value Callout */}
+              <View style={styles.clarityCallout}>
+                <AppIcon name="shield-check" size={15} color="#2563EB" />
+                <Text style={styles.clarityText}>
+                  Instant live sync across all 3 phones with zero manual
+                  spreadsheet entries.
+                </Text>
+              </View>
             </View>
           </View>
         </View>
@@ -202,279 +190,328 @@ export function ExpenseSplittingShowcase() {
 const styles = StyleSheet.create({
   sectionOuter: {
     width: '100%',
-    backgroundColor: '#F8FAFC',
-    paddingVertical: 84,
+    backgroundColor: '#FFFFFF',
+    paddingVertical: 72,
+    borderTopWidth: 1,
+    borderTopColor: '#F8FAFC',
   },
   sectionInner: {
     maxWidth: 1360,
     width: '100%',
     alignSelf: 'center',
-    paddingHorizontal: 24,
-    flexDirection: 'column',
-    gap: 48,
+    paddingHorizontal: 20,
   },
-  sectionInnerDesktop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 64,
+  header: {
+    maxWidth: 720,
+    marginBottom: 44,
   },
-
-  copyCol: {
-    width: '100%',
-  },
-  copyColDesktop: {
-    flex: 1.15,
-    maxWidth: 620,
+  eyebrowPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#EFF6FF',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(37, 99, 235, 0.15)',
   },
   eyebrow: {
     fontSize: 11,
     fontWeight: '800',
     color: '#2563EB',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    marginBottom: 12,
+    letterSpacing: 0.8,
   },
   headline: {
-    color: '#0F172A',
     fontWeight: '900',
+    color: '#0F172A',
     letterSpacing: -1,
+  },
+  headlineMobile: {
+    fontSize: 32,
+    lineHeight: 38,
   },
   headlineDesktop: {
     fontSize: 44,
-    lineHeight: 52,
-  },
-  headlineMobile: {
-    fontSize: 30,
-    lineHeight: 36,
+    lineHeight: 50,
   },
   headlineAccent: {
     color: '#2563EB',
   },
-  description: {
+  subheadline: {
     fontSize: 16,
     lineHeight: 26,
     color: '#475569',
-    marginTop: 16,
-    marginBottom: 28,
+    marginTop: 14,
+    maxWidth: 600,
   },
-
-  modesList: {
-    gap: 12,
+  showcaseRow: {
+    flexDirection: 'column',
+    gap: 28,
   },
-  modeItem: {
+  showcaseRowDesktop: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: 32,
+  },
+  ledgerCol: {
+    flex: 1,
+  },
+  ledgerColDesktop: {
+    maxWidth: 580,
+  },
+  ledgerCard: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 24,
+    padding: 24,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    height: '100%',
+    justifyContent: 'space-between',
+    ...shadow.soft,
+  },
+  demoWatermarkRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    justifyContent: 'space-between',
+    marginBottom: 18,
+  },
+  demoBadge: {
+    backgroundColor: '#EFF6FF',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  demoBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#2563EB',
+    letterSpacing: 0.6,
+  },
+  demoCurrency: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  metricsSummaryGrid: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 20,
+  },
+  metricItem: {
+    flex: 1,
     backgroundColor: '#FFFFFF',
-    padding: 16,
     borderRadius: 16,
+    padding: 14,
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
-  modeItemActive: {
-    borderColor: '#2563EB',
-    backgroundColor: '#EFF6FF',
+  metricHighlight: {
+    borderColor: 'rgba(16, 185, 129, 0.3)',
+    backgroundColor: '#F0FDF4',
   },
-  radioCircle: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: '#CBD5E1',
-    justifyContent: 'center',
+  metricItemLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#64748B',
+    marginBottom: 6,
+  },
+  metricItemValue: {
+    fontSize: 18,
+    fontWeight: '900',
+    letterSpacing: -0.4,
+  },
+  balanceResolveCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  balanceResolveHeader: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 8,
+    marginBottom: 8,
   },
-  radioActive: {
-    borderColor: '#2563EB',
+  resolveDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#10B981',
   },
-  radioInner: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: '#2563EB',
+  balanceResolveTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#64748B',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
-  modeTextCol: {
-    flex: 1,
+  resolveBodyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
-  modeName: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#0F172A',
+  resolveAmount: {
+    fontSize: 28,
+    fontWeight: '900',
+    color: '#10B981',
+    letterSpacing: -0.8,
   },
-  modeNameActive: {
-    color: '#2563EB',
-  },
-  modeDesc: {
+  resolveSub: {
     fontSize: 12,
     color: '#64748B',
     marginTop: 2,
   },
-
-  // Visual Product Card
-  visualCol: {
-    width: '100%',
-    alignItems: 'center',
-  },
-  visualColDesktop: {
-    flex: 1,
-    maxWidth: 500,
-  },
-  cardContainer: {
-    width: '100%',
-    maxWidth: 460,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 28,
-    padding: 26,
-    borderWidth: 1,
-    borderColor: 'rgba(15, 23, 42, 0.08)',
-    ...shadow.xl,
-  },
-  cardTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  expenseTypeTag: {
+  statusPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#F8FAFC',
+    gap: 4,
+    backgroundColor: '#ECFDF5',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
   },
-  expenseTagText: {
+  statusPillText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#10B981',
   },
-  currencyPill: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#2563EB',
-    backgroundColor: '#EFF6FF',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: radius.pill,
+  breakdownCol: {
+    flex: 1,
   },
-
-  amountDisplay: {
-    backgroundColor: '#F8FAFC',
-    padding: 16,
-    borderRadius: 18,
-    alignItems: 'center',
-    marginBottom: 16,
+  breakdownColDesktop: {
+    maxWidth: 580,
   },
-  amountLabel: {
-    fontSize: 11,
-    color: '#64748B',
-    fontWeight: '600',
+  breakdownCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: 26,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    ...shadow.card,
   },
-  amountAdjustRow: {
+  breakdownHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
-    marginTop: 6,
+    justifyContent: 'space-between',
+    marginBottom: 16,
   },
-  adjustBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    justifyContent: 'center',
+  headerTag: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
   },
-  adjustBtnText: {
-    fontSize: 18,
+  headerTagText: {
+    fontSize: 13,
     fontWeight: '700',
     color: '#0F172A',
   },
-  amountBig: {
-    fontSize: 28,
+  dishTotal: {
+    fontSize: 20,
     fontWeight: '900',
     color: '#0F172A',
   },
-
   payerRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingBottom: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-    marginBottom: 14,
+    gap: 12,
+    paddingVertical: 10,
   },
-  payerLabel: {
+  payerAvatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#2563EB',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  payerAvatarText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  payerTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  payerSub: {
     fontSize: 12,
     color: '#64748B',
+    marginTop: 2,
   },
-  payerBadge: {
-    backgroundColor: '#FEF3C7',
+  splitTag: {
+    backgroundColor: '#EFF6FF',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: radius.pill,
   },
-  payerBadgeText: {
+  splitTagText: {
     fontSize: 11,
-    fontWeight: '800',
-    color: '#92400E',
+    fontWeight: '700',
+    color: '#2563EB',
   },
-
-  membersList: {
-    gap: 10,
-    marginBottom: 16,
+  divider: {
+    height: 1,
+    backgroundColor: '#F1F5F9',
+    marginVertical: 16,
   },
-  memberRow: {
+  shareList: {
+    gap: 12,
+  },
+  shareItem: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F8FAFC',
+    padding: 12,
+    borderRadius: 12,
   },
-  memberNameWrap: {
+  shareLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  avatarDot: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
+  shareDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
-  avatarLetter: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontWeight: '800',
-  },
-  memberName: {
-    fontSize: 13,
+  shareName: {
+    fontSize: 13.5,
     fontWeight: '700',
     color: '#0F172A',
   },
-  memberShare: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#0F172A',
+  shareVal: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#475569',
   },
-
-  instantBadge: {
+  shareValOwes: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#2563EB',
+  },
+  clarityCallout: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#EFF6FF',
-    padding: 10,
+    gap: 10,
+    marginTop: 20,
+    backgroundColor: '#F0F9FF',
+    padding: 12,
     borderRadius: 12,
-    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(37, 99, 235, 0.15)',
   },
-  instantText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#2563EB',
+  clarityText: {
+    fontSize: 12,
+    lineHeight: 18,
+    color: '#0369A1',
+    fontWeight: '600',
+    flex: 1,
   },
 });

@@ -17,19 +17,19 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import { useTheme } from '../../../providers/ThemeProvider';
-import { useMyTrips } from '../../../hooks';
-import { ITrip } from '../../../types/trip.types';
-import { mapTripToCardUI } from '../../../mappers/trip.mapper';
-import { TripCardUI } from '../../../mappers/trip.presentation';
-import { haptics } from '../../../utils/haptics';
-import { GUARANTEED_FALLBACK_COVER } from '../../../utils/tripImage';
+import { useTheme } from '../../../../src/providers/ThemeProvider';
+import { useMyTrips } from '../../../../src/hooks';
+import { ITrip } from '../../../../src/types/trip.types';
+import { mapTripToCardUI } from '../../../../src/mappers/trip.mapper';
+import { TripCardUI } from '../../../../src/mappers/trip.presentation';
+import { haptics } from '../../../../src/utils/haptics';
+import { GUARANTEED_FALLBACK_COVER } from '../../../../src/utils/tripImage';
 
-import { GlassCard } from '../../../components/ui/GlassCard';
-import { Typography } from '../../../components/ui/Typography';
-import { TripTabs } from '../../../components/ui/TripTabs';
-import { GlobalBackground } from '../../../components/ui/GlobalBackground';
-import type { Theme } from '../../../theme';
+import { GlassCard } from '../../../../src/components/ui/GlassCard';
+import { Typography } from '../../../../src/components/ui/Typography';
+import { TripTabs } from '../../../../src/components/ui/TripTabs';
+import { GlobalBackground } from '../../../../src/components/ui/GlobalBackground';
+import type { Theme } from '../../../../src/theme';
 
 // ============================================================
 // PREMIUM TRIP CARD

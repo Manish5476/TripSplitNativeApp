@@ -1,4 +1,4 @@
-import apiClient from './client';
+import apiClient, { ApiResponse } from './client';
 
 export const remindersApi = {
   getMyReminders: (params?: {

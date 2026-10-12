@@ -1,13 +1,19 @@
 import { create } from 'zustand';
-import { Appearance } from 'react-native';
+import { Appearance, Platform } from 'react-native';
 import { storage } from '../utils/storage';
-import { ThemePreset, themePresets } from '../theme/presets';
+import {
+  ThemePreset,
+  themePresets,
+  darkForestTheme,
+  darkAuroraTheme,
+} from '../theme/presets';
 import { lightTheme, Theme, FontPreset, fontFamilies } from '../theme';
 import { authApi } from '../services/api';
 
 type ThemeMode = 'light' | 'dark' | 'system';
 type BackgroundType = 'color' | 'image' | 'video';
-export type CardStyle = 'glass' | 'solid';
+export type CardStyle = 'solid' | 'glass' | 'soft' | 'outlined';
+export type CardSurfaceStyle = CardStyle;
 export type ImagePosition = { x: number; y: number; scale: number };
 
 interface ThemeStore {
@@ -39,6 +45,7 @@ interface ThemeStore {
   setBackgroundVideo: (video: string | null) => void;
   setBackgroundBlur: (blur: number) => void;
   setBackgroundImagePosition: (position: ImagePosition) => void;
+  rehydrateFromStorage: () => void;
   hydrateFromBackend: (appearance?: any, themeMode?: ThemeMode) => void;
 }
 
@@ -50,6 +57,9 @@ const PRESETS: ThemePreset[] = [
   'sunset',
   'forest',
   'monochrome',
+  'rose',
+  'gold',
+  'aurora',
 ];
 
 function resolveIsDark(mode: ThemeMode): boolean {
@@ -64,29 +74,43 @@ function resolveTheme(
   fontColor?: string | null,
   fontPreset: FontPreset = 'system',
 ): Theme {
+  const isDark = resolveIsDark(mode);
   let base: Theme;
-  if (!['light', 'dark'].includes(preset)) {
-    base = themePresets[preset] || themePresets.light;
-  } else if (mode === 'dark') {
-    base = themePresets.dark;
-  } else if (mode === 'light') {
-    base = themePresets.light;
-  } else {
+  if (preset === 'forest' && isDark) {
+    base = darkForestTheme;
+  } else if (preset === 'aurora' && isDark) {
+    base = darkAuroraTheme;
+  } else if (!['light', 'dark'].includes(preset)) {
     base =
-      Appearance.getColorScheme() === 'dark'
-        ? themePresets.dark
-        : themePresets.light;
+      themePresets[preset] || (isDark ? themePresets.dark : themePresets.light);
+  } else if (isDark) {
+    base = themePresets.dark;
+  } else {
+    base = themePresets.light;
   }
 
   const chosenFont = fontFamilies[fontPreset] || fontFamilies.system;
+  const isWeb = Platform.OS === 'web';
+  const resolvedSans = isWeb
+    ? chosenFont.sans
+    : chosenFont.nativeSans ||
+      chosenFont.sans.split(',')[0].replace(/['"]/g, '').trim();
+  const resolvedMono = isWeb
+    ? chosenFont.mono
+    : chosenFont.nativeMono || 'monospace';
+  const resolvedDisplay = isWeb
+    ? chosenFont.display
+    : chosenFont.nativeSans ||
+      chosenFont.display.split(',')[0].replace(/['"]/g, '').trim();
+
   base = {
     ...base,
     typography: {
       ...base.typography,
       fontFamily: {
-        sans: chosenFont.sans,
-        mono: chosenFont.mono,
-        display: chosenFont.display,
+        sans: resolvedSans,
+        mono: resolvedMono,
+        display: resolvedDisplay,
       },
     },
   };
@@ -111,7 +135,7 @@ const storedPreset =
 const storedFontPreset =
   (storage.getString('fontPreset') as FontPreset) || 'system';
 const storedCardStyle =
-  (storage.getString('cardStyle') as CardStyle) || 'glass';
+  (storage.getString('cardStyle') as CardStyle) || 'solid';
 const storedBackgroundType =
   (storage.getString('backgroundType') as BackgroundType) || 'image';
 const storedBackgroundColor = storage.getString('backgroundColor') || null;
@@ -142,6 +166,7 @@ const syncWithBackend = (state: ThemeStore) => {
           themePreset: state.preset,
           fontPreset: state.fontPreset,
           cardStyle: state.cardStyle,
+          cardSurfaceStyle: state.cardStyle,
           backgroundType: state.backgroundType,
           backgroundColor: state.backgroundColor,
           fontColor: state.fontColor,
@@ -190,6 +215,7 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
 
   setCardStyle: (cardStyle: CardStyle) => {
     storage.setString('cardStyle', cardStyle);
+    storage.setString('cardSurfaceStyle', cardStyle);
     set({ cardStyle });
     syncWithBackend(get());
   },
@@ -331,6 +357,58 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
     syncWithBackend(get());
   },
 
+  rehydrateFromStorage: () => {
+    const storedMode = (storage.getString('themeMode') as ThemeMode) || 'light';
+    const storedPreset =
+      (storage.getString('themePreset') as ThemePreset) || 'light';
+    const storedFontPreset =
+      (storage.getString('fontPreset') as FontPreset) || 'system';
+    const storedCardStyle =
+      ((storage.getString('cardSurfaceStyle') ||
+        storage.getString('cardStyle')) as CardStyle) || 'solid';
+    const storedBackgroundType =
+      (storage.getString('backgroundType') as BackgroundType) || 'image';
+    const storedBackgroundColor = storage.getString('backgroundColor') || null;
+    const storedFontColor = storage.getString('fontColor') || null;
+    const storedBackgroundImage =
+      storage.getString('backgroundImage') || 'cover_1';
+    const storedBackgroundVideo = storage.getString('backgroundVideo') || null;
+    const storedBackgroundBlur = storage.getNumber('backgroundBlur') ?? 50;
+    let storedBackgroundImagePosition: ImagePosition = {
+      x: 0,
+      y: 0,
+      scale: 1,
+    };
+    try {
+      const parsed = storage.getString('backgroundImagePosition');
+      if (parsed) storedBackgroundImagePosition = JSON.parse(parsed);
+    } catch (e) {}
+
+    const isDark = resolveIsDark(storedMode);
+    const theme = resolveTheme(
+      storedMode,
+      storedPreset,
+      storedFontColor,
+      storedFontPreset,
+    );
+
+    set({
+      mode: storedMode,
+      preset: storedPreset,
+      fontPreset: storedFontPreset,
+      cardStyle: storedCardStyle,
+      backgroundType: storedBackgroundType,
+      backgroundColor: storedBackgroundColor,
+      fontColor: storedFontColor,
+      backgroundImage: storedBackgroundImage,
+      backgroundVideo: storedBackgroundVideo,
+      backgroundBlur: storedBackgroundBlur,
+      backgroundImagePosition: storedBackgroundImagePosition,
+      isDark,
+      theme,
+    });
+  },
+
   hydrateFromBackend: (appearance?: any, themeMode?: ThemeMode) => {
     let hasUpdates = false;
     const updates: Partial<ThemeStore> = {};
@@ -361,9 +439,11 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
         storage.setString('fontPreset', appearance.fontPreset);
         hasUpdates = true;
       }
-      if (appearance.cardStyle !== undefined) {
-        updates.cardStyle = appearance.cardStyle;
-        storage.setString('cardStyle', appearance.cardStyle);
+      const resolvedCardStyle =
+        appearance.cardSurfaceStyle || appearance.cardStyle;
+      if (resolvedCardStyle !== undefined) {
+        updates.cardStyle = resolvedCardStyle;
+        storage.setString('cardStyle', resolvedCardStyle);
         hasUpdates = true;
       }
       if (appearance.backgroundType !== undefined) {

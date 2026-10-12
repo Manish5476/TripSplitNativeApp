@@ -16,6 +16,7 @@ import { useTheme } from '../../providers/ThemeProvider';
 import { useAuthStore } from '../../stores/auth.store';
 import { useUnreadCount } from '../../hooks';
 import { GlassCard } from './GlassCard';
+import AppIcon from '../common/AppIcon';
 
 // ─── Route metadata ───────────────────────────────────────────
 interface RouteInfo {
@@ -25,23 +26,39 @@ interface RouteInfo {
 }
 
 const ROUTE_MAP: Record<string, RouteInfo> = {
-  '/dashboard': { title: 'Dashboard', icon: '⊞' },
-  '/home': { title: 'Trips', icon: '✈', section: 'Travel' },
-  '/expenses': { title: 'Expenses', icon: '◈', section: 'Finance' },
-  '/finance': { title: 'Budget', icon: '◎', section: 'Finance' },
-  '/friends': { title: 'Friends', icon: '◉', section: 'Community' },
-  '/analytics': { title: 'Analytics', icon: '📊', section: 'Analytics' },
-  '/insights': { title: 'Insights', icon: '◈', section: 'Analytics' },
-  '/reminders': { title: 'Reminders', icon: '◷', section: 'Productivity' },
-  '/templates': { title: 'Templates', icon: '⊡', section: 'Travel' },
-  '/profile': { title: 'Profile', icon: '◉' },
-  '/notifications': { title: 'Notifications', icon: '🔔' },
-  '/requests': { title: 'Settlements', icon: '⇄', section: 'Finance' },
-  '/achievements': { title: 'Achievements', icon: '★', section: 'Community' },
-  '/invitations': { title: 'Invitations', icon: '✉' },
-  '/transactions': { title: 'Transactions', icon: '⊕', section: 'Finance' },
-  '/appearance': { title: 'Appearance', icon: '⊙', section: 'Settings' },
-  '/privacy': { title: 'Privacy', icon: '🔒', section: 'Settings' },
+  '/dashboard': { title: 'Dashboard', icon: 'grid' },
+  '/home': { title: 'Trips', icon: 'plane', section: 'Travel' },
+  '/expenses': { title: 'Expenses', icon: 'receipt', section: 'Finance' },
+  '/finance': { title: 'Budget', icon: 'wallet', section: 'Finance' },
+  '/friends': { title: 'Friends', icon: 'users', section: 'Community' },
+  '/analytics': {
+    title: 'Analytics',
+    icon: 'bar-chart-2',
+    section: 'Analytics',
+  },
+  '/insights': { title: 'Insights', icon: 'sparkles', section: 'Analytics' },
+  '/reminders': { title: 'Reminders', icon: 'bell', section: 'Productivity' },
+  '/templates': { title: 'Templates', icon: 'layout', section: 'Travel' },
+  '/profile': { title: 'Profile', icon: 'user' },
+  '/notifications': { title: 'Notifications', icon: 'bell' },
+  '/requests': {
+    title: 'Settlements',
+    icon: 'arrow-left-right',
+    section: 'Finance',
+  },
+  '/achievements': {
+    title: 'Achievements',
+    icon: 'award',
+    section: 'Community',
+  },
+  '/invitations': { title: 'Invitations', icon: 'mail' },
+  '/transactions': {
+    title: 'Transactions',
+    icon: 'banknote',
+    section: 'Finance',
+  },
+  '/appearance': { title: 'Appearance', icon: 'palette', section: 'Settings' },
+  '/privacy': { title: 'Privacy', icon: 'lock', section: 'Settings' },
 };
 
 // --- RESTORED HELPER FUNCTION ---
@@ -50,7 +67,7 @@ function getRouteInfo(pathname: string): RouteInfo {
   for (const [key, info] of Object.entries(ROUTE_MAP)) {
     if (pathname.startsWith(key + '/')) return info;
   }
-  return { title: 'Wakeru', icon: '✈' };
+  return { title: 'Wakeru', icon: 'plane' };
 }
 // ---------------------------------
 
@@ -194,19 +211,13 @@ export function GlobalHeader({ onMenuPress, sidebarOpen }: GlobalHeaderProps) {
               onPress={onMenuPress}
               theme={theme}
             >
-              <Text
-                style={[
-                  styles.menuIcon,
-                  {
-                    color: sidebarOpen
-                      ? theme.colors.accent
-                      : theme.colors.textPrimary,
-                    fontWeight: sidebarOpen ? '700' : '500',
-                  },
-                ]}
-              >
-                {sidebarOpen ? '✕' : '☰'}
-              </Text>
+              <AppIcon
+                name={sidebarOpen ? 'x' : 'menu'}
+                size={20}
+                color={
+                  sidebarOpen ? theme.colors.accent : theme.colors.textPrimary
+                }
+              />
             </HeaderIconBtn>
 
             {/* Breadcrumb — desktop: section > title; mobile: title only */}
@@ -252,7 +263,9 @@ export function GlobalHeader({ onMenuPress, sidebarOpen }: GlobalHeaderProps) {
             {/* Quick search — desktop only */}
             {isDesktop && (
               <Pressable
-                onPress={() => router.push('/search')}
+                onPress={() =>
+                  router.push('/(app)/(tabs)/home?openSearch=true' as any)
+                }
                 style={[
                   styles.searchPill,
                   {
@@ -267,14 +280,11 @@ export function GlobalHeader({ onMenuPress, sidebarOpen }: GlobalHeaderProps) {
                 accessibilityRole="search"
                 accessibilityLabel="Open global search"
               >
-                <Text
-                  style={[
-                    styles.searchIcon,
-                    { color: theme.colors.textSecondary },
-                  ]}
-                >
-                  ⌕
-                </Text>
+                <AppIcon
+                  name="search"
+                  size={14}
+                  color={theme.colors.textSecondary}
+                />
                 <Text
                   style={[
                     styles.searchHint,
@@ -314,18 +324,13 @@ export function GlobalHeader({ onMenuPress, sidebarOpen }: GlobalHeaderProps) {
               onPress={() => router.push('/quick-actions')}
               theme={theme}
             >
-              <Text
-                style={[
-                  styles.actionIcon,
-                  {
-                    color:
-                      (theme.colors as any).fontColor ||
-                      theme.colors.textPrimary,
-                  },
-                ]}
-              >
-                ⊕
-              </Text>
+              <AppIcon
+                name="plus"
+                size={18}
+                color={
+                  (theme.colors as any).fontColor || theme.colors.textPrimary
+                }
+              />
             </HeaderIconBtn>
 
             {/* Notifications */}
@@ -335,18 +340,13 @@ export function GlobalHeader({ onMenuPress, sidebarOpen }: GlobalHeaderProps) {
               theme={theme}
               badgeCount={Number(unreadCount)}
             >
-              <Text
-                style={[
-                  styles.actionIcon,
-                  {
-                    color:
-                      (theme.colors as any).fontColor ||
-                      theme.colors.textPrimary,
-                  },
-                ]}
-              >
-                🔔
-              </Text>
+              <AppIcon
+                name="bell"
+                size={18}
+                color={
+                  (theme.colors as any).fontColor || theme.colors.textPrimary
+                }
+              />
             </HeaderIconBtn>
 
             {/* Divider */}

@@ -1,4 +1,5 @@
 import React, { ComponentProps } from 'react';
+import { Platform } from 'react-native';
 import Lucide from '@react-native-vector-icons/lucide';
 import { GoogleLogo } from '../auth/GoogleLogo';
 import { AppleLogo } from '../auth/AppleLogo';
@@ -11,6 +12,12 @@ const CustomIcons: Record<string, React.FC<any>> = {
 };
 
 const LEGACY_NAME_MAP: Record<string, string> = {
+  'account-group': 'users',
+  'map-marker-path': 'navigation',
+  'silverware-fork-knife': 'utensils',
+  taxi: 'car',
+  'currency-usd': 'circle-dollar-sign',
+  menu: 'menu',
   checkmark: 'check',
   'check-circle': 'circle-check',
   'check-circle-2': 'circle-check',
@@ -19,6 +26,7 @@ const LEGACY_NAME_MAP: Record<string, string> = {
   close: 'x',
   'close-circle': 'circle-x',
   add: 'plus',
+  'add-circle-outline': 'circle-plus',
   airplane: 'plane',
   plane: 'plane',
   person: 'user',
@@ -28,6 +36,8 @@ const LEGACY_NAME_MAP: Record<string, string> = {
   navigate: 'navigation',
   'arrow-forward': 'arrow-right',
   'arrow-back': 'arrow-left',
+  'chevron-forward': 'chevron-right',
+  'chevron-back': 'chevron-left',
   'share-social': 'share-2',
   share: 'share-2',
   document: 'file-text',
@@ -80,7 +90,9 @@ const LEGACY_NAME_MAP: Record<string, string> = {
   'image-outline': 'image',
   'eye-outline': 'eye',
   'eye-off-outline': 'eye-off',
+  refresh: 'refresh-cw',
   'refresh-outline': 'refresh-cw',
+  'remove-circle-outline': 'circle-minus',
   'settings-outline': 'settings',
   'search-outline': 'search',
   'heart-outline': 'heart',
@@ -89,15 +101,27 @@ const LEGACY_NAME_MAP: Record<string, string> = {
 
 export default function AppIcon({
   name,
+  style,
   ...props
-}: Omit<LucideProps, 'name'> & { name: string; fill?: string }) {
+}: Omit<LucideProps, 'name'> & {
+  name: string;
+  fill?: string;
+  dataSet?: Record<string, any>;
+}) {
   const NormalizedIcon = CustomIcons[name];
 
   if (NormalizedIcon) {
-    return <NormalizedIcon {...props} />;
+    return <NormalizedIcon style={style} {...props} />;
   }
 
   const normalizedName = LEGACY_NAME_MAP[name] ?? name;
 
-  return <Lucide name={normalizedName as LucideProps['name']} {...props} />;
+  return (
+    <Lucide
+      name={normalizedName as LucideProps['name']}
+      style={[{ fontFamily: 'Lucide' }, style]}
+      {...(Platform.OS === 'web' ? { dataSet: { icon: 'true' } } : {})}
+      {...props}
+    />
+  );
 }

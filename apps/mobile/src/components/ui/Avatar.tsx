@@ -1,5 +1,5 @@
 // src/components/ui/Avatar.tsx
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
 import {
   View,
   Image,
@@ -8,6 +8,8 @@ import {
   TouchableOpacity,
   Modal,
   Animated,
+  Dimensions,
+  Platform,
   TouchableWithoutFeedback,
 } from 'react-native';
 import { useTheme } from '../../providers/ThemeProvider';
@@ -55,7 +57,21 @@ export function Avatar({
   const ringWidth = size === 'xl' ? 3 : size === 'lg' ? 2.5 : 2;
   const onlineDotSize = size === 'xl' ? 14 : size === 'lg' ? 12 : 10;
 
-  const accentColor = ringColor || theme.colors.accent;
+  const AVATAR_PALETTE = [
+    '#2563EB',
+    '#7C3AED',
+    '#059669',
+    '#D97706',
+    '#DC2626',
+    '#0891B2',
+    '#4F46E5',
+    '#EA580C',
+  ];
+  const fallbackColor = useMemo(() => {
+    if (!fallback) return theme.colors.primary;
+    const charCode = fallback.charCodeAt(0) || 0;
+    return AVATAR_PALETTE[charCode % AVATAR_PALETTE.length];
+  }, [fallback, theme.colors.primary]);
 
   const openPreview = () => {
     if (!previewable || !url) return;
@@ -99,7 +115,7 @@ export function Avatar({
             width: dimension,
             height: dimension,
             borderRadius: dimension / 2,
-            backgroundColor: accentColor,
+            backgroundColor: fallbackColor,
           },
         ]}
       >
@@ -124,7 +140,7 @@ export function Avatar({
             width: dimension + ringWidth * 2,
             height: dimension + ringWidth * 2,
             borderRadius: (dimension + ringWidth * 2) / 2,
-            borderColor: `${accentColor}60`,
+            borderColor: ringColor || `${fallbackColor}50`,
             borderWidth: ringWidth,
           },
         ]}

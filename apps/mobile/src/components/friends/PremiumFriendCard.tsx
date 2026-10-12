@@ -37,98 +37,86 @@ export function PremiumFriendCard({
         styles.card,
         {
           backgroundColor: isSelected
-            ? `${theme.colors.primary}0D`
-            : theme.colors.surface,
-          borderColor: isSelected
-            ? theme.colors.primary
+            ? theme.isDark
+              ? 'rgba(37, 99, 235, 0.18)'
+              : '#F0F7FF'
             : theme.isDark
-              ? 'rgba(255, 255, 255, 0.06)'
-              : 'rgba(15, 23, 42, 0.05)',
+              ? 'rgba(30, 41, 59, 0.85)'
+              : '#FFFFFF',
+          borderColor: isSelected
+            ? '#3B82F6'
+            : theme.isDark
+              ? 'rgba(255, 255, 255, 0.08)'
+              : 'rgba(226, 232, 240, 0.9)',
         },
         isSelected && styles.cardSelected,
-        pressed && { opacity: 0.88, transform: [{ scale: 0.985 }] },
+        pressed && { opacity: 0.9, transform: [{ scale: 0.985 }] },
       ]}
     >
-      {/* Top Header: Avatar, Name & Context Menu */}
-      <View style={styles.topRow}>
+      {/* Active Left Indicator Pill */}
+      {isSelected && <View style={styles.activeIndicator} />}
+
+      {/* Main Single-Row Compact Content */}
+      <View style={styles.cardContent}>
         <Avatar
           url={friend.photoURL}
           fallback={friend.displayName?.charAt(0)?.toUpperCase() || '?'}
-          size="md"
+          size="sm"
           online={friend.isOnline}
         />
 
         <View style={styles.infoCol}>
           <View style={styles.nameRow}>
             <Text
-              style={[styles.nameText, { color: theme.colors.textPrimary }]}
+              style={[
+                styles.nameText,
+                {
+                  color: isSelected
+                    ? theme.colors.primary
+                    : theme.colors.textPrimary,
+                },
+              ]}
               numberOfLines={1}
             >
               {friend.displayName}
             </Text>
             {friend.isFavorite && (
-              <AppIcon name="star" size={13} color="#F59E0B" />
+              <AppIcon name="star" size={12} color="#F59E0B" />
             )}
           </View>
-          <Text
-            style={[styles.handleText, { color: theme.colors.textTertiary }]}
-            numberOfLines={1}
-          >
-            {friend.email || `@${friend.username || 'traveler'}`}
-          </Text>
+          <View style={styles.subRow}>
+            <Text
+              style={[styles.handleText, { color: theme.colors.textTertiary }]}
+              numberOfLines={1}
+            >
+              {friend.email || `@${friend.username || 'traveler'}`}
+            </Text>
+            {Boolean(friend.totalSharedTrips || friend.tripsTogether) && (
+              <>
+                <View
+                  style={[
+                    styles.dot,
+                    { backgroundColor: theme.colors.textTertiary },
+                  ]}
+                />
+                <Text
+                  style={[
+                    styles.tripsText,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  {friend.totalSharedTrips || friend.tripsTogether}{' '}
+                  {(friend.totalSharedTrips || friend.tripsTogether) === 1
+                    ? 'trip'
+                    : 'trips'}
+                </Text>
+              </>
+            )}
+          </View>
         </View>
 
-        {onAction && (
-          <Pressable
-            onPress={e => {
-              e.stopPropagation();
-              haptics.light();
-              onAction('more');
-            }}
-            style={styles.moreBtn}
-            hitSlop={8}
-          >
-            <AppIcon
-              name="more-horizontal"
-              size={16}
-              color={theme.colors.textTertiary}
-            />
-          </Pressable>
-        )}
-      </View>
-
-      {/* Meta Stats & Ledger Strip */}
-      <View style={styles.metaRow}>
-        <View style={styles.statPill}>
-          <AppIcon name="map-pin" size={11} color={theme.colors.primary} />
-          <Text
-            style={[styles.statText, { color: theme.colors.textSecondary }]}
-          >
-            {friend.totalSharedTrips || friend.tripsTogether || 0} Trips
-          </Text>
-        </View>
-
-        <View
-          style={[styles.dot, { backgroundColor: theme.colors.textTertiary }]}
-        />
-
-        <View style={styles.statPill}>
-          <AppIcon name="globe" size={11} color="#06B6D4" />
-          <Text
-            style={[styles.statText, { color: theme.colors.textSecondary }]}
-          >
-            {friend.countries || 0} Countries
-          </Text>
-        </View>
-
-        {hasBalance && (
-          <>
-            <View
-              style={[
-                styles.dot,
-                { backgroundColor: theme.colors.textTertiary },
-              ]}
-            />
+        <View style={styles.rightCol}>
+          {hasBalance ? (
             <View
               style={[
                 styles.balanceTag,
@@ -148,8 +136,53 @@ export function PremiumFriendCard({
                 {isOwed ? '+' : '−'}₹{Math.abs(balance).toLocaleString('en-IN')}
               </Text>
             </View>
-          </>
-        )}
+          ) : (
+            <View
+              style={[
+                styles.balanceTag,
+                {
+                  backgroundColor: theme.isDark
+                    ? 'rgba(255,255,255,0.06)'
+                    : '#F1F5F9',
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.balanceText,
+                  { color: theme.colors.textTertiary },
+                ]}
+              >
+                Settled
+              </Text>
+            </View>
+          )}
+
+          {onAction && (
+            <Pressable
+              onPress={e => {
+                e.stopPropagation();
+                haptics.light();
+                onAction('more');
+              }}
+              style={[
+                styles.moreBtn,
+                {
+                  backgroundColor: theme.isDark
+                    ? 'rgba(255,255,255,0.06)'
+                    : 'rgba(0,0,0,0.04)',
+                },
+              ]}
+              hitSlop={8}
+            >
+              <AppIcon
+                name="more-horizontal"
+                size={14}
+                color={theme.colors.textSecondary}
+              />
+            </Pressable>
+          )}
+        </View>
       </View>
     </Pressable>
   );
@@ -158,119 +191,119 @@ export function PremiumFriendCard({
 function createStyles(theme: Theme) {
   return StyleSheet.create({
     card: {
-      borderRadius: 18,
-      padding: 14,
+      position: 'relative',
+      borderRadius: 14,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
       borderWidth: 1,
-      gap: 10,
+      overflow: 'hidden',
+      marginVertical: 3,
 
       ...Platform.select({
         web: {
-          boxShadow: '0 4px 16px rgba(0,0,0,0.02)',
+          boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
+          transition: 'all 0.15s ease',
+          cursor: 'pointer',
         } as any,
 
         default: {
           shadowColor: '#000',
-
-          shadowOffset: {
-            width: 0,
-            height: 4,
-          },
-
-          shadowOpacity: 0.1,
-          shadowRadius: 10,
-          elevation: 4,
+          shadowOffset: { width: 0, height: 1 },
+          shadowOpacity: 0.05,
+          shadowRadius: 4,
+          elevation: 1,
         },
       }),
+    },
+    activeIndicator: {
+      position: 'absolute',
+      left: 0,
+      top: 8,
+      bottom: 8,
+      width: 3.5,
+      borderTopRightRadius: 3,
+      borderBottomRightRadius: 3,
+      backgroundColor: '#2563EB',
     },
     cardSelected: {
       borderWidth: 1.5,
 
       ...Platform.select({
         web: {
-          boxShadow: '0 6px 20px rgba(37,99,235,0.15)',
+          boxShadow: '0 4px 16px rgba(37,99,235,0.14)',
         } as any,
 
         default: {
-          shadowColor: '#000',
-
-          shadowOffset: {
-            width: 0,
-            height: 4,
-          },
-
-          shadowOpacity: 0.1,
-          shadowRadius: 10,
-          elevation: 4,
+          shadowColor: '#2563EB',
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.12,
+          shadowRadius: 6,
+          elevation: 3,
         },
       }),
     },
-    topRow: {
+    cardContent: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 12,
+      gap: 10,
     },
     infoCol: {
       flex: 1,
+      minWidth: 0,
       gap: 2,
     },
     nameRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
+      gap: 5,
     },
     nameText: {
-      fontSize: 14,
-      fontWeight: '800',
+      fontSize: 13.5,
+      fontWeight: '700',
       letterSpacing: -0.2,
+    },
+    subRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
     },
     handleText: {
       fontSize: 11,
       fontWeight: '500',
+      flexShrink: 1,
     },
-    moreBtn: {
-      width: 28,
-      height: 28,
-      borderRadius: 9,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: theme.isDark
-        ? 'rgba(255,255,255,0.05)'
-        : 'rgba(0,0,0,0.03)',
-    },
-    metaRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      flexWrap: 'wrap',
-      gap: 8,
-      paddingTop: 4,
-      borderTopWidth: 1,
-      borderTopColor: theme.isDark
-        ? 'rgba(255,255,255,0.04)'
-        : 'rgba(0,0,0,0.03)',
-    },
-    statPill: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-    },
-    statText: {
+    tripsText: {
       fontSize: 11,
       fontWeight: '600',
     },
     dot: {
-      width: 3,
-      height: 3,
+      width: 2.5,
+      height: 2.5,
       borderRadius: 1.5,
+    },
+    rightCol: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      marginLeft: 'auto',
+      flexShrink: 0,
+    },
+    moreBtn: {
+      width: 26,
+      height: 26,
+      borderRadius: 8,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     balanceTag: {
       paddingHorizontal: 7,
-      paddingVertical: 2,
+      paddingVertical: 3,
       borderRadius: 6,
-      marginLeft: 'auto',
     },
     balanceText: {
-      fontSize: 10,
-      fontWeight: '800',
+      fontSize: 11,
+      fontWeight: '700',
+      letterSpacing: -0.2,
     },
   });
 }

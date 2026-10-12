@@ -10,28 +10,21 @@ import {
   Modal,
   Platform,
 } from 'react-native';
-import { useLocationService } from '../../hooks/useLocationService';
+import {
+  useLocationService,
+  useSupportedCountries,
+} from '../../hooks/useLocationService';
 import { useTheme } from '../../providers/ThemeProvider';
 import { haptics } from '../../utils/haptics';
 import AppIcon from '../common/AppIcon';
 import GlobalLoader from '../common/GlobalLoader';
 import { Typography } from './Typography';
+import {
+  WORLD_COUNTRIES,
+  POPULAR_COUNTRY_CODES,
+  CountryData as CountryDataType,
+} from '../../constants/countries';
 
-// Popular country codes to show first
-const POPULAR_COUNTRY_CODES = [
-  'IN',
-  'AE',
-  'US',
-  'GB',
-  'FR',
-  'SG',
-  'TH',
-  'ID',
-  'AU',
-  'CH',
-  'JP',
-  'MY',
-];
 interface CountryPickerProps {
   value: string;
   onSelect: (countryCode: string, currency: string) => void;
@@ -40,12 +33,7 @@ interface CountryPickerProps {
   error?: string;
   style?: any;
 }
-interface CountryData {
-  code: string;
-  name: string;
-  emoji: string;
-  currency: string;
-}
+
 export function CountryPicker({
   value,
   onSelect,
@@ -55,38 +43,41 @@ export function CountryPicker({
   style,
 }: CountryPickerProps) {
   const theme = useTheme();
-  const { getSupportedCountries, loading } = useLocationService();
+  const { data: apiCountries = [], isLoading: loading } =
+    useSupportedCountries();
+
+  const allCountries = useMemo(() => {
+    if (apiCountries && apiCountries.length > 0) {
+      return apiCountries;
+    }
+    return WORLD_COUNTRIES;
+  }, [apiCountries]);
 
   const [visible, setVisible] = useState(false);
   const [search, setSearch] = useState('');
-  const [allCountries, setAllCountries] = useState<CountryData[]>([]);
 
-  useEffect(() => {
-    if (visible && allCountries.length === 0)
-      getSupportedCountries().then(setAllCountries);
-  }, [visible]);
-
-  const selectedCountry = allCountries.find(c => c.code === value);
+  const selectedCountry = allCountries.find((c: any) => c.code === value);
 
   const filteredCountries = useMemo(() => {
     if (!search) return allCountries;
     const q = search.toLowerCase();
     return allCountries.filter(
-      c => c.name.toLowerCase().includes(q) || c.code.toLowerCase().includes(q),
+      (c: any) =>
+        c.name.toLowerCase().includes(q) || c.code.toLowerCase().includes(q),
     );
   }, [search, allCountries]);
 
   const popularCountries = useMemo(
     () =>
       POPULAR_COUNTRY_CODES.map(code =>
-        allCountries.find(c => c.code === code),
-      ).filter(Boolean) as CountryData[],
+        allCountries.find((c: any) => c.code === code),
+      ).filter(Boolean) as CountryDataType[],
     [allCountries],
   );
 
   const handleSelect = (code: string) => {
     haptics.light();
-    const country = allCountries.find(c => c.code === code);
+    const country = allCountries.find((c: any) => c.code === code);
     onSelect(code, country?.currency || 'INR');
     setVisible(false);
     setSearch('');
@@ -238,7 +229,7 @@ export function CountryPicker({
                   {popularCountries.map(country => (
                     <Pressable
                       key={country.code}
-                      style={() => [
+                      style={({ hovered }: any) => [
                         styles.popularPill,
                         {
                           borderColor:
@@ -284,7 +275,7 @@ export function CountryPicker({
               {filteredCountries.map(country => (
                 <Pressable
                   key={country.code}
-                  style={() => [
+                  style={({ hovered }: any) => [
                     styles.countryRow,
                     {
                       borderBottomColor: theme.colors.border,

@@ -48,7 +48,9 @@ export function useCreateReminder() {
   return useMutation({
     mutationFn: remindersApi.create,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.reminders.all });
+      queryClient.invalidateQueries({ queryKey: ['reminders'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
 }
@@ -58,7 +60,9 @@ export function useCreateSettlementReminder() {
   return useMutation({
     mutationFn: remindersApi.createSettlementReminder,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.reminders.all });
+      queryClient.invalidateQueries({ queryKey: ['reminders'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
 }
@@ -68,7 +72,9 @@ export function useCreateBudgetReminder() {
   return useMutation({
     mutationFn: remindersApi.createBudgetReminder,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.reminders.all });
+      queryClient.invalidateQueries({ queryKey: ['reminders'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
 }
@@ -77,8 +83,11 @@ export function usePauseReminder() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: remindersApi.pause,
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: queryKeys.reminders.all }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['reminders'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    },
   });
 }
 
@@ -86,8 +95,11 @@ export function useResumeReminder() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: remindersApi.resume,
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: queryKeys.reminders.all }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['reminders'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    },
   });
 }
 
@@ -101,13 +113,22 @@ export function useCancelReminder() {
       reminderId: string;
       reason?: string;
     }) => remindersApi.cancel(reminderId, reason),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: queryKeys.reminders.all }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['reminders'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    },
   });
 }
 
 export function usePingUser() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: remindersApi.pingUser,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['reminders'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    },
   });
 }

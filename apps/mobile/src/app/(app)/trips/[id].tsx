@@ -538,9 +538,7 @@ export default function TripDetailScreen() {
     limit: 5,
   });
   const recentExpenses = useMemo(() => {
-    return (
-      (expensesInfiniteData?.pages?.[0] as any)?.expenses?.slice(0, 4) || []
-    );
+    return expensesInfiniteData?.pages?.[0]?.expenses?.slice(0, 4) || [];
   }, [expensesInfiniteData]);
 
   // Build completion data when trip exists
@@ -2804,7 +2802,7 @@ export default function TripDetailScreen() {
   const renderStopsTab = () => (
     <View style={styles.tabContent}>
       <StackedStopsDeck
-        stops={(trip.stops as any) || []}
+        stops={trip.stops || []}
         tripTitle={trip.title}
         tripId={id as string}
         baseCurrency={trip.baseCurrency || 'INR'}
@@ -3715,6 +3713,7 @@ export default function TripDetailScreen() {
                     tripId={id as string}
                     showHero={false}
                     scrollEnabled={false}
+                    hideSideColumn={true}
                   />
                 )}
                 {activeTab === 2 && <ExpensesTab tripId={id as string} />}
@@ -3724,11 +3723,7 @@ export default function TripDetailScreen() {
                 {activeTab === 6 && (
                   <TripLocalTab
                     tripId={id as string}
-                    destinationCity={
-                      (trip as any)?.destination ||
-                      (trip as any)?.destinationCity ||
-                      'Goa'
-                    }
+                    destinationCity={trip?.destination || 'Goa'}
                   />
                 )}
               </View>
@@ -3906,6 +3901,7 @@ export default function TripDetailScreen() {
                   tripId={id as string}
                   showHero={false}
                   scrollEnabled={false}
+                  hideSideColumn={true}
                 />
               )}
               {activeTab === 2 && <ExpensesTab tripId={id as string} />}
@@ -3915,11 +3911,7 @@ export default function TripDetailScreen() {
               {activeTab === 6 && (
                 <TripLocalTab
                   tripId={id as string}
-                  destinationCity={
-                    (trip as any)?.destination ||
-                    (trip as any)?.destinationCity ||
-                    'Goa'
-                  }
+                  destinationCity={trip?.destination || 'Goa'}
                 />
               )}
             </View>

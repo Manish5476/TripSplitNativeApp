@@ -1,7 +1,8 @@
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AppState, AppStateStatus, Platform } from 'react-native';
-import Toast from 'react-native-toast-message';
+import { showToast } from '../utils/toast';
+import { normalizeApiError } from '../utils/error';
 
 // ============================================================
 // Query Client Configuration
@@ -10,31 +11,54 @@ import Toast from 'react-native-toast-message';
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 0, // 0 minutes — always consider data stale to disable offline cache
-      gcTime: 1000 * 60 * 30, // 30 minutes — garbage collection
+      networkMode: 'offlineFirst', // Always execute queryFn so local SQLite/cache fallbacks run immediately
+      staleTime: 1000 * 60 * 2, // 2 minutes default stale time — prevents refetches on opening dropdowns/modals
+      gcTime: 1000 * 60 * 30, // 30 minutes garbage collection
       retry: (failureCount, error: any) => {
         const status = error?.statusCode || error?.response?.status;
-        if (status === 401 || status === 403) return false;
+        if (
+          status === 401 ||
+          status === 403 ||
+          error?.code === 'NETWORK_OFFLINE'
+        )
+          return false;
         return failureCount < 2;
       },
       retryDelay: attemptIndex => Math.min(1000 * 2 ** attemptIndex, 10000),
       refetchOnWindowFocus: false,
       refetchOnReconnect: true,
-      refetchOnMount: true,
+      refetchOnMount: false, // Do not immediately refetch fresh data on mounting modals/sheets
     },
     mutations: {
-      retry: 1,
-      onError: (error: any) => {
+      networkMode: 'offlineFirst', // Allow mutations to execute offline without pausing indefinitely
+      retry: (failureCount, error: any) => {
+        // Never automatically retry 4xx client errors (validation, forbidden, duplicates, plan limits)
+        const status = error?.statusCode || error?.response?.status;
+        if (status && status >= 400 && status < 500) return false;
+        if (error?.code === 'NETWORK_OFFLINE') return false;
+        // Only retry 5xx network or server hiccups once
+        return failureCount < 1;
+      },
+      onError: (
+        error: any,
+        _variables: unknown,
+        _context: unknown,
+        mutation?: any,
+      ) => {
+        // Allow mutations with custom error modals or inline field errors to opt out of global toasts
+        if (mutation?.meta?.skipGlobalToast) {
+          return;
+        }
+
         console.error('Mutation error:', error);
-        const message =
-          error?.response?.data?.message ||
-          error?.message ||
-          'An unexpected error occurred';
-        Toast.show({
-          type: 'error',
-          text1: 'Error',
-          text2: message,
-        });
+        const normalized = normalizeApiError(error);
+
+        // Suppress toast for 401 unauthorized because auth interceptor already triggers refresh/logout
+        if (normalized.status === 401) {
+          return;
+        }
+
+        showToast.fromError(error);
       },
     },
   },

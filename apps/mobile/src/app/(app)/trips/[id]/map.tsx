@@ -129,38 +129,56 @@ export default function TripMapScreen() {
     null,
   );
 
-  // Bottom Sheet Gesture Logic (Mobile Only)
+  // Bottom Sheet Gesture Logic (Mobile Only) - 3 snap points: Expanded, Middle, Collapsed (Peek)
   const translateY = useSharedValue(0);
   const contextY = useSharedValue(0);
-  const MAX_TRANSLATE_Y = -height * 0.45;
+  const SNAP_EXPANDED = -height * 0.42;
+  const SNAP_MIDDLE = 0;
+  const SNAP_COLLAPSED = height * 0.36;
 
   const panGesture = useMemo(
     () =>
       Gesture.Pan()
+        .activeOffsetY([-6, 6])
+        .failOffsetX([-25, 25])
         .onStart(() => {
           contextY.value = translateY.value;
         })
         .onUpdate(event => {
           translateY.value = Math.max(
-            MAX_TRANSLATE_Y,
-            Math.min(0, contextY.value + event.translationY),
+            SNAP_EXPANDED - 30,
+            Math.min(SNAP_COLLAPSED + 30, contextY.value + event.translationY),
           );
         })
         .onEnd(event => {
-          const SPRING_CONFIG = { damping: 24, stiffness: 250, mass: 0.8 };
-          if (event.velocityY < -500 || event.translationY < -50) {
-            translateY.value = withSpring(MAX_TRANSLATE_Y, SPRING_CONFIG);
-          } else if (event.velocityY > 500 || event.translationY > 50) {
-            translateY.value = withSpring(0, SPRING_CONFIG);
+          const SPRING_CONFIG = { damping: 26, stiffness: 260, mass: 0.8 };
+          const current = translateY.value;
+          const v = event.velocityY;
+          let target = SNAP_MIDDLE;
+
+          if (v < -500) {
+            // Flick UP
+            target = current < SNAP_MIDDLE ? SNAP_EXPANDED : SNAP_MIDDLE;
+          } else if (v > 500) {
+            // Flick DOWN
+            target = current > SNAP_MIDDLE ? SNAP_COLLAPSED : SNAP_COLLAPSED;
           } else {
-            if (Math.abs(translateY.value) > Math.abs(MAX_TRANSLATE_Y / 2)) {
-              translateY.value = withSpring(MAX_TRANSLATE_Y, SPRING_CONFIG);
+            // Snap to closest position
+            const distExp = Math.abs(current - SNAP_EXPANDED);
+            const distMid = Math.abs(current - SNAP_MIDDLE);
+            const distCol = Math.abs(current - SNAP_COLLAPSED);
+
+            if (distExp <= distMid && distExp <= distCol) {
+              target = SNAP_EXPANDED;
+            } else if (distCol <= distMid && distCol <= distExp) {
+              target = SNAP_COLLAPSED;
             } else {
-              translateY.value = withSpring(0, SPRING_CONFIG);
+              target = SNAP_MIDDLE;
             }
           }
+          translateY.value = withSpring(target, SPRING_CONFIG);
         }),
-    [MAX_TRANSLATE_Y],
+    [height, SNAP_EXPANDED, SNAP_COLLAPSED],
   );
 
   const animatedPanelStyle = useAnimatedStyle(() => {
@@ -621,143 +639,322 @@ export default function TripMapScreen() {
             style={styles.panelGlass}
             intensity={theme.isDark ? 50 : 70}
           >
-            {/* Drag Handle for Mobile */}
-            {!(isWebDesktop || isWebTablet) && (
+            {/* Drag Handle & Header for Mobile */}
+            {!(isWebDesktop || isWebTablet) ? (
               <GestureDetector gesture={panGesture}>
-                <View style={styles.dragHandleContainer}>
+                <View collapsable={false}>
+                  <View style={styles.dragHandleContainer}>
+                    <View
+                      style={[
+                        styles.dragHandle,
+                        { backgroundColor: theme.colors.borderStrong },
+                      ]}
+                    />
+                  </View>
                   <View
                     style={[
-                      styles.dragHandle,
-                      { backgroundColor: theme.colors.borderStrong },
+                      styles.panelHeader,
+                      { borderBottomColor: theme.colors.borderLight },
                     ]}
-                  />
+                  >
+                    <Pressable
+                      onPress={() => {
+                        haptics.light();
+                        if (translateY.value > 50) {
+                          translateY.value = withSpring(0, {
+                            damping: 26,
+                            stiffness: 260,
+                            mass: 0.8,
+                          });
+                        } else if (translateY.value < -100) {
+                          translateY.value = withSpring(0, {
+                            damping: 26,
+                            stiffness: 260,
+                            mass: 0.8,
+                          });
+                        } else {
+                          translateY.value = withSpring(SNAP_EXPANDED, {
+                            damping: 26,
+                            stiffness: 260,
+                            mass: 0.8,
+                          });
+                        }
+                      }}
+                      style={styles.panelTitleRow}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Typography
+                          variant="h2"
+                          weight="extrabold"
+                          color="textPrimary"
+                          style={{ letterSpacing: -0.5 }}
+                        >
+                          {trip?.title || 'Trip Map'}
+                        </Typography>
+                        <Typography
+                          variant="caption"
+                          color="textSecondary"
+                          style={{ marginTop: 2 }}
+                        >
+                          {stops.length} stop{stops.length === 1 ? '' : 's'} •{' '}
+                          {expenses.length} expenses
+                        </Typography>
+                      </View>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 4,
+                        }}
+                      >
+                        <AppIcon
+                          name="chevron-up"
+                          size={16}
+                          color={theme.colors.textTertiary}
+                        />
+                      </View>
+                    </Pressable>
+
+                    {/* Stats Grid */}
+                    <View style={styles.statsGrid}>
+                      <GlassCard
+                        variant="subtle"
+                        padding="sm"
+                        style={styles.statCardGlass}
+                      >
+                        <View style={styles.statCardHeader}>
+                          <View
+                            style={[
+                              styles.statIconBadge,
+                              { backgroundColor: 'rgba(234, 88, 12, 0.12)' },
+                            ]}
+                          >
+                            <AppIcon name="wallet" size={13} color="#EA580C" />
+                          </View>
+                          <Typography
+                            variant="caption"
+                            weight="bold"
+                            color="textTertiary"
+                            style={{
+                              textTransform: 'uppercase',
+                              letterSpacing: 0.5,
+                              fontSize: 9,
+                            }}
+                          >
+                            Total Spent
+                          </Typography>
+                        </View>
+                        <Typography
+                          variant="body"
+                          weight="extrabold"
+                          color="textPrimary"
+                          style={{ marginTop: 4, fontSize: 16 }}
+                        >
+                          ₹{totalSpent.toLocaleString()}
+                        </Typography>
+                      </GlassCard>
+
+                      <GlassCard
+                        variant="subtle"
+                        padding="sm"
+                        style={styles.statCardGlass}
+                      >
+                        <View style={styles.statCardHeader}>
+                          <View
+                            style={[
+                              styles.statIconBadge,
+                              {
+                                backgroundColor:
+                                  budgetProgress > 90
+                                    ? 'rgba(239, 68, 68, 0.12)'
+                                    : 'rgba(16, 185, 129, 0.12)',
+                              },
+                            ]}
+                          >
+                            <AppIcon
+                              name="pie-chart"
+                              size={13}
+                              color={
+                                budgetProgress > 90 ? '#EF4444' : '#10B981'
+                              }
+                            />
+                          </View>
+                          <Typography
+                            variant="caption"
+                            weight="bold"
+                            color="textTertiary"
+                            style={{
+                              textTransform: 'uppercase',
+                              letterSpacing: 0.5,
+                              fontSize: 9,
+                            }}
+                          >
+                            Budget
+                          </Typography>
+                        </View>
+                        <View style={{ marginTop: 6 }}>
+                          <ProgressBar
+                            progress={budget > 0 ? budgetProgress / 100 : 0}
+                            height={4}
+                            variant={budgetProgress > 90 ? 'danger' : 'success'}
+                          />
+                          <Typography
+                            variant="caption"
+                            weight="semibold"
+                            color="textTertiary"
+                            style={{
+                              marginTop: 3,
+                              fontSize: 9,
+                              textAlign: 'right',
+                            }}
+                          >
+                            {budget > 0
+                              ? `${budgetProgress.toFixed(0)}% used`
+                              : 'No budget'}
+                          </Typography>
+                        </View>
+                      </GlassCard>
+                    </View>
+                  </View>
                 </View>
               </GestureDetector>
-            )}
+            ) : (
+              <View
+                style={[
+                  styles.panelHeader,
+                  { borderBottomColor: theme.colors.borderLight },
+                ]}
+              >
+                <View style={styles.panelTitleRow}>
+                  <View style={{ flex: 1 }}>
+                    <Typography
+                      variant="h2"
+                      weight="extrabold"
+                      color="textPrimary"
+                      style={{ letterSpacing: -0.5 }}
+                    >
+                      {trip?.title || 'Trip Map'}
+                    </Typography>
+                    <Typography
+                      variant="caption"
+                      color="textSecondary"
+                      style={{ marginTop: 2 }}
+                    >
+                      {stops.length} stop{stops.length === 1 ? '' : 's'} •{' '}
+                      {expenses.length} expenses
+                    </Typography>
+                  </View>
+                </View>
 
-            {/* Panel Header */}
-            <View
-              style={[
-                styles.panelHeader,
-                { borderBottomColor: theme.colors.borderLight },
-              ]}
-            >
-              <View style={styles.panelTitleRow}>
-                <View style={{ flex: 1 }}>
-                  <Typography
-                    variant="h2"
-                    weight="extrabold"
-                    color="textPrimary"
-                    style={{ letterSpacing: -0.5 }}
+                {/* Stats Grid */}
+                <View style={styles.statsGrid}>
+                  <GlassCard
+                    variant="subtle"
+                    padding="sm"
+                    style={styles.statCardGlass}
                   >
-                    {trip?.title || 'Trip Map'}
-                  </Typography>
-                  <Typography
-                    variant="caption"
-                    color="textSecondary"
-                    style={{ marginTop: 2 }}
+                    <View style={styles.statCardHeader}>
+                      <View
+                        style={[
+                          styles.statIconBadge,
+                          { backgroundColor: 'rgba(234, 88, 12, 0.12)' },
+                        ]}
+                      >
+                        <AppIcon name="wallet" size={13} color="#EA580C" />
+                      </View>
+                      <Typography
+                        variant="caption"
+                        weight="bold"
+                        color="textTertiary"
+                        style={{
+                          textTransform: 'uppercase',
+                          letterSpacing: 0.5,
+                          fontSize: 9,
+                        }}
+                      >
+                        Total Spent
+                      </Typography>
+                    </View>
+                    <Typography
+                      variant="body"
+                      weight="extrabold"
+                      color="textPrimary"
+                      style={{ marginTop: 4, fontSize: 16 }}
+                    >
+                      ₹{totalSpent.toLocaleString()}
+                    </Typography>
+                  </GlassCard>
+
+                  <GlassCard
+                    variant="subtle"
+                    padding="sm"
+                    style={styles.statCardGlass}
                   >
-                    {stops.length} stop{stops.length === 1 ? '' : 's'} •{' '}
-                    {expenses.length} expenses
-                  </Typography>
+                    <View style={styles.statCardHeader}>
+                      <View
+                        style={[
+                          styles.statIconBadge,
+                          {
+                            backgroundColor:
+                              budgetProgress > 90
+                                ? 'rgba(239, 68, 68, 0.12)'
+                                : 'rgba(16, 185, 129, 0.12)',
+                          },
+                        ]}
+                      >
+                        <AppIcon
+                          name="pie-chart"
+                          size={13}
+                          color={budgetProgress > 90 ? '#EF4444' : '#10B981'}
+                        />
+                      </View>
+                      <Typography
+                        variant="caption"
+                        weight="bold"
+                        color="textTertiary"
+                        style={{
+                          textTransform: 'uppercase',
+                          letterSpacing: 0.5,
+                          fontSize: 9,
+                        }}
+                      >
+                        Budget
+                      </Typography>
+                    </View>
+                    <View style={{ marginTop: 6 }}>
+                      <ProgressBar
+                        progress={budget > 0 ? budgetProgress / 100 : 0}
+                        height={4}
+                        variant={budgetProgress > 90 ? 'danger' : 'success'}
+                      />
+                      <Typography
+                        variant="caption"
+                        weight="semibold"
+                        color="textTertiary"
+                        style={{
+                          marginTop: 3,
+                          fontSize: 9,
+                          textAlign: 'right',
+                        }}
+                      >
+                        {budget > 0
+                          ? `${budgetProgress.toFixed(0)}% used`
+                          : 'No budget'}
+                      </Typography>
+                    </View>
+                  </GlassCard>
                 </View>
               </View>
+            )}
 
-              {/* Stats Grid */}
-              <View style={styles.statsGrid}>
-                <GlassCard
-                  variant="subtle"
-                  padding="sm"
-                  style={styles.statCardGlass}
-                >
-                  <View style={styles.statCardHeader}>
-                    <View
-                      style={[
-                        styles.statIconBadge,
-                        { backgroundColor: 'rgba(234, 88, 12, 0.12)' },
-                      ]}
-                    >
-                      <AppIcon name="wallet" size={13} color="#EA580C" />
-                    </View>
-                    <Typography
-                      variant="caption"
-                      weight="bold"
-                      color="textTertiary"
-                      style={{
-                        textTransform: 'uppercase',
-                        letterSpacing: 0.5,
-                        fontSize: 9,
-                      }}
-                    >
-                      Total Spent
-                    </Typography>
-                  </View>
-                  <Typography
-                    variant="body"
-                    weight="extrabold"
-                    color="textPrimary"
-                    style={{ marginTop: 4, fontSize: 16 }}
-                  >
-                    ₹{totalSpent.toLocaleString()}
-                  </Typography>
-                </GlassCard>
-
-                <GlassCard
-                  variant="subtle"
-                  padding="sm"
-                  style={styles.statCardGlass}
-                >
-                  <View style={styles.statCardHeader}>
-                    <View
-                      style={[
-                        styles.statIconBadge,
-                        {
-                          backgroundColor:
-                            budgetProgress > 90
-                              ? 'rgba(239, 68, 68, 0.12)'
-                              : 'rgba(16, 185, 129, 0.12)',
-                        },
-                      ]}
-                    >
-                      <AppIcon
-                        name="pie-chart"
-                        size={13}
-                        color={budgetProgress > 90 ? '#EF4444' : '#10B981'}
-                      />
-                    </View>
-                    <Typography
-                      variant="caption"
-                      weight="bold"
-                      color="textTertiary"
-                      style={{
-                        textTransform: 'uppercase',
-                        letterSpacing: 0.5,
-                        fontSize: 9,
-                      }}
-                    >
-                      Budget
-                    </Typography>
-                  </View>
-                  <View style={{ marginTop: 6 }}>
-                    <ProgressBar
-                      progress={budget > 0 ? budgetProgress / 100 : 0}
-                      height={4}
-                      variant={budgetProgress > 90 ? 'danger' : 'success'}
-                    />
-                    <Typography
-                      variant="caption"
-                      weight="semibold"
-                      color="textTertiary"
-                      style={{ marginTop: 3, fontSize: 9, textAlign: 'right' }}
-                    >
-                      {budget > 0
-                        ? `${budgetProgress.toFixed(0)}% used`
-                        : 'No budget'}
-                    </Typography>
-                  </View>
-                </GlassCard>
-              </View>
-
+            <View
+              style={{
+                paddingHorizontal: 16,
+                paddingTop: 10,
+                paddingBottom: 10,
+                gap: 10,
+              }}
+            >
               {/* Search Input */}
               <View
                 style={[
@@ -1346,13 +1543,15 @@ const useStyles = () => {
         } as any,
         dragHandleContainer: {
           alignItems: 'center',
-          paddingVertical: 10,
+          paddingTop: 12,
+          paddingBottom: 10,
           cursor: 'grab',
+          width: '100%',
         } as any,
         dragHandle: {
-          width: 36,
-          height: 4,
-          borderRadius: 2,
+          width: 48,
+          height: 5,
+          borderRadius: 3,
         },
         panelHeader: {
           paddingHorizontal: 16,

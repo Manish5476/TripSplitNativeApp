@@ -14,6 +14,12 @@ export interface SQLiteDatabase {
   closeAsync(): Promise<void>;
 }
 
+function normalizeParams(params: any[]): any[] {
+  const flat =
+    params.length === 1 && Array.isArray(params[0]) ? params[0] : params;
+  return flat.map((p: any) => (p === undefined ? null : p));
+}
+
 class OPSQLiteDatabase implements SQLiteDatabase {
   private db: any;
 
@@ -29,7 +35,7 @@ class OPSQLiteDatabase implements SQLiteDatabase {
     sql: string,
     ...params: any[]
   ): Promise<{ changes: number; lastInsertRowId: number }> {
-    const result = await this.db.executeAsync(sql, params);
+    const result = await this.db.executeAsync(sql, normalizeParams(params));
     return {
       changes: result.rowsAffected || 0,
       lastInsertRowId: result.insertId || 0,
@@ -40,7 +46,7 @@ class OPSQLiteDatabase implements SQLiteDatabase {
     sql: string,
     ...params: any[]
   ): Promise<T | null> {
-    const result = await this.db.executeAsync(sql, params);
+    const result = await this.db.executeAsync(sql, normalizeParams(params));
     if (result.rows && result.rows._array && result.rows._array.length > 0) {
       return result.rows._array[0] as T;
     } else if (result.rows && result.rows.length > 0) {
@@ -54,7 +60,7 @@ class OPSQLiteDatabase implements SQLiteDatabase {
   }
 
   async getAllAsync<T = any>(sql: string, ...params: any[]): Promise<T[]> {
-    const result = await this.db.executeAsync(sql, params);
+    const result = await this.db.executeAsync(sql, normalizeParams(params));
     if (result.rows && result.rows._array) {
       return result.rows._array as T[];
     } else if (result.rows) {

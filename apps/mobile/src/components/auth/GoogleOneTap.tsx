@@ -1,5 +1,3 @@
-declare const process: { env: Record<string, string | undefined> };
-
 import React, { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { useAuthStore } from '../../stores/auth.store';
@@ -44,7 +42,7 @@ export function GoogleOneTap() {
           if (user && !hasPassword) {
             router.replace('/(auth)/set-password');
           } else {
-            router.replace('/(app)/(tabs)/home');
+            router.replace('/(app)/(tabs)/dashboard');
           }
         }
       } catch (error) {

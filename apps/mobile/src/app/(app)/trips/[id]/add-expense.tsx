@@ -1096,7 +1096,7 @@ export default function AddExpenseScreen() {
                           ]}
                         >
                           <Text style={styles.pillEmoji}>
-                            {(stops[0] as any).emoji || '📍'}
+                            {stops[0].emoji || '📍'}
                           </Text>
                           <Text
                             style={[
@@ -1107,8 +1107,7 @@ export default function AddExpenseScreen() {
                               },
                             ]}
                           >
-                            {(stops[0] as any).name || (stops[0] as any).title}{' '}
-                            ({stops[0].currency || 'INR'})
+                            {stops[0].name} ({stops[0].currency || 'INR'})
                           </Text>
                         </View>
                       </View>
@@ -2003,16 +2002,10 @@ export default function AddExpenseScreen() {
                           { color: theme.colors.textPrimary },
                         ]}
                       >
-                        {(
-                          stops.find(
-                            (s: any) => s._id === formData.stopId,
-                          ) as any
-                        )?.name ||
-                          (
-                            stops.find(
-                              (s: any) => s._id === formData.stopId,
-                            ) as any
-                          )?.title}
+                        {
+                          stops.find((s: any) => s._id === formData.stopId)
+                            ?.name
+                        }
                       </Text>
                     </View>
                     {formData.location && (
@@ -2233,11 +2226,11 @@ export default function AddExpenseScreen() {
             initialRegion={{
               latitude:
                 formData.location?.latitude ||
-                (selectedStop as any)?.location?.lat ||
+                selectedStop?.location?.lat ||
                 20.5937,
               longitude:
                 formData.location?.longitude ||
-                (selectedStop as any)?.location?.lng ||
+                selectedStop?.location?.lng ||
                 78.9629,
             }}
             markers={

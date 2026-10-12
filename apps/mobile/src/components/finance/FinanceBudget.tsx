@@ -34,22 +34,33 @@ import type { Theme } from '../../theme';
 const WEB = Platform.OS === 'web';
 
 const CATEGORY_EMOJIS: Record<string, string> = {
-  stay: '🏠',
   food: '🍔',
+  dining: '🍽️',
   transport: '🚗',
-  Transport: '🚗',
-  other: '✨',
-  Food: '🍕',
-  shopping: '🛍️',
-  activities: '🎫',
+  travel: '✈️',
   flights: '✈️',
-  drinks: '🍻',
+  stay: '🏠',
+  rent: '🏠',
+  shopping: '🛍️',
   entertainment: '🎬',
   bills: '⚡',
+  utilities: '💡',
   healthcare: '❤️',
+  health: '💊',
   education: '📚',
-  travel: '✈️',
+  activities: '🎫',
+  drinks: '🍻',
+  other: '✨',
 };
+
+function getCategoryEmoji(category: string): string {
+  if (!category) return '📦';
+  const lower = category.toLowerCase();
+  for (const [k, v] of Object.entries(CATEGORY_EMOJIS)) {
+    if (lower.includes(k)) return v;
+  }
+  return '📦';
+}
 
 interface FinanceBudgetProps {
   month: string;
@@ -226,78 +237,99 @@ function CategoryRow({ cat, index }: { cat: any; index: number }) {
   const theme = useTheme();
   const catBudget = Number(cat.budget || 0);
   const catSpent = Number(cat.spent ?? cat.amount ?? cat.total ?? 0);
-  const catIsOver = cat.isOverBudget || (catBudget > 0 && catSpent > catBudget);
-  const percentUsed =
-    catBudget > 0 ? (catSpent / catBudget) * 100 : catSpent > 0 ? 100 : 0;
-  const isUnbudgeted = catBudget === 0 && catSpent > 0;
+  const isUnbudgeted = catBudget === 0;
+  const percentUsed = isUnbudgeted ? 0 : (catSpent / catBudget) * 100;
+  const catIsOver = !isUnbudgeted && catSpent > catBudget;
 
-  let catHealthColor: 'danger' | 'warning' | 'success' = 'success';
-  if (catIsOver) catHealthColor = 'danger';
-  else if (isUnbudgeted || percentUsed > 85) catHealthColor = 'warning';
+  const catHealthColor: 'danger' | 'warning' | 'success' | 'secondary' =
+    isUnbudgeted
+      ? 'secondary'
+      : catIsOver
+        ? 'danger'
+        : percentUsed > 80
+          ? 'warning'
+          : 'success';
 
   return (
     <Animated.View
-      entering={FadeInUp.delay(index * 60)
+      entering={FadeInDown.delay(index * 40)
         .springify()
         .damping(18)}
+      style={{ marginBottom: theme.spacing.sm }}
     >
-      <GlassCard variant="medium" padding="lg">
-        <View style={{ gap: theme.spacing.md }}>
-          {/* Row */}
+      <GlassCard variant="subtle" padding="md">
+        <View style={{ gap: theme.spacing.sm }}>
+          {/* Header Row */}
           <View
             style={{
               flexDirection: 'row',
               alignItems: 'center',
-              gap: theme.spacing.md,
+              justifyContent: 'space-between',
             }}
           >
             <View
               style={{
-                width: 44,
-                height: 44,
-                borderRadius: 22,
-                backgroundColor: `${theme.colors.primary}10`,
+                flexDirection: 'row',
                 alignItems: 'center',
-                justifyContent: 'center',
+                gap: theme.spacing.sm,
+                flex: 1,
               }}
             >
-              <Typography variant="body">
-                {CATEGORY_EMOJIS[cat.category] || '📦'}
-              </Typography>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Typography
-                variant="body"
-                weight="bold"
-                color="textPrimary"
-                style={{ textTransform: 'capitalize' }}
+              <View
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 18,
+                  backgroundColor: theme.isDark
+                    ? 'rgba(255, 255, 255, 0.08)'
+                    : 'rgba(0, 0, 0, 0.04)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
               >
-                {cat.category}
-              </Typography>
-              {isUnbudgeted ? (
-                <Typography variant="caption" weight="semibold" color="warning">
-                  Unbudgeted
+                <Typography variant="body">
+                  {getCategoryEmoji(cat.category)}
                 </Typography>
-              ) : (
-                <Typography variant="caption" color="textSecondary">
-                  {safeFormatCurrency(catSpent)} /{' '}
-                  {safeFormatCurrency(catBudget)}
+              </View>
+              <View style={{ flex: 1 }}>
+                <Typography
+                  variant="bodySm"
+                  weight="semibold"
+                  color="textPrimary"
+                  numberOfLines={1}
+                >
+                  {(cat.category || 'other').charAt(0).toUpperCase() +
+                    (cat.category || 'other').slice(1)}
                 </Typography>
-              )}
-            </View>
-            <View style={{ alignItems: 'flex-end', minWidth: 60 }}>
-              <Typography
-                variant="bodySm"
-                weight="bold"
-                color={catIsOver ? 'danger' : 'textPrimary'}
-              >
-                {Math.min(percentUsed, 100).toFixed(0)}%
-              </Typography>
-              <ProgressBar
-                progress={Math.min(percentUsed / 100, 1)}
-                height={5}
-                variant={catHealthColor}
-              />
+                {isUnbudgeted ? (
+                  <Typography
+                    variant="caption"
+                    weight="semibold"
+                    color="warning"
+                  >
+                    Unbudgeted
+                  </Typography>
+                ) : (
+                  <Typography variant="caption" color="textSecondary">
+                    {safeFormatCurrency(catSpent)} /{' '}
+                    {safeFormatCurrency(catBudget)}
+                  </Typography>
+                )}
+              </View>
+              <View style={{ alignItems: 'flex-end', minWidth: 60 }}>
+                <Typography
+                  variant="bodySm"
+                  weight="bold"
+                  color={catIsOver ? 'danger' : 'textPrimary'}
+                >
+                  {Math.min(percentUsed, 100).toFixed(0)}%
+                </Typography>
+                <ProgressBar
+                  progress={Math.min(percentUsed / 100, 1)}
+                  height={5}
+                  variant={catHealthColor as any}
+                />
+              </View>
             </View>
           </View>
 
@@ -328,7 +360,11 @@ function CategoryRow({ cat, index }: { cat: any; index: number }) {
 }
 
 // ─── Main Component ──────────────────────────────────────────
-export function FinanceBudget({ month }: FinanceBudgetProps) {
+export function FinanceBudget({
+  month,
+  includeTripExpenses = false,
+  onToggleIncludeTripExpenses,
+}: FinanceBudgetProps) {
   const theme = useTheme();
   const router = useRouter();
   const [refreshing, setRefreshing] = useState(false);
@@ -337,12 +373,18 @@ export function FinanceBudget({ month }: FinanceBudgetProps) {
     data: rawDashboardData,
     isLoading: isDashLoading,
     refetch: refetchDash,
-  } = useFinanceDashboard({ month });
+  } = useFinanceDashboard({
+    month,
+    includeTripExpenses,
+  });
   const {
     data: rawBudgetData,
     isLoading: isBudgetLoading,
     refetch: refetchBudget,
-  } = useBudget({ month });
+  } = useBudget({
+    month,
+    includeTripExpenses,
+  });
 
   const dashboardData = (rawDashboardData as any)?.data || rawDashboardData;
   const budgetData = (rawBudgetData as any)?.data || rawBudgetData;

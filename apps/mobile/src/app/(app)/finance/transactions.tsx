@@ -839,7 +839,7 @@ export default function TransactionsScreen() {
                 <TripTabs<DateFilterPreset>
                   tabs={DATE_TABS}
                   activeTab={datePreset}
-                  onChange={(id: DateFilterPreset) => {
+                  onChange={id => {
                     setDatePreset(id);
                     if (id !== 'custom') {
                       setCustomStartDate('');

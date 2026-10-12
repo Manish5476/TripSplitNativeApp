@@ -139,14 +139,23 @@ export function StatCard({
               {subtitle}
             </Text>
           ) : trend ? (
-            <Text
-              style={[
-                styles.trendText,
-                { color: trend.isPositive ? '#10B981' : '#EF4444' },
-              ]}
+            <View
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}
             >
-              {trend.isPositive ? '↑' : '↓'} {Math.abs(trend.value)}%
-            </Text>
+              <AppIcon
+                name={trend.isPositive ? 'trending-up' : 'trending-down'}
+                size={12}
+                color={trend.isPositive ? '#10B981' : '#EF4444'}
+              />
+              <Text
+                style={[
+                  styles.trendText,
+                  { color: trend.isPositive ? '#10B981' : '#EF4444' },
+                ]}
+              >
+                {Math.abs(trend.value)}%
+              </Text>
+            </View>
           ) : (
             <Text
               style={[styles.subtitle, { color: theme.colors.textTertiary }]}

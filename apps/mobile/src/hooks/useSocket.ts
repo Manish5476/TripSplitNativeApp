@@ -9,6 +9,15 @@ import { queryKeys } from './queryKeys';
 import { storage } from '../utils/storage';
 
 // ============================================================
+// Dev-only safe logger
+// ============================================================
+const logSocket = (...args: any[]) => {
+  if (__DEV__) {
+    console.log(...args);
+  }
+};
+
+// ============================================================
 // Types
 // ============================================================
 
@@ -74,8 +83,11 @@ export function useSocket() {
       return;
     }
 
-    // Don't reconnect if already connected
-    if (socketRef.current?.connected) return;
+    // Keep existing connected socket auth token updated
+    if (socketRef.current) {
+      socketRef.current.auth = { token: tokens.accessToken };
+      if (socketRef.current.connected) return;
+    }
 
     const socketUrl = config.API_URL.replace('/api/v1', '');
 
@@ -89,19 +101,44 @@ export function useSocket() {
     });
 
     socket.on('connect', () => {
-      console.log('🔌 Socket connected:', socket.id);
+      logSocket('🔌 Socket connected:', socket.id);
     });
 
-    socket.on('disconnect', (reason: string) => {
-      console.log('🔌 Socket disconnected:', reason);
+    socket.on('disconnect', reason => {
+      logSocket('🔌 Socket disconnected:', reason);
     });
 
-    socket.on('connect_error', (error: Error) => {
-      console.error('Socket connection error:', error.message);
+    socket.on('connect_error', async error => {
+      console.warn('🔌 Socket connection warning:', error.message);
+      if (
+        error.message.includes('Invalid authentication token') ||
+        error.message.includes('Authentication token required') ||
+        error.message.includes('jwt expired')
+      ) {
+        try {
+          const storedTokens = await storage.getTokens();
+          if (storedTokens?.refreshToken) {
+            const { authApi } = require('../services/api');
+            const refreshRes = await authApi.refreshToken(
+              storedTokens.refreshToken,
+            );
+            if (refreshRes.success && refreshRes.data) {
+              await storage.saveTokens(refreshRes.data);
+              useAuthStore.setState({ tokens: refreshRes.data });
+              if (socketRef.current) {
+                socketRef.current.auth = { token: refreshRes.data.accessToken };
+                socketRef.current.connect();
+              }
+            }
+          }
+        } catch (refreshErr) {
+          console.warn('Socket token auto-recovery failed:', refreshErr);
+        }
+      }
     });
 
-    socket.on('reconnect', (attemptNumber: number) => {
-      console.log('🔌 Socket reconnected after', attemptNumber, 'attempts');
+    socket.on('reconnect', attemptNumber => {
+      logSocket('🔌 Socket reconnected after', attemptNumber, 'attempts');
     });
 
     socketRef.current = socket;
@@ -122,50 +159,86 @@ export function useSocket() {
 
     // ── Expense Events ──────────────────────────────────────
     socket.on('expense:added', (data: ExpenseEvent) => {
-      console.log('📩 expense:added', data.title);
+      logSocket('📩 expense:added', data.title);
       // Invalidate all expense-related queries
       queryClient.invalidateQueries({ queryKey: queryKeys.expenses.all });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.trips.detail(data.tripId),
-      });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.trips.summary(data.tripId),
-      });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.settlements.detail(data.tripId),
-      });
+      if (data.tripId) {
+        queryClient.invalidateQueries({
+          queryKey: ['expenses', 'trip', data.tripId],
+        });
+        queryClient.refetchQueries({
+          queryKey: ['expenses', 'trip', data.tripId],
+        });
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.trips.detail(data.tripId),
+        });
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.trips.summary(data.tripId),
+        });
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.settlements.detail(data.tripId),
+        });
+        queryClient.refetchQueries({
+          queryKey: queryKeys.trips.detail(data.tripId),
+        });
+      }
+      queryClient.invalidateQueries({ queryKey: ['trips'] });
     });
 
     socket.on('expense:updated', (data: ExpenseEvent) => {
-      console.log('📩 expense:updated', data.title);
+      logSocket('📩 expense:updated', data.title);
       queryClient.invalidateQueries({ queryKey: queryKeys.expenses.all });
       queryClient.invalidateQueries({
         queryKey: queryKeys.expenses.detail(data.expenseId),
       });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.trips.detail(data.tripId),
-      });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.trips.summary(data.tripId),
-      });
+      if (data.tripId) {
+        queryClient.invalidateQueries({
+          queryKey: ['expenses', 'trip', data.tripId],
+        });
+        queryClient.refetchQueries({
+          queryKey: ['expenses', 'trip', data.tripId],
+        });
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.trips.detail(data.tripId),
+        });
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.trips.summary(data.tripId),
+        });
+        queryClient.refetchQueries({
+          queryKey: queryKeys.trips.detail(data.tripId),
+        });
+      }
+      queryClient.invalidateQueries({ queryKey: ['trips'] });
     });
 
     socket.on('expense:deleted', (data: ExpenseEvent) => {
-      console.log('📩 expense:deleted', data.title);
+      logSocket('📩 expense:deleted', data.title);
       queryClient.invalidateQueries({ queryKey: queryKeys.expenses.all });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.trips.detail(data.tripId),
-      });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.trips.summary(data.tripId),
-      });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.settlements.detail(data.tripId),
-      });
+      if (data.tripId) {
+        queryClient.invalidateQueries({
+          queryKey: ['expenses', 'trip', data.tripId],
+        });
+        queryClient.refetchQueries({
+          queryKey: ['expenses', 'trip', data.tripId],
+        });
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.trips.detail(data.tripId),
+        });
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.trips.summary(data.tripId),
+        });
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.settlements.detail(data.tripId),
+        });
+        queryClient.refetchQueries({
+          queryKey: queryKeys.trips.detail(data.tripId),
+        });
+      }
+      queryClient.invalidateQueries({ queryKey: ['trips'] });
     });
 
     socket.on('expense:comment_added', (data: any) => {
-      console.log('📩 expense:comment_added', data.title, data.authorName);
+      logSocket('📩 expense:comment_added', data.title, data.authorName);
       // Instantly refresh the specific expense's details to show the new comment
       queryClient.invalidateQueries({
         queryKey: queryKeys.expenses.detail(data.expenseId),
@@ -177,7 +250,7 @@ export function useSocket() {
     });
 
     socket.on('expense:comment_deleted', (data: any) => {
-      console.log('📩 expense:comment_deleted', data.title);
+      logSocket('📩 expense:comment_deleted', data.title);
       queryClient.invalidateQueries({
         queryKey: queryKeys.expenses.detail(data.expenseId),
       });
@@ -186,7 +259,7 @@ export function useSocket() {
 
     // ── Settlement Events ───────────────────────────────────
     socket.on('settlement:request', (data: SettlementEvent) => {
-      console.log('📩 settlement:request', data.amount, data.currency);
+      logSocket('📩 settlement:request', data.amount, data.currency);
       queryClient.invalidateQueries({
         queryKey: queryKeys.settlements.detail(data.tripId),
       });
@@ -197,7 +270,7 @@ export function useSocket() {
     });
 
     socket.on('settlement:completed', (data: SettlementEvent) => {
-      console.log('📩 settlement:completed', data.amount, data.currency);
+      logSocket('📩 settlement:completed', data.amount, data.currency);
       queryClient.invalidateQueries({
         queryKey: queryKeys.settlements.detail(data.tripId),
       });
@@ -217,7 +290,7 @@ export function useSocket() {
 
     // ── Invitation Events ───────────────────────────────────
     socket.on('invitation:received', (data: InvitationEvent) => {
-      console.log('📩 invitation:received', data.tripTitle);
+      logSocket('📩 invitation:received', data.tripTitle);
       queryClient.invalidateQueries({ queryKey: ['invitations', 'pending'] });
       queryClient.invalidateQueries({
         queryKey: queryKeys.notifications.all(),
@@ -244,7 +317,7 @@ export function useSocket() {
     });
 
     socket.on('invitation:accepted', (data: InvitationEvent) => {
-      console.log('📩 invitation:accepted', data.userName);
+      logSocket('📩 invitation:accepted', data.userName);
       queryClient.invalidateQueries({
         queryKey: queryKeys.trips.members(data.tripId),
       });
@@ -259,7 +332,7 @@ export function useSocket() {
     });
 
     socket.on('invitation:declined', (data: InvitationEvent) => {
-      console.log('📩 invitation:declined', data.userName);
+      logSocket('📩 invitation:declined', data.userName);
       queryClient.invalidateQueries({ queryKey: ['invitations'] });
 
       Alert.alert(
@@ -269,8 +342,23 @@ export function useSocket() {
     });
 
     // ── Trip Events ─────────────────────────────────────────
+    socket.on('trip:updated', (data: any) => {
+      logSocket('📩 trip:updated', data?.tripId);
+      queryClient.invalidateQueries({ queryKey: queryKeys.trips.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.trips.latest });
+      if (data?.tripId) {
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.trips.detail(data.tripId),
+        });
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.trips.summary(data.tripId),
+        });
+      }
+      queryClient.invalidateQueries({ queryKey: ['invitations'] });
+    });
+
     socket.on('trip:member_joined', (data: any) => {
-      console.log('📩 trip:member_joined', data.joinerName);
+      logSocket('📩 trip:member_joined', data.joinerName);
       queryClient.invalidateQueries({
         queryKey: queryKeys.trips.members(data.tripId),
       });
@@ -281,7 +369,7 @@ export function useSocket() {
 
     // ── Stop Events ─────────────────────────────────────────
     socket.on('stop:added', (data: StopEvent) => {
-      console.log('📩 stop:added', data.stopName);
+      logSocket('📩 stop:added', data.stopName);
       queryClient.invalidateQueries({
         queryKey: queryKeys.trips.detail(data.tripId),
       });
@@ -291,7 +379,7 @@ export function useSocket() {
     });
 
     socket.on('stop:rate_updated', (data: any) => {
-      console.log('📩 stop:rate_updated', data.stopName, data.newRate);
+      logSocket('📩 stop:rate_updated', data.stopName, data.newRate);
       queryClient.invalidateQueries({
         queryKey: queryKeys.trips.detail(data.tripId),
       });
@@ -299,7 +387,7 @@ export function useSocket() {
 
     // ── Global App Events ───────────────────────────────────
     socket.on('user:preferences_updated', (data: any) => {
-      console.log('📩 user:preferences_updated');
+      logSocket('📩 user:preferences_updated');
       if (data.preferences?.appearance || data.preferences?.theme) {
         useThemeStore
           .getState()
@@ -314,7 +402,7 @@ export function useSocket() {
     });
 
     socket.on('trip:member_updated', (data: any) => {
-      console.log('📩 trip:member_updated', data.userId);
+      logSocket('📩 trip:member_updated', data.userId);
       queryClient.invalidateQueries({
         queryKey: queryKeys.trips.members(data.tripId),
       });
@@ -324,7 +412,7 @@ export function useSocket() {
     });
 
     socket.on('app:update_broadcast', (data: { link: string }) => {
-      console.log('📩 app:update_broadcast', data.link);
+      logSocket('📩 app:update_broadcast', data.link);
       storage.setString('latest_app_update_link', data.link);
 
       // Invalidate notifications query so the new persistent notification shows up
@@ -354,7 +442,7 @@ export function useSocket() {
     });
 
     socket.on('reminder:ping', (data: any) => {
-      console.log('📩 reminder:ping', data.amount);
+      logSocket('📩 reminder:ping', data.amount);
 
       // Invalidate notifications query so the ping shows up in the notification list
       queryClient.invalidateQueries({
@@ -383,6 +471,7 @@ export function useSocket() {
       socket.off('invitation:received');
       socket.off('invitation:accepted');
       socket.off('invitation:declined');
+      socket.off('trip:updated');
       socket.off('trip:member_joined');
       socket.off('stop:added');
       socket.off('stop:rate_updated');
@@ -400,14 +489,14 @@ export function useSocket() {
   const subscribeToTrip = useCallback((tripId: string) => {
     if (socketRef.current?.connected) {
       socketRef.current.emit('subscribe:trip', tripId);
-      console.log('📨 Subscribed to trip:', tripId);
+      logSocket('📨 Subscribed to trip:', tripId);
     }
   }, []);
 
   const unsubscribeFromTrip = useCallback((tripId: string) => {
     if (socketRef.current?.connected) {
       socketRef.current.emit('unsubscribe:trip', tripId);
-      console.log('📨 Unsubscribed from trip:', tripId);
+      logSocket('📨 Unsubscribed from trip:', tripId);
     }
   }, []);
 

@@ -35,16 +35,37 @@ export const usersApi = {
     onProgress?: (progress: number) => void,
   ): Promise<ApiResponse<any>> => {
     const formData = new FormData();
-    const filename = `profile-${Date.now()}.jpg`;
+    const extensionMatch = imageUri.match(/\.([a-zA-Z0-9]+)(\?.*)?$/);
+    const rawExt = (
+      extensionMatch ? extensionMatch[1].toLowerCase() : 'jpg'
+    ).replace('jpeg', 'jpg');
+    const ext = ['png', 'jpg', 'webp', 'heic'].includes(rawExt)
+      ? rawExt
+      : 'jpg';
+    const mimeType =
+      ext === 'png'
+        ? 'image/png'
+        : ext === 'webp'
+          ? 'image/webp'
+          : ext === 'heic'
+            ? 'image/heic'
+            : 'image/jpeg';
+    const filename = `profile-${Date.now()}.${ext}`;
 
     if (Platform.OS === 'web') {
       const res = await fetch(imageUri);
       const blob = await res.blob();
       formData.append('profilePicture', blob, filename);
     } else {
+      const cleanUri =
+        Platform.OS === 'android' &&
+        !imageUri.startsWith('file://') &&
+        !imageUri.startsWith('content://')
+          ? `file://${imageUri}`
+          : imageUri;
       formData.append('profilePicture', {
-        uri: imageUri,
-        type: 'image/jpeg',
+        uri: cleanUri,
+        type: mimeType,
         name: filename,
       } as any);
     }
@@ -61,12 +82,18 @@ export const usersApi = {
     return apiClient.get('/users/stats');
   },
   getPublicProfile: async (userId: string): Promise<ApiResponse<any>> => {
+    if (!userId || userId === 'undefined' || userId === 'null') {
+      throw new Error('Valid userId is required to get public profile');
+    }
     return apiClient.get(`/users/${userId}`);
   },
   upgradeRole: async (
     userId: string,
     data: { role: string },
   ): Promise<ApiResponse<any>> => {
+    if (!userId || userId === 'undefined' || userId === 'null') {
+      throw new Error('Valid userId is required to upgrade role');
+    }
     return apiClient.put(`/users/${userId}/role`, data);
   },
   getProfile: async (): Promise<ApiResponse<any>> => {

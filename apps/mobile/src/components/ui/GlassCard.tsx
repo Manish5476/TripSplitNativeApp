@@ -17,6 +17,8 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { useTheme } from '../../providers/ThemeProvider';
+import { useThemeStore } from '../../stores/theme.store';
+import type { Theme } from '../../theme';
 
 export type GlassCardVariant = 'subtle' | 'medium' | 'prominent' | 'soft';
 export type GlassCardPadding = 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl';
@@ -30,6 +32,7 @@ export interface GlassCardProps {
   warm?: boolean;
   pressable?: boolean;
   softMode?: boolean;
+  solid?: boolean;
   onPress?: () => void;
   [key: string]: any;
 }
@@ -45,10 +48,21 @@ export function GlassCard({
   warm = false,
   pressable = false,
   softMode = false,
+  solid = false,
   onPress,
   ...restProps
 }: GlassCardProps) {
   const theme = useTheme();
+  const globalCardStyle = useThemeStore(s => s.cardStyle);
+  const effectiveSurfaceStyle = solid
+    ? 'solid'
+    : softMode
+      ? 'soft'
+      : globalCardStyle;
+  const isSolidMode = effectiveSurfaceStyle === 'solid';
+  const isSoftMode = effectiveSurfaceStyle === 'soft';
+  const isOutlinedMode = effectiveSurfaceStyle === 'outlined';
+  const isNonGlassMode = isSolidMode || isSoftMode || isOutlinedMode;
   const { isDark, glass } = theme;
 
   // â”€â”€â”€ Metric Calculations â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -67,16 +81,86 @@ export function GlassCard({
   };
   const pad = paddingMap[padding];
 
-  const flattenedStyle = useMemo(
-    () => StyleSheet.flatten(style) || {},
-    [style],
-  );
-  const effectiveRadius =
-    (flattenedStyle as any).borderRadius ??
-    glass.borderRadius ??
-    theme.borderRadius['2xl'];
+  const { outerStyle, innerStyle, effectiveRadius } = useMemo(() => {
+    const flat = (StyleSheet.flatten(style) || {}) as Record<string, any>;
+    const outer: Record<string, any> = {};
+    const inner: Record<string, any> = {};
 
-  // â”€â”€â”€ Color & Gradient Matrices â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    const innerLayoutKeys = new Set([
+      'flexDirection',
+      'justifyContent',
+      'alignItems',
+      'alignContent',
+      'flexWrap',
+      'gap',
+      'rowGap',
+      'columnGap',
+    ]);
+
+    const paddingKeys = new Set([
+      'padding',
+      'paddingTop',
+      'paddingBottom',
+      'paddingLeft',
+      'paddingRight',
+      'paddingHorizontal',
+      'paddingVertical',
+      'paddingStart',
+      'paddingEnd',
+    ]);
+
+    let hasExplicitPadding = false;
+
+    for (const [key, val] of Object.entries(flat)) {
+      if (paddingKeys.has(key)) {
+        hasExplicitPadding = true;
+        inner[key] = val;
+      } else if (innerLayoutKeys.has(key)) {
+        inner[key] = val;
+      } else {
+        outer[key] = val;
+      }
+    }
+
+    if (!hasExplicitPadding && pad > 0) {
+      inner.padding = pad;
+    }
+
+    // Strip solid backgrounds in glass mode so caller styles don't accidentally black-out translucency
+    if (!isNonGlassMode && outer.backgroundColor) {
+      const bg = String(outer.backgroundColor).trim();
+      if (
+        bg.startsWith('#') ||
+        (bg.startsWith('rgb(') && !bg.startsWith('rgba(')) ||
+        bg === theme.colors.surface ||
+        bg === theme.colors.background ||
+        bg === '#1E1E21' ||
+        bg === '#18181b'
+      ) {
+        delete outer.backgroundColor;
+      }
+    }
+
+    // Android: Never allow elevation on translucent frosted glass components as it creates an opaque grey/blue box
+    if (!isNonGlassMode && Platform.OS === 'android' && outer.elevation) {
+      delete outer.elevation;
+    }
+
+    const radius =
+      flat.borderRadius ?? glass.borderRadius ?? theme.borderRadius['2xl'];
+
+    return { outerStyle: outer, innerStyle: inner, effectiveRadius: radius };
+  }, [
+    style,
+    pad,
+    glass.borderRadius,
+    theme.borderRadius,
+    isNonGlassMode,
+    theme.colors.surface,
+    theme.colors.background,
+  ]);
+
+  // ─── Color & Gradient Matrices ─────────────────────────────
   const getGradientColors = (): readonly [string, string, ...string[]] => {
     if (warm) {
       return isDark
@@ -108,7 +192,7 @@ export function GlassCard({
       : 'rgba(0, 0, 0, 0.05)';
   };
 
-  // â”€â”€â”€ Reanimated Interactions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ─── Reanimated Interactions ───────────────────────────────
   const scale = useSharedValue(1);
   const opacity = useSharedValue(1);
 
@@ -135,26 +219,61 @@ export function GlassCard({
         onPressIn: handlePressIn,
         onPressOut: handlePressOut,
         onPress,
-        style: [animatedStyle, style],
         ...restProps,
       }
-    : { style, ...restProps };
+    : { ...restProps };
 
-  // â”€â”€â”€ RENDER: Soft Mode (Opaque Fallback) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  if (softMode) {
+  // ─── RENDER: Solid / Soft / Outlined Mode ─────────────────
+  if (isNonGlassMode) {
+    const defaultBg = isOutlinedMode
+      ? 'transparent'
+      : isSoftMode
+        ? isDark
+          ? 'rgba(30, 41, 59, 0.7)'
+          : 'rgba(241, 245, 249, 0.85)'
+        : theme.colors.surface;
+
+    const defaultBorderColor = isOutlinedMode
+      ? theme.colors.border
+      : theme.colors.borderLight;
+
+    const cardBorderWidth =
+      outerStyle.borderWidth !== undefined
+        ? outerStyle.borderWidth
+        : isOutlinedMode
+          ? 1.5
+          : 1;
+    const cardBg =
+      outerStyle.backgroundColor !== undefined
+        ? outerStyle.backgroundColor
+        : defaultBg;
+    const cardBorderColor =
+      outerStyle.borderColor !== undefined
+        ? outerStyle.borderColor
+        : defaultBorderColor;
+
+    // Clean out duplicated border/bg props from outerStyle so they don't fight with the wrapper
+    const {
+      backgroundColor: _bg,
+      borderColor: _bc,
+      borderWidth: _bw,
+      ...cleanedOuterStyle
+    } = outerStyle;
+
     return (
       <WrapperComponent
         {...wrapperProps}
         style={[
           {
-            backgroundColor: theme.colors.surface,
+            backgroundColor: cardBg,
             borderRadius: effectiveRadius,
-            borderWidth: 1,
-            borderColor: theme.colors.borderLight,
-            padding: pad,
-            ...theme.shadows.sm,
+            borderWidth: cardBorderWidth,
+            borderColor: cardBorderColor,
+            ...(isOutlinedMode ? {} : theme.shadows.sm),
           },
-          wrapperProps.style,
+          cleanedOuterStyle,
+          innerStyle,
+          animatedStyle,
         ]}
       >
         {children}
@@ -162,7 +281,7 @@ export function GlassCard({
     );
   }
 
-  // â”€â”€â”€ RENDER: Web CSS Backdrop Filter â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ─── RENDER: Web CSS Backdrop Filter ───────────────────────
   if (Platform.OS === 'web') {
     const baseBg = isDark
       ? 'rgba(15, 23, 42, 0.55)'
@@ -189,19 +308,13 @@ export function GlassCard({
 
         default: {
           shadowColor: '#000',
-
-          shadowOffset: {
-            width: 0,
-            height: 4,
-          },
-
+          shadowOffset: { width: 0, height: 4 },
           shadowOpacity: 0.1,
           shadowRadius: 10,
           elevation: 4,
         },
       }),
 
-      padding: pad,
       position: 'relative',
       overflow: 'hidden',
       display: 'flex',
@@ -211,14 +324,14 @@ export function GlassCard({
     return (
       <WrapperComponent
         {...wrapperProps}
-        style={[webStyle, wrapperProps.style]}
+        style={[webStyle, outerStyle, innerStyle, animatedStyle]}
       >
         {children}
       </WrapperComponent>
     );
   }
 
-  // â”€â”€â”€ RENDER: Native BlurView â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ─── RENDER: Native BlurView ───────────────────────────────
   return (
     <WrapperComponent
       {...wrapperProps}
@@ -229,18 +342,24 @@ export function GlassCard({
           borderColor: getBorderColor(),
           overflow: 'hidden',
           backgroundColor: isDark
-            ? 'rgba(15, 23, 42, 0.3)'
-            : 'rgba(255, 255, 255, 0.2)',
+            ? Platform.OS === 'android'
+              ? 'rgba(15, 23, 42, 0.28)'
+              : 'rgba(15, 23, 42, 0.28)'
+            : Platform.OS === 'android'
+              ? 'rgba(255, 255, 255, 0.30)'
+              : 'rgba(255, 255, 255, 0.28)',
         },
-        wrapperProps.style,
+        outerStyle,
+        animatedStyle,
       ]}
     >
-      <BlurView
-        intensity={blurAmount}
-        tint={isDark ? 'dark' : 'light'}
-        experimentalBlurMethod="dimezisBlurView"
-        style={StyleSheet.absoluteFill}
-      />
+      {Platform.OS === 'ios' && (
+        <BlurView
+          intensity={blurAmount}
+          tint={isDark ? 'dark' : 'light'}
+          style={StyleSheet.absoluteFill}
+        />
+      )}
 
       {/* Structural Tint Layer */}
       <View
@@ -248,11 +367,11 @@ export function GlassCard({
           StyleSheet.absoluteFill,
           {
             backgroundColor: isDark
-              ? 'rgba(0,0,0,0.2)'
-              : 'rgba(255,255,255,0.3)',
+              ? 'rgba(255, 255, 255, 0.03)'
+              : 'rgba(255, 255, 255, 0.15)',
+            pointerEvents: 'none' as const,
           },
         ]}
-        pointerEvents="none"
       />
 
       {/* Surface Gradient Reflection */}
@@ -260,19 +379,23 @@ export function GlassCard({
         colors={getGradientColors()}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
-        style={StyleSheet.absoluteFill}
-        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, { pointerEvents: 'none' as const }]}
       />
 
       {/* Content Container */}
       <View
-        style={{
-          padding: pad,
-          width: '100%',
-          ...(flattenedStyle.flex !== undefined
-            ? { flex: flattenedStyle.flex }
-            : {}),
-        }}
+        style={[
+          {
+            width: '100%',
+            backgroundColor: 'transparent',
+            ...(outerStyle.flex !== undefined ||
+            outerStyle.height !== undefined ||
+            outerStyle.maxHeight !== undefined
+              ? { flex: 1 }
+              : {}),
+          },
+          innerStyle,
+        ]}
       >
         {children}
       </View>

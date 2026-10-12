@@ -52,8 +52,63 @@ export default function VendorBusinessManageScreen() {
   const updateBookingMutation = useUpdateBookingRequestStatus();
   const completeReservationMutation = useCompleteReservation();
 
-  if (isLoadingBusiness || !business) {
+  if (isLoadingBusiness) {
     return <GlobalLoader message="Loading business portal..." />;
+  }
+
+  if (!business) {
+    return (
+      <GlobalBackground>
+        <View
+          style={[
+            styles.container,
+            {
+              paddingTop: insets.top + (Platform.OS === 'web' ? 16 : 8),
+              paddingHorizontal: 16,
+            },
+          ]}
+        >
+          <View style={styles.header}>
+            <TouchableOpacity
+              onPress={() => router.back()}
+              style={styles.backBtn}
+            >
+              <AppIcon
+                name="arrow-left"
+                size={20}
+                color={theme.colors.textPrimary}
+              />
+            </TouchableOpacity>
+          </View>
+          <View
+            style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}
+          >
+            <Typography
+              variant="body"
+              weight="bold"
+              style={{ color: theme.colors.textPrimary, marginBottom: 8 }}
+            >
+              Business Not Found
+            </Typography>
+            <Typography
+              variant="caption"
+              style={{
+                color: theme.colors.textSecondary,
+                marginBottom: 16,
+                textAlign: 'center',
+              }}
+            >
+              This listing may have been removed or is currently unavailable.
+            </Typography>
+            <Button
+              title="Go Back"
+              variant="outline"
+              onPress={() => router.back()}
+            />
+          </View>
+        </View>
+      </GlobalBackground>
+    );
   }
 
   const handleBookingAction = async (

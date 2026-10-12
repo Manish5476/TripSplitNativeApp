@@ -9,7 +9,7 @@ export function useSearchUsers(query: string) {
     queryFn: async () => {
       if (!query || query.length < 2) return [];
       const response = await usersApi.searchUsers(query);
-      return (response as any).data?.users || (response as any).data || [];
+      return response.data?.users || [];
     },
     enabled: query.length >= 2,
     staleTime: 1000 * 60 * 5, // 5 minutes

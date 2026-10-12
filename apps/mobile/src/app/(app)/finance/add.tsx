@@ -395,7 +395,7 @@ export default function AddTransactionScreen() {
       .trim()
       .split(/\s+/)
       .slice(0, 2)
-      .map((p: string) => p[0]?.toUpperCase())
+      .map(p => p[0]?.toUpperCase())
       .join('');
   }, [selectedContact]);
 
@@ -1291,7 +1291,7 @@ export default function AddTransactionScreen() {
       <ContactPickerModal
         visible={contactPickerVisible}
         onClose={() => setContactPickerVisible(false)}
-        onSelectContact={(contact: any) => {
+        onSelectContact={contact => {
           setSelectedContact(contact);
         }}
         selectedContact={selectedContact}

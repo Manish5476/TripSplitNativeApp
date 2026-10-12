@@ -20,6 +20,7 @@ import {
   IconMusic,
   IconTrophy,
   IconArrowRight,
+  IconCheck,
 } from '../icons/LandingIcons';
 import AppIcon from '../../common/AppIcon';
 
@@ -35,6 +36,8 @@ interface StorySlide {
 
 export function TripStoryShowcase() {
   const [activeSlide, setActiveSlide] = useState(0);
+  const [isAutoPlaying, setIsAutoPlaying] = useState(false);
+  const progress = useSharedValue(0);
 
   const slides: StorySlide[] = [
     {
@@ -202,7 +205,7 @@ export function TripStoryShowcase() {
     },
   ];
 
-  const current = slides[activeSlide] || slides[0]!;
+  const current = slides[activeSlide];
 
   const nextSlide = () => {
     setActiveSlide(prev => (prev + 1) % slides.length);

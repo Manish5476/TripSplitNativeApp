@@ -34,6 +34,10 @@ const FIREBASE_AUTH_CODE_MAP: Record<string, string> = {
   'auth/network-request-failed':
     'Network connection issue. Please check your internet connection and try again.',
   'auth/popup-closed-by-user': 'Sign-in window was closed before completion.',
+  'auth/popup-blocked':
+    'Sign-in popup was blocked by your browser. Please allow popups for this site.',
+  'auth/unauthorized-domain':
+    'This web domain is not authorized for Google Sign-In. Please add it to Firebase Console > Authentication > Settings > Authorized domains.',
   'auth/cancelled-popup-request': 'Sign-in process was cancelled.',
   'auth/operation-not-allowed': 'Sign-in method is currently not enabled.',
 };
@@ -90,7 +94,7 @@ export function normalizeApiError(err: unknown): NormalizedError {
   let rawMessage = '';
   let code = anyErr.code || '';
   let details = anyErr.details;
-  let field: string | undefined;
+  let field: string | undefined = undefined;
 
   if (resData) {
     // Backend standard format: { success, message, code, details, error: { code, message, details } }

@@ -1,18 +1,7 @@
-// components/trips/planner/BookingCards.tsx
-import React, { ReactNode } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Pressable,
-  Image,
-  Platform,
-  ViewStyle,
-  StyleProp,
-  Linking,
-} from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { BlurView } from 'expo-blur';
+// src/components/trips/planner/BookingCards.tsx
+import React, { useMemo } from 'react';
+import { View, Text, StyleSheet, Pressable, Platform } from 'react-native';
+import { format, isValid } from 'date-fns';
 import { useTheme } from '../../../providers/ThemeProvider';
 import {
   IFlightDetail,
@@ -20,10 +9,12 @@ import {
   ITransportDetail,
 } from '../../../types/travelPlan.types';
 import AppIcon from '../../common/AppIcon';
-import { format } from 'date-fns';
-import { spacing, borderRadius, Theme } from '../../../theme';
+import { GlassCard } from '../../ui/GlassCard';
+import { formatCompactCurrency } from '../../../formatters/currency';
+import { haptics } from '../../../utils/haptics';
+import type { Theme } from '../../../theme';
 
-// --- Helpers ---
+// ─── Date / Time Helpers ─────────────────────────────────────
 function formatSafeTime(timeStr?: string): string {
   if (!timeStr) return '--:--';
   if (timeStr.includes('T')) {
@@ -45,30 +36,13 @@ function formatSafeDate(dateStr?: string): string {
   if (!dateStr) return '--';
   try {
     const d = new Date(dateStr);
-    if (!isNaN(d.getTime())) return format(d, 'EEE, MMM d');
+    if (isValid(d)) return format(d, 'EEE, MMM d');
   } catch {}
   return dateStr;
 }
-
-function formatDisplayDate(dateStr?: string): string {
-  if (!dateStr) return '--';
-  try {
-    const d = new Date(dateStr);
-    if (!isNaN(d.getTime())) return format(d, 'MMM d, yyyy');
-  } catch {}
-  return dateStr;
-}
-
-const HOTEL_IMAGES = [
-  'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=90',
-  'https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=1200&q=90',
-  'https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=1200&q=90',
-  'https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=1200&q=90',
-  'https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&w=1200&q=90',
-];
 
 // ============================================================
-// PREMIUM FLIGHT CARD - Boarding Pass Style
+// 1. FLIGHT CARD
 // ============================================================
 export function FlightCard({
   flight,
@@ -80,328 +54,178 @@ export function FlightCard({
   onDelete: () => void;
 }) {
   const theme = useTheme();
-  const flightTime = formatSafeTime(flight.time);
-  const flightDate = formatSafeDate(flight.date);
-  const fullDate = formatDisplayDate(flight.date);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const fromCode = (flight.from || 'DEL').substring(0, 3).toUpperCase();
-  const toCode = (flight.to || 'BOM').substring(0, 3).toUpperCase();
+  const fromCode = (flight.from || 'DEP').substring(0, 3).toUpperCase();
+  const toCode = (flight.to || 'ARR').substring(0, 3).toUpperCase();
+  const isConfirmed = flight.status === 'confirmed' || !flight.status;
 
   return (
-    <View style={styles.flightCardContainer}>
-      {/* Premium Gradient Background */}
-      <LinearGradient
-        colors={
-          theme.isDark
-            ? [
-                'rgba(212, 160, 60, 0.15)',
-                'rgba(6, 182, 212, 0.08)',
-                'transparent',
-              ]
-            : [
-                'rgba(212, 160, 60, 0.08)',
-                'rgba(6, 182, 212, 0.04)',
-                'transparent',
-              ]
-        }
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.flightCardGradient}
-      />
-
-      {/* Glass Card Container */}
-      <View
-        style={[
-          styles.flightCard,
-          {
-            backgroundColor: theme.colors.card,
-            borderColor: theme.isDark
-              ? 'rgba(255,255,255,0.08)'
-              : 'rgba(0,0,0,0.04)',
-          },
-          theme.shadows.lg,
-        ]}
-      >
-        {/* Header with Glass Effect */}
-        <View style={styles.flightHeader}>
-          <BlurView
-            intensity={theme.isDark ? 20 : 40}
-            tint={theme.isDark ? 'dark' : 'light'}
-            style={styles.flightHeaderBlur}
+    <GlassCard style={styles.bookingCard} intensity={theme.isDark ? 16 : 8}>
+      {/* Top Row: Airline, Flight No, Status, Sleek Circular Actions */}
+      <View style={styles.cardHeaderRow}>
+        <View style={styles.headerLeft}>
+          <View
+            style={[
+              styles.iconAura,
+              {
+                backgroundColor: theme.isDark
+                  ? 'rgba(59, 130, 246, 0.16)'
+                  : 'rgba(37, 99, 235, 0.08)',
+              },
+            ]}
           >
-            <View style={styles.flightHeaderContent}>
-              <View style={styles.flightHeaderLeft}>
-                <View
-                  style={[
-                    styles.airlineIconBadge,
-                    {
-                      backgroundColor: `${theme.colors.info}15`,
-                      borderColor: `${theme.colors.info}30`,
-                    },
-                  ]}
-                >
-                  <AppIcon
-                    name="airplane"
-                    size={16}
-                    color={theme.colors.info}
-                  />
-                </View>
-                <View>
-                  <Text
-                    style={[
-                      styles.airlineName,
-                      { color: theme.colors.textPrimary },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {flight.airline || 'Premium Airlines'}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.flightNumber,
-                      { color: theme.colors.textTertiary },
-                    ]}
-                  >
-                    {flight.flightNo || 'Flight 1212'}
-                  </Text>
-                </View>
-              </View>
-              <View style={styles.flightHeaderRight}>
-                <View
-                  style={[
-                    styles.confirmedBadge,
-                    {
-                      backgroundColor: theme.colors.successBg,
-                      borderColor: theme.colors.successBorder,
-                    },
-                  ]}
-                >
-                  <AppIcon
-                    name="checkmark-circle"
-                    size={12}
-                    color={theme.colors.success}
-                  />
-                  <Text
-                    style={[
-                      styles.confirmedText,
-                      { color: theme.colors.success },
-                    ]}
-                  >
-                    CONFIRMED
-                  </Text>
-                </View>
-                <View style={styles.flightActions}>
-                  <Pressable style={styles.actionButton} onPress={onEdit}>
-                    <AppIcon
-                      name="pencil"
-                      size={14}
-                      color={theme.colors.textSecondary}
-                    />
-                  </Pressable>
-                  <Pressable style={styles.actionButton} onPress={onDelete}>
-                    <AppIcon
-                      name="trash-2"
-                      size={14}
-                      color={theme.colors.danger}
-                    />
-                  </Pressable>
-                </View>
-              </View>
-            </View>
-          </BlurView>
-        </View>
-
-        {/* Main Flight Route - Large Bold Codes */}
-        <View style={styles.flightRouteSection}>
-          <View style={styles.routeCodeBlock}>
-            <Text
-              style={[styles.routeCode, { color: theme.colors.textPrimary }]}
-            >
-              {fromCode}
+            <AppIcon name="plane" size={15} color={theme.colors.primary} />
+          </View>
+          <View style={styles.titleColumn}>
+            <Text style={styles.primaryTitle} numberOfLines={1}>
+              {flight.airline || 'Flight Reservation'}
             </Text>
-            <Text
-              style={[styles.routeCity, { color: theme.colors.textSecondary }]}
-              numberOfLines={1}
-            >
-              {flight.from || 'Departure'}
-            </Text>
-            <Text
-              style={[styles.routeTime, { color: theme.colors.textPrimary }]}
-            >
-              {flightTime}
+            <Text style={styles.secondarySub}>
+              {flight.flightNo ? `#${flight.flightNo}` : 'Direct flight'}
             </Text>
           </View>
+        </View>
 
-          <View style={styles.routeVisual}>
-            <View style={styles.routeLineContainer}>
-              <View
-                style={[
-                  styles.routeDot,
-                  { backgroundColor: theme.colors.info },
-                ]}
-              />
-              <View
-                style={[
-                  styles.routeLine,
-                  { backgroundColor: theme.colors.border },
-                ]}
-              />
-            </View>
+        <View style={styles.headerRight}>
+          <View
+            style={[
+              styles.statusBadge,
+              isConfirmed
+                ? styles.statusBadgeSuccess
+                : styles.statusBadgePending,
+            ]}
+          >
             <View
               style={[
-                styles.planeIconContainer,
-                {
-                  backgroundColor: `${theme.colors.info}15`,
-                  borderColor: `${theme.colors.info}30`,
-                },
+                styles.statusDot,
+                isConfirmed ? styles.statusDotSuccess : styles.statusDotPending,
+              ]}
+            />
+            <Text
+              style={[
+                styles.statusBadgeText,
+                isConfirmed
+                  ? styles.statusTextSuccess
+                  : styles.statusTextPending,
               ]}
             >
-              <AppIcon name="airplane" size={18} color={theme.colors.info} />
-            </View>
-            <View style={styles.routeLineContainerReverse}>
-              <View
-                style={[
-                  styles.routeLine,
-                  { backgroundColor: theme.colors.border },
-                ]}
-              />
-              <View
-                style={[
-                  styles.routeDot,
-                  { backgroundColor: theme.colors.info },
-                ]}
-              />
-            </View>
-          </View>
-
-          <View style={[styles.routeCodeBlock, { alignItems: 'flex-end' }]}>
-            <Text
-              style={[styles.routeCode, { color: theme.colors.textPrimary }]}
-            >
-              {toCode}
-            </Text>
-            <Text
-              style={[styles.routeCity, { color: theme.colors.textSecondary }]}
-              numberOfLines={1}
-            >
-              {flight.to || 'Arrival'}
-            </Text>
-            <Text
-              style={[styles.routeTime, { color: theme.colors.textPrimary }]}
-            >
-              {fullDate}
+              {isConfirmed ? 'Confirmed' : 'Pending'}
             </Text>
           </View>
-        </View>
 
-        {/* Ticket Tear Line */}
-        <View style={styles.ticketTearSection}>
-          <View
-            style={[
-              styles.notch,
-              { backgroundColor: theme.colors.card, left: -8 },
+          <Pressable
+            onPress={() => {
+              haptics.light();
+              onEdit();
+            }}
+            style={({ pressed }) => [
+              styles.actionButton,
+              pressed && styles.pressedState,
             ]}
-          />
-          <View
-            style={[styles.tearLine, { borderColor: theme.colors.border }]}
-          />
-          <View
-            style={[
-              styles.notch,
-              { backgroundColor: theme.colors.card, right: -8 },
+            hitSlop={8}
+            accessibilityLabel="Edit flight reservation"
+          >
+            <AppIcon
+              name="edit-2"
+              size={13}
+              color={theme.colors.textSecondary}
+            />
+          </Pressable>
+
+          <Pressable
+            onPress={() => {
+              haptics.light();
+              onDelete();
+            }}
+            style={({ pressed }) => [
+              styles.actionButton,
+              styles.deleteButton,
+              pressed && styles.pressedState,
             ]}
-          />
-        </View>
-
-        {/* Ticket Details */}
-        <View style={styles.ticketDetailsSection}>
-          <View style={styles.ticketDetailsRow}>
-            <View style={styles.ticketDetailItem}>
-              <AppIcon
-                name="calendar"
-                size={14}
-                color={theme.colors.textTertiary}
-              />
-              <Text
-                style={[
-                  styles.ticketDetailText,
-                  { color: theme.colors.textSecondary },
-                ]}
-              >
-                {fullDate}
-              </Text>
-            </View>
-            <View style={styles.ticketDetailItem}>
-              <AppIcon
-                name="person"
-                size={14}
-                color={theme.colors.textTertiary}
-              />
-              <Text
-                style={[
-                  styles.ticketDetailText,
-                  { color: theme.colors.textSecondary },
-                ]}
-              >
-                Economy
-              </Text>
-            </View>
-            {flight.cost && (
-              <View
-                style={[
-                  styles.priceBadge,
-                  {
-                    backgroundColor: theme.colors.successBg,
-                    borderColor: theme.colors.successBorder,
-                  },
-                ]}
-              >
-                <AppIcon
-                  name="pricetag"
-                  size={14}
-                  color={theme.colors.success}
-                />
-                <Text
-                  style={[styles.priceText, { color: theme.colors.success }]}
-                >
-                  ₹{Number(flight.cost).toLocaleString('en-IN')}
-                </Text>
-              </View>
-            )}
-          </View>
-
-          <View style={styles.ticketFooter}>
-            <Text
-              style={[styles.bookingRef, { color: theme.colors.textTertiary }]}
-            >
-              {flight.confirmationNo
-                ? `REF: ${flight.confirmationNo.toUpperCase()}`
-                : 'E-TICKET CONFIRMED'}
-            </Text>
-            <Pressable style={styles.boardingPassButton}>
-              <AppIcon
-                name="qr-code"
-                size={16}
-                color={theme.colors.secondary}
-              />
-              <Text
-                style={[
-                  styles.boardingPassText,
-                  { color: theme.colors.secondary },
-                ]}
-              >
-                Boarding Pass
-              </Text>
-            </Pressable>
-          </View>
+            hitSlop={8}
+            accessibilityLabel="Delete flight reservation"
+          >
+            <AppIcon name="trash-2" size={13} color={theme.colors.danger} />
+          </Pressable>
         </View>
       </View>
-    </View>
+
+      {/* Middle Row: Route & Times */}
+      <View style={styles.flightRouteStrip}>
+        <View style={styles.airportBlock}>
+          <Text style={styles.airportCode}>{fromCode}</Text>
+          <Text style={styles.airportCity} numberOfLines={1}>
+            {flight.from || 'Origin'}
+          </Text>
+        </View>
+
+        <View style={styles.flightMidTrack}>
+          <View style={styles.trackLine} />
+          <View
+            style={[
+              styles.planeIconMid,
+              { backgroundColor: theme.colors.surface },
+            ]}
+          >
+            <AppIcon name="plane" size={12} color={theme.colors.primary} />
+          </View>
+          <View style={styles.trackLine} />
+        </View>
+
+        <View style={[styles.airportBlock, { alignItems: 'flex-end' }]}>
+          <Text style={styles.airportCode}>{toCode}</Text>
+          <Text style={styles.airportCity} numberOfLines={1}>
+            {flight.to || 'Destination'}
+          </Text>
+        </View>
+      </View>
+
+      {/* Bottom Row: Date, Time, Cost, PNR */}
+      <View style={styles.cardFooterRow}>
+        <View style={styles.footerLeftMeta}>
+          <View style={styles.metaItem}>
+            <AppIcon
+              name="calendar"
+              size={12}
+              color={theme.colors.textTertiary}
+            />
+            <Text style={styles.metaText}>{formatSafeDate(flight.date)}</Text>
+          </View>
+          {flight.time ? (
+            <View style={styles.metaItem}>
+              <AppIcon
+                name="clock"
+                size={12}
+                color={theme.colors.textTertiary}
+              />
+              <Text style={styles.metaText}>{formatSafeTime(flight.time)}</Text>
+            </View>
+          ) : null}
+          {flight.confirmationNo ? (
+            <View style={styles.metaBadge}>
+              <AppIcon
+                name="file-text"
+                size={11}
+                color={theme.colors.textSecondary}
+              />
+              <Text style={styles.metaCodeText}>{flight.confirmationNo}</Text>
+            </View>
+          ) : null}
+        </View>
+
+        {flight.cost != null && flight.cost > 0 ? (
+          <Text style={styles.costText}>
+            {formatCompactCurrency(flight.cost)}
+          </Text>
+        ) : null}
+      </View>
+    </GlassCard>
   );
 }
 
 // ============================================================
-// PREMIUM HOTEL CARD - Luxury Resort Style
+// 2. HOTEL / ACCOMMODATION CARD
 // ============================================================
 export function HotelCard({
   hotel,
@@ -413,286 +237,163 @@ export function HotelCard({
   onDelete: () => void;
 }) {
   const theme = useTheme();
-  const seed = (hotel.hotelName?.length || 1) % HOTEL_IMAGES.length;
-  const imageUrl = HOTEL_IMAGES[seed];
-  const checkIn = formatDisplayDate(hotel.checkIn);
-  const checkOut = formatDisplayDate(hotel.checkOut);
-
-  const handleCall = () => {
-    if (hotel.contact) Linking.openURL(`tel:${hotel.contact}`);
-  };
-
-  const handleDirections = () => {
-    if (hotel.address) {
-      Linking.openURL(
-        `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(hotel.address || hotel.hotelName)}`,
-      );
-    }
-  };
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  const isConfirmed = hotel.status === 'confirmed' || !hotel.status;
 
   return (
-    <View style={styles.hotelCardContainer}>
-      <View
-        style={[
-          styles.hotelCard,
-          { backgroundColor: theme.colors.card },
-          theme.shadows.lg,
-        ]}
-      >
-        {/* Header */}
-        <View style={styles.hotelHeader}>
-          <View style={styles.hotelHeaderLeft}>
-            <View
-              style={[
-                styles.hotelIconBadge,
-                {
-                  backgroundColor: `${theme.colors.secondary}15`,
-                  borderColor: `${theme.colors.secondary}30`,
-                },
-              ]}
-            >
-              <AppIcon
-                name="business"
-                size={16}
-                color={theme.colors.secondary}
-              />
-            </View>
-            <Text
-              style={[
-                styles.hotelHeaderTitle,
-                { color: theme.colors.textPrimary },
-              ]}
-            >
-              Hotel Booking
-            </Text>
-          </View>
-          <View style={styles.hotelHeaderRight}>
-            <View
-              style={[
-                styles.confirmedBadge,
-                {
-                  backgroundColor: theme.colors.successBg,
-                  borderColor: theme.colors.successBorder,
-                },
-              ]}
-            >
-              <AppIcon
-                name="checkmark-circle"
-                size={12}
-                color={theme.colors.success}
-              />
-              <Text
-                style={[styles.confirmedText, { color: theme.colors.success }]}
-              >
-                CONFIRMED
-              </Text>
-            </View>
-            <View style={styles.flightActions}>
-              <Pressable style={styles.actionButton} onPress={onEdit}>
-                <AppIcon
-                  name="pencil"
-                  size={14}
-                  color={theme.colors.textSecondary}
-                />
-              </Pressable>
-              <Pressable style={styles.actionButton} onPress={onDelete}>
-                <AppIcon name="trash-2" size={14} color={theme.colors.danger} />
-              </Pressable>
-            </View>
-          </View>
-        </View>
-
-        {/* Hero Image with Overlay */}
-        <View style={styles.hotelImageContainer}>
-          <Image
-            source={{ uri: imageUrl }}
-            style={styles.hotelImage}
-            resizeMode="cover"
-          />
-          <LinearGradient
-            colors={['transparent', 'rgba(0,0,0,0.4)', 'rgba(0,0,0,0.7)']}
-            style={styles.hotelImageGradient}
-          />
-
-          {/* Floating Rating Badge */}
+    <GlassCard style={styles.bookingCard} intensity={theme.isDark ? 16 : 8}>
+      {/* Top Row: Hotel Name, Status, Sleek Circular Actions */}
+      <View style={styles.cardHeaderRow}>
+        <View style={styles.headerLeft}>
           <View
             style={[
-              styles.ratingBadge,
+              styles.iconAura,
               {
                 backgroundColor: theme.isDark
-                  ? 'rgba(0,0,0,0.8)'
-                  : 'rgba(255,255,255,0.95)',
+                  ? 'rgba(245, 158, 11, 0.16)'
+                  : 'rgba(245, 158, 11, 0.08)',
               },
             ]}
           >
-            <AppIcon name="star" size={14} color={theme.colors.warning} />
-            <Text
-              style={[styles.ratingText, { color: theme.colors.textPrimary }]}
-            >
-              4.8
+            <AppIcon name="home" size={15} color="#F59E0B" />
+          </View>
+          <View style={styles.titleColumn}>
+            <Text style={styles.primaryTitle} numberOfLines={1}>
+              {hotel.hotelName || 'Hotel Booking'}
+            </Text>
+            <Text style={styles.secondarySub} numberOfLines={1}>
+              {hotel.address || 'Location on file'}
             </Text>
           </View>
-
-          {/* Floating Price Tag */}
-          {hotel.cost && (
-            <View
-              style={[
-                styles.priceTag,
-                {
-                  backgroundColor: theme.colors.success,
-                  borderColor: theme.colors.successLight,
-                },
-              ]}
-            >
-              <Text style={styles.priceTagText}>
-                ₹{Number(hotel.cost).toLocaleString('en-IN')}
-              </Text>
-            </View>
-          )}
         </View>
 
-        {/* Hotel Details */}
-        <View style={styles.hotelDetailsSection}>
-          <Text
-            style={[styles.hotelName, { color: theme.colors.textPrimary }]}
-            numberOfLines={1}
-          >
-            {hotel.hotelName || 'Taj Hotels & Resorts'}
-          </Text>
-          <Text
-            style={[styles.hotelAddress, { color: theme.colors.textSecondary }]}
-            numberOfLines={2}
-          >
-            {hotel.address || 'Premium location'}
-          </Text>
-
-          {/* Date Range Chip */}
+        <View style={styles.headerRight}>
           <View
             style={[
-              styles.dateRangeChip,
-              {
-                backgroundColor: theme.colors.secondaryBg,
-                borderColor: `${theme.colors.secondary}30`,
-              },
+              styles.statusBadge,
+              isConfirmed
+                ? styles.statusBadgeSuccess
+                : styles.statusBadgePending,
             ]}
           >
-            <AppIcon name="calendar" size={14} color={theme.colors.secondary} />
+            <View
+              style={[
+                styles.statusDot,
+                isConfirmed ? styles.statusDotSuccess : styles.statusDotPending,
+              ]}
+            />
             <Text
               style={[
-                styles.dateRangeText,
-                { color: theme.colors.secondaryDark },
+                styles.statusBadgeText,
+                isConfirmed
+                  ? styles.statusTextSuccess
+                  : styles.statusTextPending,
               ]}
             >
-              {checkIn} — {checkOut}
+              {isConfirmed ? 'Confirmed' : 'Pending'}
             </Text>
           </View>
 
-          {/* Meta Info */}
-          <View style={styles.hotelMetaRow}>
-            {hotel.confirmationNo && (
-              <View style={styles.hotelMetaItem}>
-                <AppIcon
-                  name="document"
-                  size={14}
-                  color={theme.colors.textTertiary}
-                />
-                <Text
-                  style={[
-                    styles.hotelMetaText,
-                    { color: theme.colors.textSecondary },
-                  ]}
-                >
-                  ID: {hotel.confirmationNo}
-                </Text>
-              </View>
-            )}
-            <View style={styles.hotelMetaItem}>
-              <AppIcon
-                name="people"
-                size={14}
-                color={theme.colors.textTertiary}
-              />
-              <Text
-                style={[
-                  styles.hotelMetaText,
-                  { color: theme.colors.textSecondary },
-                ]}
-              >
-                2 Guests
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Action Buttons */}
-        <View
-          style={[
-            styles.hotelActionsSection,
-            { borderTopColor: theme.colors.borderLight },
-          ]}
-        >
           <Pressable
-            style={styles.hotelActionButton}
-            onPress={handleDirections}
+            onPress={() => {
+              haptics.light();
+              onEdit();
+            }}
+            style={({ pressed }) => [
+              styles.actionButton,
+              pressed && styles.pressedState,
+            ]}
+            hitSlop={8}
+            accessibilityLabel="Edit hotel reservation"
           >
-            <View
-              style={[
-                styles.hotelActionIcon,
-                { backgroundColor: `${theme.colors.secondary}15` },
-              ]}
-            >
-              <AppIcon
-                name="location"
-                size={18}
-                color={theme.colors.secondary}
-              />
-            </View>
-            <Text
-              style={[
-                styles.hotelActionText,
-                { color: theme.colors.textPrimary },
-              ]}
-            >
-              Directions
-            </Text>
+            <AppIcon
+              name="edit-2"
+              size={13}
+              color={theme.colors.textSecondary}
+            />
           </Pressable>
-          <View style={styles.hotelActionDivider} />
-          <Pressable style={styles.hotelActionButton} onPress={handleCall}>
-            <View
-              style={[
-                styles.hotelActionIcon,
-                { backgroundColor: `${theme.colors.secondary}15` },
-              ]}
-            >
-              <AppIcon name="call" size={18} color={theme.colors.secondary} />
-            </View>
-            <Text
-              style={[
-                styles.hotelActionText,
-                { color: theme.colors.textPrimary },
-              ]}
-            >
-              Call Hotel
-            </Text>
+
+          <Pressable
+            onPress={() => {
+              haptics.light();
+              onDelete();
+            }}
+            style={({ pressed }) => [
+              styles.actionButton,
+              styles.deleteButton,
+              pressed && styles.pressedState,
+            ]}
+            hitSlop={8}
+            accessibilityLabel="Delete hotel reservation"
+          >
+            <AppIcon name="trash-2" size={13} color={theme.colors.danger} />
           </Pressable>
         </View>
       </View>
-    </View>
+
+      {/* Check-In / Check-Out Strip */}
+      <View style={styles.datesSpanRow}>
+        <View style={styles.dateBlock}>
+          <Text style={styles.dateBlockLabel}>CHECK-IN</Text>
+          <Text style={styles.dateBlockValue}>
+            {formatSafeDate(hotel.checkIn)}
+          </Text>
+        </View>
+        <View style={styles.dateSpanArrow}>
+          <AppIcon
+            name="arrow-right"
+            size={12}
+            color={theme.colors.textTertiary}
+          />
+        </View>
+        <View style={[styles.dateBlock, { alignItems: 'flex-end' }]}>
+          <Text style={styles.dateBlockLabel}>CHECK-OUT</Text>
+          <Text style={styles.dateBlockValue}>
+            {formatSafeDate(hotel.checkOut)}
+          </Text>
+        </View>
+      </View>
+
+      {/* Footer Row */}
+      <View style={styles.cardFooterRow}>
+        <View style={styles.footerLeftMeta}>
+          {hotel.confirmationNo ? (
+            <View style={styles.metaBadge}>
+              <AppIcon
+                name="file-text"
+                size={11}
+                color={theme.colors.textSecondary}
+              />
+              <Text style={styles.metaCodeText}>
+                Conf: {hotel.confirmationNo}
+              </Text>
+            </View>
+          ) : null}
+          {hotel.contact ? (
+            <View style={styles.metaItem}>
+              <AppIcon
+                name="phone"
+                size={11}
+                color={theme.colors.textTertiary}
+              />
+              <Text style={styles.metaText}>{hotel.contact}</Text>
+            </View>
+          ) : null}
+        </View>
+
+        {hotel.cost != null && hotel.cost > 0 ? (
+          <Text style={styles.costText}>
+            {formatCompactCurrency(hotel.cost)}
+          </Text>
+        ) : null}
+      </View>
+    </GlassCard>
   );
 }
 
 // ============================================================
-// PREMIUM TRANSPORT CARD - Route Ticket Style
+// 3. TRANSPORT CARD
 // ============================================================
-const TRANSPORT_ICONS: Record<string, string> = {
-  train: 'train',
-  bus: 'bus',
-  taxi: 'car',
-  ferry: 'boat',
-  flight: 'airplane',
-  other: 'car',
-};
-
 export function TransportCard({
   transport,
   onEdit,
@@ -703,767 +404,428 @@ export function TransportCard({
   onDelete: () => void;
 }) {
   const theme = useTheme();
-  const iconName = TRANSPORT_ICONS[transport.type] || 'car';
-  const dateFormatted = formatSafeDate(transport.date);
-  const timeFormatted = formatSafeTime(transport.time);
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  const isConfirmed = transport.status === 'confirmed' || !transport.status;
 
   return (
-    <View style={styles.transportCardContainer}>
-      <View
-        style={[
-          styles.transportCard,
-          { backgroundColor: theme.colors.card },
-          theme.shadows.lg,
-        ]}
-      >
-        {/* Header */}
-        <View style={styles.transportHeader}>
-          <View style={styles.transportHeaderLeft}>
-            <View
-              style={[
-                styles.transportIconBadge,
-                {
-                  backgroundColor: `${theme.colors.success}15`,
-                  borderColor: `${theme.colors.success}30`,
-                },
-              ]}
-            >
-              <AppIcon
-                name={iconName as any}
-                size={16}
-                color={theme.colors.success}
-              />
-            </View>
-            <Text
-              style={[
-                styles.transportProvider,
-                { color: theme.colors.textPrimary },
-              ]}
-              numberOfLines={1}
-            >
-              {transport.operator ||
-                `${transport.type?.toUpperCase() || 'Transport'}`}
-            </Text>
+    <GlassCard style={styles.bookingCard} intensity={theme.isDark ? 16 : 8}>
+      {/* Top Row: Operator, Type, Status, Sleek Circular Actions */}
+      <View style={styles.cardHeaderRow}>
+        <View style={styles.headerLeft}>
+          <View
+            style={[
+              styles.iconAura,
+              {
+                backgroundColor: theme.isDark
+                  ? 'rgba(16, 185, 129, 0.16)'
+                  : 'rgba(16, 185, 129, 0.08)',
+              },
+            ]}
+          >
+            <AppIcon name="navigation" size={15} color="#10B981" />
           </View>
-          <View style={styles.transportHeaderRight}>
-            <View
-              style={[
-                styles.bookedBadge,
-                {
-                  backgroundColor: theme.colors.infoBg,
-                  borderColor: theme.colors.borderDefault,
-                },
-              ]}
-            >
-              <Text style={[styles.bookedText, { color: theme.colors.info }]}>
-                BOOKED
-              </Text>
-            </View>
-            <View style={styles.flightActions}>
-              <Pressable style={styles.actionButton} onPress={onEdit}>
-                <AppIcon
-                  name="pencil"
-                  size={14}
-                  color={theme.colors.textSecondary}
-                />
-              </Pressable>
-              <Pressable style={styles.actionButton} onPress={onDelete}>
-                <AppIcon name="trash-2" size={14} color={theme.colors.danger} />
-              </Pressable>
-            </View>
+          <View style={styles.titleColumn}>
+            <Text style={styles.primaryTitle} numberOfLines={1}>
+              {transport.operator || 'Transit / Transfer'}
+            </Text>
+            <Text style={styles.secondarySub} numberOfLines={1}>
+              {(transport.type || 'Travel').toUpperCase()}
+            </Text>
           </View>
         </View>
 
-        {/* Route Section */}
-        <View style={styles.transportRouteSection}>
-          <View style={styles.transportRouteBlock}>
+        <View style={styles.headerRight}>
+          <View
+            style={[
+              styles.statusBadge,
+              isConfirmed
+                ? styles.statusBadgeSuccess
+                : styles.statusBadgePending,
+            ]}
+          >
+            <View
+              style={[
+                styles.statusDot,
+                isConfirmed ? styles.statusDotSuccess : styles.statusDotPending,
+              ]}
+            />
             <Text
               style={[
-                styles.transportCity,
-                { color: theme.colors.textPrimary },
+                styles.statusBadgeText,
+                isConfirmed
+                  ? styles.statusTextSuccess
+                  : styles.statusTextPending,
               ]}
-              numberOfLines={1}
             >
+              {isConfirmed ? 'Confirmed' : 'Pending'}
+            </Text>
+          </View>
+
+          <Pressable
+            onPress={() => {
+              haptics.light();
+              onEdit();
+            }}
+            style={({ pressed }) => [
+              styles.actionButton,
+              pressed && styles.pressedState,
+            ]}
+            hitSlop={8}
+            accessibilityLabel="Edit transport reservation"
+          >
+            <AppIcon
+              name="edit-2"
+              size={13}
+              color={theme.colors.textSecondary}
+            />
+          </Pressable>
+
+          <Pressable
+            onPress={() => {
+              haptics.light();
+              onDelete();
+            }}
+            style={({ pressed }) => [
+              styles.actionButton,
+              styles.deleteButton,
+              pressed && styles.pressedState,
+            ]}
+            hitSlop={8}
+            accessibilityLabel="Delete transport reservation"
+          >
+            <AppIcon name="trash-2" size={13} color={theme.colors.danger} />
+          </Pressable>
+        </View>
+      </View>
+
+      {/* Route row */}
+      {transport.from || transport.to ? (
+        <View style={styles.datesSpanRow}>
+          <View style={styles.dateBlock}>
+            <Text style={styles.dateBlockLabel}>PICKUP</Text>
+            <Text style={styles.dateBlockValue}>
               {transport.from || 'Origin'}
             </Text>
-
-            <View style={styles.transportRouteVisual}>
-              <View
-                style={[
-                  styles.transportRouteLine,
-                  { backgroundColor: theme.colors.border },
-                ]}
-              />
-              <View
-                style={[
-                  styles.transportArrowBadge,
-                  {
-                    backgroundColor: `${theme.colors.success}15`,
-                    borderColor: `${theme.colors.success}30`,
-                  },
-                ]}
-              >
-                <AppIcon
-                  name="arrow-forward"
-                  size={16}
-                  color={theme.colors.success}
-                />
-              </View>
-              <View
-                style={[
-                  styles.transportRouteLine,
-                  { backgroundColor: theme.colors.border },
-                ]}
-              />
-            </View>
-
-            <Text
-              style={[
-                styles.transportCity,
-                { color: theme.colors.textPrimary },
-              ]}
-              numberOfLines={1}
-            >
+          </View>
+          <View style={styles.dateSpanArrow}>
+            <AppIcon
+              name="arrow-right"
+              size={12}
+              color={theme.colors.textTertiary}
+            />
+          </View>
+          <View style={[styles.dateBlock, { alignItems: 'flex-end' }]}>
+            <Text style={styles.dateBlockLabel}>DROPOFF</Text>
+            <Text style={styles.dateBlockValue}>
               {transport.to || 'Destination'}
             </Text>
           </View>
         </View>
+      ) : null}
 
-        {/* Details */}
-        <View style={styles.transportDetailsSection}>
-          <View style={styles.transportDetailsRow}>
-            <View style={styles.transportDetailItem}>
-              <AppIcon
-                name="calendar"
-                size={14}
-                color={theme.colors.textTertiary}
-              />
-              <Text
-                style={[
-                  styles.transportDetailText,
-                  { color: theme.colors.textSecondary },
-                ]}
-              >
-                {dateFormatted}
-              </Text>
-            </View>
-            <View style={styles.transportDetailItem}>
-              <AppIcon
-                name="time"
-                size={14}
-                color={theme.colors.textTertiary}
-              />
-              <Text
-                style={[
-                  styles.transportDetailText,
-                  { color: theme.colors.textSecondary },
-                ]}
-              >
-                {timeFormatted}
-              </Text>
-            </View>
-            {transport.cost && (
-              <View
-                style={[
-                  styles.transportPriceBadge,
-                  {
-                    backgroundColor: theme.colors.successBg,
-                    borderColor: theme.colors.successBorder,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.transportPriceText,
-                    { color: theme.colors.success },
-                  ]}
-                >
-                  ₹{Number(transport.cost).toLocaleString('en-IN')}
-                </Text>
-              </View>
-            )}
-          </View>
-
-          {transport.pnr && (
-            <View
-              style={[
-                styles.pnrContainer,
-                { backgroundColor: theme.colors.neutralBg },
-              ]}
-            >
-              <AppIcon
-                name="hash"
-                size={14}
-                color={theme.colors.textTertiary}
-              />
-              <Text
-                style={[styles.pnrText, { color: theme.colors.textSecondary }]}
-              >
-                PNR: {transport.pnr}
-              </Text>
-            </View>
-          )}
-        </View>
-
-        {/* Footer */}
-        <View
-          style={[
-            styles.transportFooter,
-            { borderTopColor: theme.colors.borderLight },
-          ]}
-        >
-          <Pressable style={styles.transportShareButton}>
+      {/* Footer Row */}
+      <View style={styles.cardFooterRow}>
+        <View style={styles.footerLeftMeta}>
+          <View style={styles.metaItem}>
             <AppIcon
-              name="share-social"
-              size={16}
-              color={theme.colors.success}
+              name="calendar"
+              size={12}
+              color={theme.colors.textTertiary}
             />
-            <Text
-              style={[
-                styles.transportShareText,
-                { color: theme.colors.success },
-              ]}
-            >
-              Share Details
+            <Text style={styles.metaText}>
+              {formatSafeDate(transport.date)}
             </Text>
-          </Pressable>
+          </View>
+          {transport.time ? (
+            <View style={styles.metaItem}>
+              <AppIcon
+                name="clock"
+                size={12}
+                color={theme.colors.textTertiary}
+              />
+              <Text style={styles.metaText}>
+                {formatSafeTime(transport.time)}
+              </Text>
+            </View>
+          ) : null}
+          {transport.pnr ? (
+            <View style={styles.metaBadge}>
+              <AppIcon
+                name="file-text"
+                size={11}
+                color={theme.colors.textSecondary}
+              />
+              <Text style={styles.metaCodeText}>PNR: {transport.pnr}</Text>
+            </View>
+          ) : null}
         </View>
+
+        {transport.cost != null && transport.cost > 0 ? (
+          <Text style={styles.costText}>
+            {formatCompactCurrency(transport.cost)}
+          </Text>
+        ) : null}
       </View>
-    </View>
+    </GlassCard>
   );
 }
 
-// ============================================================
-// STYLES - Premium Design System
-// ============================================================
-const styles = StyleSheet.create({
-  // ========== FLIGHT CARD ==========
-  flightCardContainer: {
-    width: '100%',
-    marginBottom: spacing[5], // 20px
-  },
-  flightCardGradient: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    borderRadius: borderRadius['3xl'], // 24px
-    overflow: 'hidden',
-  },
-  flightCard: {
-    borderRadius: borderRadius['3xl'],
-    overflow: 'hidden',
-    borderWidth: 1,
-  },
-  flightHeader: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  flightHeaderBlur: {
-    paddingHorizontal: spacing[4],
-    paddingVertical: spacing[3],
-  },
-  flightHeaderContent: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  flightHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[3],
-    flex: 1,
-  },
-  airlineIconBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: borderRadius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  airlineName: {
-    fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: -0.3,
-  },
-  flightNumber: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  flightHeaderRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[2],
-  },
-  confirmedBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: spacing[2],
-    paddingVertical: spacing[1],
-    borderRadius: borderRadius.full,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  confirmedText: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  flightActions: {
-    flexDirection: 'row',
-    gap: spacing[1],
-  },
-  actionButton: {
-    width: 32,
-    height: 32,
-    borderRadius: borderRadius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  flightRouteSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing[5],
-    paddingVertical: spacing[6],
-  },
-  routeCodeBlock: {
-    flex: 1,
-    alignItems: 'center',
-    gap: spacing[2],
-  },
-  routeCode: {
-    fontSize: 36,
-    fontWeight: '900',
-    letterSpacing: -1,
-  },
-  routeCity: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  routeTime: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  routeVisual: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing[4],
-    gap: spacing[2],
-  },
-  routeLineContainer: {
-    alignItems: 'flex-end',
-    gap: spacing[1],
-  },
-  routeLineContainerReverse: {
-    alignItems: 'flex-start',
-    gap: spacing[1],
-  },
-  routeDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  routeLine: {
-    width: 32,
-    height: 2,
-    borderRadius: 1,
-  },
-  planeIconContainer: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ticketTearSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    height: 20,
-    marginVertical: spacing[1],
-  },
-  notch: {
-    position: 'absolute',
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    zIndex: 10,
-  },
-  tearLine: {
-    flex: 1,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderStyle: 'dashed',
-    marginHorizontal: spacing[2],
-  },
-  ticketDetailsSection: {
-    paddingHorizontal: spacing[5],
-    paddingBottom: spacing[4],
-  },
-  ticketDetailsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing[4],
-  },
-  ticketDetailItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[2],
-  },
-  ticketDetailText: {
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  priceBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[1.5],
-    paddingHorizontal: spacing[3],
-    paddingVertical: spacing[2],
-    borderRadius: borderRadius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  priceText: {
-    fontSize: 14,
-    fontWeight: '700',
-    letterSpacing: -0.3,
-  },
-  ticketFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: spacing[3],
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  bookingRef: {
-    fontSize: 11,
-    fontWeight: '600',
-    letterSpacing: 0.5,
-  },
-  boardingPassButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[2],
-    paddingHorizontal: spacing[3],
-    paddingVertical: spacing[2],
-    borderRadius: borderRadius.lg,
-    backgroundColor: 'rgba(212, 160, 60, 0.1)',
-  },
-  boardingPassText: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-  },
+// ─── Styles ───────────────────────────────────────────────────
 
-  // ========== HOTEL CARD ==========
-  hotelCardContainer: {
-    width: '100%',
-    marginBottom: spacing[5],
-  },
-  hotelCard: {
-    borderRadius: borderRadius['3xl'],
-    overflow: 'hidden',
-  },
-  hotelHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: spacing[4],
-    paddingVertical: spacing[3],
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  hotelHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[3],
-  },
-  hotelIconBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: borderRadius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  hotelHeaderTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: -0.3,
-  },
-  hotelHeaderRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[2],
-  },
-  hotelImageContainer: {
-    height: 180,
-    position: 'relative',
-  },
-  hotelImage: {
-    width: '100%',
-    height: '100%',
-  },
-  hotelImageGradient: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 100,
-  },
-  ratingBadge: {
-    position: 'absolute',
-    top: spacing[3],
-    right: spacing[3],
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[1.5],
-    paddingHorizontal: spacing[3],
-    paddingVertical: spacing[2],
-    borderRadius: borderRadius.full,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  ratingText: {
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  priceTag: {
-    position: 'absolute',
-    bottom: spacing[3],
-    right: spacing[3],
-    paddingHorizontal: spacing[4],
-    paddingVertical: spacing[2],
-    borderRadius: borderRadius.lg,
-    borderWidth: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  priceTagText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '800',
-    letterSpacing: -0.3,
-  },
-  hotelDetailsSection: {
-    paddingHorizontal: spacing[5],
-    paddingVertical: spacing[4],
-    gap: spacing[3],
-  },
-  hotelName: {
-    fontSize: 20,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-  },
-  hotelAddress: {
-    fontSize: 13,
-    fontWeight: '500',
-    lineHeight: 18,
-  },
-  dateRangeChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[2],
-    paddingHorizontal: spacing[3],
-    paddingVertical: spacing[2],
-    borderRadius: borderRadius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignSelf: 'flex-start',
-  },
-  dateRangeText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  hotelMetaRow: {
-    flexDirection: 'row',
-    gap: spacing[4],
-    paddingTop: spacing[2],
-  },
-  hotelMetaItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[2],
-  },
-  hotelMetaText: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  hotelActionsSection: {
-    flexDirection: 'row',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: spacing[4],
-    paddingVertical: spacing[3],
-  },
-  hotelActionButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing[3],
-    paddingVertical: spacing[2],
-  },
-  hotelActionIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: borderRadius.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  hotelActionText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  hotelActionDivider: {
-    width: StyleSheet.hairlineWidth,
-    backgroundColor: 'rgba(0,0,0,0.1)',
-  },
+const createStyles = (theme: Theme) =>
+  StyleSheet.create({
+    bookingCard: {
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.08)'
+        : 'rgba(15, 23, 42, 0.08)',
+      padding: 14,
+      gap: 12,
+      ...Platform.select({
+        web: {
+          boxShadow: theme.isDark
+            ? '0 2px 8px rgba(0,0,0,0.3)'
+            : '0 2px 6px rgba(0,0,0,0.04)',
+        } as any,
+        default: {
+          elevation: 1,
+        },
+      }),
+    },
+    cardHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    headerLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      flex: 1,
+    },
+    iconAura: {
+      width: 34,
+      height: 34,
+      borderRadius: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    titleColumn: {
+      flex: 1,
+      gap: 2,
+    },
+    primaryTitle: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: theme.colors.textPrimary,
+      letterSpacing: -0.2,
+    },
+    secondarySub: {
+      fontSize: 11.5,
+      fontWeight: '500',
+      color: theme.colors.textSecondary,
+    },
+    headerRight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    statusBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 999,
+      borderWidth: 1,
+    },
+    statusBadgeSuccess: {
+      backgroundColor: theme.isDark ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5',
+      borderColor: theme.isDark ? 'rgba(16, 185, 129, 0.3)' : '#A7F3D0',
+    },
+    statusBadgePending: {
+      backgroundColor: theme.isDark ? 'rgba(245, 158, 11, 0.15)' : '#FFFBEB',
+      borderColor: theme.isDark ? 'rgba(245, 158, 11, 0.3)' : '#FDE68A',
+    },
+    statusDot: {
+      width: 5,
+      height: 5,
+      borderRadius: 3,
+    },
+    statusDotSuccess: {
+      backgroundColor: '#10B981',
+    },
+    statusDotPending: {
+      backgroundColor: '#F59E0B',
+    },
+    statusBadgeText: {
+      fontSize: 10,
+      fontWeight: '700',
+      letterSpacing: 0.3,
+    },
+    statusTextSuccess: {
+      color: theme.isDark ? '#34D399' : '#059669',
+    },
+    statusTextPending: {
+      color: theme.isDark ? '#FBBF24' : '#D97706',
+    },
+    actionButton: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.07)'
+        : 'rgba(15, 23, 42, 0.05)',
+      borderWidth: 1,
+      borderColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.08)'
+        : 'rgba(15, 23, 42, 0.06)',
+    },
+    deleteButton: {
+      backgroundColor: theme.isDark ? 'rgba(239, 68, 68, 0.12)' : '#FEE2E2',
+      borderColor: theme.isDark ? 'rgba(239, 68, 68, 0.25)' : '#FECACA',
+    },
+    pressedState: {
+      opacity: 0.7,
+      transform: [{ scale: 0.95 }],
+    },
 
-  // ========== TRANSPORT CARD ==========
-  transportCardContainer: {
-    width: '100%',
-    marginBottom: spacing[5],
-  },
-  transportCard: {
-    borderRadius: borderRadius['3xl'],
-    overflow: 'hidden',
-  },
-  transportHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: spacing[4],
-    paddingVertical: spacing[3],
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  transportHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[3],
-    flex: 1,
-  },
-  transportIconBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: borderRadius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  transportProvider: {
-    fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: -0.3,
-  },
-  transportHeaderRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[2],
-  },
-  bookedBadge: {
-    paddingHorizontal: spacing[2],
-    paddingVertical: spacing[1],
-    borderRadius: borderRadius.full,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  bookedText: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  transportRouteSection: {
-    paddingHorizontal: spacing[5],
-    paddingVertical: spacing[5],
-  },
-  transportRouteBlock: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing[3],
-  },
-  transportCity: {
-    fontSize: 18,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-    flex: 1,
-  },
-  transportRouteVisual: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[2],
-    flex: 1.5,
-  },
-  transportRouteLine: {
-    flex: 1,
-    height: 2,
-    borderRadius: 1,
-  },
-  transportArrowBadge: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  transportDetailsSection: {
-    paddingHorizontal: spacing[5],
-    paddingBottom: spacing[4],
-    gap: spacing[3],
-  },
-  transportDetailsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  transportDetailItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[2],
-  },
-  transportDetailText: {
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  transportPriceBadge: {
-    paddingHorizontal: spacing[3],
-    paddingVertical: spacing[2],
-    borderRadius: borderRadius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  transportPriceText: {
-    fontSize: 14,
-    fontWeight: '700',
-    letterSpacing: -0.3,
-  },
-  pnrContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[2],
-    paddingHorizontal: spacing[3],
-    paddingVertical: spacing[2],
-    borderRadius: borderRadius.lg,
-  },
-  pnrText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  transportFooter: {
-    paddingHorizontal: spacing[4],
-    paddingVertical: spacing[3],
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  transportShareButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing[2],
-    paddingVertical: spacing[2],
-  },
-  transportShareText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-});
+    // Flight Route Strip
+    flightRouteStrip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: 8,
+      paddingHorizontal: 12,
+      borderRadius: 12,
+      backgroundColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.03)'
+        : 'rgba(15, 23, 42, 0.03)',
+      borderWidth: 1,
+      borderColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.06)'
+        : 'rgba(15, 23, 42, 0.05)',
+    },
+    airportBlock: {
+      flex: 1,
+      gap: 1,
+    },
+    airportCode: {
+      fontSize: 16,
+      fontWeight: '800',
+      color: theme.colors.textPrimary,
+      letterSpacing: 0.5,
+    },
+    airportCity: {
+      fontSize: 11,
+      fontWeight: '500',
+      color: theme.colors.textSecondary,
+    },
+    flightMidTrack: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 8,
+      flex: 1,
+      justifyContent: 'center',
+      gap: 4,
+    },
+    trackLine: {
+      flex: 1,
+      height: 1,
+      backgroundColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.12)'
+        : 'rgba(15, 23, 42, 0.12)',
+    },
+    planeIconMid: {
+      padding: 4,
+      borderRadius: 999,
+    },
+
+    // Hotel & Transport Dates Span
+    datesSpanRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: 8,
+      paddingHorizontal: 12,
+      borderRadius: 12,
+      backgroundColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.03)'
+        : 'rgba(15, 23, 42, 0.03)',
+      borderWidth: 1,
+      borderColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.06)'
+        : 'rgba(15, 23, 42, 0.05)',
+    },
+    dateBlock: {
+      gap: 2,
+    },
+    dateSpanArrow: {
+      paddingHorizontal: 6,
+    },
+    dateBlockLabel: {
+      fontSize: 9,
+      fontWeight: '700',
+      color: theme.colors.textTertiary,
+      letterSpacing: 0.5,
+    },
+    dateBlockValue: {
+      fontSize: 12.5,
+      fontWeight: '600',
+      color: theme.colors.textPrimary,
+    },
+
+    // Footer
+    cardFooterRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      borderTopWidth: 1,
+      borderTopColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.06)'
+        : 'rgba(15, 23, 42, 0.05)',
+      paddingTop: 10,
+    },
+    footerLeftMeta: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: 10,
+    },
+    metaItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    metaBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 7,
+      paddingVertical: 2,
+      borderRadius: 6,
+      backgroundColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.05)'
+        : 'rgba(15, 23, 42, 0.04)',
+    },
+    metaText: {
+      fontSize: 11.5,
+      fontWeight: '500',
+      color: theme.colors.textSecondary,
+    },
+    metaCodeText: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: theme.colors.textPrimary,
+      fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    },
+    costText: {
+      fontSize: 14,
+      fontWeight: '800',
+      color: theme.colors.textPrimary,
+      letterSpacing: -0.2,
+    },
+  });

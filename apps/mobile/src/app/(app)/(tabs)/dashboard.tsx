@@ -829,9 +829,7 @@ export default function DashboardScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  // The native shell retains mobile navigation in landscape. Only use the
-  // desktop composition when the desktop web shell is actually present.
-  const isDesktop = Platform.OS === 'web' && width >= 860;
+  const isDesktop = width >= 860;
 
   const [refreshing, setRefreshing] = useState(false);
   const [showBreakdownModal, setShowBreakdownModal] = useState(false);
@@ -906,17 +904,6 @@ export default function DashboardScreen() {
     recentlyCompleted.length === 0 &&
     totalOwed === 0 &&
     totalLent === 0;
-
-  const QuickActionsContainer: any = isDesktop ? View : ScrollView;
-  const quickActionsContainerProps = isDesktop
-    ? { style: mainStyles(theme).quickGrid }
-    : {
-        horizontal: true,
-        showsHorizontalScrollIndicator: false,
-        directionalLockEnabled: true,
-        nestedScrollEnabled: true,
-        contentContainerStyle: mainStyles(theme).quickCarousel,
-      };
 
   return (
     <View style={mainStyles(theme).root}>
@@ -1098,7 +1085,7 @@ export default function DashboardScreen() {
                     isDesktop && { flex: 1 },
                   ]}
                 >
-                  <QuickActionsContainer {...quickActionsContainerProps}>
+                  <View style={mainStyles(theme).quickGrid}>
                     {ACTION_CONFIG.map(action => (
                       <GlassCard
                         key={action.id}
@@ -1107,11 +1094,7 @@ export default function DashboardScreen() {
                           haptics.light();
                           router.push(action.route as any);
                         }}
-                        style={
-                          isDesktop
-                            ? mainStyles(theme).quickTile
-                            : mainStyles(theme).quickCarouselTile
-                        }
+                        style={mainStyles(theme).quickTile}
                         intensity={theme.isDark ? 20 : 15}
                       >
                         <LinearGradient
@@ -1148,7 +1131,7 @@ export default function DashboardScreen() {
                         </View>
                       </GlassCard>
                     ))}
-                  </QuickActionsContainer>
+                  </View>
                 </View>
               </View>
 
@@ -1548,10 +1531,6 @@ function mainStyles(theme: Theme) {
       flexWrap: 'wrap',
       gap: 10,
     },
-    quickCarousel: {
-      gap: 12,
-      paddingRight: 20,
-    },
     quickTile: {
       flexGrow: 1,
       flexShrink: 1,
@@ -1576,17 +1555,6 @@ function mainStyles(theme: Theme) {
           shadowRadius: 6,
         },
       }),
-    },
-    quickCarouselTile: {
-      width: 176,
-      minHeight: 86,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-      padding: 14,
-      borderRadius: 20,
-      borderWidth: 1,
-      borderColor: theme.isDark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.05)',
     },
     quickIconWrap: {
       width: 36,

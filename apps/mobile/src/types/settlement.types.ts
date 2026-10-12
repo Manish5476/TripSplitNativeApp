@@ -1,4 +1,5 @@
-export type PaymentStatus = 'pending' | 'initiated' | 'confirmed' | 'disputed';
+export type PaymentStatus =
+  'pending' | 'initiated' | 'confirmed' | 'disputed' | 'rejected';
 
 export interface ISettlementTransaction {
   _id: string;

@@ -22,6 +22,7 @@ import { Container } from '../ui/Container';
 import { TabBar, TabItem } from '../ui/TabBar';
 import AppIcon from '../common/AppIcon';
 import GlobalLoader from '../common/GlobalLoader';
+import { AdMobBanner } from '../ads/AdMobBanner';
 
 import {
   useAnalytics,
@@ -583,7 +584,26 @@ function LineChartSection({
 }) {
   const theme = useTheme();
 
-  if (!data || !data.datasets[0].data.some((v: number) => v > 0)) return null;
+  const sanitizedData = useMemo(() => {
+    if (!data || !data.datasets) return null;
+    return {
+      ...data,
+      datasets: data.datasets.map((ds: any) => ({
+        ...ds,
+        withDots: Platform.OS !== 'web' ? (ds.withDots ?? true) : false,
+      })),
+    };
+  }, [data]);
+
+  const hasData = Boolean(
+    data &&
+    data.datasets &&
+    data.datasets[0] &&
+    Array.isArray(data.datasets[0].data) &&
+    data.datasets[0].data.some((v: number) => v > 0),
+  );
+
+  if (!hasData || !sanitizedData) return null;
 
   const actualWidth = Math.min(chartWidth - 32, 600);
 
@@ -593,7 +613,7 @@ function LineChartSection({
         style={{ overflow: 'hidden', alignItems: 'center', marginLeft: -20 }}
       >
         <LineChart
-          data={data}
+          data={sanitizedData}
           width={actualWidth + 20}
           height={210}
           chartConfig={{
@@ -611,6 +631,7 @@ function LineChartSection({
           style={{ borderRadius: 16, paddingRight: 36, paddingLeft: 10 }}
           yAxisLabel="₹"
           yAxisSuffix=""
+          withDots={Platform.OS !== 'web'}
           withInnerLines={true}
           withOuterLines={false}
           withVerticalLines={false}
@@ -654,7 +675,6 @@ function BarChartSection({
           height={210}
           chartConfig={{
             ...chartConfig,
-            color: (opacity = 1) => theme.colors.primary,
             labelColor: () => theme.colors.textSecondary,
             barPercentage: 0.5,
             formatYLabel,
@@ -932,7 +952,11 @@ function PaymentMethodsCard({ paymentMethods }: { paymentMethods: any[] }) {
 }
 
 // ─── Main Component ──────────────────────────────────────────
-export function FinanceAnalytics({ month }: FinanceAnalyticsProps) {
+export function FinanceAnalytics({
+  month,
+  includeTripExpenses = false,
+  onToggleIncludeTripExpenses,
+}: FinanceAnalyticsProps) {
   const theme = useTheme();
   const { isDesktop, width: screenWidth } = useResponsive();
 
@@ -949,7 +973,10 @@ export function FinanceAnalytics({ month }: FinanceAnalyticsProps) {
     data: dashboard,
     isLoading: dashboardLoading,
     refetch: refetchDashboard,
-  } = useFinanceDashboard({ month });
+  } = useFinanceDashboard({
+    month,
+    includeTripExpenses,
+  });
   const {
     data: analyticsData,
     isLoading: analyticsLoading,
@@ -958,6 +985,7 @@ export function FinanceAnalytics({ month }: FinanceAnalyticsProps) {
     period: 'month',
     category: selectedCategory,
     type: 'expense',
+    includeTripExpenses,
   });
   const {
     data: trendsData,
@@ -966,6 +994,7 @@ export function FinanceAnalytics({ month }: FinanceAnalyticsProps) {
   } = useSpendingTrends({
     months: 6,
     category: selectedCategory,
+    includeTripExpenses,
   });
   const { data: categoriesData } = useCategories({ type: 'expense' });
 
@@ -1112,23 +1141,38 @@ export function FinanceAnalytics({ month }: FinanceAnalyticsProps) {
   }, [trendsData, theme]);
 
   // ─── Chart Config ───
-  const chartConfig = useMemo(
-    () => ({
-      backgroundGradientFrom: 'transparent',
-      backgroundGradientTo: 'transparent',
-      color: (opacity = 1) =>
-        theme.isDark
-          ? `rgba(255, 255, 255, ${opacity})`
-          : `rgba(0, 0, 0, ${opacity})`,
+  const chartConfig = useMemo(() => {
+    const primaryHex = theme.colors.primary;
+    let r = 99,
+      g = 102,
+      b = 241;
+    if (primaryHex.startsWith('#') && primaryHex.length >= 7) {
+      r = parseInt(primaryHex.slice(1, 3), 16);
+      g = parseInt(primaryHex.slice(3, 5), 16);
+      b = parseInt(primaryHex.slice(5, 7), 16);
+    }
+    return {
+      backgroundGradientFrom: '#ffffff',
+      backgroundGradientFromOpacity: 0,
+      backgroundGradientTo: '#ffffff',
+      backgroundGradientToOpacity: 0,
+      color: (opacity = 1) => `rgba(${r}, ${g}, ${b}, ${opacity})`,
       labelColor: () => theme.colors.textSecondary,
-      strokeWidth: 2,
-      barPercentage: 0.5,
+      strokeWidth: 2.5,
+      barPercentage: 0.55,
       useShadowColorFromDataset: false,
       propsForDots: {
         r: '4',
         strokeWidth: '2',
         stroke: theme.colors.primary,
-        fill: '#FFFFFF',
+        fill: theme.isDark ? '#0F172A' : '#FFFFFF',
+      },
+      propsForBackgroundLines: {
+        stroke: theme.isDark
+          ? 'rgba(255, 255, 255, 0.08)'
+          : 'rgba(0, 0, 0, 0.06)',
+        strokeWidth: 1,
+        strokeDasharray: '4, 4',
       },
       decimalPlaces: 0,
       style: { borderRadius: 16 },
@@ -1136,9 +1180,8 @@ export function FinanceAnalytics({ month }: FinanceAnalyticsProps) {
         fontSize: 10,
         fontWeight: '600',
       },
-    }),
-    [theme],
-  );
+    };
+  }, [theme]);
 
   // ─── Extracted data ───
   const totalExpense = isDataCorrupted(
@@ -1274,6 +1317,9 @@ export function FinanceAnalytics({ month }: FinanceAnalyticsProps) {
 
           {/* Payment Methods */}
           <PaymentMethodsCard paymentMethods={paymentMethods} />
+
+          {/* AdMob Banner Slot */}
+          <AdMobBanner style={{ marginTop: 16, marginBottom: 8 }} />
         </View>
       </Container>
     </ScrollView>

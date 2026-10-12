@@ -68,12 +68,12 @@ export function TabBar({
     const layout = tabLayouts.current[activeKey];
     if (layout) {
       indicatorPosition.value = withSpring(layout.x, {
-        damping: 18,
-        stiffness: 180,
+        damping: 20,
+        stiffness: 200,
       });
       indicatorWidth.value = withSpring(layout.width, {
-        damping: 18,
-        stiffness: 180,
+        damping: 20,
+        stiffness: 200,
       });
     }
   }, [activeKey, tabs]);
@@ -97,7 +97,7 @@ export function TabBar({
   ];
 
   const ContainerComponent: any = variant === 'segmented' ? GlassCard : View;
-  const containerProps = variant === 'segmented' ? { intensity: 40 } : {};
+  const containerProps = variant === 'segmented' ? { intensity: 30 } : {};
 
   const renderTab = (tab: TabItem) => {
     const isActive = activeKey === tab.key;
@@ -113,13 +113,12 @@ export function TabBar({
       isActive && variant === 'pills' && styles.tabPillActive,
     ];
 
-    const textStyles = [
-      styles.tabText,
-      size === 'sm' && styles.tabTextSm,
-      size === 'lg' && styles.tabTextLg,
-      isActive && styles.tabTextActive,
-      isActive && variant === 'segmented' && styles.tabTextSegmentedActive,
-    ];
+    // Resolved icon color based on theme tokens and active state
+    const iconColor = isActive
+      ? variant === 'underline'
+        ? theme.colors.primary
+        : theme.colors.textPrimary
+      : theme.colors.textSecondary;
 
     return (
       <Pressable
@@ -141,14 +140,8 @@ export function TabBar({
           !tab.icon.includes(' ') ? (
             <AppIcon
               name={tab.icon as any}
-              size={size === 'sm' ? 13 : 15}
-              color={
-                isActive
-                  ? variant === 'underline'
-                    ? theme.colors.primary
-                    : '#FFFFFF'
-                  : theme.colors.textSecondary
-              }
+              size={size === 'sm' ? 14 : size === 'lg' ? 18 : 16}
+              color={iconColor}
             />
           ) : (
             <Typography
@@ -162,8 +155,17 @@ export function TabBar({
           variant={
             size === 'sm' ? 'caption' : size === 'lg' ? 'body' : 'bodySm'
           }
-          weight={isActive ? 'bold' : 'semibold'}
-          style={textStyles}
+          weight={isActive ? 'bold' : 'medium'}
+          style={[
+            styles.tabText,
+            size === 'sm' && styles.tabTextSm,
+            size === 'lg' && styles.tabTextLg,
+            {
+              color: isActive
+                ? theme.colors.textPrimary
+                : theme.colors.textSecondary,
+            },
+          ]}
         >
           {tab.label}
         </Typography>
@@ -218,9 +220,9 @@ function getStyles(
   orientation: 'horizontal' | 'vertical',
 ) {
   const sizeConfig = {
-    sm: { paddingY: 6, paddingX: 14, gap: 6, fontSize: 12 },
-    md: { paddingY: 8, paddingX: 16, gap: 6, fontSize: 13 },
-    lg: { paddingY: 10, paddingX: 20, gap: 8, fontSize: 14 },
+    sm: { paddingY: 6, paddingX: 12, gap: 6, fontSize: 12 },
+    md: { paddingY: 8, paddingX: 16, gap: 8, fontSize: 13.5 },
+    lg: { paddingY: 12, paddingX: 20, gap: 10, fontSize: 15 },
   };
   const s = sizeConfig[size];
   const isVertical = orientation === 'vertical';
@@ -234,17 +236,13 @@ function getStyles(
         : theme.borderRadius.full,
       padding: isVertical ? 6 : 4,
       overflow: 'hidden',
-      backgroundColor: theme.isDark
-        ? 'rgba(0, 0, 0, 0.22)'
-        : 'rgba(0, 0, 0, 0.04)',
+      backgroundColor: theme.colors.surface,
       borderWidth: 1,
-      borderColor: theme.isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)',
+      borderColor: theme.colors.borderLight,
     },
     containerUnderline: {
       borderBottomWidth: 1,
-      borderBottomColor: theme.isDark
-        ? 'rgba(255,255,255,0.08)'
-        : 'rgba(0,0,0,0.06)',
+      borderBottomColor: theme.colors.borderLight,
     },
     scrollContent: isVertical
       ? { paddingBottom: 16, gap: 4 }
@@ -269,31 +267,19 @@ function getStyles(
       width: isVertical ? '100%' : 'auto',
     },
     tabPressed: { transform: [{ scale: 0.98 }] },
-    tabHovered: {
-      backgroundColor: theme.isDark
-        ? 'rgba(255,255,255,0.06)'
-        : 'rgba(0,0,0,0.04)',
-    },
+    tabHovered: { backgroundColor: theme.colors.overlayLight },
     tabSegmented: isVertical
       ? { width: '100%', borderRadius: theme.borderRadius.lg }
       : { flex: 1, borderRadius: theme.borderRadius.full },
     tabSegmentedActive: {
-      backgroundColor: theme.isDark
-        ? isVertical
-          ? 'rgba(255, 255, 255, 0.12)'
-          : 'rgba(255, 255, 255, 0.15)'
-        : '#FFFFFF',
+      backgroundColor: theme.colors.card,
       borderWidth: 1,
-      borderColor: theme.isDark
-        ? isVertical
-          ? 'rgba(255, 255, 255, 0.18)'
-          : 'rgba(255, 255, 255, 0.20)'
-        : 'rgba(0, 0, 0, 0.08)',
+      borderColor: theme.colors.border,
       shadowColor: '#000',
       shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: theme.isDark ? 0.25 : 0.08,
-      shadowRadius: 4,
-      elevation: 3,
+      shadowOpacity: theme.isDark ? 0.2 : 0.06,
+      shadowRadius: 6,
+      elevation: 2,
     },
     tabPill: {
       borderRadius: isVertical
@@ -302,53 +288,22 @@ function getStyles(
       marginHorizontal: isVertical ? 0 : 2,
       marginVertical: isVertical ? 2 : 0,
       borderWidth: 1,
-      borderColor: theme.isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)',
-      backgroundColor: theme.isDark
-        ? 'rgba(255,255,255,0.04)'
-        : 'rgba(0,0,0,0.03)',
+      borderColor: 'transparent',
     },
     tabPillActive: {
-      backgroundColor: theme.isDark
-        ? isVertical
-          ? 'rgba(255, 255, 255, 0.12)'
-          : 'rgba(255, 255, 255, 0.15)'
-        : '#18181B',
+      backgroundColor: theme.colors.card,
       borderWidth: 1,
-      borderColor: theme.isDark
-        ? isVertical
-          ? 'rgba(255, 255, 255, 0.18)'
-          : 'rgba(255, 255, 255, 0.20)'
-        : '#18181B',
+      borderColor: theme.colors.border,
       shadowColor: '#000',
       shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: theme.isDark ? 0.25 : 0.15,
-      shadowRadius: 4,
-      elevation: 3,
+      shadowOpacity: theme.isDark ? 0.2 : 0.08,
+      shadowRadius: 6,
+      elevation: 2,
     },
     tabUnderline: { borderRadius: 0, paddingBottom: s.paddingY + 6 },
-    tabText: {
-      fontSize: s.fontSize,
-      color: theme.isDark
-        ? 'rgba(255, 255, 255, 0.65)'
-        : theme.colors.textSecondary,
-      fontWeight: '600',
-    },
+    tabText: { letterSpacing: -0.2 },
     tabTextSm: { fontSize: 12 },
     tabTextLg: { fontSize: 15 },
-    tabTextActive: {
-      color: theme.isDark
-        ? theme.colors.fontColor || '#FFFFFF'
-        : variant === 'underline'
-          ? theme.colors.primary
-          : variant === 'pills'
-            ? '#FFFFFF'
-            : '#0F172A',
-      fontWeight: '700',
-    },
-    tabTextSegmentedActive: {
-      color: theme.isDark ? theme.colors.fontColor || '#FFFFFF' : '#0F172A',
-      fontWeight: '700',
-    },
     indicator: {
       position: 'absolute',
       ...(isVertical
@@ -356,16 +311,12 @@ function getStyles(
             left: 0,
             width: 3,
             borderRadius: 2,
-            backgroundColor: theme.isDark
-              ? theme.colors.fontColor || '#FFFFFF'
-              : theme.colors.primary,
+            backgroundColor: theme.colors.primary,
           }
         : {
             bottom: 0,
             height: 3,
-            backgroundColor: theme.isDark
-              ? theme.colors.fontColor || '#FFFFFF'
-              : theme.colors.primary,
+            backgroundColor: theme.colors.primary,
             borderRadius: 2,
           }),
     },

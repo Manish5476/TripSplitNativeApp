@@ -1,10 +1,17 @@
-import React from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { colors, radius, shadow } from '../theme/tokens';
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Image,
+  Pressable,
+  Platform,
+  Linking,
+} from 'react-native';
+import { router } from 'expo-router';
+import { radius, shadow } from '../theme/tokens';
 import { useResponsive } from '../theme/useResponsive';
-import { AppStoreBadges } from './AppStoreBadges';
-import { IconCheck } from '../icons/LandingIcons';
+import { useAppRelease } from '../../../hooks/useAppRelease';
 import AppIcon from '../../common/AppIcon';
 
 interface FinalCtaBannerProps {
@@ -12,61 +19,86 @@ interface FinalCtaBannerProps {
 }
 
 export function FinalCtaBanner({ onStartTrip }: FinalCtaBannerProps) {
-  const { isDesktop, isTablet, isWide } = useResponsive();
-  const isRowLayout = isDesktop || isWide;
+  const { isDesktop, isTablet } = useResponsive();
+  const { downloadUrl, version } = useAppRelease('android');
+  const [downloading, setDownloading] = useState(false);
+
+  const handleDownload = () => {
+    setDownloading(true);
+    setTimeout(() => setDownloading(false), 2000);
+    if (downloadUrl) {
+      if (Platform.OS === 'web') {
+        window.open(downloadUrl, '_blank');
+      } else {
+        Linking.openURL(downloadUrl).catch(() => onStartTrip());
+      }
+    } else {
+      onStartTrip();
+    }
+  };
 
   return (
-    <View style={styles.sectionOuter}>
-      <View style={styles.sectionInner}>
-        <LinearGradient
-          colors={['#EEF2FF', '#F0F9FF', '#ECFEFF']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={[styles.bannerContainer, isRowLayout && styles.bannerDesktop]}
-        >
-          {/* Left Column: Copy & Perks */}
-          <View style={[styles.copyCol, isRowLayout && styles.copyColDesktop]}>
-            <Text style={styles.eyebrow}>READY FOR YOUR NEXT ADVENTURE?</Text>
-            <Text style={styles.heading}>
-              Your next trip deserves less math.
-            </Text>
+    <View style={styles.sectionOuter} id="download">
+      <View style={styles.cardContainer}>
+        {/* Real Emotional Travel Photography Background */}
+        <Image
+          source={{ uri: '/landing/final-cta.jpg' }}
+          style={styles.backgroundImage}
+          resizeMode="cover"
+          accessibilityLabel="Sunset ocean beach travel horizon"
+        />
+        <View style={styles.backdropOverlay} />
 
-            <View style={styles.perksRow}>
-              <View style={styles.perkItem}>
-                <IconCheck size={14} color="#2563EB" />
-                <Text style={styles.perkText}>100% Free forever</Text>
-              </View>
-              <View style={styles.perkItem}>
-                <IconCheck size={14} color="#2563EB" />
-                <Text style={styles.perkText}>No hidden bank fees</Text>
-              </View>
-              <View style={styles.perkItem}>
-                <IconCheck size={14} color="#2563EB" />
-                <Text style={styles.perkText}>End-to-end encrypted</Text>
-              </View>
-            </View>
-          </View>
-
-          {/* Right Column: Badges & QR Code */}
-          <View
-            style={[styles.actionCol, isRowLayout && styles.actionColDesktop]}
+        {/* Content Box */}
+        <View style={styles.contentBox}>
+          <Text style={styles.eyebrow}>START YOUR NEXT EXPEDITION</Text>
+          <Text
+            style={[
+              styles.heading,
+              isDesktop || isTablet
+                ? styles.headingDesktop
+                : styles.headingMobile,
+            ]}
           >
-            <View style={styles.badgesWrapper}>
-              <AppStoreBadges
-                onPressAppStore={onStartTrip}
-                onPressGooglePlay={onStartTrip}
-              />
-            </View>
+            YOUR NEXT TRIP SHOULD BE REMEMBERED{'\n'}
+            FOR THE PLACES YOU WENT.{'\n'}
+            <Text style={styles.headingMuted}>NOT THE MONEY YOU OWED.</Text>
+          </Text>
 
-            {/* QR Card */}
-            {(isDesktop || isTablet || isWide) && (
-              <View style={styles.qrCard}>
-                <AppIcon name="qr-code" size={56} color="#0F172A" />
-                <Text style={styles.qrLabel}>Scan to download</Text>
-              </View>
-            )}
+          {/* Action Row */}
+          <View style={styles.actionsRow}>
+            <Pressable
+              onPress={handleDownload}
+              style={({ pressed }) => [
+                styles.primaryBtn,
+                pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
+              ]}
+            >
+              <AppIcon name="download" size={16} color="#FFFFFF" />
+              <Text style={styles.primaryBtnText}>
+                {downloading ? 'Opening download...' : 'Get TripSplit'}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => router.push('/(auth)/login')}
+              style={({ pressed }) => [
+                styles.secondaryBtn,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Text style={styles.secondaryBtnText}>Explore on Web</Text>
+              <AppIcon name="arrow-right" size={15} color="#FFFFFF" />
+            </Pressable>
           </View>
-        </LinearGradient>
+
+          {version && (
+            <Text style={styles.metaText}>
+              Current Version: Android v{version} • Progressive Web App
+              Available Anywhere
+            </Text>
+          )}
+        </View>
       </View>
     </View>
   );
@@ -76,93 +108,105 @@ const styles = StyleSheet.create({
   sectionOuter: {
     width: '100%',
     backgroundColor: '#FFFFFF',
-    paddingVertical: 56,
+    paddingVertical: 48,
   },
-  sectionInner: {
+  cardContainer: {
     maxWidth: 1360,
     width: '100%',
+    minHeight: 460,
     alignSelf: 'center',
-    paddingHorizontal: 24,
-  },
-  bannerContainer: {
     borderRadius: 32,
-    padding: 40,
-    borderWidth: 1,
-    borderColor: 'rgba(37, 99, 235, 0.15)',
-    flexDirection: 'column',
-    gap: 36,
+    overflow: 'hidden',
+    position: 'relative',
+    backgroundColor: '#0F172A',
+    justifyContent: 'center',
     ...shadow.card,
   },
-  bannerDesktop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 56,
-  },
-
-  copyCol: {
+  backgroundImage: {
+    ...StyleSheet.absoluteFill,
     width: '100%',
+    height: '100%',
   },
-  copyColDesktop: {
-    flex: 1.2,
+  backdropOverlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(15, 23, 42, 0.65)',
+  },
+  contentBox: {
+    position: 'relative',
+    zIndex: 10,
+    paddingHorizontal: 24,
+    paddingVertical: 56,
+    alignItems: 'center',
+    textAlign: 'center',
   },
   eyebrow: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
-    color: '#2563EB',
-    letterSpacing: 1,
+    color: '#60A5FA',
+    letterSpacing: 1.5,
+    marginBottom: 16,
     textTransform: 'uppercase',
-    marginBottom: 10,
   },
   heading: {
-    fontSize: 36,
-    lineHeight: 44,
     fontWeight: '900',
-    color: '#0F172A',
-    letterSpacing: -1,
-    marginBottom: 18,
+    color: '#FFFFFF',
+    textAlign: 'center',
+    letterSpacing: -0.5,
+    maxWidth: 820,
   },
-  perksRow: {
+  headingMobile: {
+    fontSize: 26,
+    lineHeight: 34,
+  },
+  headingDesktop: {
+    fontSize: 40,
+    lineHeight: 48,
+  },
+  headingMuted: {
+    color: '#93C5FD',
+  },
+  actionsRow: {
     flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    marginTop: 36,
     flexWrap: 'wrap',
-    gap: 20,
+    justifyContent: 'center',
   },
-  perkItem: {
+  primaryBtn: {
+    backgroundColor: '#2563EB',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-  },
-  perkText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#475569',
-  },
-
-  actionCol: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 24,
-    flexWrap: 'wrap',
-  },
-  actionColDesktop: {
-    justifyContent: 'flex-end',
-  },
-  badgesWrapper: {
-    gap: 12,
-  },
-  qrCard: {
-    backgroundColor: '#FFFFFF',
-    padding: 14,
-    borderRadius: 18,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+    gap: 8,
+    paddingHorizontal: 28,
+    paddingVertical: 14,
+    borderRadius: radius.pill,
     ...shadow.soft,
   },
-  qrLabel: {
-    fontSize: 10,
+  primaryBtnText: {
+    color: '#FFFFFF',
+    fontSize: 15,
     fontWeight: '700',
-    color: '#64748B',
-    marginTop: 6,
+  },
+  secondaryBtn: {
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.3)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+    borderRadius: radius.pill,
+  },
+  secondaryBtnText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  metaText: {
+    fontSize: 12,
+    color: 'rgba(255, 255, 255, 0.7)',
+    marginTop: 20,
   },
 });

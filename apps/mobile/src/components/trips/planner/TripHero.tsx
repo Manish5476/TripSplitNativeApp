@@ -12,6 +12,10 @@ import { useTheme } from '../../../providers/ThemeProvider';
 import AppIcon from '../../common/AppIcon';
 import { ITravelPlan } from '../../../types/travelPlan.types';
 import { format } from 'date-fns';
+import {
+  getTripCoverImage,
+  GUARANTEED_FALLBACK_COVER,
+} from '../../../utils/tripImage';
 
 interface TripHeroProps {
   plan: ITravelPlan;
@@ -31,17 +35,26 @@ export function TripHero({
   const theme = useTheme();
 
   const progress = plan.planningProgress?.overall || 25;
+  const heroImage =
+    getTripCoverImage({ title: tripName, coverImage, _id: plan.tripId }) ||
+    GUARANTEED_FALLBACK_COVER;
+  const [imgSrc, setImgSrc] = React.useState(heroImage);
+
+  React.useEffect(() => {
+    setImgSrc(heroImage);
+  }, [heroImage]);
 
   return (
     <View style={styles.container}>
       <ImageBackground
-        source={{
-          uri:
-            coverImage ||
-            'https://images.unsplash.com/photo-1436491865332-7a61a109cc05?q=80&w=2074&auto=format&fit=crop',
-        }}
+        source={{ uri: imgSrc }}
         style={styles.imageBg}
         imageStyle={styles.imageInner}
+        onError={() => {
+          if (imgSrc !== GUARANTEED_FALLBACK_COVER) {
+            setImgSrc(GUARANTEED_FALLBACK_COVER);
+          }
+        }}
       >
         {/* Rich Cinematic Dark Gradient Overlay */}
         <LinearGradient
@@ -131,6 +144,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     borderRadius: 24,
     overflow: 'hidden',
+    backgroundColor: '#0F172A',
 
     ...Platform.select({
       web: {

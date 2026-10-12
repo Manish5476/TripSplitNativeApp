@@ -1,7 +1,9 @@
 import React from 'react';
-import { View, Text } from 'react-native';
+import { View, Text, Platform } from 'react-native';
 import { colors } from '../theme/tokens';
 import AppIcon from '../../common/AppIcon';
+import AppLogo from '../../common/AppLogo';
+import { APP_NAME, APP_TAGLINE } from '../../../config/branding';
 
 export const IconArrowRight = ({
   size = 16,
@@ -142,11 +144,15 @@ export const IconWifiOff = ({
 interface TripSplitLogoProps {
   size?: number;
   showWordmark?: boolean;
+  brandName?: string;
+  subtitle?: string;
 }
 
 export const TripSplitLogo = ({
   size = 40,
   showWordmark = false,
+  brandName = APP_NAME,
+  subtitle = APP_TAGLINE,
 }: TripSplitLogoProps) => {
   return (
     <View
@@ -155,48 +161,57 @@ export const TripSplitLogo = ({
         alignItems: 'center',
       }}
     >
-      <View
-        style={{
-          width: size,
-          height: size,
-          borderRadius: size * 0.28,
-          backgroundColor: colors.brand.primary,
-          justifyContent: 'center',
-          alignItems: 'center',
-          shadowColor: colors.brand.primary,
-          shadowOffset: {
-            width: 0,
-            height: 6,
-          },
-          shadowOpacity: 0.18,
-          shadowRadius: 12,
-          elevation: 5,
-        }}
-      >
-        <Text
-          style={{
-            color: colors.brand.white,
-            fontSize: size * 0.32,
-            fontWeight: '900',
-            letterSpacing: -0.5,
-          }}
-        >
-          TS
-        </Text>
-      </View>
+      <AppLogo size={size} borderRadius={Math.round(size * 0.22)} />
 
       {showWordmark && (
-        <Text
-          style={{
-            marginLeft: 10,
-            color: colors.light.textPrimary,
-            fontSize: 20,
-            fontWeight: '800',
-            letterSpacing: -0.6,
-          }}
-        >
-          TripSplit
-        </Text>
+        <View style={{ marginLeft: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <Text
+              style={{
+                color: '#0F172A',
+                fontSize: Math.max(18, Math.round(size * 0.52)),
+                fontWeight: '900',
+                letterSpacing: -0.6,
+              }}
+            >
+              {brandName}
+            </Text>
+            <View
+              style={{
+                backgroundColor: '#EFF6FF',
+                paddingHorizontal: 6,
+                paddingVertical: 2,
+                borderRadius: 999,
+                borderWidth: 1,
+                borderColor: 'rgba(37, 99, 235, 0.15)',
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 10,
+                  fontWeight: '700',
+                  color: '#2563EB',
+                  letterSpacing: -0.2,
+                }}
+              >
+                2.0
+              </Text>
+            </View>
+          </View>
+          {subtitle ? (
+            <Text
+              style={{
+                fontSize: 10,
+                fontWeight: '600',
+                color: '#64748B',
+                letterSpacing: 0.2,
+                marginTop: -1,
+              }}
+            >
+              {subtitle}
+            </Text>
+          ) : null}
+        </View>
       )}
     </View>
   );

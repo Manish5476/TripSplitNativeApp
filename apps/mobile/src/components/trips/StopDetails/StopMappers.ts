@@ -1,5 +1,6 @@
 // src/components/trips/StopDetails/StopMappers.ts
 import { IStop, ITrip, IExpense } from '../../../types';
+import { getStopCoverImage } from '../../../utils/tripImage';
 import {
   StopHeroUI,
   StopFinancialSummaryUI,
@@ -7,6 +8,7 @@ import {
   ContributorUI,
   CategoryBreakdownUI,
   ExpenseTimelineItemUI,
+  QuickActionUI,
 } from './PresentationModels';
 
 // Country flag mapping using unicode escapes for 100% encoding safety
@@ -102,9 +104,7 @@ export const mapStopToHeroUI = (stop: IStop, trip?: ITrip): StopHeroUI => {
       stop.startDate && stop.endDate
         ? `${new Date(stop.startDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} - ${new Date(stop.endDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
         : undefined,
-    coverImageUrl:
-      stop.coverImage ||
-      'https://images.unsplash.com/photo-1517760442158-2ba8d69e4b35',
+    coverImageUrl: getStopCoverImage(stop, trip?.title),
     status: trip?.status || 'active',
     emoji: displayEmoji,
     tripName: trip?.title,

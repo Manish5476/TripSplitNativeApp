@@ -12,7 +12,8 @@ import {
 } from 'react-native';
 import { GlassCard } from '../ui/GlassCard';
 import { useTheme } from '../../providers/ThemeProvider';
-import { useFriends, useSendTripInvite } from '../../hooks/useFriends';
+import { useFriends } from '../../hooks/useFriends';
+import { useSendInvitation } from '../../hooks/useInvitations';
 import GlobalLoader from '../common/GlobalLoader';
 
 export function InviteFriendModal({
@@ -27,18 +28,54 @@ export function InviteFriendModal({
   const theme = useTheme();
   const [search, setSearch] = useState('');
   const { data: friends = [], isLoading } = useFriends(search);
-  const { mutate: sendInvite, isPending } = useSendTripInvite();
+  const { mutate: sendInvite, isPending } = useSendInvitation();
 
   const handleInvite = (friendUserId: string, friendName: string) => {
+    if (!friendUserId) {
+      Alert.alert('Error', 'Invalid friend identifier');
+      return;
+    }
     sendInvite(
-      { tripId, friendUserId, message: 'Please join my trip!' },
+      { tripId, toUserId: friendUserId, message: 'Please join my trip!' },
       {
         onSuccess: () => {
           Alert.alert('Success', `Invitation sent to ${friendName}!`);
           onClose();
         },
         onError: (err: any) => {
-          Alert.alert('Error', err.message || 'Failed to send invite.');
+          Alert.alert(
+            'Error',
+            err?.response?.data?.message ||
+              err.message ||
+              'Failed to send invite.',
+          );
+        },
+      },
+    );
+  };
+
+  const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(search.trim());
+
+  const handleInviteEmail = (emailToInvite: string) => {
+    sendInvite(
+      {
+        tripId,
+        email: emailToInvite.trim().toLowerCase(),
+        message: 'Please join my trip!',
+      },
+      {
+        onSuccess: () => {
+          Alert.alert('Success', `Invitation sent to ${emailToInvite}!`);
+          setSearch('');
+          onClose();
+        },
+        onError: (err: any) => {
+          Alert.alert(
+            'Error',
+            err?.response?.data?.message ||
+              err.message ||
+              'Failed to send invite.',
+          );
         },
       },
     );
@@ -72,11 +109,62 @@ export function InviteFriendModal({
                 color: theme.colors.textPrimary,
               },
             ]}
-            placeholder="Search friends..."
+            placeholder="Search friends or type email..."
             placeholderTextColor={theme.colors.textSecondary}
             value={search}
             onChangeText={setSearch}
+            keyboardType="email-address"
+            autoCapitalize="none"
           />
+
+          {isEmail && (
+            <View
+              style={[
+                styles.emailInviteBanner,
+                {
+                  backgroundColor: theme.colors.primaryBg,
+                  borderColor: theme.colors.borderLight,
+                },
+              ]}
+            >
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={[
+                    styles.emailPrompt,
+                    { color: theme.colors.textPrimary },
+                  ]}
+                >
+                  Send Trip Invitation
+                </Text>
+                <Text
+                  style={[
+                    styles.emailSub,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  {search.trim()}
+                </Text>
+              </View>
+              <Pressable
+                style={[
+                  styles.inviteBtn,
+                  { backgroundColor: theme.colors.primary },
+                ]}
+                onPress={() => handleInviteEmail(search)}
+                disabled={isPending}
+              >
+                <Text
+                  style={{
+                    color: theme.colors.textInverse,
+                    fontWeight: 'bold',
+                    fontSize: 12,
+                  }}
+                >
+                  {isPending ? 'Sending...' : 'Invite Email'}
+                </Text>
+              </Pressable>
+            </View>
+          )}
 
           {isLoading ? (
             <View style={styles.loader}>
@@ -89,58 +177,63 @@ export function InviteFriendModal({
           ) : (
             <FlatList
               data={friends}
-              keyExtractor={item => item.userId}
+              keyExtractor={item =>
+                item.userId || item.friendUserId || item._id
+              }
               contentContainerStyle={styles.list}
-              renderItem={({ item }) => (
-                <View
-                  style={[
-                    styles.friendItem,
-                    { borderBottomColor: theme.colors.borderLight },
-                  ]}
-                >
+              renderItem={({ item }) => {
+                const friendId = item.userId || item.friendUserId || item._id;
+                return (
                   <View
                     style={[
-                      styles.avatar,
-                      { backgroundColor: theme.colors.primaryBg },
+                      styles.friendItem,
+                      { borderBottomColor: theme.colors.borderLight },
                     ]}
                   >
-                    <Text
-                      style={{
-                        color: theme.colors.primary,
-                        fontWeight: 'bold',
-                      }}
+                    <View
+                      style={[
+                        styles.avatar,
+                        { backgroundColor: theme.colors.primaryBg },
+                      ]}
                     >
-                      {item.displayName?.charAt(0)?.toUpperCase()}
+                      <Text
+                        style={{
+                          color: theme.colors.primary,
+                          fontWeight: 'bold',
+                        }}
+                      >
+                        {item.displayName?.charAt(0)?.toUpperCase()}
+                      </Text>
+                    </View>
+                    <Text
+                      style={[
+                        styles.friendName,
+                        { color: theme.colors.textPrimary },
+                      ]}
+                    >
+                      {item.displayName}
                     </Text>
+                    <Pressable
+                      style={[
+                        styles.inviteBtn,
+                        { backgroundColor: theme.colors.primary },
+                      ]}
+                      onPress={() => handleInvite(friendId, item.displayName)}
+                      disabled={isPending}
+                    >
+                      <Text
+                        style={{
+                          color: theme.colors.textInverse,
+                          fontWeight: 'bold',
+                          fontSize: 12,
+                        }}
+                      >
+                        Invite
+                      </Text>
+                    </Pressable>
                   </View>
-                  <Text
-                    style={[
-                      styles.friendName,
-                      { color: theme.colors.textPrimary },
-                    ]}
-                  >
-                    {item.displayName}
-                  </Text>
-                  <Pressable
-                    style={[
-                      styles.inviteBtn,
-                      { backgroundColor: theme.colors.primary },
-                    ]}
-                    onPress={() => handleInvite(item.userId, item.displayName)}
-                    disabled={isPending}
-                  >
-                    <Text
-                      style={{
-                        color: theme.colors.textInverse,
-                        fontWeight: 'bold',
-                        fontSize: 12,
-                      }}
-                    >
-                      Invite
-                    </Text>
-                  </Pressable>
-                </View>
-              )}
+                );
+              }}
               ListEmptyComponent={
                 <Text
                   style={[
@@ -148,7 +241,11 @@ export function InviteFriendModal({
                     { color: theme.colors.textSecondary },
                   ]}
                 >
-                  No friends found.
+                  {isEmail
+                    ? 'Press "Invite Email" above to send.'
+                    : search.trim()
+                      ? `No friends matching "${search}". Enter full email to invite.`
+                      : 'No friends found.'}
                 </Text>
               }
             />
@@ -223,5 +320,22 @@ const styles = StyleSheet.create({
   emptyText: {
     textAlign: 'center',
     padding: 24,
+  },
+  emailInviteBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 16,
+  },
+  emailPrompt: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  emailSub: {
+    fontSize: 12,
+    marginTop: 2,
   },
 });

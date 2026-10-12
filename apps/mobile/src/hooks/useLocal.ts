@@ -312,24 +312,27 @@ export function useActivateBusinessMode() {
   });
 }
 
-export function useVendorProfile() {
+export function useVendorProfile(enabled: boolean = true) {
   return useQuery({
     queryKey: queryKeys.local.vendorProfile,
     queryFn: async () => {
       const res = await localVendorApi.getProfile();
       return res.data;
     },
-    retry: 1,
+    enabled,
+    retry: 0,
   });
 }
 
-export function useVendorBusinesses() {
+export function useVendorBusinesses(enabled: boolean = true) {
   return useQuery({
     queryKey: queryKeys.local.vendorBusinesses,
     queryFn: async () => {
       const res = await localVendorApi.getBusinesses();
       return res.data || [];
     },
+    enabled,
+    retry: 0,
   });
 }
 

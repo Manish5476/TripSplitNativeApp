@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { APP_NAME } from '../config/branding';
 
 /**
  * @fileoverview
@@ -149,14 +150,14 @@ export const colors = {
   primaryBg: palette.neutral[50],
   primaryBorder: palette.neutral[200],
 
-  secondary: palette.gold[500],
-  secondaryLight: palette.gold[400],
-  secondaryDark: palette.gold[600],
-  secondaryBg: palette.gold[50],
+  secondary: palette.indigo[500],
+  secondaryLight: palette.indigo[400],
+  secondaryDark: palette.indigo[600],
+  secondaryBg: palette.indigo[50],
 
-  accent: palette.gold[500],
-  accentLight: palette.gold[400],
-  accentDark: palette.gold[600],
+  accent: palette.teal[500],
+  accentLight: palette.teal[400],
+  accentDark: palette.teal[600],
 
   success: palette.green[500],
   successLight: palette.green[50],
@@ -197,7 +198,7 @@ export const colors = {
   textSecondary: palette.neutral[600],
   textTertiary: palette.neutral[500],
   textInverse: '#FFFFFF',
-  textLink: palette.gold[600],
+  textLink: palette.indigo[600],
 
   border: palette.neutral[200],
   borderLight: palette.neutral[100],
@@ -223,14 +224,14 @@ export const darkColors = {
   primaryBg: palette.neutral[850],
   primaryBorder: palette.neutral[700],
 
-  secondary: palette.gold[400],
-  secondaryLight: palette.gold[300],
-  secondaryDark: palette.gold[500],
-  secondaryBg: 'rgba(212, 160, 60, 0.1)',
+  secondary: palette.indigo[400],
+  secondaryLight: palette.indigo[300],
+  secondaryDark: palette.indigo[500],
+  secondaryBg: 'rgba(99, 102, 241, 0.1)',
 
-  accent: palette.gold[400],
-  accentLight: palette.gold[300],
-  accentDark: palette.gold[500],
+  accent: palette.teal[400],
+  accentLight: palette.teal[300],
+  accentDark: palette.teal[500],
 
   success: palette.green[400],
   successLight: 'rgba(16, 185, 129, 0.15)',
@@ -267,7 +268,7 @@ export const darkColors = {
   textSecondary: palette.neutral[300],
   textTertiary: palette.neutral[400],
   textInverse: palette.neutral[900],
-  textLink: palette.gold[300],
+  textLink: palette.indigo[400],
 
   border: palette.neutral[700],
   borderLight: palette.neutral[800],
@@ -512,10 +513,17 @@ export const fontFamilies: Record<
 
 export const typography = {
   fontFamily: {
-    sans: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif' as string,
-    mono: 'JetBrains Mono, Fira Code, "Space Mono", monospace' as string,
-    display:
-      'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' as string,
+    sans: (Platform.OS === 'web'
+      ? 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif'
+      : 'Inter_400Regular') as string,
+    mono: (Platform.OS === 'web'
+      ? 'JetBrains Mono, Fira Code, "Space Mono", monospace'
+      : Platform.OS === 'ios'
+        ? 'Menlo'
+        : 'monospace') as string,
+    display: (Platform.OS === 'web'
+      ? 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+      : 'Inter_400Regular') as string,
   },
   fontSize: {
     xs: 12,
@@ -678,10 +686,10 @@ export const zIndex = {
 } as const;
 
 export const brand = {
-  name: 'TripSplit',
-  primary: palette.gold[500],
-  secondary: palette.cyan[500],
-  logoGradient: gradients.light.gold,
+  name: APP_NAME,
+  primary: palette.indigo[500],
+  secondary: palette.teal[500],
+  logoGradient: gradients.light.aurora,
 } as const;
 
 export const lightTheme = {

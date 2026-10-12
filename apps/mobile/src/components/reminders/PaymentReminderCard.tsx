@@ -46,7 +46,11 @@ export const PaymentReminderCard = React.memo(
       isActive &&
       reminder.nextTriggerAt &&
       new Date(reminder.nextTriggerAt) < new Date();
-    const amount = extractAmount(reminder.message);
+    const amount = extractAmount(
+      reminder.message,
+      reminder.title,
+      (reminder as any).amount,
+    );
 
     let color = theme.colors.primary;
     if (reminder.status === 'completed') color = theme.colors.success;
@@ -147,12 +151,7 @@ export const PaymentReminderCard = React.memo(
 
                 {/* Amount & Person */}
                 <View style={styles.mainInfo}>
-                  <Typography
-                    variant="h2"
-                    weight="black"
-                    color="textPrimary"
-                    style={{ lineHeight: theme.typography.lineHeight.tight }}
-                  >
+                  <Typography variant="h2" weight="black" color="textPrimary">
                     ₹{amount || '0'}
                   </Typography>
                   <View style={styles.personWrap}>
@@ -409,7 +408,6 @@ function createStyles(theme: Theme) {
       marginVertical: theme.spacing[4],
     },
     message: {
-      lineHeight: theme.typography.lineHeight.relaxed,
       marginBottom: theme.spacing[4],
     },
     metaRow: {

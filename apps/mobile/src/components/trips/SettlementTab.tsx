@@ -1,7 +1,7 @@
 import GlobalLoader from '../common/GlobalLoader';
 import AppIcon from '../common/AppIcon';
 // components/trips/SettlementTab.tsx
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -27,7 +27,7 @@ import {
   useConfirmPayment,
   useDisputePayment,
   useTrip,
-  useTripExpenses,
+  useInfiniteTripExpenses,
   useTripSummary,
 } from '../../hooks';
 import { useAuthStore } from '../../stores/auth.store';
@@ -96,9 +96,11 @@ export default function SettlementTab({ tripId }: { tripId: string }) {
   const { data: trip } = useTrip(tripId);
   const { data: summaryData } = useTripSummary(tripId);
   const { data: settlementData, isLoading } = useSettlement(tripId);
-  const { data: expensesData } = useTripExpenses(tripId, {
-    isSettled: 'false',
-  });
+  const {
+    data: expensesData,
+    fetchNextPage,
+    hasNextPage,
+  } = useInfiniteTripExpenses(tripId, { isSettled: 'false' });
   const { mutate: calculateSettlement, isPending: isCalculating } =
     useCalculateSettlement();
   const { mutate: initiatePayment, isPending: isInitiating } =
@@ -116,34 +118,67 @@ export default function SettlementTab({ tripId }: { tripId: string }) {
 
   const settlement = settlementData?.settlement;
   const transactions = settlement?.transactions || [];
-  const allExpenses =
-    (expensesData as any)?.expenses ||
-    (Array.isArray(expensesData) ? expensesData : []);
+  const allExpenses = useMemo(
+    () => (expensesData?.pages || []).flatMap((page: any) => page.expenses),
+    [expensesData],
+  );
   const summaryMembers = summaryData?.summary?.members || [];
   const baseCurrency = settlement?.baseCurrency || trip?.baseCurrency || 'INR';
+
+  React.useEffect(() => {
+    if (hasNextPage) {
+      fetchNextPage();
+    }
+  }, [hasNextPage, fetchNextPage]);
+
+  const myAliases = useMemo(
+    () =>
+      [user?.firebaseUid, user?._id, (user as any)?.id].filter(
+        Boolean,
+      ) as string[],
+    [user],
+  );
+  const isMe = useCallback(
+    (id?: string) =>
+      Boolean(
+        id &&
+        (myAliases.includes(id) ||
+          (currentUserId &&
+            String(id).toLowerCase() === String(currentUserId).toLowerCase())),
+      ),
+    [myAliases, currentUserId],
+  );
 
   const pendingTxns = useMemo(
     () =>
       transactions.filter(
         (t: any) =>
-          t.status === 'pending' ||
-          t.status === 'initiated' ||
-          t.status === 'disputed',
+          t.from !== t.to &&
+          (!isMe(t.from) || !isMe(t.to)) &&
+          (t.status === 'pending' ||
+            t.status === 'initiated' ||
+            t.status === 'disputed'),
       ),
-    [transactions],
+    [transactions, isMe],
   );
   const completedTxns = useMemo(
-    () => transactions.filter((t: any) => t.status === 'confirmed'),
-    [transactions],
+    () =>
+      transactions.filter(
+        (t: any) =>
+          t.from !== t.to &&
+          (!isMe(t.from) || !isMe(t.to)) &&
+          t.status === 'confirmed',
+      ),
+    [transactions, isMe],
   );
 
   const youPay = useMemo(
-    () => transactions.filter((t: any) => t.from === currentUserId),
-    [transactions, currentUserId],
+    () => transactions.filter((t: any) => isMe(t.from) && !isMe(t.to)),
+    [transactions, isMe],
   );
   const youReceive = useMemo(
-    () => transactions.filter((t: any) => t.to === currentUserId),
-    [transactions, currentUserId],
+    () => transactions.filter((t: any) => isMe(t.to) && !isMe(t.from)),
+    [transactions, isMe],
   );
 
   const totalYouPay = useMemo(
@@ -165,7 +200,9 @@ export default function SettlementTab({ tripId }: { tripId: string }) {
     [youReceive],
   );
   const netBalance = totalYouReceive - totalYouPay;
-  const isAllSettled = transactions.length === 0;
+  const isAllSettled =
+    transactions.length === 0 ||
+    (youPay.length === 0 && youReceive.length === 0);
 
   const breakdownsByTxnKey = useMemo(() => {
     const map = new Map<
@@ -710,8 +747,19 @@ function PaymentRow({
   const isPending = txn.status === 'pending';
   const isInitiated = txn.status === 'initiated';
 
-  const amIPaying = txn.from === currentUserId;
-  const amIReceiving = txn.to === currentUserId;
+  // Use multi-alias check: currentUserId may be firebaseUid or _id depending on auth state.
+  // Build a small alias set just like the parent does, so the comparison is consistent.
+  const currentUserIds = [currentUserId].filter(Boolean);
+  const idMatchesMe = (id?: string) =>
+    Boolean(
+      id &&
+      currentUserIds.some(
+        uid => String(uid).toLowerCase() === String(id).toLowerCase(),
+      ),
+    );
+
+  const amIPaying = idMatchesMe(txn.from);
+  const amIReceiving = idMatchesMe(txn.to);
 
   const handlePressIn = () => {
     cardScale.value = withSpring(0.98);

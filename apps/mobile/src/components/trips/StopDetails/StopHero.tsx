@@ -9,23 +9,38 @@ import {
   Platform,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useTheme } from '../../../providers/ThemeProvider';
+import { Badge, GlassCard } from '../../ui';
 import AppIcon from '../../common/AppIcon';
 import { StopHeroUI } from './PresentationModels';
 import Animated, { FadeIn } from 'react-native-reanimated';
+import { GUARANTEED_FALLBACK_COVER } from '../../../utils/tripImage';
 
 interface Props {
   data: StopHeroUI;
 }
 
 export function StopHero({ data }: Props) {
+  const theme = useTheme();
   const isOverBudget = (data.progressPercentage || 0) > 100;
+  const initialCover = data.coverImageUrl || GUARANTEED_FALLBACK_COVER;
+  const [imgSrc, setImgSrc] = React.useState(initialCover);
+
+  React.useEffect(() => {
+    setImgSrc(data.coverImageUrl || GUARANTEED_FALLBACK_COVER);
+  }, [data.coverImageUrl]);
 
   return (
     <Animated.View entering={FadeIn.duration(600)} style={styles.container}>
       <ImageBackground
-        source={{ uri: data.coverImageUrl }}
+        source={{ uri: imgSrc }}
         style={styles.imageBackground}
         imageStyle={styles.image}
+        onError={() => {
+          if (imgSrc !== GUARANTEED_FALLBACK_COVER) {
+            setImgSrc(GUARANTEED_FALLBACK_COVER);
+          }
+        }}
       >
         <LinearGradient
           colors={['rgba(0,0,0,0.2)', 'rgba(0,0,0,0.5)', 'rgba(15,23,42,0.92)']}
@@ -210,30 +225,31 @@ export function StopHero({ data }: Props) {
 const styles = StyleSheet.create({
   container: {
     width: '100%',
-    height: 360,
-    borderRadius: 28,
+    height: 340,
+    borderRadius: 24,
     overflow: 'hidden',
+    backgroundColor: '#0F172A',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.12)',
 
     ...Platform.select({
       web: {
-        boxShadow: '0 20px 40px rgba(0,0,0,0.15)',
+        boxShadow: '0 20px 40px rgba(0,0,0,0.18)',
       } as any,
 
       default: {
         shadowColor: '#000',
-
         shadowOffset: {
           width: 0,
-          height: 4,
+          height: 6,
         },
-
-        shadowOpacity: 0.1,
-        shadowRadius: 10,
-        elevation: 4,
+        shadowOpacity: 0.15,
+        shadowRadius: 12,
+        elevation: 5,
       },
     }),
 
-    marginBottom: 8,
+    marginBottom: 12,
   } as any,
   imageBackground: {
     width: '100%',
@@ -246,7 +262,7 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
     justifyContent: 'space-between',
-    padding: 24,
+    padding: 20,
   },
   topRow: {
     flexDirection: 'row',
@@ -282,7 +298,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   bottomContent: {
-    gap: 12,
+    gap: 10,
   },
   titleRow: {
     flexDirection: 'row',
@@ -290,16 +306,23 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   emojiBadge: {
-    fontSize: 28,
+    fontSize: 26,
   },
   heroTitle: {
-    fontSize: 32,
+    fontSize: 28,
     fontWeight: '900',
     color: '#FFFFFF',
     letterSpacing: -0.5,
-    textShadowColor: 'rgba(0, 0, 0, 0.5)',
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 8,
+    ...Platform.select({
+      web: {
+        textShadow: '0px 2px 8px rgba(0, 0, 0, 0.6)',
+      } as any,
+      default: {
+        textShadowColor: 'rgba(0, 0, 0, 0.6)',
+        textShadowOffset: { width: 0, height: 2 },
+        textShadowRadius: 8,
+      },
+    }),
   },
   subtitleRow: {
     flexDirection: 'row',

@@ -74,7 +74,7 @@ export default function JoinTripScreen() {
       setIsLoadingPreview(true);
       tripsApi
         .getTripPreview(clean)
-        .then((res: any) => {
+        .then(res => {
           if (active && res.data?.trip) {
             setTripPreview(res.data.trip);
           }

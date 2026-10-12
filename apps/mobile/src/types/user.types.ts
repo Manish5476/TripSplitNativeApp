@@ -12,9 +12,12 @@ export interface IUserPreferences {
     monthlyReport: boolean;
   };
   appearance?: {
+    themePreset?: string;
     backgroundType: 'color' | 'image';
     backgroundColor: string | null;
     backgroundImage: string | null;
+    fontColor?: string | null;
+    cardSurfaceStyle?: 'solid' | 'glass' | 'soft' | 'outlined';
     backgroundBlur: number;
     backgroundImagePosition: { x: number; y: number; scale: number };
   };

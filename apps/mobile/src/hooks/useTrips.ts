@@ -6,6 +6,11 @@ import {
 } from '@tanstack/react-query';
 import { tripsApi } from '../services/api';
 import { queryKeys } from './queryKeys';
+import { ITrip } from '../types/trip.types';
+import { showToast } from '../utils/toast';
+import { tripRepository } from '../repositories/trip.repository';
+import { expenseRepository } from '../repositories/expense.repository';
+import { syncEngine } from '../sync/syncEngine';
 
 // ============================================================
 // Trip Templates
@@ -36,12 +41,52 @@ export function useMyTrips(filters?: {
   return useInfiniteQuery({
     queryKey: queryKeys.trips.list(filters),
     queryFn: async ({ pageParam = 1 }) => {
-      const response = await tripsApi.getMyTrips({
-        ...filters,
-        page: pageParam,
-        limit: 10,
-      });
-      return response.data; // returns { trips, pagination, stats }
+      try {
+        const response = await tripsApi.getMyTrips({
+          ...filters,
+          page: pageParam,
+          limit: 10,
+        });
+        if (response.data?.trips) {
+          await tripRepository
+            .reconcileServerTrips(response.data.trips)
+            .catch(() => {});
+        }
+        return response.data; // returns { trips, pagination, stats }
+      } catch {
+        const localTrips = await tripRepository.getLocalTrips();
+        const mappedTrips = localTrips.map(lt => {
+          if (lt.rawJson) {
+            try {
+              return JSON.parse(lt.rawJson);
+            } catch {}
+          }
+          return {
+            _id: lt.id,
+            title: lt.title,
+            description: lt.description,
+            coverImage: lt.coverImage,
+            startDate: lt.startDate,
+            endDate: lt.endDate,
+            status: lt.status,
+            baseCurrency: lt.baseCurrency,
+            totalBudget: lt.totalBudgetMinor / 100,
+            totalSpentBase: lt.totalSpentMinor / 100,
+            members: [],
+            stops: [],
+          };
+        });
+        return {
+          trips: mappedTrips,
+          pagination: {
+            page: pageParam,
+            totalPages: 1,
+            total: mappedTrips.length,
+            hasMore: false,
+          },
+          stats: {},
+        } as any;
+      }
     },
     getNextPageParam: lastPage => {
       if (!lastPage?.pagination) return undefined;
@@ -59,11 +104,19 @@ export function useMyTrips(filters?: {
 
 export function useLatestTrip() {
   return useQuery({
-    queryKey: [...queryKeys.trips.list({ latest: true })],
+    queryKey: queryKeys.trips.latest,
     queryFn: async () => {
-      // Fetch without any specific filters to just get the latest active trips
-      const response = await tripsApi.getMyTrips({ limit: 1 });
-      return response.data?.trips?.[0] || null;
+      try {
+        const response = await tripsApi.getMyTrips({ limit: 1 });
+        return response.data?.trips?.[0] || null;
+      } catch {
+        const localTrips = await tripRepository.getLocalTrips();
+        return localTrips[0]
+          ? localTrips[0].rawJson
+            ? JSON.parse(localTrips[0].rawJson)
+            : null
+          : null;
+      }
     },
   });
 }
@@ -76,8 +129,70 @@ export function useTrip(tripId: string) {
   return useQuery({
     queryKey: queryKeys.trips.detail(tripId),
     queryFn: async () => {
-      const response = await tripsApi.getTrip(tripId);
-      return response.data?.trip;
+      const canonicalId = await tripRepository.getCanonicalTripId(tripId);
+      const targetId = canonicalId || tripId;
+      try {
+        const response = await tripsApi.getTrip(targetId);
+        if (response.data?.trip) {
+          await tripRepository
+            .reconcileServerTrips([response.data.trip])
+            .catch(() => {});
+        }
+        return response.data?.trip;
+      } catch {
+        let local = await tripRepository.getLocalTripById(targetId);
+        if (!local && canonicalId) {
+          local = await tripRepository.getLocalTripById(tripId);
+        }
+        if (local?.rawJson) {
+          try {
+            const parsed = JSON.parse(local.rawJson);
+            if (parsed) {
+              if (!parsed.stops || parsed.stops.length === 0) {
+                parsed.stops = [
+                  {
+                    _id: `stop_${local.id}`,
+                    title: 'General',
+                    currency: local.baseCurrency || 'INR',
+                    currentExchangeRate: 1,
+                  },
+                ];
+              }
+              return parsed;
+            }
+          } catch {}
+        }
+        if (!local) return null;
+        const members = await tripRepository.getLocalTripMembers(local.id);
+        return {
+          _id: local.id,
+          title: local.title,
+          description: local.description,
+          coverImage: local.coverImage,
+          startDate: local.startDate,
+          endDate: local.endDate,
+          status: local.status,
+          baseCurrency: local.baseCurrency,
+          totalBudget: local.totalBudgetMinor / 100,
+          totalSpentBase: local.totalSpentMinor / 100,
+          members: members.map(m => ({
+            userId: m.userId,
+            displayName: m.displayName,
+            role: m.role,
+            isActive: m.isActive,
+            totalPaidBase: m.totalPaidMinor / 100,
+            totalOwesBase: m.totalOwesMinor / 100,
+          })),
+          stops: [
+            {
+              _id: `stop_${local.id}`,
+              title: 'General',
+              currency: local.baseCurrency || 'INR',
+              currentExchangeRate: 1,
+            },
+          ],
+        } as any;
+      }
     },
     enabled: !!tripId,
   });
@@ -91,11 +206,34 @@ export function useTripSummary(tripId: string) {
   return useQuery({
     queryKey: queryKeys.trips.summary(tripId),
     queryFn: async () => {
-      const response = await tripsApi.getTripSummary(tripId);
-      return (response.data as { summary?: any })?.summary;
+      const canonicalId = await tripRepository.getCanonicalTripId(tripId);
+      const targetId = canonicalId || tripId;
+      try {
+        const response = await tripsApi.getTripSummary(targetId);
+        return (response.data as { summary?: any })?.summary;
+      } catch {
+        const localTrip =
+          (await tripRepository.getLocalTripById(targetId)) ||
+          (canonicalId ? await tripRepository.getLocalTripById(tripId) : null);
+        let localExpenses = await expenseRepository.getTripExpenses(targetId);
+        if (localExpenses.length === 0 && canonicalId) {
+          localExpenses = await expenseRepository.getTripExpenses(tripId);
+        }
+        const totalSpent = localExpenses.reduce(
+          (sum, e) => sum + (e.amountBase || 0),
+          0,
+        );
+        return {
+          tripId: targetId,
+          totalSpent,
+          totalBudget: (localTrip?.totalBudgetMinor || 0) / 100,
+          expenseCount: localExpenses.length,
+          recentExpenses: localExpenses.slice(0, 5),
+        };
+      }
     },
     enabled: !!tripId,
-    staleTime: 60000, // 30 seconds — frequent updates
+    staleTime: 1000 * 30, // 30 seconds — frequent updates
   });
 }
 
@@ -107,8 +245,12 @@ export function useTripStory(tripId: string) {
   return useQuery({
     queryKey: queryKeys.trips.story(tripId),
     queryFn: async () => {
-      const response = await tripsApi.getTripStory(tripId);
-      return (response.data as { story?: any })?.story;
+      try {
+        const response = await tripsApi.getTripStory(tripId);
+        return (response.data as { story?: any })?.story;
+      } catch {
+        return null;
+      }
     },
     enabled: !!tripId,
   });
@@ -122,21 +264,27 @@ export function useTripMembers(tripId: string) {
   return useQuery({
     queryKey: queryKeys.trips.members(tripId),
     queryFn: async () => {
-      const response = await tripsApi.getMembers(tripId);
-      return response.data;
+      try {
+        const response = await tripsApi.getMembers(tripId);
+        return response.data;
+      } catch {
+        const members = await tripRepository.getLocalTripMembers(tripId);
+        return { members } as any;
+      }
     },
     enabled: !!tripId,
   });
 }
 
 // ============================================================
-// Create Trip (from template or manual)
+// Create Trip (from template or manual) — Offline First
 // ============================================================
 
 export function useCreateTrip() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    meta: { skipGlobalToast: true },
     mutationFn: async ({
       template,
       data,
@@ -144,15 +292,116 @@ export function useCreateTrip() {
       template?: string;
       data: any;
     }) => {
-      if (template) {
-        const response = await tripsApi.createFromTemplate(template, data);
-        return response.data?.trip;
+      // 1. Create trip locally in SQLite first (offline-first)
+      const localTrip = await tripRepository.createTripLocally(data, false);
+      const clientOpId = (localTrip as any).clientOperationId;
+
+      let parsedTrip: any = null;
+      if (localTrip.rawJson) {
+        try {
+          parsedTrip = JSON.parse(localTrip.rawJson);
+        } catch {}
       }
-      const response = await tripsApi.create(data);
-      return response.data?.trip;
+      const fallbackTrip = parsedTrip || {
+        _id: localTrip.id,
+        title: localTrip.title,
+        description: localTrip.description,
+        coverImage: localTrip.coverImage,
+        startDate: localTrip.startDate,
+        endDate: localTrip.endDate,
+        status: localTrip.status,
+        baseCurrency: localTrip.baseCurrency,
+        totalBudget: localTrip.totalBudgetMinor / 100,
+        totalSpentBase: 0,
+        members: [],
+        stops: [
+          {
+            _id: `stop_${localTrip.id}`,
+            title: 'General',
+            currency: localTrip.baseCurrency || 'INR',
+            currentExchangeRate: 1,
+          },
+        ],
+      };
+
+      // 2. Optimistically update local React Query cache
+      queryClient.setQueryData(
+        queryKeys.trips.detail(localTrip.id),
+        fallbackTrip,
+      );
+      queryClient.setQueriesData(
+        { queryKey: queryKeys.trips.all },
+        (old: any) => {
+          if (!old) return old;
+          if (old.pages && Array.isArray(old.pages)) {
+            const firstPage = old.pages[0];
+            const existing = firstPage?.trips || [];
+            const updated = [
+              fallbackTrip,
+              ...existing.filter((t: any) => t._id !== localTrip.id),
+            ];
+            return {
+              ...old,
+              pages: [{ ...firstPage, trips: updated }, ...old.pages.slice(1)],
+            };
+          }
+          if (old.trips && Array.isArray(old.trips)) {
+            return {
+              ...old,
+              trips: [
+                fallbackTrip,
+                ...old.trips.filter((t: any) => t._id !== localTrip.id),
+              ],
+            };
+          }
+          return old;
+        },
+      );
+
+      try {
+        // 3. Attempt direct creation if online
+        let response: any;
+        if (template) {
+          response = await tripsApi.createFromTemplate(template, {
+            ...data,
+            clientOperationId: clientOpId,
+          });
+        } else {
+          response = await tripsApi.create({
+            ...data,
+            clientOperationId: clientOpId,
+          });
+        }
+        const serverTrip = response.data?.trip;
+
+        if (serverTrip) {
+          await tripRepository.confirmServerTrip(
+            localTrip.id,
+            serverTrip,
+            clientOpId,
+          );
+          queryClient.setQueryData(
+            queryKeys.trips.detail(serverTrip._id),
+            serverTrip,
+          );
+          return serverTrip;
+        }
+        return fallbackTrip;
+      } catch (err: any) {
+        // If offline or network error, keep queued and return local fallback trip
+        syncEngine.sync(localTrip.id).catch(() => {});
+        return fallbackTrip;
+      }
     },
-    onSuccess: () => {
+    onSuccess: trip => {
       queryClient.invalidateQueries({ queryKey: queryKeys.trips.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.trips.latest });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      if (trip?._id) {
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.trips.detail(trip._id),
+        });
+      }
     },
   });
 }
@@ -166,14 +415,31 @@ export function useUpdateTrip() {
 
   return useMutation({
     mutationFn: async ({ tripId, data }: { tripId: string; data: any }) => {
-      const response = await tripsApi.updateTrip(tripId, data);
-      return response.data?.trip;
+      // Update locally first
+      await tripRepository.updateTripLocally(tripId, data).catch(() => {});
+      try {
+        const response = await tripsApi.updateTrip(tripId, data);
+        return response.data?.trip;
+      } catch {
+        const local = await tripRepository.getLocalTripById(tripId);
+        return local
+          ? local.rawJson
+            ? JSON.parse(local.rawJson)
+            : local
+          : null;
+      }
     },
     onSuccess: (_, { tripId }) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.trips.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.trips.latest });
       queryClient.invalidateQueries({
         queryKey: queryKeys.trips.detail(tripId),
       });
-      queryClient.invalidateQueries({ queryKey: queryKeys.trips.list() });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.trips.summary(tripId),
+      });
+      queryClient.invalidateQueries({ queryKey: ['invitations'] });
+      showToast.success('Trip Updated', 'Trip details saved successfully.');
     },
   });
 }
@@ -187,6 +453,7 @@ export function useArchiveTrip() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.trips.all });
+      showToast.success('Trip Archived', 'The trip was moved to archive.');
     },
   });
 }
@@ -200,6 +467,7 @@ export function useUnarchiveTrip() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.trips.all });
+      showToast.success('Trip Restored', 'The trip is active again.');
     },
   });
 }
@@ -213,6 +481,10 @@ export function useDeleteTripPermanent() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.trips.all });
+      showToast.success(
+        'Trip Deleted',
+        'The trip has been permanently deleted.',
+      );
     },
   });
 }
@@ -231,6 +503,10 @@ export function useJoinTrip() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.trips.all });
+      showToast.success(
+        'Request Sent! ✉️',
+        'Your request has been sent to the trip admin.',
+      );
     },
   });
 }
@@ -247,6 +523,7 @@ export function useAddStop() {
       const response = await tripsApi.addStop(tripId, data);
       return response.data;
     },
+    meta: { skipGlobalToast: true },
     onSuccess: (_, { tripId }) => {
       queryClient.invalidateQueries({
         queryKey: queryKeys.trips.detail(tripId),
@@ -254,6 +531,7 @@ export function useAddStop() {
       queryClient.invalidateQueries({
         queryKey: queryKeys.trips.summary(tripId),
       });
+      showToast.success('Stop Added! 📍', 'New destination added to the trip.');
     },
   });
 }
@@ -278,6 +556,10 @@ export function useUpdateStop() {
       queryClient.invalidateQueries({
         queryKey: queryKeys.trips.detail(tripId),
       });
+      showToast.success(
+        'Stop Updated 📍',
+        'Destination details saved successfully.',
+      );
     },
   });
 }
@@ -302,6 +584,10 @@ export function useUpdateStopRate() {
       queryClient.invalidateQueries({
         queryKey: queryKeys.trips.detail(tripId),
       });
+      showToast.success(
+        'Exchange Rate Saved 💱',
+        'Currency exchange rate updated.',
+      );
     },
   });
 }
@@ -324,6 +610,7 @@ export function useReorderStops() {
       queryClient.invalidateQueries({
         queryKey: queryKeys.trips.detail(tripId),
       });
+      showToast.info('Itinerary Updated', 'Stops reordered.');
     },
   });
 }
@@ -348,6 +635,7 @@ export function useDeleteStop() {
       queryClient.invalidateQueries({
         queryKey: queryKeys.trips.summary(tripId),
       });
+      showToast.info('Stop Removed', 'Destination removed from trip.');
     },
   });
 }
@@ -378,6 +666,7 @@ export function useUpdateMemberRole() {
       queryClient.invalidateQueries({
         queryKey: queryKeys.trips.detail(tripId),
       });
+      showToast.success('Role Updated', 'Member role updated successfully.');
     },
   });
 }
@@ -407,6 +696,7 @@ export function useAddTripMember() {
       queryClient.invalidateQueries({
         queryKey: queryKeys.trips.summary(tripId),
       });
+      showToast.success('Member Added! 👤', 'New companion joined the trip.');
     },
   });
 }
@@ -431,6 +721,7 @@ export function useRemoveMember() {
       queryClient.invalidateQueries({
         queryKey: queryKeys.trips.detail(tripId),
       });
+      showToast.info('Member Removed', 'User removed from trip.');
     },
   });
 }
@@ -457,6 +748,10 @@ export function useGenerateInvite() {
       queryClient.invalidateQueries({
         queryKey: queryKeys.trips.detail(tripId),
       });
+      showToast.success(
+        'Invite Code Generated 🔗',
+        'Share the code with your companions.',
+      );
     },
   });
 }
@@ -472,6 +767,10 @@ export function useRevokeInvite() {
       queryClient.invalidateQueries({
         queryKey: queryKeys.trips.detail(tripId),
       });
+      showToast.info(
+        'Invite Revoked',
+        'Previous invite code has been deactivated.',
+      );
     },
   });
 }

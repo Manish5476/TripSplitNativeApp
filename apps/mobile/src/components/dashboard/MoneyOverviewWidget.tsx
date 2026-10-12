@@ -24,7 +24,6 @@ import {
   Text,
   StyleSheet,
   Pressable,
-  ScrollView,
   useWindowDimensions,
   Platform,
 } from 'react-native';
@@ -225,7 +224,7 @@ interface MoneyOverviewWidgetProps {
 export function MoneyOverviewWidget({ month }: MoneyOverviewWidgetProps) {
   const theme = useTheme();
   const { width } = useWindowDimensions();
-  const isDesktop = Platform.OS === 'web' && width >= 860;
+  const isDesktop = width >= 860;
 
   const { data, isLoading, isError, error, refetch } =
     useFinanceOverview(month);
@@ -464,25 +463,39 @@ export function MoneyOverviewWidget({ month }: MoneyOverviewWidgetProps) {
           ]}
         />
 
-        {/* ── KPI CAROUSEL ── */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          directionalLockEnabled
-          nestedScrollEnabled
-          contentContainerStyle={styles(theme).kpiCarousel}
-        >
+        {/* ── KPI ROW 1: EXPENSES ── */}
+        <View style={styles(theme).kpiRow}>
           <KpiCell
             label="Paid by me"
             value={safeFormatCurrency(data.amountPaidByMe, currency)}
             icon="credit-card"
             theme={theme}
           />
+          <View
+            style={[
+              styles(theme).kpiDivider,
+              {
+                backgroundColor: theme.isDark
+                  ? 'rgba(255,255,255,0.07)'
+                  : 'rgba(0,0,0,0.06)',
+              },
+            ]}
+          />
           <KpiCell
             label="My Share"
             value={safeFormatCurrency(data.myShare, currency)}
             icon="pie-chart"
             theme={theme}
+          />
+          <View
+            style={[
+              styles(theme).kpiDivider,
+              {
+                backgroundColor: theme.isDark
+                  ? 'rgba(255,255,255,0.07)'
+                  : 'rgba(0,0,0,0.06)',
+              },
+            ]}
           />
           <KpiCell
             label="Settled"
@@ -491,12 +504,26 @@ export function MoneyOverviewWidget({ month }: MoneyOverviewWidgetProps) {
             icon="check-circle"
             theme={theme}
           />
+        </View>
+
+        {/* ── KPI ROW 2: LENDING ── */}
+        <View style={[styles(theme).kpiRow, { marginTop: 8 }]}>
           <KpiCell
             label="Lent"
             value={safeFormatCurrency(data.amountLent, currency)}
             accent={data.amountLent > 0 ? '#10B981' : undefined}
             icon="arrow-up-right"
             theme={theme}
+          />
+          <View
+            style={[
+              styles(theme).kpiDivider,
+              {
+                backgroundColor: theme.isDark
+                  ? 'rgba(255,255,255,0.07)'
+                  : 'rgba(0,0,0,0.06)',
+              },
+            ]}
           />
           <KpiCell
             label="Borrowed"
@@ -505,6 +532,16 @@ export function MoneyOverviewWidget({ month }: MoneyOverviewWidgetProps) {
             icon="arrow-down-left"
             theme={theme}
           />
+          <View
+            style={[
+              styles(theme).kpiDivider,
+              {
+                backgroundColor: theme.isDark
+                  ? 'rgba(255,255,255,0.07)'
+                  : 'rgba(0,0,0,0.06)',
+              },
+            ]}
+          />
           <KpiCell
             label="Pending"
             value={safeFormatCurrency(data.pendingAmount, currency)}
@@ -512,7 +549,7 @@ export function MoneyOverviewWidget({ month }: MoneyOverviewWidgetProps) {
             icon="clock"
             theme={theme}
           />
-        </ScrollView>
+        </View>
 
         {/* ── PEOPLE BREAKDOWN ── */}
         {topPeople.length > 0 && (
@@ -536,7 +573,7 @@ export function MoneyOverviewWidget({ month }: MoneyOverviewWidgetProps) {
               >
                 PEOPLE
               </Text>
-              {topPeople.map((person: any, i: number) => (
+              {topPeople.map((person, i) => (
                 <PersonRow
                   key={person.userId || person.name + i}
                   person={person}
@@ -637,32 +674,21 @@ function styles(theme: Theme) {
       height: 1,
       marginVertical: 12,
     },
-    // Retained for the loading skeleton, whose compact placeholders do
-    // not need the interactive carousel treatment.
+    kpiDivider: {
+      width: 1,
+      height: 32,
+      alignSelf: 'center',
+    },
+
+    // KPI row
     kpiRow: {
       flexDirection: 'row',
       alignItems: 'stretch',
-      gap: 8,
-    },
-    // Horizontal KPI carousel. Each card retains a predictable touch-sized
-    // width so the next metric remains visible as a scroll affordance.
-    kpiCarousel: {
-      gap: 10,
-      paddingRight: 10,
     },
     kpiCell: {
-      width: 132,
-      minHeight: 76,
-      justifyContent: 'space-between',
-      padding: 12,
-      borderRadius: 14,
-      borderWidth: 1,
-      borderColor: theme.isDark
-        ? 'rgba(255,255,255,0.08)'
-        : 'rgba(15,23,42,0.06)',
-      backgroundColor: theme.isDark
-        ? 'rgba(255,255,255,0.05)'
-        : 'rgba(255,255,255,0.54)',
+      flex: 1,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
     },
     kpiLabel: {
       fontSize: 9,

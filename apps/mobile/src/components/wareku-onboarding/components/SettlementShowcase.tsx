@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { colors, radius, shadow } from '../theme/tokens';
+import { radius, shadow } from '../theme/tokens';
 import { useResponsive } from '../theme/useResponsive';
 import AppIcon from '../../common/AppIcon';
 
@@ -10,105 +10,137 @@ export function SettlementShowcase() {
   const isRowLayout = isDesktop || isTablet || isWide;
 
   return (
-    <View style={styles.sectionOuter}>
+    <View style={styles.sectionOuter} id="settlements">
       <View style={styles.sectionInner}>
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.eyebrow}>GRAPH DEBT REDUCTION</Text>
+          <View style={styles.eyebrowPill}>
+            <Text style={styles.eyebrow}>
+              SETTLEMENTS & DEBT SIMPLIFICATION
+            </Text>
+          </View>
           <Text
             style={[
               styles.headline,
               isDesktop ? styles.headlineDesktop : styles.headlineMobile,
             ]}
           >
-            Turn ten debts into two.{'\n'}
-            <Text style={styles.headlineAccent}>Settle in one tap.</Text>
+            Know exactly{'\n'}
+            <Text style={styles.headlineAccent}>who owes whom.</Text>
           </Text>
           <Text style={styles.subheadline}>
-            TripSplit runs graph simplification algorithms behind the scenes so
-            nobody does redundant bank transfers. Pay directly via UPI with zero
-            friction.
+            No confusing debt webs. TripSplit uses graph debt simplification so
+            friends settle up with direct, transparent transfers.
           </Text>
         </View>
 
-        {/* Visual Graph Simplification Comparison */}
-        <View
-          style={[
-            styles.graphCompareRow,
-            isRowLayout && styles.graphCompareDesktop,
-          ]}
-        >
-          {/* Left: 10 Messy Debts */}
-          <View style={styles.graphBoxOld}>
-            <View style={styles.boxTagOld}>
-              <Text style={styles.boxTagTextOld}>WITHOUT SIMPLIFICATION</Text>
-            </View>
-            <Text style={styles.debtCountOld}>10 Tangled Transfers</Text>
-            <View style={styles.messyDebtsList}>
-              <Text style={styles.debtItemOld}>Nehal owes Rahul ₹850</Text>
-              <Text style={styles.debtItemOld}>Sarah owes Arjun ₹1,200</Text>
-              <Text style={styles.debtItemOld}>Arjun owes Rahul ₹450</Text>
-              <Text style={styles.debtItemOld}>Rahul owes Nehal ₹300</Text>
-              <Text style={styles.debtItemOldMuted}>
-                + 6 more redundant transfers...
+        {/* Ledger Visualization Stage */}
+        <View style={styles.stageCard}>
+          <View
+            style={[styles.ledgerRow, isRowLayout && styles.ledgerRowDesktop]}
+          >
+            {/* Manish: ₹1,200 owed */}
+            <View style={styles.personCard}>
+              <View
+                style={[styles.avatarCircle, { backgroundColor: '#2563EB' }]}
+              >
+                <Text style={styles.avatarText}>M</Text>
+              </View>
+              <Text style={styles.personName}>Manish</Text>
+              <Text style={[styles.personAmount, { color: '#2563EB' }]}>
+                ₹1,200 owed
               </Text>
+              <View style={styles.roleTag}>
+                <Text style={styles.roleTagText}>To be received</Text>
+              </View>
+            </View>
+
+            {/* Subtle Ledger Arrow Indicator */}
+            <View style={styles.flowArrowBox}>
+              <View style={styles.arrowIcon}>
+                <AppIcon name="arrow-right" size={20} color="#64748B" />
+              </View>
+              <Text style={styles.arrowLabel}>Direct Settle</Text>
+            </View>
+
+            {/* Rahul: ₹750 owed */}
+            <View style={styles.personCard}>
+              <View
+                style={[styles.avatarCircle, { backgroundColor: '#F59E0B' }]}
+              >
+                <Text style={styles.avatarText}>R</Text>
+              </View>
+              <Text style={styles.personName}>Rahul</Text>
+              <Text style={[styles.personAmount, { color: '#D97706' }]}>
+                {settled ? 'Settled ✓' : '₹750 owed'}
+              </Text>
+              <View
+                style={[
+                  styles.roleTag,
+                  settled && { backgroundColor: '#ECFDF5' },
+                ]}
+              >
+                <Text
+                  style={[styles.roleTagText, settled && { color: '#059669' }]}
+                >
+                  {settled ? 'Paid via UPI' : 'Pending payment'}
+                </Text>
+              </View>
+            </View>
+
+            {/* Subtle Ledger Arrow Indicator */}
+            <View style={styles.flowArrowBox}>
+              <View style={styles.arrowIcon}>
+                <AppIcon name="arrow-right" size={20} color="#64748B" />
+              </View>
+              <Text style={styles.arrowLabel}>Optimized</Text>
+            </View>
+
+            {/* Nehal: Settled ✓ */}
+            <View style={[styles.personCard, styles.personCardSettled]}>
+              <View
+                style={[styles.avatarCircle, { backgroundColor: '#10B981' }]}
+              >
+                <Text style={styles.avatarText}>N</Text>
+              </View>
+              <Text style={styles.personName}>Nehal</Text>
+              <Text style={[styles.personAmount, { color: '#10B981' }]}>
+                Settled ✓
+              </Text>
+              <View style={[styles.roleTag, { backgroundColor: '#ECFDF5' }]}>
+                <Text style={[styles.roleTagText, { color: '#059669' }]}>
+                  All clean
+                </Text>
+              </View>
             </View>
           </View>
 
-          {/* Transformation Arrow */}
-          <View style={styles.arrowBox}>
-            <View style={styles.arrowCircle}>
-              <AppIcon name="zap" size={22} color="#2563EB" />
-            </View>
-            <Text style={styles.arrowLabel}>ALGORITHM APPLIED</Text>
-          </View>
-
-          {/* Right: 2 Simple Net Transfers */}
-          <View style={styles.graphBoxNew}>
-            <View style={styles.boxTagNew}>
-              <Text style={styles.boxTagTextNew}>TRIPSPLIT OPTIMIZED</Text>
-            </View>
-            <Text style={styles.debtCountNew}>Just 2 Net Transfers</Text>
-
-            <View style={styles.cleanDebtsList}>
-              <View style={styles.cleanDebtRow}>
-                <View>
-                  <Text style={styles.cleanNames}>Nehal → Rahul</Text>
-                  <Text style={styles.cleanSub}>
-                    Settles all outstanding stays
-                  </Text>
-                </View>
-                <Text style={styles.cleanAmount}>₹2,140</Text>
-              </View>
-
-              <View style={styles.cleanDebtRow}>
-                <View>
-                  <Text style={styles.cleanNames}>Sarah → Arjun</Text>
-                  <Text style={styles.cleanSub}>
-                    Settles all dinner & travel tabs
-                  </Text>
-                </View>
-                <Text style={styles.cleanAmount}>₹1,350</Text>
-              </View>
+          {/* Settle Up Action Bar */}
+          <View style={styles.actionBar}>
+            <View style={styles.actionInfo}>
+              <AppIcon name="shield-check" size={18} color="#10B981" />
+              <Text style={styles.actionInfoText}>
+                {settled
+                  ? 'All transfers completed cleanly'
+                  : 'Net balance simplified to 2 transfers'}
+              </Text>
             </View>
 
             <Pressable
-              onPress={() => setSettled(true)}
+              onPress={() => setSettled(!settled)}
               style={({ pressed }) => [
-                styles.upiPayBtn,
-                settled && styles.upiPayBtnSettled,
+                styles.settleBtn,
+                settled && styles.settleBtnDone,
                 pressed && { opacity: 0.85 },
               ]}
             >
               <AppIcon
                 name={settled ? 'check' : 'zap'}
-                size={16}
+                size={15}
                 color="#FFFFFF"
               />
-              <Text style={styles.upiPayBtnText}>
-                {settled
-                  ? 'Settled via 1-Tap UPI ✓'
-                  : 'Pay ₹2,140 via 1-Tap UPI'}
+              <Text style={styles.settleBtnText}>
+                {settled ? 'Settled Successfully ✓' : 'Settle Up (₹750)'}
               </Text>
             </Pressable>
           </View>
@@ -122,42 +154,46 @@ const styles = StyleSheet.create({
   sectionOuter: {
     width: '100%',
     backgroundColor: '#F8FAFC',
-    paddingVertical: 84,
+    paddingVertical: 72,
   },
   sectionInner: {
     maxWidth: 1360,
     width: '100%',
     alignSelf: 'center',
-    paddingHorizontal: 24,
-    alignItems: 'center',
+    paddingHorizontal: 20,
   },
   header: {
-    alignItems: 'center',
-    textAlign: 'center',
-    maxWidth: 760,
-    marginBottom: 48,
+    maxWidth: 720,
+    marginBottom: 44,
+  },
+  eyebrowPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#EFF6FF',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(37, 99, 235, 0.15)',
   },
   eyebrow: {
     fontSize: 11,
     fontWeight: '800',
     color: '#2563EB',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    marginBottom: 12,
+    letterSpacing: 0.8,
   },
   headline: {
-    color: '#0F172A',
     fontWeight: '900',
-    textAlign: 'center',
+    color: '#0F172A',
     letterSpacing: -1,
+  },
+  headlineMobile: {
+    fontSize: 32,
+    lineHeight: 38,
   },
   headlineDesktop: {
     fontSize: 44,
-    lineHeight: 52,
-  },
-  headlineMobile: {
-    fontSize: 30,
-    lineHeight: 36,
+    lineHeight: 50,
   },
   headlineAccent: {
     color: '#2563EB',
@@ -166,166 +202,133 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 26,
     color: '#475569',
-    marginTop: 16,
-    textAlign: 'center',
-    maxWidth: 620,
+    marginTop: 14,
+    maxWidth: 600,
   },
-
-  // Comparison
-  graphCompareRow: {
-    width: '100%',
-    flexDirection: 'column',
-    gap: 24,
-    alignItems: 'center',
-  },
-  graphCompareDesktop: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    justifyContent: 'center',
-  },
-  graphBoxOld: {
-    flex: 1,
-    width: '100%',
+  stageCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 24,
-    padding: 32,
+    padding: 28,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    opacity: 0.9,
+    ...shadow.card,
   },
-  boxTagOld: {
-    backgroundColor: '#FEE2E2',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radius.pill,
-    alignSelf: 'flex-start',
-    marginBottom: 14,
-  },
-  boxTagTextOld: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#DC2626',
-  },
-  debtCountOld: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#64748B',
-    marginBottom: 16,
-    textDecorationLine: 'line-through',
-  },
-  messyDebtsList: {
-    gap: 10,
-  },
-  debtItemOld: {
-    fontSize: 14,
-    color: '#94A3B8',
-    fontWeight: '500',
-  },
-  debtItemOldMuted: {
-    fontSize: 12,
-    color: '#CBD5E1',
-    fontStyle: 'italic',
-    marginTop: 4,
-  },
-
-  arrowBox: {
+  ledgerRow: {
+    flexDirection: 'column',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingHorizontal: 14,
+    gap: 16,
   },
-  arrowCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#EFF6FF',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(37, 99, 235, 0.25)',
-  },
-  arrowLabel: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#2563EB',
-    letterSpacing: 0.8,
-  },
-
-  graphBoxNew: {
-    flex: 1.2,
-    width: '100%',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    padding: 32,
-    borderWidth: 1,
-    borderColor: 'rgba(37, 99, 235, 0.25)',
-    ...shadow.xl,
-  },
-  boxTagNew: {
-    backgroundColor: '#DCFCE7',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radius.pill,
-    alignSelf: 'flex-start',
-    marginBottom: 14,
-  },
-  boxTagTextNew: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#166534',
-  },
-  debtCountNew: {
-    fontSize: 24,
-    fontWeight: '900',
-    color: '#0F172A',
-    marginBottom: 18,
-  },
-  cleanDebtsList: {
-    gap: 14,
-    marginBottom: 24,
-  },
-  cleanDebtRow: {
+  ledgerRowDesktop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+  },
+  personCard: {
+    flex: 1,
+    width: '100%',
     backgroundColor: '#F8FAFC',
-    padding: 16,
-    borderRadius: 16,
+    borderRadius: 18,
+    padding: 20,
+    alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: 'rgba(15, 23, 42, 0.06)',
   },
-  cleanNames: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#0F172A',
+  personCardSettled: {
+    backgroundColor: '#F0FDF4',
+    borderColor: 'rgba(16, 185, 129, 0.2)',
   },
-  cleanSub: {
-    fontSize: 12,
-    color: '#64748B',
-    marginTop: 2,
-  },
-  cleanAmount: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: '#10B981',
-  },
-
-  upiPayBtn: {
-    flexDirection: 'row',
+  avatarCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
+    marginBottom: 10,
+  },
+  avatarText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  personName: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  personAmount: {
+    fontSize: 16,
+    fontWeight: '800',
+    marginTop: 4,
+  },
+  roleTag: {
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: radius.pill,
+    marginTop: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  roleTagText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  flowArrowBox: {
+    alignItems: 'center',
+    paddingHorizontal: 8,
+  },
+  arrowIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  arrowLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#94A3B8',
+    marginTop: 4,
+  },
+  actionBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 28,
+    paddingTop: 20,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+    flexWrap: 'wrap',
+    gap: 14,
+  },
+  actionInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  actionInfoText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  settleBtn: {
     backgroundColor: '#2563EB',
-    paddingVertical: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 22,
+    paddingVertical: 11,
     borderRadius: radius.pill,
     ...shadow.soft,
   },
-  upiPayBtnSettled: {
+  settleBtnDone: {
     backgroundColor: '#10B981',
   },
-  upiPayBtnText: {
+  settleBtnText: {
     color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '800',
+    fontSize: 14,
+    fontWeight: '700',
   },
 });

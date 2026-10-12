@@ -1,12 +1,25 @@
 import axios, { AxiosInstance, AxiosRequestConfig, AxiosError } from 'axios';
 import config from '../../config';
-import { SecureStorage } from '../../core/storage';
+import { storage } from '../../utils/storage';
+
+// Lazy getter to avoid circular dependency: client.ts ↔ auth.store.ts ↔ api/index.ts
+const getAuthStore = () => require('../../stores/auth.store').useAuthStore;
+// Lazy getter to avoid circular dependency: client.ts ↔ networkState.ts ↔ syncEngine.ts ↔ client.ts
+const getNetworkStateService = () => {
+  try {
+    return require('../network/networkState').networkStateService;
+  } catch {
+    return null;
+  }
+};
 
 // ============================================================
 // Types
 // ============================================================
 
 export interface ApiResponse<T = any> {
+  invitations?: any;
+  invitation?: any;
   success: boolean;
   message?: string;
   data?: T;
@@ -19,7 +32,12 @@ export interface ApiResponse<T = any> {
 }
 
 export interface PaginatedResponse<T> {
-  data?: T[];
+  expenses?: T[];
+  notifications?: T[];
+  receipts?: T[];
+  trips?: T[];
+  users?: T[];
+  totalAmount?: number;
   pagination: {
     total: number;
     page: number;
@@ -55,7 +73,6 @@ export class ApiError extends Error {
 class ApiClient {
   private client: AxiosInstance;
   private refreshPromise: Promise<string> | null = null;
-  private logoutCallback: (() => void) | null = null;
 
   constructor() {
     this.client = axios.create({
@@ -70,81 +87,65 @@ class ApiClient {
     this.setupInterceptors();
   }
 
-  // Set this callback when the Auth Store initializes
-  public setLogoutCallback(callback: () => void) {
-    this.logoutCallback = callback;
-  }
-
   // ============================================================
   // Interceptors
   // ============================================================
 
   private setupInterceptors(): void {
-    const DEBUG_API = __DEV__ || config.IS_DEV;
+    const DEBUG_API = false;
 
-    if (DEBUG_API) {
-      this.client.interceptors.request.use(axiosConfig => {
-        const method = (axiosConfig.method ?? 'GET').toUpperCase();
-        const url = `${axiosConfig.baseURL ?? ''}${axiosConfig.url ?? ''}`;
-        let curl = `curl -X ${method} "${url}"`;
-        if (axiosConfig.headers) {
-          Object.entries(axiosConfig.headers).forEach(([k, v]) => {
-            if (v && typeof v === 'string') {
-              curl += ` \\\n  -H "${k}: ${v}"`;
-            }
-          });
-        }
-        if (axiosConfig.data) {
-          const raw =
-            typeof axiosConfig.data === 'string'
-              ? axiosConfig.data
-              : JSON.stringify(axiosConfig.data);
-          curl += ` \\\n  -d '${raw}'`;
-        }
-        console.log(`\n🌐 [API REQUEST] ${method} ${url}`);
-        console.log(`📋 [cURL COMMAND]:\n${curl}\n`);
-        return axiosConfig;
-      });
-
-      this.client.interceptors.response.use(
-        response => {
-          const method = (response.config.method ?? 'GET').toUpperCase();
-          const url = `${response.config.baseURL ?? ''}${response.config.url ?? ''}`;
-          console.log(
-            `\n✅ [API RESPONSE] ${method} ${url} - Status: ${response.status}`,
-          );
-          return response;
-        },
-        (error: AxiosError) => {
-          const method = (error.config?.method ?? 'GET').toUpperCase();
-          const url = `${error.config?.baseURL ?? ''}${error.config?.url ?? ''}`;
-          const status = error.response?.status ?? 'NETWORK_ERR';
-          console.log(`\n❌ [API ERROR] ${method} ${url} - Status: ${status}`);
-          return Promise.reject(error);
-        },
-      );
-    }
-
-    // Request interceptor — attach access token and idempotency key
+    // ── REQUEST INTERCEPTOR ──────────────────────────────────
     this.client.interceptors.request.use(
       async axiosConfig => {
-        const tokens = await SecureStorage.getTokens();
+        const url = axiosConfig.url ?? '';
+
+        // Guard against undefined/null path parameters leaked into URLs (e.g. /users/undefined)
+        if (url.includes('/undefined') || url.includes('/null')) {
+          return Promise.reject(
+            new ApiError(
+              `Blocked malformed request to ${url}`,
+              400,
+              'INVALID_URL',
+            ),
+          );
+        }
+
+        // Fail fast if known to be offline — prevents 45-second UI freeze
+        const netService = getNetworkStateService();
+        if (netService && !netService.getStatus().isOnline) {
+          return Promise.reject(
+            new ApiError('Device is currently offline', 0, 'NETWORK_OFFLINE'),
+          );
+        }
+
+        // Use responsive default timeout (12s) unless specifically customized
+        if (!axiosConfig.timeout || axiosConfig.timeout > 15000) {
+          axiosConfig.timeout = 12000;
+        }
+
+        // Attach token if available
+        const tokens = await storage.getTokens();
         if (tokens?.accessToken) {
           axiosConfig.headers.Authorization = `Bearer ${tokens.accessToken}`;
         }
 
-        const method = axiosConfig.method?.toUpperCase() || 'GET';
-        const isMutation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
-        if (isMutation && !axiosConfig.headers['Idempotency-Key']) {
+        // Attach Idempotency-Key for mutations if not present
+        const method = (axiosConfig.method ?? 'GET').toUpperCase();
+        if (
+          ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) &&
+          !axiosConfig.headers['Idempotency-Key']
+        ) {
           axiosConfig.headers['Idempotency-Key'] =
-            'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(
-              /[xy]/g,
-              function (c) {
-                const r = (Math.random() * 16) | 0,
-                  v = c === 'x' ? r : (r & 0x3) | 0x8;
-                return v.toString(16);
-              },
-            );
+            'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+              const r = (Math.random() * 16) | 0;
+              const v = c === 'x' ? r : (r & 0x3) | 0x8;
+              return v.toString(16);
+            });
+        }
+
+        if (__DEV__ && DEBUG_API) {
+          const fullUrl = `${axiosConfig.baseURL ?? ''}${url}`;
+          console.log(`🌐 [API REQUEST] ${method} ${fullUrl}`);
         }
 
         return axiosConfig;
@@ -152,31 +153,50 @@ class ApiClient {
       error => Promise.reject(error),
     );
 
-    // Response interceptor — handle token refresh
+    // ── RESPONSE INTERCEPTOR ─────────────────────────────────
     this.client.interceptors.response.use(
-      response => response,
-      async (error: AxiosError<ApiResponse>) => {
-        const originalRequest = error.config as AxiosRequestConfig & {
-          _retry?: boolean;
-        };
+      response => {
+        if (__DEV__ && DEBUG_API) {
+          const method = (response.config.method ?? 'GET').toUpperCase();
+          const url = `${response.config.baseURL ?? ''}${response.config.url ?? ''}`;
+          console.log(
+            `✅ [API RESPONSE] ${method} ${url} - Status: ${response.status}`,
+          );
+        }
+        return response;
+      },
+      async (error: AxiosError) => {
+        const originalRequest = error.config as
+          (AxiosRequestConfig & { _retry?: boolean }) | undefined;
 
-        if (error.response?.status === 401) {
+        // Routes where a 401 means "no account/role" rather than "session expired"
+        // — logging out here would incorrectly kick the user to the login screen
+        const requestUrl = (originalRequest?.url ?? '').toLowerCase();
+        const isRoleScoped =
+          requestUrl.includes('vendor') || requestUrl.includes('admin');
+
+        // Handle 401 Unauthorized — attempt token refresh
+        if (error.response?.status === 401 && originalRequest) {
+          // For vendor/admin scoped endpoints, don't try to refresh or logout —
+          // the user simply doesn't have that role on the backend yet.
+          if (isRoleScoped) {
+            return Promise.reject(this.normalizeError(error));
+          }
+
           if (!originalRequest._retry) {
             originalRequest._retry = true;
-
             try {
               const newAccessToken = await this.refreshAccessToken();
-              originalRequest.headers = {
-                ...originalRequest.headers,
-                Authorization: `Bearer ${newAccessToken}`,
-              };
+              if (originalRequest.headers) {
+                originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
+              }
               return this.client(originalRequest);
             } catch (refreshError) {
-              if (this.logoutCallback) this.logoutCallback();
+              getAuthStore().getState().logout();
               return Promise.reject(refreshError);
             }
           } else {
-            if (this.logoutCallback) this.logoutCallback();
+            getAuthStore().getState().logout();
           }
         }
 
@@ -191,13 +211,14 @@ class ApiClient {
   // ============================================================
 
   private async refreshAccessToken(): Promise<string> {
+    // Deduplicate concurrent refresh attempts
     if (this.refreshPromise) {
       return this.refreshPromise;
     }
 
     this.refreshPromise = (async () => {
       try {
-        const tokens = await SecureStorage.getTokens();
+        const tokens = await storage.getTokens();
         if (!tokens?.refreshToken) {
           throw new Error('No refresh token available');
         }
@@ -210,7 +231,12 @@ class ApiClient {
         const newTokens = response.data.data?.tokens;
         if (!newTokens) throw new Error('No tokens in response');
 
-        await SecureStorage.saveTokens(newTokens);
+        await storage.saveTokens(newTokens);
+        try {
+          getAuthStore().setState({ tokens: newTokens });
+        } catch {
+          // Ignore if auth store is not yet initialized
+        }
         return newTokens.accessToken;
       } finally {
         this.refreshPromise = null;
@@ -224,33 +250,48 @@ class ApiClient {
   // Error Normalization
   // ============================================================
 
-  private normalizeError(error: AxiosError<ApiResponse>): ApiError {
+  private normalizeError(error: any): ApiError {
+    if (error instanceof ApiError) {
+      return error;
+    }
+
+    if (error?.code === 'NETWORK_OFFLINE') {
+      return new ApiError(
+        error.message || 'Device is currently offline',
+        0,
+        'NETWORK_OFFLINE',
+      );
+    }
+
     if (error.response?.data) {
       const data = error.response.data as any;
       const errData = data.error;
 
+      // Backend might send { message: "..." } or { error: "..." } or { error: { message: "..." } }
       let message =
         data.message ||
         (typeof errData === 'string' ? errData : errData?.message);
+
       if (!message) {
+        // If it's a string (like HTML page), just show a snippet of it
         if (typeof data === 'string') {
           message = data.length > 100 ? data.substring(0, 100) + '...' : data;
         } else {
+          // Otherwise stringify the object so we can debug it
           message = JSON.stringify(data);
         }
       }
 
       const code =
-        typeof errData === 'object' ? errData?.code : 'UNKNOWN_ERROR';
+        data.code ||
+        (typeof errData === 'object' ? errData?.code : undefined) ||
+        'UNKNOWN_ERROR';
       const details =
-        typeof errData === 'object' ? errData?.details : undefined;
+        data.details ||
+        (typeof errData === 'object' ? errData?.details : undefined) ||
+        undefined;
 
-      return new ApiError(
-        message,
-        error.response.status,
-        code || 'UNKNOWN_ERROR',
-        details,
-      );
+      return new ApiError(message, error.response.status, code, details);
     }
 
     if (error.code === 'ECONNABORTED') {
@@ -318,13 +359,13 @@ class ApiClient {
     formData: FormData,
     onProgress?: (progress: number) => void,
   ): Promise<T> {
-    const tokens = await SecureStorage.getTokens();
+    let tokens = await storage.getTokens();
     const headers: Record<string, string> = {
       Accept: 'application/json',
     };
 
     if (tokens?.accessToken) {
-      headers.Authorization = `Bearer ${tokens.accessToken}`;
+      headers['Authorization'] = `Bearer ${tokens.accessToken}`;
     }
 
     headers['Idempotency-Key'] = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(
@@ -336,19 +377,46 @@ class ApiClient {
       },
     );
 
-    const response = await fetch(`${config.API_URL}${url}`, {
+    let response = await fetch(`${config.API_URL}${url}`, {
       method: 'POST',
       headers,
       body: formData,
     });
 
-    const data = await response.json();
+    if (response.status === 401) {
+      try {
+        const newAccessToken = await this.refreshAccessToken();
+        headers['Authorization'] = `Bearer ${newAccessToken}`;
+        response = await fetch(`${config.API_URL}${url}`, {
+          method: 'POST',
+          headers,
+          body: formData,
+        });
+      } catch {
+        getAuthStore().getState().logout();
+        throw new ApiError(
+          'Session expired. Please log in again.',
+          401,
+          'UNAUTHORIZED',
+        );
+      }
+    }
+
+    const rawText = await response.text();
+    let data: any;
+    try {
+      data = JSON.parse(rawText);
+    } catch {
+      data = {
+        message: rawText || `Upload failed with HTTP ${response.status}`,
+      };
+    }
 
     if (!response.ok) {
       throw new ApiError(
-        data?.message || 'Upload failed',
+        data?.message || data?.error?.message || 'Upload failed',
         response.status,
-        'UPLOAD_ERROR',
+        data?.error?.code || 'UPLOAD_ERROR',
         data,
       );
     }
@@ -360,6 +428,10 @@ class ApiClient {
     return data as T;
   }
 }
+
+// ============================================================
+// Singleton Export
+// ============================================================
 
 export const apiClient = new ApiClient();
 export default apiClient;

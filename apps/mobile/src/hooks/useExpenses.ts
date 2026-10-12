@@ -4,9 +4,11 @@ import {
   useQueryClient,
   useInfiniteQuery,
 } from '@tanstack/react-query';
-import Toast from 'react-native-toast-message';
+import { showToast } from '../utils/toast';
 import { expensesApi } from '../services/api';
 import { queryKeys } from './queryKeys';
+import { expenseRepository } from '../repositories/expense.repository';
+import { tripRepository } from '../repositories/trip.repository';
 
 // ============================================================
 // Stop Expenses (Paginated)
@@ -75,8 +77,33 @@ export function useTripExpenses(tripId: string, filters?: Record<string, any>) {
   return useQuery({
     queryKey: queryKeys.expenses.byTrip(tripId, filters),
     queryFn: async () => {
-      const response = await expensesApi.getTripExpenses(tripId, filters);
-      return response.data;
+      const canonicalId = await tripRepository.getCanonicalTripId(tripId);
+      const targetId = canonicalId || tripId;
+      try {
+        const response = await expensesApi.getTripExpenses(targetId, filters);
+        const items = response.data?.expenses || [];
+        if (items.length > 0) {
+          await expenseRepository
+            .reconcileServerExpenses(targetId, items)
+            .catch(() => {});
+        }
+        return response.data;
+      } catch {
+        let localExpenses = await expenseRepository.getTripExpenses(targetId);
+        if (localExpenses.length === 0 && canonicalId) {
+          localExpenses = await expenseRepository.getTripExpenses(tripId);
+        }
+        return {
+          expenses: localExpenses,
+          pagination: {
+            total: localExpenses.length,
+            page: 1,
+            limit: 100,
+            pages: 1,
+            hasMore: false,
+          },
+        };
+      }
     },
     enabled: !!tripId,
   });
@@ -93,12 +120,31 @@ export function useInfiniteTripExpenses(
   return useInfiniteQuery({
     queryKey: [...queryKeys.expenses.byTrip(tripId, filters), 'infinite'],
     queryFn: async ({ pageParam = 1 }) => {
-      const response = await expensesApi.getTripExpenses(tripId, {
-        ...filters,
-        page: pageParam,
-        limit: 30,
-      });
-      return response.data;
+      const canonicalId = await tripRepository.getCanonicalTripId(tripId);
+      const targetId = canonicalId || tripId;
+      try {
+        const response = await expensesApi.getTripExpenses(targetId, {
+          ...filters,
+          page: pageParam,
+          limit: 30,
+        });
+        return response.data;
+      } catch {
+        let localExpenses = await expenseRepository.getTripExpenses(targetId);
+        if (localExpenses.length === 0 && canonicalId) {
+          localExpenses = await expenseRepository.getTripExpenses(tripId);
+        }
+        return {
+          expenses: localExpenses,
+          pagination: {
+            total: localExpenses.length,
+            page: pageParam,
+            limit: 30,
+            pages: 1,
+            hasMore: false,
+          },
+        };
+      }
     },
     getNextPageParam: (lastPage: any) => {
       if (lastPage?.pagination?.hasMore) {
@@ -158,12 +204,18 @@ export function useExpense(expenseId: string) {
   return useQuery({
     queryKey: queryKeys.expenses.detail(expenseId),
     queryFn: async () => {
-      const response = await expensesApi.getExpense(expenseId);
-      return response.data?.expense;
+      try {
+        const response = await expensesApi.getExpense(expenseId);
+        return response.data?.expense;
+      } catch {
+        return (await expenseRepository.getExpenseById(expenseId)) || undefined;
+      }
     },
     enabled: !!expenseId,
   });
 }
+
+import { syncEngine } from '../sync/syncEngine';
 
 // ============================================================
 // Create Expense
@@ -174,28 +226,133 @@ export function useCreateExpense() {
 
   return useMutation({
     mutationFn: async (data: any) => {
-      const response = await expensesApi.create(data);
-      return response.data?.expense;
+      // 1. Write locally first WITHOUT auto-triggering background sync push to prevent dual-dispatch race
+      const localExpense = await expenseRepository.createExpenseLocally(
+        data,
+        false,
+      );
+      const clientOpId = (localExpense as any).clientOperationId;
+
+      // 2. Optimistically update local React Query cache for immediate instant feedback
+      if (data.tripId) {
+        queryClient.setQueriesData(
+          { queryKey: queryKeys.expenses.byTrip(data.tripId) },
+          (old: any) => {
+            if (!old) return old;
+            if (old.pages && Array.isArray(old.pages)) {
+              const firstPage = old.pages[0];
+              const existing = firstPage?.expenses || [];
+              const deduplicated = existing.filter(
+                (e: any) =>
+                  e._id !== localExpense._id &&
+                  e.clientOperationId !== clientOpId,
+              );
+              const updatedPages = [
+                { ...firstPage, expenses: [localExpense, ...deduplicated] },
+                ...old.pages.slice(1),
+              ];
+              return { ...old, pages: updatedPages };
+            }
+            const existing = old.expenses || [];
+            const deduplicated = existing.filter(
+              (e: any) =>
+                e._id !== localExpense._id &&
+                e.clientOperationId !== clientOpId,
+            );
+            return { ...old, expenses: [localExpense, ...deduplicated] };
+          },
+        );
+      }
+
+      try {
+        // 3. Send direct API creation with idempotency key
+        const response = await expensesApi.create({
+          ...data,
+          clientOperationId: clientOpId,
+        });
+        const serverExpense = response.data?.expense || localExpense;
+
+        // 4. Clean up sync queue & replace temporary local row in SQLite
+        await expenseRepository.confirmServerExpense(
+          localExpense._id,
+          serverExpense,
+          clientOpId,
+        );
+
+        // 5. Update cache replacing local placeholder with confirmed server entity
+        if (data.tripId && serverExpense) {
+          queryClient.setQueriesData(
+            { queryKey: queryKeys.expenses.byTrip(data.tripId) },
+            (old: any) => {
+              if (!old) return old;
+              if (old.pages && Array.isArray(old.pages)) {
+                const updatedPages = old.pages.map((page: any) => ({
+                  ...page,
+                  expenses: (page?.expenses || []).map((e: any) =>
+                    e._id === localExpense._id ||
+                    e.clientOperationId === clientOpId
+                      ? serverExpense
+                      : e,
+                  ),
+                }));
+                return { ...old, pages: updatedPages };
+              }
+              if (!old.expenses) return old;
+              const updated = old.expenses.map((e: any) =>
+                e._id === localExpense._id || e.clientOperationId === clientOpId
+                  ? serverExpense
+                  : e,
+              );
+              return { ...old, expenses: updated };
+            },
+          );
+        }
+
+        return serverExpense;
+      } catch {
+        // 6. Network offline/failed: trigger background sync engine to push queued operation later
+        syncEngine.sync(data.tripId).catch(() => {});
+        return localExpense;
+      }
     },
-    onSuccess: expense => {
+    onSuccess: (expense, variables) => {
+      const tripId = expense?.tripId || variables?.tripId;
+      const stopId = expense?.stopId || variables?.stopId;
+
       // Invalidate all relevant queries
-      if (expense) {
+      if (stopId) {
         queryClient.invalidateQueries({
-          queryKey: queryKeys.expenses.byStop(expense.stopId),
-        });
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.expenses.byTrip(expense.tripId),
-        });
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.trips.summary(expense.tripId),
-        });
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.trips.detail(expense.tripId),
-        });
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.settlements.detail(expense.tripId),
+          queryKey: ['expenses', 'stop', stopId],
         });
       }
+      if (tripId) {
+        queryClient.invalidateQueries({
+          queryKey: ['expenses', 'trip', tripId],
+        });
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.trips.summary(tripId),
+        });
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.trips.detail(tripId),
+        });
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.settlements.detail(tripId),
+        });
+        queryClient.refetchQueries({ queryKey: ['expenses', 'trip', tripId] });
+        queryClient.refetchQueries({
+          queryKey: queryKeys.trips.detail(tripId),
+        });
+      }
+      queryClient.invalidateQueries({ queryKey: queryKeys.expenses.all });
+      queryClient.invalidateQueries({ queryKey: ['trips'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      showToast.success(
+        'Expense Added',
+        expense?.title
+          ? `"${expense.title}" recorded.`
+          : 'Expense recorded successfully.',
+      );
     },
   });
 }
@@ -215,30 +372,57 @@ export function useUpdateExpense() {
       expenseId: string;
       data: any;
     }) => {
-      const response = await expensesApi.updateExpense(expenseId, data);
-      return response.data?.expense;
+      await expenseRepository.updateExpenseLocally(expenseId, data);
+      try {
+        const response = await expensesApi.updateExpense(expenseId, data);
+        return response.data?.expense;
+      } catch {
+        return (await expenseRepository.getExpenseById(expenseId)) as any;
+      }
     },
-    onSuccess: expense => {
-      if (expense) {
+    onSuccess: (expense, variables) => {
+      const tripId = expense?.tripId || variables?.data?.tripId;
+      const stopId = expense?.stopId || variables?.data?.stopId;
+      const expenseId = expense?._id || variables?.expenseId;
+
+      if (expenseId) {
         queryClient.invalidateQueries({
-          queryKey: queryKeys.expenses.detail(expense._id),
-        });
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.expenses.byStop(expense.stopId),
-        });
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.expenses.byTrip(expense.tripId),
-        });
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.trips.summary(expense.tripId),
-        });
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.trips.detail(expense.tripId),
-        });
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.settlements.detail(expense.tripId),
+          queryKey: queryKeys.expenses.detail(expenseId),
         });
       }
+      if (stopId) {
+        queryClient.invalidateQueries({
+          queryKey: ['expenses', 'stop', stopId],
+        });
+      }
+      if (tripId) {
+        queryClient.invalidateQueries({
+          queryKey: ['expenses', 'trip', tripId],
+        });
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.trips.summary(tripId),
+        });
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.trips.detail(tripId),
+        });
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.settlements.detail(tripId),
+        });
+        queryClient.refetchQueries({ queryKey: ['expenses', 'trip', tripId] });
+        queryClient.refetchQueries({
+          queryKey: queryKeys.trips.detail(tripId),
+        });
+      }
+      queryClient.invalidateQueries({ queryKey: queryKeys.expenses.all });
+      queryClient.invalidateQueries({ queryKey: ['trips'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      showToast.success(
+        'Expense Updated',
+        expense?.title
+          ? `"${expense.title}" updated.`
+          : 'Expense updated successfully.',
+      );
     },
   });
 }
@@ -252,41 +436,54 @@ export function useArchiveExpense() {
 
   return useMutation({
     mutationFn: async (expenseId: string) => {
-      // Get expense first to know tripId/stopId for invalidation
-      const expenseResponse = await expensesApi.getExpense(expenseId);
-      const expense = expenseResponse.data?.expense;
-
-      await expensesApi.archiveExpense(expenseId);
-
-      return expense; // Return for onSuccess
+      const expense = await expenseRepository.getExpenseById(expenseId);
+      await expenseRepository.deleteExpenseLocally(expenseId);
+      try {
+        await expensesApi.archiveExpense(expenseId);
+      } catch {
+        // Background sync will process the deletion
+      }
+      return expense;
     },
     onSuccess: expense => {
       if (expense) {
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.expenses.byStop(expense.stopId),
-        });
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.expenses.byTrip(expense.tripId),
-        });
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.trips.summary(expense.tripId),
-        });
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.trips.detail(expense.tripId),
-        });
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.settlements.detail(expense.tripId),
-        });
+        if (expense.stopId) {
+          queryClient.invalidateQueries({
+            queryKey: ['expenses', 'stop', expense.stopId],
+          });
+        }
+        if (expense.tripId) {
+          queryClient.invalidateQueries({
+            queryKey: ['expenses', 'trip', expense.tripId],
+          });
+          queryClient.invalidateQueries({
+            queryKey: queryKeys.trips.summary(expense.tripId),
+          });
+          queryClient.invalidateQueries({
+            queryKey: queryKeys.trips.detail(expense.tripId),
+          });
+          queryClient.invalidateQueries({
+            queryKey: queryKeys.settlements.detail(expense.tripId),
+          });
+          queryClient.refetchQueries({
+            queryKey: ['expenses', 'trip', expense.tripId],
+          });
+          queryClient.refetchQueries({
+            queryKey: queryKeys.trips.detail(expense.tripId),
+          });
+        }
       }
       queryClient.invalidateQueries({ queryKey: queryKeys.expenses.all });
-      Toast.show({ type: 'success', text1: 'Expense Archived' });
+      queryClient.invalidateQueries({ queryKey: ['trips'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      showToast.success(
+        'Expense Archived',
+        'The expense was moved to archive.',
+      );
     },
     onError: (error: any) => {
-      Toast.show({
-        type: 'error',
-        text1: 'Failed to archive expense',
-        text2: error?.message || 'An unexpected error occurred',
-      });
+      showToast.fromError(error, 'Failed to Archive Expense');
     },
   });
 }
@@ -309,31 +506,40 @@ export function useUnarchiveExpense() {
     },
     onSuccess: expense => {
       if (expense) {
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.expenses.byStop(expense.stopId),
-        });
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.expenses.byTrip(expense.tripId),
-        });
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.trips.summary(expense.tripId),
-        });
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.trips.detail(expense.tripId),
-        });
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.settlements.detail(expense.tripId),
-        });
+        if (expense.stopId) {
+          queryClient.invalidateQueries({
+            queryKey: ['expenses', 'stop', expense.stopId],
+          });
+        }
+        if (expense.tripId) {
+          queryClient.invalidateQueries({
+            queryKey: ['expenses', 'trip', expense.tripId],
+          });
+          queryClient.invalidateQueries({
+            queryKey: queryKeys.trips.summary(expense.tripId),
+          });
+          queryClient.invalidateQueries({
+            queryKey: queryKeys.trips.detail(expense.tripId),
+          });
+          queryClient.invalidateQueries({
+            queryKey: queryKeys.settlements.detail(expense.tripId),
+          });
+          queryClient.refetchQueries({
+            queryKey: ['expenses', 'trip', expense.tripId],
+          });
+          queryClient.refetchQueries({
+            queryKey: queryKeys.trips.detail(expense.tripId),
+          });
+        }
       }
       queryClient.invalidateQueries({ queryKey: queryKeys.expenses.all });
-      Toast.show({ type: 'success', text1: 'Expense Unarchived' });
+      queryClient.invalidateQueries({ queryKey: ['trips'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      showToast.success('Expense Restored', 'The expense is active again.');
     },
     onError: (error: any) => {
-      Toast.show({
-        type: 'error',
-        text1: 'Failed to unarchive expense',
-        text2: error?.message || 'An unexpected error occurred',
-      });
+      showToast.fromError(error, 'Failed to Restore Expense');
     },
   });
 }
@@ -347,40 +553,54 @@ export function useDeleteExpensePermanent() {
 
   return useMutation({
     mutationFn: async (expenseId: string) => {
-      const expenseResponse = await expensesApi.getExpense(expenseId);
-      const expense = expenseResponse.data?.expense;
-
-      await expensesApi.deleteExpensePermanent(expenseId);
-
+      const expense = await expenseRepository.getExpenseById(expenseId);
+      await expenseRepository.deleteExpenseLocally(expenseId);
+      try {
+        await expensesApi.deleteExpensePermanent(expenseId);
+      } catch {
+        // Background sync
+      }
       return expense;
     },
     onSuccess: expense => {
       if (expense) {
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.expenses.byStop(expense.stopId),
-        });
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.expenses.byTrip(expense.tripId),
-        });
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.trips.summary(expense.tripId),
-        });
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.trips.detail(expense.tripId),
-        });
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.settlements.detail(expense.tripId),
-        });
+        if (expense.stopId) {
+          queryClient.invalidateQueries({
+            queryKey: ['expenses', 'stop', expense.stopId],
+          });
+        }
+        if (expense.tripId) {
+          queryClient.invalidateQueries({
+            queryKey: ['expenses', 'trip', expense.tripId],
+          });
+          queryClient.invalidateQueries({
+            queryKey: queryKeys.trips.summary(expense.tripId),
+          });
+          queryClient.invalidateQueries({
+            queryKey: queryKeys.trips.detail(expense.tripId),
+          });
+          queryClient.invalidateQueries({
+            queryKey: queryKeys.settlements.detail(expense.tripId),
+          });
+          queryClient.refetchQueries({
+            queryKey: ['expenses', 'trip', expense.tripId],
+          });
+          queryClient.refetchQueries({
+            queryKey: queryKeys.trips.detail(expense.tripId),
+          });
+        }
       }
       queryClient.invalidateQueries({ queryKey: queryKeys.expenses.all });
-      Toast.show({ type: 'success', text1: 'Expense Deleted' });
+      queryClient.invalidateQueries({ queryKey: ['trips'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      showToast.success(
+        'Expense Deleted',
+        'The expense has been permanently deleted.',
+      );
     },
     onError: (error: any) => {
-      Toast.show({
-        type: 'error',
-        text1: 'Failed to delete expense',
-        text2: error?.message || 'An unexpected error occurred',
-      });
+      showToast.fromError(error, 'Failed to Delete Expense');
     },
   });
 }
@@ -437,8 +657,9 @@ export function useMarkSplitPaid() {
         queryClient.invalidateQueries({ queryKey: ['trips'] });
       }
 
-      // Also invalidate the dashboard if it's cached
+      // Also invalidate the dashboard and notifications if cached
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
     },
   });
 }
@@ -476,7 +697,7 @@ export function useAddComment() {
       const response = await expensesApi.addComment(expenseId, content);
       return response.data;
     },
-    onSuccess: (_data, { expenseId }) => {
+    onSuccess: (data, { expenseId }) => {
       queryClient.invalidateQueries({
         queryKey: queryKeys.expenses.detail(expenseId),
       });
@@ -498,7 +719,7 @@ export function useDeleteComment() {
       const response = await expensesApi.deleteComment(expenseId, commentId);
       return response.data;
     },
-    onSuccess: (_data, { expenseId }) => {
+    onSuccess: (data, { expenseId }) => {
       queryClient.invalidateQueries({
         queryKey: queryKeys.expenses.detail(expenseId),
       });

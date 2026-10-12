@@ -9,7 +9,7 @@ import { useResponsive } from './useResponsive';
 
 export function useGlobalStyles() {
   const theme = useTheme();
-  const { isDesktop } = useResponsive();
+  const { isMobile, isTablet, isDesktop } = useResponsive();
 
   return useMemo(
     () =>

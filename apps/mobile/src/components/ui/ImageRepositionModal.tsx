@@ -1,4 +1,5 @@
-import AppIcon from '../common/AppIcon'; // src/components/ui/ImageRepositionModal.tsx
+import AppIcon from '../common/AppIcon';
+// src/components/ui/ImageRepositionModal.tsx
 import React, {
   useEffect,
   useRef,

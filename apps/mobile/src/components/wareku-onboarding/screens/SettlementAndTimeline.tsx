@@ -7,6 +7,7 @@ import {
   LayoutAnimation,
   Platform,
   UIManager,
+  Modal,
 } from 'react-native';
 import { colors, spacing, radius, shadow, typography } from '../theme/tokens';
 import {
@@ -15,8 +16,10 @@ import {
   IconWallet,
   IconQrCode,
   IconBell,
+  IconSparkles,
 } from '../icons/LandingIcons';
 import AppIcon from '../../common/AppIcon';
+import { APP_NAME } from '../../../config/branding';
 
 if (
   Platform.OS === 'android' &&
@@ -108,7 +111,7 @@ export function SettlementAndTimeline() {
       <View style={styles.reductionBanner}>
         <View style={styles.reductionCol}>
           <Text style={styles.reductionCount}>10 Debts</Text>
-          <Text style={styles.reductionLabel}>Without TripSplit</Text>
+          <Text style={styles.reductionLabel}>Without {APP_NAME}</Text>
         </View>
         <View style={styles.arrowBetween}>
           <IconArrowRight size={18} color={colors.brand.primary} />

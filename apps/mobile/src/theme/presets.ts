@@ -470,6 +470,111 @@ export const themePresets: Record<ThemePreset, Theme> = {
   },
 };
 
+// ── Dark variants for green-tinted themes ─────────────────────
+export const darkForestTheme: Theme = {
+  ...darkThemeObj,
+  colors: {
+    ...darkThemeObj.colors,
+    background: '#0B1A14',
+    surface: '#12261E',
+    card: '#12261E',
+    elevated: '#173328',
+
+    primary: '#10B981',
+    primaryLight: '#34D399',
+    primaryDark: '#059669',
+    primaryBg: '#0F2E22',
+    primaryBorder: '#1A4D39',
+
+    secondary: '#34D399',
+    secondaryBg: '#0F2E22',
+    accent: '#10B981',
+    accentLight: '#6EE7B7',
+    accentDark: '#047857',
+
+    success: '#10B981',
+    successBg: 'rgba(16, 185, 129, 0.14)',
+    warning: '#F59E0B',
+    warningBg: 'rgba(245, 158, 11, 0.14)',
+    danger: '#F43F5E',
+    dangerBg: 'rgba(244, 63, 94, 0.14)',
+    info: '#06B6D4',
+    infoLight: 'rgba(6, 182, 212, 0.14)',
+
+    textPrimary: '#F0FDF4',
+    fontColor: '#F0FDF4',
+    textSecondary: '#A7F3D0',
+    textTertiary: '#6EE7B7',
+    textLink: '#34D399',
+
+    borderLight: '#173D2C',
+    borderDefault: '#1E4E38',
+    borderStrong: '#29674B',
+    headingBg: '#0F2E22',
+
+    overlay: 'rgba(7, 18, 13, 0.8)',
+    overlayLight: 'rgba(16, 185, 129, 0.08)',
+  },
+  gradients: {
+    ...darkThemeObj.gradients,
+    primary: ['#059669', '#10B981', '#34D399'] as const,
+    secondary: ['#10B981', '#34D399', '#6EE7B7'] as const,
+    aura: ['#0B1A14', '#12261E', '#173328', '#12261E', '#0B1A14'] as const,
+  },
+};
+
+export const darkAuroraTheme: Theme = {
+  ...darkThemeObj,
+  colors: {
+    ...darkThemeObj.colors,
+    background: '#0B1A1A',
+    surface: '#112526',
+    card: '#112526',
+    elevated: '#163234',
+
+    primary: '#14B8A6',
+    primaryLight: '#2DD4BF',
+    primaryDark: '#0D9488',
+    primaryBg: '#0E2E2E',
+    primaryBorder: '#164B4D',
+
+    secondary: '#2DD4BF',
+    secondaryBg: '#0E2E2E',
+    accent: '#14B8A6',
+    accentLight: '#5EEAD4',
+    accentDark: '#0F766E',
+
+    success: '#10B981',
+    successBg: 'rgba(16, 185, 129, 0.14)',
+    warning: '#F59E0B',
+    warningBg: 'rgba(245, 158, 11, 0.14)',
+    danger: '#F43F5E',
+    dangerBg: 'rgba(244, 63, 94, 0.14)',
+    info: '#06B6D4',
+    infoLight: 'rgba(6, 182, 212, 0.14)',
+
+    textPrimary: '#F0FDFA',
+    fontColor: '#F0FDFA',
+    textSecondary: '#99F6E4',
+    textTertiary: '#5EEAD4',
+    textLink: '#2DD4BF',
+
+    borderLight: '#143C3D',
+    borderDefault: '#1C4F51',
+    borderStrong: '#256568',
+    headingBg: '#0E2E2E',
+
+    overlay: 'rgba(7, 18, 18, 0.8)',
+    overlayLight: 'rgba(20, 184, 166, 0.08)',
+  },
+  gradients: {
+    ...darkThemeObj.gradients,
+    primary: ['#0D9488', '#14B8A6', '#2DD4BF'] as const,
+    secondary: ['#14B8A6', '#2DD4BF', '#5EEAD4'] as const,
+    aura: ['#0B1A1A', '#112526', '#163234', '#112526', '#0B1A1A'] as const,
+  },
+};
+
 // Theme metadata for UI display
 export const themeMeta: Record<
   ThemePreset,
@@ -508,7 +613,7 @@ export const themeMeta: Record<
   forest: {
     name: 'Forest',
     emoji: '🌿',
-    description: 'Neutral, green accent',
+    description: 'Lush emerald green',
     isDark: false,
   },
   monochrome: {
@@ -532,7 +637,7 @@ export const themeMeta: Record<
   aurora: {
     name: 'Aurora',
     emoji: '🌅',
-    description: 'Neutral, teal accent',
+    description: 'Mint & glowing teal',
     isDark: false,
   },
 };

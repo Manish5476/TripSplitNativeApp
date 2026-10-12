@@ -11,18 +11,20 @@ import {
   Alert,
   Modal,
   Pressable,
+  Linking,
 } from 'react-native';
 import Animated, {
   FadeIn,
   FadeInDown,
-  Layout,
+  LinearTransition,
   ZoomIn,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useQuery } from '@tanstack/react-query';
+import { format } from 'date-fns';
 
 import { TripHero } from './planner/TripHero';
-import { TabBar, TabItem } from '../ui/TabBar';
+import { PremiumSegmentedTabs, TabItem } from './planner/PremiumSegmentedTabs';
 import { PlannerProgressCard } from './planner/PlannerProgressCard';
 import { BudgetSummaryCard } from './planner/BudgetSummaryCard';
 import { FlightCard, HotelCard, TransportCard } from './planner/BookingCards';
@@ -44,15 +46,16 @@ import GlobalLoader from '../common/GlobalLoader';
 import { Typography, Badge, GlassCard, IconButton, Button } from '../ui';
 import { EmptyState } from '../ui/EmptyState';
 import { InteractiveWrapper } from '../ui/InteractiveWrapper';
-import { format } from 'date-fns';
+import { useAds } from '../../hooks/useAds';
+import { TravelAffiliateCard } from '../ads/TravelAffiliateCard';
 
-// â”€â”€â”€ Constants â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-const TABS = [
-  { id: 'Overview', label: 'Overview' },
-  { id: 'Itinerary', label: 'Itinerary' },
-  { id: 'Bookings', label: 'Bookings' },
-  { id: 'Packing', label: 'Packing' },
-  { id: 'Contacts', label: 'Contacts' },
+// ─── Tabs Definition ─────────────────────────────────────────────
+const TABS: TabItem[] = [
+  { id: 'Overview', label: 'Summary', icon: 'layout-dashboard' },
+  { id: 'Itinerary', label: 'Itinerary', icon: 'calendar-days' },
+  { id: 'Bookings', label: 'Bookings', icon: 'ticket' },
+  { id: 'Packing', label: 'Packing & Tasks', icon: 'check-square' },
+  { id: 'Contacts', label: 'Contacts', icon: 'phone' },
 ];
 
 interface WizardConfig {
@@ -64,14 +67,14 @@ interface WizardConfig {
   initialValues?: Record<string, string>;
 }
 
-// â”€â”€â”€ Contact Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Contact Helpers ──────────────────────────────────────────────
 function getContactColor(type: string, theme: Theme): string {
   const map: Record<string, string> = {
-    emergency: theme.colors.danger,
-    insurance: theme.colors.info,
-    hotel: theme.colors.warning,
-    embassy: theme.colors.purple || theme.colors.accent,
-    localEmergency: theme.colors.success,
+    emergency: '#EF4444',
+    insurance: '#3B82F6',
+    hotel: '#F59E0B',
+    embassy: '#8B5CF6',
+    localEmergency: '#10B981',
   };
   return map[type] || theme.colors.textSecondary;
 }
@@ -89,8 +92,8 @@ function getContactIcon(type: string): string {
 
 function getContactTypeLabel(type: string): string {
   const map: Record<string, string> = {
-    emergency: 'Emergency Contact',
-    insurance: 'Travel Insurance',
+    emergency: 'Emergency',
+    insurance: 'Insurance',
     hotel: 'Hotel',
     embassy: 'Embassy',
     localEmergency: 'Local Emergency',
@@ -114,7 +117,7 @@ function getCategoryConfig(category: string): { color: string; icon: string } {
   return map[category] || { color: '#64748B', icon: 'package' };
 }
 
-// â”€â”€â”€ Section Header â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Premium Compact Section Header ──────────────────────────────
 function SectionHeader({
   title,
   icon,
@@ -131,93 +134,70 @@ function SectionHeader({
   const theme = useTheme();
 
   return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-      }}
-    >
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: theme.spacing.sm,
-          flex: 1,
-        }}
-      >
+    <View style={headerStyles(theme).container}>
+      <View style={headerStyles(theme).left}>
         <View
-          style={{
-            width: 34,
-            height: 34,
-            borderRadius: 11,
-            backgroundColor: `${iconColor}18`,
-            borderWidth: 1,
-            borderColor: `${iconColor}30`,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
+          style={[
+            headerStyles(theme).iconBox,
+            {
+              backgroundColor: `${iconColor}14`,
+              borderColor: `${iconColor}24`,
+            },
+          ]}
         >
-          <AppIcon name={icon as any} size={16} color={iconColor} />
+          <AppIcon name={icon as any} size={14} color={iconColor} />
         </View>
-        <Typography
-          variant="h3"
-          weight="extrabold"
-          color="textPrimary"
-          style={{ letterSpacing: -0.3 }}
+        <Text
+          style={[
+            headerStyles(theme).title,
+            { color: theme.colors.textPrimary },
+          ]}
         >
           {title}
-        </Typography>
-        {count !== undefined && count > 0 && (
+        </Text>
+        {count !== undefined && (
           <View
-            style={{
-              paddingHorizontal: 8,
-              paddingVertical: 2,
-              borderRadius: 10,
-              backgroundColor: `${iconColor}18`,
-            }}
+            style={[
+              headerStyles(theme).countPill,
+              { backgroundColor: `${iconColor}12` },
+            ]}
           >
-            <Text style={{ fontSize: 11, fontWeight: '800', color: iconColor }}>
+            <Text style={[headerStyles(theme).countText, { color: iconColor }]}>
               {count}
             </Text>
           </View>
         )}
       </View>
       {action && (
-        <InteractiveWrapper onPress={action.onPress}>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 5,
-              paddingHorizontal: 12,
-              paddingVertical: 6,
-              borderRadius: 20,
-              borderWidth: 1,
+        <Pressable
+          onPress={() => {
+            haptics.light();
+            action.onPress();
+          }}
+          style={({ pressed }) => [
+            headerStyles(theme).actionBtn,
+            {
               borderColor: `${iconColor}30`,
-              backgroundColor: `${iconColor}15`,
-            }}
-          >
-            <AppIcon
-              name={(action.icon || 'plus') as any}
-              size={13}
-              color={iconColor}
-            />
-            <Typography
-              variant="caption"
-              weight="bold"
-              style={{ color: iconColor }}
-            >
-              {action.label}
-            </Typography>
-          </View>
-        </InteractiveWrapper>
+              backgroundColor: `${iconColor}10`,
+              opacity: pressed ? 0.8 : 1,
+            },
+          ]}
+        >
+          <AppIcon
+            name={(action.icon || 'plus') as any}
+            size={12}
+            color={iconColor}
+          />
+          <Text style={[headerStyles(theme).actionLabel, { color: iconColor }]}>
+            {action.label}
+          </Text>
+        </Pressable>
       )}
     </View>
   );
 }
 
-// â”€â”€â”€ Booking Section Wrapper â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Booking Section Wrapper ─────────────────────────────────────
 function BookingSection({
   title,
   icon,
@@ -233,10 +213,8 @@ function BookingSection({
   onAdd: () => void;
   children: React.ReactNode;
 }) {
-  const theme = useTheme();
-
   return (
-    <View style={{ gap: theme.spacing.md }}>
+    <View style={{ gap: 10 }}>
       <SectionHeader
         title={title}
         icon={icon}
@@ -249,7 +227,7 @@ function BookingSection({
   );
 }
 
-// â”€â”€â”€ Contact Card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Compact Notion-Style Contact Card ───────────────────────────
 function ContactCard({
   contact,
   onEdit,
@@ -266,171 +244,261 @@ function ContactCard({
   const theme = useTheme();
   const color = getContactColor(contact.type, theme);
 
+  const handleCall = () => {
+    if (contact.phone && contact.phone !== 'Not provided') {
+      Linking.openURL(`tel:${contact.phone}`).catch(() => {});
+    }
+  };
+
+  const handleEmail = () => {
+    if (contact.email) {
+      Linking.openURL(`mailto:${contact.email}`).catch(() => {});
+    }
+  };
+
   return (
     <Animated.View
-      entering={FadeInDown.springify().damping(18)}
-      layout={Layout.springify()}
+      entering={FadeInDown.springify().damping(20)}
+      layout={LinearTransition.springify()}
     >
-      <GlassCard
-        variant="medium"
-        padding="none"
-        style={{ flexDirection: 'row', overflow: 'hidden' }}
+      <View
+        style={[
+          contactStyles(theme).card,
+          {
+            backgroundColor: theme.colors.surface,
+            borderColor: theme.isDark
+              ? 'rgba(255, 255, 255, 0.07)'
+              : 'rgba(0, 0, 0, 0.06)',
+          },
+        ]}
       >
-        <View style={{ width: 4, backgroundColor: color }} />
-        <View
-          style={{ flex: 1, padding: theme.spacing.md, gap: theme.spacing.sm }}
-        >
+        <View style={contactStyles(theme).mainRow}>
+          {/* Avatar Icon */}
           <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'flex-start',
-              gap: theme.spacing.md,
-            }}
+            style={[
+              contactStyles(theme).avatar,
+              { backgroundColor: `${color}14`, borderColor: `${color}28` },
+            ]}
           >
-            <View
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: 12,
-                backgroundColor: `${color}20`,
-                alignItems: 'center',
-                justifyContent: 'center',
+            <AppIcon
+              name={getContactIcon(contact.type) as any}
+              size={15}
+              color={color}
+            />
+          </View>
+
+          {/* Contact Details */}
+          <View style={contactStyles(theme).infoCol}>
+            <View style={contactStyles(theme).nameRow}>
+              <Text
+                style={[
+                  contactStyles(theme).nameText,
+                  { color: theme.colors.textPrimary },
+                ]}
+                numberOfLines={1}
+              >
+                {contact.name}
+              </Text>
+              {contact.isPrimary && (
+                <View style={contactStyles(theme).primaryPill}>
+                  <Text style={contactStyles(theme).primaryText}>PRIMARY</Text>
+                </View>
+              )}
+            </View>
+
+            <View style={contactStyles(theme).typeRow}>
+              <Text style={[contactStyles(theme).typeText, { color }]}>
+                {getContactTypeLabel(contact.type).toUpperCase()}
+              </Text>
+              {contact.relation ? (
+                <Text
+                  style={[
+                    contactStyles(theme).relationText,
+                    { color: theme.colors.textTertiary },
+                  ]}
+                >
+                  · {contact.relation}
+                </Text>
+              ) : null}
+              {contact.provider ? (
+                <Text
+                  style={[
+                    contactStyles(theme).relationText,
+                    { color: theme.colors.textTertiary },
+                  ]}
+                >
+                  · {contact.provider}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+
+          {/* Micro Actions */}
+          <View style={contactStyles(theme).actionGroup}>
+            {showSetPrimary && (
+              <Pressable
+                onPress={() => {
+                  haptics.light();
+                  onSetPrimary();
+                }}
+                style={contactStyles(theme).iconBtn}
+                hitSlop={6}
+              >
+                <AppIcon
+                  name="star"
+                  size={13}
+                  color={theme.colors.textTertiary}
+                />
+              </Pressable>
+            )}
+            <Pressable
+              onPress={() => {
+                haptics.light();
+                onEdit();
               }}
+              style={contactStyles(theme).iconBtn}
+              hitSlop={6}
             >
               <AppIcon
-                name={getContactIcon(contact.type) as any}
-                size={18}
-                color={color}
+                name="edit-2"
+                size={13}
+                color={theme.colors.textSecondary}
               />
-            </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: theme.spacing.xs,
-                }}
-              >
-                <Typography
-                  variant="bodySm"
-                  weight="bold"
-                  color="textPrimary"
-                  numberOfLines={1}
-                >
-                  {contact.name}
-                </Typography>
-                {contact.isPrimary && (
-                  <Badge label="Primary" variant="primary" />
-                )}
-              </View>
-              <Typography variant="caption" color="textTertiary">
-                {getContactTypeLabel(contact.type)}
-              </Typography>
-            </View>
-            <View style={{ flexDirection: 'row', gap: 2 }}>
-              {showSetPrimary && (
-                <IconButton
-                  icon={
-                    <AppIcon
-                      name="star"
-                      size={14}
-                      color={theme.colors.textTertiary}
-                    />
-                  }
-                  size="sm"
-                  variant="ghost"
-                  onPress={onSetPrimary}
-                />
-              )}
-              <IconButton
-                icon={
-                  <AppIcon
-                    name="pencil"
-                    size={14}
-                    color={theme.colors.textSecondary}
-                  />
-                }
-                size="sm"
-                variant="ghost"
-                onPress={onEdit}
-              />
-              <IconButton
-                icon={
-                  <AppIcon
-                    name="trash-2"
-                    size={14}
-                    color={theme.colors.danger}
-                  />
-                }
-                size="sm"
-                variant="ghost"
-                onPress={onDelete}
-              />
-            </View>
-          </View>
-          <View style={{ gap: 4, paddingLeft: 40 + theme.spacing.md }}>
-            {!!contact.phone && contact.phone !== 'Not provided' && (
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: theme.spacing.sm,
-                }}
-              >
-                <AppIcon name="phone" size={12} color={color} />
-                <Typography variant="caption" color="textSecondary">
-                  {contact.phone}
-                </Typography>
-              </View>
-            )}
-            {!!contact.email && (
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: theme.spacing.sm,
-                }}
-              >
-                <AppIcon name="mail" size={12} color={color} />
-                <Typography variant="caption" color="textSecondary">
-                  {contact.email}
-                </Typography>
-              </View>
-            )}
-            {!!contact.address && (
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: theme.spacing.sm,
-                }}
-              >
-                <AppIcon name="map-pin" size={12} color={color} />
-                <Typography variant="caption" color="textSecondary">
-                  {contact.address}
-                </Typography>
-              </View>
-            )}
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                haptics.light();
+                onDelete();
+              }}
+              style={contactStyles(theme).iconBtn}
+              hitSlop={6}
+            >
+              <AppIcon name="trash-2" size={13} color={theme.colors.danger} />
+            </Pressable>
           </View>
         </View>
-      </GlassCard>
+
+        {/* Contact Links Strip */}
+        {(contact.phone ||
+          contact.email ||
+          contact.address ||
+          contact.policyNo) && (
+          <View
+            style={[
+              contactStyles(theme).detailsStrip,
+              {
+                borderTopColor: theme.isDark
+                  ? 'rgba(255, 255, 255, 0.05)'
+                  : 'rgba(0, 0, 0, 0.04)',
+              },
+            ]}
+          >
+            {!!contact.phone && contact.phone !== 'Not provided' && (
+              <Pressable
+                onPress={handleCall}
+                style={contactStyles(theme).linkPill}
+              >
+                <AppIcon
+                  name="phone"
+                  size={11}
+                  color={theme.colors.textSecondary}
+                />
+                <Text
+                  style={[
+                    contactStyles(theme).linkText,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  {contact.phone}
+                </Text>
+              </Pressable>
+            )}
+
+            {!!contact.email && (
+              <Pressable
+                onPress={handleEmail}
+                style={contactStyles(theme).linkPill}
+              >
+                <AppIcon
+                  name="mail"
+                  size={11}
+                  color={theme.colors.textSecondary}
+                />
+                <Text
+                  style={[
+                    contactStyles(theme).linkText,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  {contact.email}
+                </Text>
+              </Pressable>
+            )}
+
+            {!!contact.policyNo && (
+              <View style={contactStyles(theme).linkPill}>
+                <AppIcon
+                  name="file-text"
+                  size={11}
+                  color={theme.colors.textTertiary}
+                />
+                <Text
+                  style={[
+                    contactStyles(theme).linkText,
+                    { color: theme.colors.textTertiary },
+                  ]}
+                >
+                  Policy: {contact.policyNo}
+                </Text>
+              </View>
+            )}
+
+            {!!contact.address && (
+              <View style={contactStyles(theme).linkPill}>
+                <AppIcon
+                  name="map-pin"
+                  size={11}
+                  color={theme.colors.textTertiary}
+                />
+                <Text
+                  style={[
+                    contactStyles(theme).linkText,
+                    { color: theme.colors.textTertiary },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {contact.address}
+                </Text>
+              </View>
+            )}
+          </View>
+        )}
+      </View>
     </Animated.View>
   );
 }
 
-// â”€â”€â”€ Main Component â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-export default function PlannerTab({
-  tripId,
-  showHero = true,
-  scrollEnabled = true,
-}: {
+// ─── Main Component Props ────────────────────────────────────────
+interface PlannerTabProps {
   tripId: string;
   showHero?: boolean;
+  initialTab?: string;
   scrollEnabled?: boolean;
-}) {
-  const theme = useTheme();
+  hideSideColumn?: boolean;
+}
 
-  // â”€â”€â”€ ALL HOOKS FIRST â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+export default function PlannerTab({
+  tripId,
+  showHero = false,
+  initialTab = 'Itinerary',
+  scrollEnabled = false,
+  hideSideColumn = false,
+}: PlannerTabProps) {
+  const theme = useTheme();
+  const { isDesktop, isTablet } = useResponsive();
+  const { isAdFree } = useAds();
+
+  // ─── Data Queries ──────────────────────────────────────────────
   const { data: tripRes } = useQuery({
     queryKey: ['trip', tripId],
     queryFn: () => tripsApi.getTrip(tripId),
@@ -444,16 +512,21 @@ export default function PlannerTab({
     updatePlan,
     updateBudget,
     addChecklistItem,
+    updateChecklistItem,
     toggleChecklistItem,
     deleteChecklistItem,
     addItineraryDay,
+    updateItineraryDay,
     deleteItineraryDay,
     generateItinerary,
     addFlight,
+    updateFlight,
     deleteFlight,
     addHotel,
+    updateHotel,
     deleteHotel,
     addTransport,
+    updateTransport,
     deleteTransport,
     addPackingItem,
     togglePackingItem,
@@ -464,18 +537,20 @@ export default function PlannerTab({
     deleteContact,
     setPrimaryContact,
     activateTrip,
-    completeTrip,
     isMutating,
   } = usePlanMutations(tripId);
 
   const { mutate: createBudgetReminder } = useCreateBudgetReminder();
 
-  const [activeTab, setActiveTab] = useState('Overview');
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [wizardConfig, setWizardConfig] = useState<WizardConfig | null>(null);
   const [notesText, setNotesText] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [showActivationModal, setShowActivationModal] = useState(false);
   const [editingContact, setEditingContact] = useState<IContact | null>(null);
+  const [selectedDayFilter, setSelectedDayFilter] = useState<string | null>(
+    null,
+  );
 
   useEffect(() => {
     if (plan?.notes !== undefined) setNotesText(plan.notes);
@@ -533,11 +608,17 @@ export default function PlannerTab({
         let badge = 0;
         if (tab.id === 'Bookings') badge = bookingsCount;
         if (tab.id === 'Itinerary') badge = itinerary.length;
-        if (tab.id === 'Packing') badge = packTotal;
+        if (tab.id === 'Packing') badge = checkItems.length + packTotal;
         if (tab.id === 'Contacts') badge = contacts.length;
         return { ...tab, badge };
       }),
-    [bookingsCount, itinerary.length, packTotal, contacts.length],
+    [
+      bookingsCount,
+      itinerary.length,
+      checkItems.length,
+      packTotal,
+      contacts.length,
+    ],
   );
 
   // Contact handlers
@@ -725,39 +806,40 @@ export default function PlannerTab({
   );
 
   const openWizard = useCallback(
-    (type: string, contact?: IContact) => {
+    (type: string, item?: any) => {
       haptics.light();
 
-      // â”€â”€â”€ Contact â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-      if (type === 'contact' && contact) {
-        setEditingContact(contact);
-        setWizardConfig({
-          title: 'Edit Contact',
-          icon: 'user',
-          iconColor: theme.colors.success,
-          fields: getContactFields(contact),
-          onSave: handleUpdateContact,
-          initialValues: getContactInitialValues(contact),
-        });
-        return;
-      }
+      // ─── Contact ──────────────────────────────────────────────
       if (type === 'contact') {
-        setEditingContact(null);
-        setWizardConfig({
-          title: 'Add Contact',
-          icon: 'user-plus',
-          iconColor: theme.colors.success,
-          fields: getContactFields(),
-          onSave: handleAddContact,
-          initialValues: { type: 'emergency', isPrimary: 'false' },
-        });
+        if (item) {
+          setEditingContact(item);
+          setWizardConfig({
+            title: 'Edit Contact',
+            icon: 'user',
+            iconColor: theme.colors.success,
+            fields: getContactFields(item),
+            onSave: handleUpdateContact,
+            initialValues: getContactInitialValues(item),
+          });
+        } else {
+          setEditingContact(null);
+          setWizardConfig({
+            title: 'Add Contact',
+            icon: 'user-plus',
+            iconColor: theme.colors.success,
+            fields: getContactFields(),
+            onSave: handleAddContact,
+            initialValues: { type: 'emergency', isPrimary: 'false' },
+          });
+        }
         return;
       }
 
-      // â”€â”€â”€ Flight â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+      // ─── Flight ───────────────────────────────────────────────
       if (type === 'flight') {
+        const isEdit = !!item?._id;
         setWizardConfig({
-          title: 'Add Flight',
+          title: isEdit ? 'Edit Flight' : 'Add Flight',
           icon: 'plane',
           iconColor: theme.colors.info,
           fields: [
@@ -827,30 +909,57 @@ export default function PlannerTab({
               halfWidth: true,
             },
           ],
-          onSave: v =>
-            addFlight(
-              {
-                type: (v.type as any) || 'departure',
-                airline: v.airline || '',
-                flightNo: v.flightNo || '',
-                from: v.from || '',
-                to: v.to || '',
-                date: v.date || '',
-                time: v.time || '',
-                cost: parseFloat(v.cost) || 0,
-                confirmationNo: v.confirmationNo || '',
-                status: 'confirmed',
-              },
-              { onSuccess: () => setWizardConfig(null) },
-            ),
+          onSave: v => {
+            const payload = {
+              type: (v.type as any) || 'departure',
+              airline: v.airline || '',
+              flightNo: v.flightNo || '',
+              from: v.from || '',
+              to: v.to || '',
+              date: v.date || '',
+              time: v.time || '',
+              cost: parseFloat(v.cost) || 0,
+              confirmationNo: v.confirmationNo || '',
+              status: item?.status || 'confirmed',
+            };
+            if (isEdit) {
+              updateFlight(
+                { flightId: item._id, data: payload },
+                { onSuccess: () => setWizardConfig(null) },
+              );
+            } else {
+              addFlight(payload, { onSuccess: () => setWizardConfig(null) });
+            }
+          },
+          initialValues: item
+            ? {
+                type: item.type || 'departure',
+                airline: item.airline || '',
+                flightNo: item.flightNo || '',
+                date: item.date
+                  ? typeof item.date === 'string' && item.date.includes('T')
+                    ? item.date.split('T')[0]
+                    : String(item.date)
+                  : '',
+                from: item.from || '',
+                to: item.to || '',
+                time: item.time || '',
+                cost:
+                  item.cost !== undefined && item.cost !== null
+                    ? String(item.cost)
+                    : '',
+                confirmationNo: item.confirmationNo || '',
+              }
+            : { type: 'departure' },
         });
         return;
       }
 
-      // â”€â”€â”€ Hotel â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+      // ─── Hotel / Accommodation ───────────────────────────────
       if (type === 'hotel') {
+        const isEdit = !!item?._id;
         setWizardConfig({
-          title: 'Add Accommodation',
+          title: isEdit ? 'Edit Accommodation' : 'Add Accommodation',
           icon: 'hotel',
           iconColor: theme.colors.warning,
           fields: [
@@ -904,29 +1013,60 @@ export default function PlannerTab({
               halfWidth: true,
             },
           ],
-          onSave: v =>
-            addHotel(
-              {
-                hotelName: v.hotelName || '',
-                address: v.address || '',
-                checkIn: v.checkIn || '',
-                checkOut: v.checkOut || '',
-                confirmationNo: v.confirmationNo || '',
-                contact: v.contact || '',
-                notes: v.notes || '',
-                cost: parseFloat(v.cost) || 0,
-                status: 'confirmed',
-              },
-              { onSuccess: () => setWizardConfig(null) },
-            ),
+          onSave: v => {
+            const payload = {
+              hotelName: v.hotelName || '',
+              address: v.address || '',
+              checkIn: v.checkIn || '',
+              checkOut: v.checkOut || '',
+              confirmationNo: v.confirmationNo || '',
+              contact: v.contact || '',
+              notes: v.notes || item?.notes || '',
+              cost: parseFloat(v.cost) || 0,
+              status: item?.status || 'confirmed',
+            };
+            if (isEdit) {
+              updateHotel(
+                { accommodationId: item._id, data: payload },
+                { onSuccess: () => setWizardConfig(null) },
+              );
+            } else {
+              addHotel(payload, { onSuccess: () => setWizardConfig(null) });
+            }
+          },
+          initialValues: item
+            ? {
+                hotelName: item.hotelName || '',
+                checkIn: item.checkIn
+                  ? typeof item.checkIn === 'string' &&
+                    item.checkIn.includes('T')
+                    ? item.checkIn.split('T')[0]
+                    : String(item.checkIn)
+                  : '',
+                checkOut: item.checkOut
+                  ? typeof item.checkOut === 'string' &&
+                    item.checkOut.includes('T')
+                    ? item.checkOut.split('T')[0]
+                    : String(item.checkOut)
+                  : '',
+                address: item.address || '',
+                confirmationNo: item.confirmationNo || '',
+                cost:
+                  item.cost !== undefined && item.cost !== null
+                    ? String(item.cost)
+                    : '',
+                contact: item.contact || '',
+              }
+            : {},
         });
         return;
       }
 
-      // â”€â”€â”€ Transport â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+      // ─── Transport ───────────────────────────────────────────
       if (type === 'transport') {
+        const isEdit = !!item?._id;
         setWizardConfig({
-          title: 'Add Transport',
+          title: isEdit ? 'Edit Transport' : 'Add Transport',
           icon: 'car',
           iconColor: theme.colors.success,
           fields: [
@@ -997,30 +1137,56 @@ export default function PlannerTab({
               halfWidth: true,
             },
           ],
-          onSave: v =>
-            addTransport(
-              {
-                type: (v.type as any) || 'train',
-                operator: v.operator || '',
-                pnr: v.pnr || '',
-                from: v.from || '',
-                to: v.to || '',
-                date: v.date || '',
-                time: v.time || '',
-                cost: parseFloat(v.cost) || 0,
-                notes: v.notes || '',
-                status: 'confirmed',
-              },
-              { onSuccess: () => setWizardConfig(null) },
-            ),
+          onSave: v => {
+            const payload = {
+              type: (v.type as any) || 'train',
+              operator: v.operator || '',
+              pnr: v.pnr || '',
+              from: v.from || '',
+              to: v.to || '',
+              date: v.date || '',
+              time: v.time || '',
+              cost: parseFloat(v.cost) || 0,
+              notes: v.notes || item?.notes || '',
+              status: item?.status || 'confirmed',
+            };
+            if (isEdit) {
+              updateTransport(
+                { transportId: item._id, data: payload },
+                { onSuccess: () => setWizardConfig(null) },
+              );
+            } else {
+              addTransport(payload, { onSuccess: () => setWizardConfig(null) });
+            }
+          },
+          initialValues: item
+            ? {
+                type: item.type || 'train',
+                operator: item.operator || '',
+                pnr: item.pnr || '',
+                from: item.from || '',
+                to: item.to || '',
+                date: item.date
+                  ? typeof item.date === 'string' && item.date.includes('T')
+                    ? item.date.split('T')[0]
+                    : String(item.date)
+                  : '',
+                time: item.time || '',
+                cost:
+                  item.cost !== undefined && item.cost !== null
+                    ? String(item.cost)
+                    : '',
+              }
+            : { type: 'train' },
         });
         return;
       }
 
-      // â”€â”€â”€ Itinerary Day â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+      // ─── Itinerary Day ───────────────────────────────────────
       if (type === 'day') {
+        const isEdit = !!item?._id;
         setWizardConfig({
-          title: 'Add Itinerary Day',
+          title: isEdit ? 'Edit Itinerary Day' : 'Add Itinerary Day',
           icon: 'calendar',
           iconColor: theme.colors.primary,
           fields: [
@@ -1053,30 +1219,52 @@ export default function PlannerTab({
               key: 'notes',
               label: 'Activities',
               icon: 'file-text',
-              placeholder: 'Beach hopping...',
+              placeholder: 'Beach hopping, dinner at sunset...',
               multiline: true,
             },
           ],
-          onSave: v =>
-            addItineraryDay(
-              {
-                day: `Day ${(plan?.itinerary?.length || 0) + 1}`,
-                date: v.date || '',
-                destination: v.destination || '',
-                transport: v.transport || '',
-                accommodation: v.accommodation || '',
-                notes: v.notes || '',
-              },
-              { onSuccess: () => setWizardConfig(null) },
-            ),
+          onSave: v => {
+            const payload = {
+              day: item?.day || `Day ${(plan?.itinerary?.length || 0) + 1}`,
+              date: v.date || '',
+              destination: v.destination || '',
+              transport: v.transport || '',
+              accommodation: v.accommodation || '',
+              notes: v.notes || '',
+            };
+            if (isEdit) {
+              updateItineraryDay(
+                { dayId: item._id, data: payload },
+                { onSuccess: () => setWizardConfig(null) },
+              );
+            } else {
+              addItineraryDay(payload, {
+                onSuccess: () => setWizardConfig(null),
+              });
+            }
+          },
+          initialValues: item
+            ? {
+                date: item.date
+                  ? typeof item.date === 'string' && item.date.includes('T')
+                    ? item.date.split('T')[0]
+                    : String(item.date)
+                  : '',
+                destination: item.destination || '',
+                transport: item.transport || '',
+                accommodation: item.accommodation || '',
+                notes: item.notes || '',
+              }
+            : {},
         });
         return;
       }
 
-      // â”€â”€â”€ Checklist â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+      // ─── Checklist ───────────────────────────────────────────
       if (type === 'checklist') {
+        const isEdit = !!item?._id;
         setWizardConfig({
-          title: 'Add Task',
+          title: isEdit ? 'Edit Task' : 'Add Task',
           icon: 'check-square',
           iconColor: theme.colors.accent,
           fields: [
@@ -1104,20 +1292,40 @@ export default function PlannerTab({
               halfWidth: true,
             },
           ],
-          onSave: v =>
-            addChecklistItem(
-              {
-                item: v.item,
-                priority: (v.priority as any) || 'medium',
-                dueDate: v.dueDate || undefined,
-              },
-              { onSuccess: () => setWizardConfig(null) },
-            ),
+          onSave: v => {
+            const payload = {
+              item: v.item,
+              priority: (v.priority as any) || 'medium',
+              dueDate: v.dueDate || undefined,
+            };
+            if (isEdit) {
+              updateChecklistItem(
+                { itemId: item._id, data: payload },
+                { onSuccess: () => setWizardConfig(null) },
+              );
+            } else {
+              addChecklistItem(payload, {
+                onSuccess: () => setWizardConfig(null),
+              });
+            }
+          },
+          initialValues: item
+            ? {
+                item: item.item || '',
+                priority: item.priority || 'medium',
+                dueDate: item.dueDate
+                  ? typeof item.dueDate === 'string' &&
+                    item.dueDate.includes('T')
+                    ? item.dueDate.split('T')[0]
+                    : String(item.dueDate)
+                  : '',
+              }
+            : { priority: 'medium' },
         });
         return;
       }
 
-      // â”€â”€â”€ Packing â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+      // ─── Packing ─────────────────────────────────────────────
       if (type === 'packing') {
         setWizardConfig({
           title: 'Add Packing Item',
@@ -1143,7 +1351,7 @@ export default function PlannerTab({
               key: 'name',
               label: 'Item Name',
               icon: 'file-text',
-              placeholder: 'e.g. Passport...',
+              placeholder: 'e.g. Passport, Sunglasses...',
             },
             {
               key: 'quantity',
@@ -1176,10 +1384,10 @@ export default function PlannerTab({
         return;
       }
 
-      // â”€â”€â”€ Budget â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+      // ─── Budget ──────────────────────────────────────────────
       if (type === 'budget') {
         setWizardConfig({
-          title: 'Set Budget',
+          title: 'Set Budget & Allocations',
           icon: 'banknote',
           iconColor: theme.colors.warning,
           fields: [
@@ -1277,38 +1485,54 @@ export default function PlannerTab({
       getContactFields,
       getContactInitialValues,
       addFlight,
+      updateFlight,
       addHotel,
+      updateHotel,
       addTransport,
+      updateTransport,
       addItineraryDay,
+      updateItineraryDay,
       addChecklistItem,
+      updateChecklistItem,
       addPackingItem,
       updateBudget,
     ],
   );
 
-  // â”€â”€â”€ CONDITIONAL RENDERS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // Filtered itinerary for day-navigation
+  const filteredItinerary = useMemo(() => {
+    if (!selectedDayFilter) return itinerary;
+    return itinerary.filter(
+      (d: any) =>
+        String(d.day) === selectedDayFilter ||
+        String(d._id) === selectedDayFilter,
+    );
+  }, [itinerary, selectedDayFilter]);
+
+  // ─── Loading & Error States ────────────────────────────────────
   if (isLoading) {
     return (
-      <View style={styles.centerContainer}>
+      <View style={layoutStyles(theme).centerContainer}>
         <GlobalLoader
           variant="inline"
           size="large"
           color={theme.colors.primary}
         />
-        <Typography
-          variant="bodySm"
-          color="textSecondary"
-          style={{ marginTop: 12 }}
+        <Text
+          style={[
+            layoutStyles(theme).loadingText,
+            { color: theme.colors.textSecondary },
+          ]}
         >
-          Loading workspaceâ€¦
-        </Typography>
+          Loading workspace…
+        </Text>
       </View>
     );
   }
 
   if (!plan) {
     return (
-      <View style={styles.centerContainer}>
+      <View style={layoutStyles(theme).centerContainer}>
         <EmptyState
           icon="alert-circle"
           title="Workspace Unavailable"
@@ -1320,10 +1544,1413 @@ export default function PlannerTab({
     );
   }
 
-  // â”€â”€â”€ RENDER â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ─── SUBVIEWS ──────────────────────────────────────────────────
+
+  // 1. OVERVIEW VIEW
+  const renderOverview = () => (
+    <Animated.View entering={FadeIn} style={{ gap: 16 }}>
+      {/* Launch Banner if pending */}
+      {plan?.tripStatus !== 'active' && plan?.tripStatus !== 'completed' && (
+        <View
+          style={[
+            layoutStyles(theme).launchBanner,
+            {
+              backgroundColor: theme.isDark
+                ? 'rgba(37, 99, 235, 0.12)'
+                : 'rgba(37, 99, 235, 0.08)',
+              borderColor: `${theme.colors.primary}24`,
+            },
+          ]}
+        >
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 12,
+              flex: 1,
+            }}
+          >
+            <View
+              style={[
+                layoutStyles(theme).launchIcon,
+                { backgroundColor: theme.colors.primary },
+              ]}
+            >
+              <AppIcon name="zap" size={16} color="#FFF" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text
+                style={[
+                  layoutStyles(theme).launchTitle,
+                  { color: theme.colors.textPrimary },
+                ]}
+              >
+                Ready to take off?
+              </Text>
+              <Text
+                style={[
+                  layoutStyles(theme).launchSub,
+                  { color: theme.colors.textSecondary },
+                ]}
+              >
+                Activate your travel plan to unlock live tracking
+              </Text>
+            </View>
+          </View>
+          <Pressable
+            onPress={() => setShowActivationModal(true)}
+            style={[
+              layoutStyles(theme).launchBtn,
+              { backgroundColor: theme.colors.primary },
+            ]}
+          >
+            <Text style={layoutStyles(theme).launchBtnText}>Activate Trip</Text>
+          </Pressable>
+        </View>
+      )}
+
+      {/* KPI Progress Strip */}
+      <PlannerProgressCard
+        planningProgress={plan.planningProgress?.overall || 0}
+        bookingsCount={bookingsCount}
+        bookingsTotal={4}
+        packingProgress={packProgress}
+        tasksCompleted={checkDone}
+        tasksTotal={checkItems.length}
+      />
+
+      {/* Budget Card */}
+      <BudgetSummaryCard
+        total={budget.total}
+        spent={budget.spent}
+        currency={budget.currency}
+        onEdit={() => openWizard('budget')}
+        onSetReminder={() => {
+          createBudgetReminder(
+            { category: 'Overall', spentPercent: 80, month: new Date() },
+            {
+              onSuccess: () => Alert.alert('Success', 'Budget reminder active'),
+              onError: (err: any) =>
+                Alert.alert('Error', err.message || 'Failed to set reminder'),
+            },
+          );
+        }}
+        breakdown={[
+          {
+            label: 'Flights',
+            value: budget.flights,
+            icon: 'send',
+            color: theme.colors.info,
+          },
+          {
+            label: 'Hotels',
+            value: budget.accommodation,
+            icon: 'hotel',
+            color: theme.colors.warning,
+          },
+          {
+            label: 'Transport',
+            value: budget.transport,
+            icon: 'truck',
+            color: theme.colors.success,
+          },
+          {
+            label: 'Food',
+            value: budget.food,
+            icon: 'utensils',
+            color: theme.colors.warning,
+          },
+          {
+            label: 'Activities',
+            value: budget.activities,
+            icon: 'zap',
+            color: theme.colors.accent,
+          },
+          {
+            label: 'Shopping',
+            value: budget.shopping,
+            icon: 'shopping-bag',
+            color: theme.colors.danger,
+          },
+        ]}
+      />
+
+      {/* Quick Scratchpad Notes */}
+      <View style={{ gap: 10 }}>
+        <SectionHeader
+          title="Trip Notepad"
+          icon="file-text"
+          iconColor={theme.colors.primary}
+        />
+        <View
+          style={[
+            layoutStyles(theme).notepadCard,
+            {
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.isDark
+                ? 'rgba(255, 255, 255, 0.08)'
+                : 'rgba(0, 0, 0, 0.06)',
+            },
+          ]}
+        >
+          <TextInput
+            style={[
+              layoutStyles(theme).notesInput,
+              {
+                color: theme.colors.textPrimary,
+                fontFamily: theme.typography.fontFamily.sans,
+              },
+            ]}
+            multiline
+            placeholder="Jot down quick thoughts, flight gate info, places to visit, or group notes..."
+            placeholderTextColor={theme.colors.textTertiary}
+            value={notesText}
+            onChangeText={setNotesText}
+            onBlur={() => updatePlan({ notes: notesText })}
+          />
+          <View style={layoutStyles(theme).notesFooter}>
+            <Text
+              style={[
+                layoutStyles(theme).notesAutoSave,
+                { color: theme.colors.textTertiary },
+              ]}
+            >
+              Changes auto-save on blur
+            </Text>
+          </View>
+        </View>
+      </View>
+
+      {/* Reminders Stream */}
+      <View style={{ gap: 10 }}>
+        <SectionHeader
+          title="Trip Reminders"
+          icon="bell"
+          iconColor={theme.colors.warning}
+        />
+        {isLoadingReminders ? (
+          <GlobalLoader
+            variant="inline"
+            size="small"
+            color={theme.colors.warning}
+          />
+        ) : tripReminders.length === 0 ? (
+          <View
+            style={[
+              layoutStyles(theme).emptyReminders,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.isDark
+                  ? 'rgba(255, 255, 255, 0.06)'
+                  : 'rgba(0, 0, 0, 0.05)',
+              },
+            ]}
+          >
+            <AppIcon name="bell" size={16} color={theme.colors.textTertiary} />
+            <Text
+              style={[
+                layoutStyles(theme).emptyRemindersText,
+                { color: theme.colors.textTertiary },
+              ]}
+            >
+              No active alerts. Add tasks with due dates or set budget warnings.
+            </Text>
+          </View>
+        ) : (
+          <View style={{ gap: 8 }}>
+            {tripReminders.map((reminder: any) => (
+              <View
+                key={reminder._id}
+                style={[
+                  layoutStyles(theme).reminderRow,
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.isDark
+                      ? 'rgba(255, 255, 255, 0.06)'
+                      : 'rgba(0, 0, 0, 0.05)',
+                  },
+                ]}
+              >
+                <AppIcon name="bell" size={14} color={theme.colors.warning} />
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={[
+                      layoutStyles(theme).reminderTitle,
+                      { color: theme.colors.textPrimary },
+                    ]}
+                  >
+                    {reminder.title}
+                  </Text>
+                  {reminder.message ? (
+                    <Text
+                      style={[
+                        layoutStyles(theme).reminderMsg,
+                        { color: theme.colors.textSecondary },
+                      ]}
+                    >
+                      {reminder.message}
+                    </Text>
+                  ) : null}
+                </View>
+                {reminder.status === 'active' && (
+                  <View style={layoutStyles(theme).activeBadge}>
+                    <Text style={layoutStyles(theme).activeBadgeText}>
+                      ACTIVE
+                    </Text>
+                  </View>
+                )}
+              </View>
+            ))}
+          </View>
+        )}
+      </View>
+    </Animated.View>
+  );
+
+  // 2. ITINERARY VIEW
+  const renderItinerary = () => (
+    <Animated.View entering={FadeIn} style={{ gap: 14 }}>
+      {/* Top Header Bar */}
+      <View style={layoutStyles(theme).itineraryHeaderBar}>
+        <View style={layoutStyles(theme).itineraryTitleRow}>
+          <View
+            style={[
+              layoutStyles(theme).tabIconBox,
+              {
+                backgroundColor: `${theme.colors.primary}12`,
+                borderColor: `${theme.colors.primary}24`,
+              },
+            ]}
+          >
+            <AppIcon name="calendar" size={15} color={theme.colors.primary} />
+          </View>
+          <Text
+            style={[
+              layoutStyles(theme).itineraryTitle,
+              { color: theme.colors.textPrimary },
+            ]}
+          >
+            Trip Timeline
+          </Text>
+          {itinerary.length > 0 && (
+            <View
+              style={[
+                layoutStyles(theme).dayCountPill,
+                { backgroundColor: `${theme.colors.primary}12` },
+              ]}
+            >
+              <Text
+                style={[
+                  layoutStyles(theme).dayCountText,
+                  { color: theme.colors.primary },
+                ]}
+              >
+                {itinerary.length} {itinerary.length === 1 ? 'DAY' : 'DAYS'}
+              </Text>
+            </View>
+          )}
+        </View>
+
+        {/* Action Buttons */}
+        <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+          <Pressable
+            onPress={() => {
+              haptics.light();
+              generateItinerary();
+            }}
+            style={({ pressed }) => [
+              layoutStyles(theme).aiPlanBtn,
+              {
+                borderColor: `${theme.colors.primary}30`,
+                backgroundColor: `${theme.colors.primary}10`,
+                opacity: pressed ? 0.8 : 1,
+              },
+            ]}
+          >
+            <AppIcon name="sparkles" size={11} color={theme.colors.primary} />
+            <Text
+              style={[
+                layoutStyles(theme).aiPlanText,
+                { color: theme.colors.primary },
+              ]}
+            >
+              AI Plan
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => openWizard('day')}
+            style={({ pressed }) => [
+              layoutStyles(theme).addDayBtn,
+              {
+                backgroundColor: theme.colors.primary,
+                opacity: pressed ? 0.9 : 1,
+              },
+            ]}
+          >
+            <AppIcon name="plus" size={12} color="#FFFFFF" />
+            <Text style={layoutStyles(theme).addDayBtnText}>Add Day</Text>
+          </Pressable>
+        </View>
+      </View>
+
+      {/* Horizontal Day Chips Filter (Mobile / Desktop) */}
+      {itinerary.length > 1 && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 6, paddingVertical: 2 }}
+        >
+          <Pressable
+            onPress={() => setSelectedDayFilter(null)}
+            style={[
+              layoutStyles(theme).dayChip,
+              selectedDayFilter === null
+                ? {
+                    backgroundColor: theme.colors.primary,
+                    borderColor: theme.colors.primary,
+                  }
+                : {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.isDark
+                      ? 'rgba(255, 255, 255, 0.08)'
+                      : 'rgba(0, 0, 0, 0.08)',
+                  },
+            ]}
+          >
+            <Text
+              style={[
+                layoutStyles(theme).dayChipText,
+                {
+                  color:
+                    selectedDayFilter === null
+                      ? '#FFFFFF'
+                      : theme.colors.textSecondary,
+                },
+              ]}
+            >
+              All Days ({itinerary.length})
+            </Text>
+          </Pressable>
+
+          {itinerary.map((d: any, idx: number) => {
+            const isSelected = selectedDayFilter === String(d.day || d._id);
+            return (
+              <Pressable
+                key={`filter-${d._id || idx}`}
+                onPress={() =>
+                  setSelectedDayFilter(
+                    isSelected ? null : String(d.day || d._id),
+                  )
+                }
+                style={[
+                  layoutStyles(theme).dayChip,
+                  isSelected
+                    ? {
+                        backgroundColor: theme.colors.primary,
+                        borderColor: theme.colors.primary,
+                      }
+                    : {
+                        backgroundColor: theme.colors.surface,
+                        borderColor: theme.isDark
+                          ? 'rgba(255, 255, 255, 0.08)'
+                          : 'rgba(0, 0, 0, 0.08)',
+                      },
+                ]}
+              >
+                <Text
+                  style={[
+                    layoutStyles(theme).dayChipText,
+                    {
+                      color: isSelected
+                        ? '#FFFFFF'
+                        : theme.colors.textSecondary,
+                    },
+                  ]}
+                >
+                  Day {idx + 1}
+                  {d.destination ? ` · ${d.destination.split(',')[0]}` : ''}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      )}
+
+      {/* Feed Timeline */}
+      <ItineraryTimeline
+        days={filteredItinerary}
+        onEdit={(index: number) => {
+          const day = filteredItinerary[index];
+          if (day) openWizard('day', day);
+        }}
+        onDelete={(index: number) => {
+          const day = filteredItinerary[index];
+          if (day?._id) deleteItineraryDay(day._id);
+        }}
+        onAddDay={() => openWizard('day')}
+      />
+
+      {/* Contextual Tours & Activities Card for Free Users */}
+      {!isAdFree && (
+        <View style={{ marginTop: 16, width: '100%' }}>
+          <TravelAffiliateCard
+            destination={trip?.title || trip?.destination}
+            type="activity"
+            customTitle={`Top Experiences & Day Tours in ${trip?.title || 'Destination'}`}
+            customSubtitle="Skip ticket queues with top-rated guided tours and activities"
+          />
+        </View>
+      )}
+    </Animated.View>
+  );
+
+  // 3. BOOKINGS VIEW
+  const renderBookings = () => (
+    <Animated.View entering={FadeIn} style={{ gap: 20 }}>
+      {/* Flights Section */}
+      <BookingSection
+        title="Flights & Air Travel"
+        icon="plane"
+        color={theme.colors.info}
+        count={flights.length}
+        onAdd={() => openWizard('flight')}
+      >
+        {flights.length === 0 ? (
+          <EmptyState
+            icon="plane"
+            title="No Flights Added"
+            description="Keep your flight boarding passes and routes organized."
+            actionLabel="Add Flight"
+            onAction={() => openWizard('flight')}
+          />
+        ) : (
+          <View style={{ gap: 8 }}>
+            {flights.map((f: any, i: number) => (
+              <Animated.View
+                entering={FadeInDown.delay(i * 30)}
+                key={f._id || i}
+              >
+                <FlightCard
+                  flight={f}
+                  onEdit={() => openWizard('flight', f)}
+                  onDelete={() => deleteFlight(f._id)}
+                />
+              </Animated.View>
+            ))}
+          </View>
+        )}
+      </BookingSection>
+
+      {/* Accommodations Section */}
+      <BookingSection
+        title="Hotels & Stays"
+        icon="hotel"
+        color={theme.colors.warning}
+        count={hotels.length}
+        onAdd={() => openWizard('hotel')}
+      >
+        {hotels.length === 0 ? (
+          <EmptyState
+            icon="hotel"
+            title="No Accommodations"
+            description="Add hotel reservations, villas, or host stays."
+            actionLabel="Add Hotel"
+            onAction={() => openWizard('hotel')}
+          />
+        ) : (
+          <View style={{ gap: 8 }}>
+            {hotels.map((h: any, i: number) => (
+              <Animated.View
+                entering={FadeInDown.delay(i * 30)}
+                key={h._id || i}
+              >
+                <HotelCard
+                  hotel={h}
+                  onEdit={() => openWizard('hotel', h)}
+                  onDelete={() => deleteHotel(h._id)}
+                />
+              </Animated.View>
+            ))}
+          </View>
+        )}
+      </BookingSection>
+
+      {/* Transport Section */}
+      <BookingSection
+        title="Ground & Local Transit"
+        icon="car"
+        color={theme.colors.success}
+        count={transports.length}
+        onAdd={() => openWizard('transport')}
+      >
+        {transports.length === 0 ? (
+          <EmptyState
+            icon="car"
+            title="No Ground Transit"
+            description="Add trains, cabs, ferries, or rental car confirmations."
+            actionLabel="Add Transport"
+            onAction={() => openWizard('transport')}
+          />
+        ) : (
+          <View style={{ gap: 8 }}>
+            {transports.map((t: any, i: number) => (
+              <Animated.View
+                entering={FadeInDown.delay(i * 30)}
+                key={t._id || i}
+              >
+                <TransportCard
+                  transport={t}
+                  onEdit={() => openWizard('transport', t)}
+                  onDelete={() => deleteTransport(t._id)}
+                />
+              </Animated.View>
+            ))}
+          </View>
+        )}
+      </BookingSection>
+    </Animated.View>
+  );
+
+  // 4. PACKING & TASKS VIEW
+  const renderPacking = () => (
+    <Animated.View entering={FadeIn} style={{ gap: 20 }}>
+      {/* To-Do Checklist */}
+      <View style={{ gap: 10 }}>
+        <SectionHeader
+          title="Trip Checklist"
+          icon="check-square"
+          iconColor={theme.colors.accent}
+          count={checkItems.length}
+          action={{ label: 'Add Task', onPress: () => openWizard('checklist') }}
+        />
+
+        {checkItems.length === 0 ? (
+          <EmptyState
+            icon="check-circle"
+            title="Checklist Clear"
+            description="Create tasks to stay prepared before your departure."
+            actionLabel="Add First Task"
+            onAction={() => openWizard('checklist')}
+          />
+        ) : (
+          <View
+            style={[
+              taskStyles(theme).wrapper,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.isDark
+                  ? 'rgba(255, 255, 255, 0.08)'
+                  : 'rgba(0, 0, 0, 0.06)',
+              },
+            ]}
+          >
+            {/* Header with Progress Bar */}
+            <View
+              style={[
+                taskStyles(theme).progressStrip,
+                {
+                  borderBottomColor: theme.isDark
+                    ? 'rgba(255, 255, 255, 0.06)'
+                    : 'rgba(0, 0, 0, 0.05)',
+                },
+              ]}
+            >
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}
+              >
+                <Text
+                  style={[
+                    taskStyles(theme).progressLabel,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  {checkDone} of {checkItems.length} completed
+                </Text>
+                <View style={taskStyles(theme).progressPill}>
+                  <Text style={taskStyles(theme).progressPillText}>
+                    {checkProgress}%
+                  </Text>
+                </View>
+              </View>
+              <View
+                style={[
+                  taskStyles(theme).progressTrack,
+                  {
+                    backgroundColor: theme.isDark
+                      ? 'rgba(255, 255, 255, 0.08)'
+                      : 'rgba(0, 0, 0, 0.06)',
+                  },
+                ]}
+              >
+                <LinearGradient
+                  colors={['#FF6B00', '#EA580C']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={[
+                    taskStyles(theme).progressFill,
+                    { width: `${Math.max(checkProgress, 4)}%` as any },
+                  ]}
+                />
+              </View>
+            </View>
+
+            {/* Task Rows */}
+            <View style={taskStyles(theme).list}>
+              {checkItems.map((entry: any, index: number) => (
+                <Animated.View
+                  entering={FadeInDown.delay(index * 20)}
+                  key={entry._id || index}
+                  layout={LinearTransition.springify()}
+                >
+                  <View
+                    style={[
+                      taskStyles(theme).row,
+                      {
+                        borderBottomColor: theme.isDark
+                          ? 'rgba(255, 255, 255, 0.04)'
+                          : 'rgba(0, 0, 0, 0.04)',
+                        borderBottomWidth:
+                          index === checkItems.length - 1 ? 0 : 1,
+                      },
+                    ]}
+                  >
+                    {/* Checkbox — Direct, highly responsive press target */}
+                    <Pressable
+                      hitSlop={10}
+                      onPress={() => {
+                        haptics.selection();
+                        toggleChecklistItem(entry._id || entry.item);
+                      }}
+                      style={[
+                        taskStyles(theme).checkbox,
+                        entry.checked
+                          ? {
+                              backgroundColor: '#10B981',
+                              borderColor: '#10B981',
+                            }
+                          : {
+                              backgroundColor: theme.isDark
+                                ? 'rgba(255, 255, 255, 0.06)'
+                                : 'rgba(0, 0, 0, 0.04)',
+                              borderColor: theme.isDark
+                                ? 'rgba(255, 255, 255, 0.22)'
+                                : 'rgba(0, 0, 0, 0.18)',
+                            },
+                      ]}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: !!entry.checked }}
+                      accessibilityLabel={`Mark ${entry.item} as ${entry.checked ? 'incomplete' : 'complete'}`}
+                    >
+                      {entry.checked && (
+                        <AppIcon name="check" size={12} color="#FFFFFF" />
+                      )}
+                    </Pressable>
+
+                    {/* Title & Date — Clickable to toggle task */}
+                    <Pressable
+                      style={{ flex: 1, gap: 3, paddingVertical: 3 }}
+                      onPress={() => {
+                        haptics.selection();
+                        toggleChecklistItem(entry._id || entry.item);
+                      }}
+                    >
+                      <Text
+                        style={[
+                          taskStyles(theme).taskText,
+                          { color: theme.colors.textPrimary },
+                          entry.checked && {
+                            color: theme.colors.textTertiary,
+                            textDecorationLine: 'line-through',
+                          },
+                        ]}
+                        numberOfLines={2}
+                      >
+                        {entry.item}
+                      </Text>
+
+                      {entry.dueDate ? (
+                        <View style={taskStyles(theme).dueRow}>
+                          <AppIcon
+                            name="calendar"
+                            size={10}
+                            color={theme.colors.textTertiary}
+                          />
+                          <Text
+                            style={[
+                              taskStyles(theme).dueText,
+                              { color: theme.colors.textTertiary },
+                            ]}
+                          >
+                            Due {format(new Date(entry.dueDate), 'MMM d')}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </Pressable>
+
+                    {/* Priority Badge */}
+                    {entry.priority === 'high' && (
+                      <View
+                        style={[
+                          taskStyles(theme).priorityPill,
+                          {
+                            backgroundColor: 'rgba(239, 68, 68, 0.12)',
+                            borderColor: 'rgba(239, 68, 68, 0.25)',
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            taskStyles(theme).priorityText,
+                            { color: '#EF4444' },
+                          ]}
+                        >
+                          HIGH
+                        </Text>
+                      </View>
+                    )}
+                    {entry.priority === 'medium' && (
+                      <View
+                        style={[
+                          taskStyles(theme).priorityPill,
+                          {
+                            backgroundColor: 'rgba(245, 158, 11, 0.12)',
+                            borderColor: 'rgba(245, 158, 11, 0.25)',
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            taskStyles(theme).priorityText,
+                            { color: '#F59E0B' },
+                          ]}
+                        >
+                          MED
+                        </Text>
+                      </View>
+                    )}
+
+                    {/* Actions */}
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 4,
+                      }}
+                    >
+                      <Pressable
+                        onPress={() => openWizard('checklist', entry)}
+                        style={taskStyles(theme).actionBtn}
+                        hitSlop={8}
+                        accessibilityLabel="Edit task"
+                      >
+                        <AppIcon
+                          name="edit-2"
+                          size={13}
+                          color={theme.colors.textSecondary}
+                        />
+                      </Pressable>
+                      <Pressable
+                        onPress={() =>
+                          deleteChecklistItem(entry._id || entry.item)
+                        }
+                        style={taskStyles(theme).actionBtn}
+                        hitSlop={8}
+                        accessibilityLabel="Delete task"
+                      >
+                        <AppIcon
+                          name="trash-2"
+                          size={13}
+                          color={theme.colors.textTertiary}
+                        />
+                      </Pressable>
+                    </View>
+                  </View>
+                </Animated.View>
+              ))}
+            </View>
+          </View>
+        )}
+      </View>
+
+      {/* Luggage Packing List */}
+      <View style={{ gap: 10 }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
+          <SectionHeader
+            title="Luggage & Packing"
+            icon="package"
+            iconColor={theme.colors.danger}
+            count={packTotal}
+          />
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            {packingCategories.length === 0 && (
+              <Pressable
+                onPress={() => {
+                  haptics.light();
+                  initializePackingList();
+                }}
+                style={[
+                  taskStyles(theme).topActionBtn,
+                  {
+                    borderColor: `${theme.colors.primary}30`,
+                    backgroundColor: `${theme.colors.primary}12`,
+                  },
+                ]}
+              >
+                <AppIcon name="zap" size={11} color={theme.colors.primary} />
+                <Text
+                  style={[
+                    taskStyles(theme).topActionText,
+                    { color: theme.colors.primary },
+                  ]}
+                >
+                  Load Defaults
+                </Text>
+              </Pressable>
+            )}
+            <Pressable
+              onPress={() => openWizard('packing')}
+              style={[
+                taskStyles(theme).topActionBtn,
+                {
+                  borderColor: `${theme.colors.danger}30`,
+                  backgroundColor: `${theme.colors.danger}12`,
+                },
+              ]}
+            >
+              <AppIcon name="plus" size={11} color={theme.colors.danger} />
+              <Text
+                style={[
+                  taskStyles(theme).topActionText,
+                  { color: theme.colors.danger },
+                ]}
+              >
+                Add Item
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+
+        {packingCategories.length === 0 ? (
+          <EmptyState
+            icon="package"
+            title="Luggage Empty"
+            description="Create your luggage packing checklist or load standard travel items."
+            actionLabel="Load Default List"
+            onAction={() => initializePackingList()}
+          />
+        ) : (
+          <View style={{ gap: 10 }}>
+            {/* Overall Packing Progress */}
+            <View
+              style={[
+                taskStyles(theme).progressStrip,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.isDark
+                    ? 'rgba(255, 255, 255, 0.08)'
+                    : 'rgba(0, 0, 0, 0.06)',
+                  borderRadius: 12,
+                  borderWidth: 1,
+                },
+              ]}
+            >
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}
+              >
+                <Text
+                  style={[
+                    taskStyles(theme).progressLabel,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  {packDone} of {packTotal} packed
+                </Text>
+                <View
+                  style={[
+                    taskStyles(theme).progressPill,
+                    { backgroundColor: 'rgba(239, 68, 68, 0.12)' },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      taskStyles(theme).progressPillText,
+                      { color: '#EF4444' },
+                    ]}
+                  >
+                    {packProgress}%
+                  </Text>
+                </View>
+              </View>
+              <View
+                style={[
+                  taskStyles(theme).progressTrack,
+                  {
+                    backgroundColor: theme.isDark
+                      ? 'rgba(255, 255, 255, 0.08)'
+                      : 'rgba(0, 0, 0, 0.06)',
+                  },
+                ]}
+              >
+                <LinearGradient
+                  colors={['#F43F5E', '#E11D48']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={[
+                    taskStyles(theme).progressFill,
+                    { width: `${Math.max(packProgress, 4)}%` as any },
+                  ]}
+                />
+              </View>
+            </View>
+
+            {/* Categorized Luggage Sections */}
+            {packingCategories.map((category: any, catIndex: number) => {
+              const catConfig = getCategoryConfig(category.category);
+              const catItems = category.items || [];
+              const catDone = catItems.filter((i: any) => i.checked).length;
+
+              return (
+                <Animated.View
+                  key={`cat-${category._id || catIndex}`}
+                  entering={FadeInDown.delay(catIndex * 30)}
+                >
+                  <View
+                    style={[
+                      taskStyles(theme).wrapper,
+                      {
+                        backgroundColor: theme.colors.surface,
+                        borderColor: theme.isDark
+                          ? 'rgba(255, 255, 255, 0.08)'
+                          : 'rgba(0, 0, 0, 0.06)',
+                      },
+                    ]}
+                  >
+                    {/* Category Header */}
+                    <View
+                      style={[
+                        taskStyles(theme).catHeader,
+                        {
+                          borderBottomColor: theme.isDark
+                            ? 'rgba(255, 255, 255, 0.06)'
+                            : 'rgba(0, 0, 0, 0.05)',
+                        },
+                      ]}
+                    >
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 8,
+                        }}
+                      >
+                        <View
+                          style={[
+                            taskStyles(theme).catIconBox,
+                            {
+                              backgroundColor: `${catConfig.color}14`,
+                              borderColor: `${catConfig.color}24`,
+                            },
+                          ]}
+                        >
+                          <AppIcon
+                            name={catConfig.icon as any}
+                            size={13}
+                            color={catConfig.color}
+                          />
+                        </View>
+                        <Text
+                          style={[
+                            taskStyles(theme).catTitle,
+                            { color: theme.colors.textPrimary },
+                          ]}
+                        >
+                          {category.category}
+                        </Text>
+                      </View>
+                      <View
+                        style={[
+                          taskStyles(theme).catCountPill,
+                          { backgroundColor: `${catConfig.color}12` },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            taskStyles(theme).catCountText,
+                            { color: catConfig.color },
+                          ]}
+                        >
+                          {catDone}/{catItems.length}
+                        </Text>
+                      </View>
+                    </View>
+
+                    {/* Items List */}
+                    <View style={taskStyles(theme).list}>
+                      {catItems.map((entry: any, itemIndex: number) => (
+                        <Animated.View
+                          key={`pack-${category._id}-${entry._id || itemIndex}`}
+                          entering={FadeInDown.delay(itemIndex * 15)}
+                          layout={LinearTransition.springify()}
+                        >
+                          <View
+                            style={[
+                              taskStyles(theme).row,
+                              {
+                                borderBottomColor: theme.isDark
+                                  ? 'rgba(255, 255, 255, 0.04)'
+                                  : 'rgba(0, 0, 0, 0.04)',
+                                borderBottomWidth:
+                                  itemIndex === catItems.length - 1 ? 0 : 1,
+                              },
+                            ]}
+                          >
+                            {/* Checkbox — Direct, highly responsive press target */}
+                            <Pressable
+                              hitSlop={10}
+                              onPress={() => {
+                                haptics.selection();
+                                togglePackingItem({
+                                  categoryId: category._id || category.category,
+                                  itemId: entry._id || entry.name,
+                                });
+                              }}
+                              style={[
+                                taskStyles(theme).checkbox,
+                                entry.checked
+                                  ? {
+                                      backgroundColor: '#10B981',
+                                      borderColor: '#10B981',
+                                    }
+                                  : {
+                                      backgroundColor: theme.isDark
+                                        ? 'rgba(255, 255, 255, 0.06)'
+                                        : 'rgba(0, 0, 0, 0.04)',
+                                      borderColor: theme.isDark
+                                        ? 'rgba(255, 255, 255, 0.22)'
+                                        : 'rgba(0, 0, 0, 0.18)',
+                                    },
+                              ]}
+                              accessibilityRole="checkbox"
+                              accessibilityState={{ checked: !!entry.checked }}
+                              accessibilityLabel={`Mark ${entry.name} as ${entry.checked ? 'unpacked' : 'packed'}`}
+                            >
+                              {entry.checked && (
+                                <AppIcon
+                                  name="check"
+                                  size={12}
+                                  color="#FFFFFF"
+                                />
+                              )}
+                            </Pressable>
+
+                            {/* Item Name — Clickable to toggle */}
+                            <Pressable
+                              style={{ flex: 1, paddingVertical: 3 }}
+                              onPress={() => {
+                                haptics.selection();
+                                togglePackingItem({
+                                  categoryId: category._id || category.category,
+                                  itemId: entry._id || entry.name,
+                                });
+                              }}
+                            >
+                              <Text
+                                style={[
+                                  taskStyles(theme).taskText,
+                                  { color: theme.colors.textPrimary },
+                                  entry.checked && {
+                                    color: theme.colors.textTertiary,
+                                    textDecorationLine: 'line-through',
+                                  },
+                                ]}
+                                numberOfLines={1}
+                              >
+                                {entry.name}
+                              </Text>
+                            </Pressable>
+
+                            {entry.quantity > 1 && (
+                              <View
+                                style={[
+                                  taskStyles(theme).qtyPill,
+                                  {
+                                    backgroundColor: theme.isDark
+                                      ? 'rgba(255, 255, 255, 0.08)'
+                                      : 'rgba(0, 0, 0, 0.05)',
+                                  },
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    taskStyles(theme).qtyText,
+                                    { color: theme.colors.textSecondary },
+                                  ]}
+                                >
+                                  × {entry.quantity}
+                                </Text>
+                              </View>
+                            )}
+
+                            {entry.priority === 'essential' && (
+                              <View
+                                style={[
+                                  taskStyles(theme).priorityPill,
+                                  {
+                                    backgroundColor: 'rgba(239, 68, 68, 0.12)',
+                                    borderColor: 'rgba(239, 68, 68, 0.25)',
+                                  },
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    taskStyles(theme).priorityText,
+                                    { color: '#EF4444' },
+                                  ]}
+                                >
+                                  MUST
+                                </Text>
+                              </View>
+                            )}
+
+                            <Pressable
+                              onPress={() =>
+                                deletePackingItem({
+                                  categoryId: category._id || category.category,
+                                  itemId: entry._id || entry.name,
+                                })
+                              }
+                              style={taskStyles(theme).actionBtn}
+                              hitSlop={8}
+                              accessibilityLabel={`Delete ${entry.name}`}
+                            >
+                              <AppIcon
+                                name="trash-2"
+                                size={13}
+                                color={theme.colors.textTertiary}
+                              />
+                            </Pressable>
+                          </View>
+                        </Animated.View>
+                      ))}
+                    </View>
+                  </View>
+                </Animated.View>
+              );
+            })}
+          </View>
+        )}
+      </View>
+    </Animated.View>
+  );
+
+  // 5. CONTACTS VIEW
+  const renderContacts = () => (
+    <Animated.View entering={FadeIn} style={{ gap: 14 }}>
+      <SectionHeader
+        title="Directory & Emergency"
+        icon="users"
+        iconColor={theme.colors.success}
+        count={contacts.length}
+        action={{ label: 'Add Contact', onPress: () => openWizard('contact') }}
+      />
+      {contacts.length === 0 ? (
+        <EmptyState
+          icon="phone"
+          title="Directory Empty"
+          description="Keep emergency contacts, hotels, embassies, and insurance info at hand."
+          actionLabel="Add Contact"
+          onAction={() => openWizard('contact')}
+        />
+      ) : (
+        <View style={contactListStyles(isDesktop)}>
+          {contacts.map((contact: IContact) => (
+            <View
+              key={contact._id}
+              style={{
+                flex: isDesktop ? 1 : undefined,
+                minWidth: isDesktop ? 320 : undefined,
+              }}
+            >
+              <ContactCard
+                contact={contact}
+                onEdit={() => openWizard('contact', contact)}
+                onDelete={() => {
+                  Alert.alert('Delete Contact', 'Are you sure?', [
+                    { text: 'Cancel', style: 'cancel' },
+                    {
+                      text: 'Delete',
+                      style: 'destructive',
+                      onPress: () => deleteContact(contact._id!),
+                    },
+                  ]);
+                }}
+                onSetPrimary={() =>
+                  setPrimaryContact({
+                    contactId: contact._id!,
+                    type: contact.type,
+                  })
+                }
+                showSetPrimary={
+                  !contact.isPrimary &&
+                  contacts.filter((c: IContact) => c.type === contact.type)
+                    .length > 1
+                }
+              />
+            </View>
+          ))}
+        </View>
+      )}
+    </Animated.View>
+  );
+
+  // Active Tab Switcher
+  const renderActiveTabContent = () => {
+    switch (activeTab) {
+      case 'Overview':
+        return renderOverview();
+      case 'Itinerary':
+        return renderItinerary();
+      case 'Bookings':
+        return renderBookings();
+      case 'Packing':
+        return renderPacking();
+      case 'Contacts':
+        return renderContacts();
+      default:
+        return renderItinerary();
+    }
+  };
+
+  // ─── DESKTOP WORKSPACE LAYOUT ──────────────────────────────────
+  const shouldShowDesktopSidebar = !hideSideColumn && showHero && isDesktop;
+
+  const renderDesktopLayout = () => (
+    <View style={layoutStyles(theme).desktopContainer}>
+      {/* Center Feed / Active Tab Content */}
+      <View style={layoutStyles(theme).desktopMainCol}>
+        {renderActiveTabContent()}
+      </View>
+
+      {/* Right Context Sidebar (Overview / Quick Glance) */}
+      {shouldShowDesktopSidebar && activeTab !== 'Overview' && (
+        <View style={layoutStyles(theme).desktopSideCol}>
+          {/* Readiness Mini Card */}
+          <PlannerProgressCard
+            planningProgress={plan.planningProgress?.overall || 0}
+            bookingsCount={bookingsCount}
+            bookingsTotal={4}
+            packingProgress={packProgress}
+            tasksCompleted={checkDone}
+            tasksTotal={checkItems.length}
+          />
+
+          {/* Quick Budget Tile */}
+          <BudgetSummaryCard
+            total={budget.total}
+            spent={budget.spent}
+            currency={budget.currency}
+            onEdit={() => openWizard('budget')}
+            onSetReminder={() => {}}
+            breakdown={[
+              {
+                label: 'Flights',
+                value: budget.flights,
+                icon: 'send',
+                color: theme.colors.info,
+              },
+              {
+                label: 'Hotels',
+                value: budget.accommodation,
+                icon: 'hotel',
+                color: theme.colors.warning,
+              },
+              {
+                label: 'Transport',
+                value: budget.transport,
+                icon: 'truck',
+                color: theme.colors.success,
+              },
+            ]}
+          />
+
+          {/* Quick Notepad Widget */}
+          <View
+            style={[
+              layoutStyles(theme).notepadCard,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.isDark
+                  ? 'rgba(255, 255, 255, 0.08)'
+                  : 'rgba(0, 0, 0, 0.06)',
+              },
+            ]}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                marginBottom: 6,
+              }}
+            >
+              <AppIcon
+                name="file-text"
+                size={12}
+                color={theme.colors.primary}
+              />
+              <Text
+                style={[
+                  layoutStyles(theme).sideNotepadTitle,
+                  { color: theme.colors.textPrimary },
+                ]}
+              >
+                Quick Notes
+              </Text>
+            </View>
+            <TextInput
+              style={[
+                layoutStyles(theme).sideNotesInput,
+                {
+                  color: theme.colors.textPrimary,
+                  fontFamily: theme.typography.fontFamily.sans,
+                },
+              ]}
+              multiline
+              placeholder="Jot down notes..."
+              placeholderTextColor={theme.colors.textTertiary}
+              value={notesText}
+              onChangeText={setNotesText}
+              onBlur={() => updatePlan({ notes: notesText })}
+            />
+          </View>
+        </View>
+      )}
+    </View>
+  );
+
+  // ─── RENDER MAIN ───────────────────────────────────────────────
+  const contentBody = shouldShowDesktopSidebar
+    ? renderDesktopLayout()
+    : renderActiveTabContent();
+
   return (
-    <View style={styles.root}>
-      {trip && (
+    <View style={layoutStyles(theme).root}>
+      {showHero && trip && (
         <TripHero
           plan={plan}
           coverImage={trip.coverImage}
@@ -1333,1166 +2960,56 @@ export default function PlannerTab({
         />
       )}
 
+      {/* Top Segmented Navigation */}
       <View
-        style={{
-          paddingHorizontal: theme.spacing.lg,
-          paddingBottom: theme.spacing.md,
-        }}
+        style={[
+          layoutStyles(theme).tabBarWrapper,
+          !showHero && { paddingHorizontal: 0 },
+        ]}
       >
-        <TabBar
-          tabs={tabsWithBadges.map(t => ({
-            key: t.id,
-            label: t.label,
-            badge: t.badge,
-          }))}
-          activeKey={activeTab}
-          onTabChange={setActiveTab}
-          variant="segmented"
-          scrollable={true}
+        <PremiumSegmentedTabs
+          tabs={tabsWithBadges}
+          activeTab={activeTab}
+          onChange={tab => {
+            haptics.light();
+            setActiveTab(tab);
+          }}
+          variant="secondary"
         />
       </View>
 
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{
-          paddingBottom: 120,
-          paddingHorizontal: theme.spacing.lg,
-        }}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={theme.colors.primary}
-            colors={[theme.colors.primary]}
-            progressBackgroundColor={theme.colors.surface}
-          />
-        }
-      >
-        <View style={{ gap: theme.spacing.xl }}>
-          {/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ OVERVIEW TAB â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
-          {activeTab === 'Overview' && (
-            <Animated.View entering={FadeIn} style={{ gap: theme.spacing.xl }}>
-              <PlannerProgressCard
-                planningProgress={plan.planningProgress?.overall || 0}
-                bookingsCount={bookingsCount}
-                bookingsTotal={4}
-                packingProgress={packProgress}
-                tasksCompleted={checkDone}
-                tasksTotal={checkItems.length}
-              />
-
-              <BudgetSummaryCard
-                total={budget.total}
-                spent={budget.spent}
-                currency={budget.currency}
-                onEdit={() => openWizard('budget')}
-                onSetReminder={() => {
-                  createBudgetReminder(
-                    {
-                      category: 'Overall',
-                      spentPercent: 80,
-                      month: new Date(),
-                    },
-                    {
-                      onSuccess: () =>
-                        Alert.alert('Success', 'Budget reminder set!'),
-                      onError: (err: any) =>
-                        Alert.alert('Error', err.message || 'Failed'),
-                    },
-                  );
-                }}
-                breakdown={[
-                  {
-                    label: 'Flights',
-                    value: budget.flights,
-                    icon: 'send',
-                    color: theme.colors.info,
-                  },
-                  {
-                    label: 'Hotels',
-                    value: budget.accommodation,
-                    icon: 'hotel',
-                    color: theme.colors.warning,
-                  },
-                  {
-                    label: 'Transport',
-                    value: budget.transport,
-                    icon: 'truck',
-                    color: theme.colors.success,
-                  },
-                  {
-                    label: 'Food',
-                    value: budget.food,
-                    icon: 'utensils',
-                    color: theme.colors.warning,
-                  },
-                  {
-                    label: 'Activities',
-                    value: budget.activities,
-                    icon: 'zap',
-                    color: theme.colors.accent,
-                  },
-                  {
-                    label: 'Shopping',
-                    value: budget.shopping,
-                    icon: 'shopping-bag',
-                    color: theme.colors.danger,
-                  },
-                ]}
-              />
-
-              {plan?.tripStatus !== 'active' &&
-                plan?.tripStatus !== 'completed' && (
-                  <GlassCard variant="prominent" padding="lg">
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: theme.spacing.md,
-                      }}
-                    >
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: theme.spacing.md,
-                          flex: 1,
-                        }}
-                      >
-                        <View
-                          style={{
-                            width: 44,
-                            height: 44,
-                            borderRadius: 14,
-                            backgroundColor: 'rgba(255,255,255,0.2)',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}
-                        >
-                          <AppIcon name="zap" size={22} color="#FFF" />
-                        </View>
-                        <View>
-                          <Typography
-                            variant="body"
-                            weight="bold"
-                            color="textInverse"
-                          >
-                            Ready to launch?
-                          </Typography>
-                          <Typography
-                            variant="caption"
-                            style={{ color: 'rgba(255,255,255,0.8)' }}
-                          >
-                            Activate your plan to start the adventure
-                          </Typography>
-                        </View>
-                      </View>
-                      <Button
-                        title="Activate"
-                        variant="primary"
-                        size="md"
-                        onPress={() => setShowActivationModal(true)}
-                      />
-                    </View>
-                  </GlassCard>
-                )}
-
-              <View style={{ gap: theme.spacing.md }}>
-                <SectionHeader
-                  title="Trip Notes"
-                  icon="pencil"
-                  iconColor={theme.colors.primary}
-                />
-                <GlassCard variant="medium" padding="md">
-                  <TextInput
-                    style={[
-                      inputStyles(theme).notesInput,
-                      { color: theme.colors.textPrimary },
-                    ]}
-                    multiline
-                    placeholder="Write your thoughts, reminders, and notes here..."
-                    placeholderTextColor={theme.colors.textTertiary}
-                    value={notesText}
-                    onChangeText={setNotesText}
-                    onBlur={() => updatePlan({ notes: notesText })}
-                  />
-                </GlassCard>
-              </View>
-
-              <View style={{ gap: theme.spacing.md }}>
-                <SectionHeader
-                  title="Trip Reminders"
-                  icon="bell"
-                  iconColor={theme.colors.warning}
-                />
-                {isLoadingReminders ? (
-                  <GlobalLoader
-                    variant="inline"
-                    size="small"
-                    color={theme.colors.warning}
-                  />
-                ) : tripReminders.length === 0 ? (
-                  <Typography
-                    variant="bodySm"
-                    color="textTertiary"
-                    align="center"
-                    style={{ padding: 20 }}
-                  >
-                    No reminders for this trip yet.
-                  </Typography>
-                ) : (
-                  <View style={{ gap: theme.spacing.sm }}>
-                    {tripReminders.map((reminder: any) => (
-                      <GlassCard
-                        key={reminder._id}
-                        variant="subtle"
-                        padding="md"
-                      >
-                        <View
-                          style={{
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            gap: theme.spacing.md,
-                          }}
-                        >
-                          <AppIcon
-                            name="bell"
-                            size={16}
-                            color={theme.colors.warning}
-                          />
-                          <View style={{ flex: 1 }}>
-                            <Typography
-                              variant="bodySm"
-                              weight="semibold"
-                              color="textPrimary"
-                            >
-                              {reminder.title}
-                            </Typography>
-                            <Typography variant="caption" color="textSecondary">
-                              {reminder.message}
-                            </Typography>
-                          </View>
-                          {reminder.status === 'active' && (
-                            <Badge label="Active" variant="success" />
-                          )}
-                        </View>
-                      </GlassCard>
-                    ))}
-                  </View>
-                )}
-              </View>
-            </Animated.View>
-          )}
-
-          {/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ ITINERARY TAB â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
-          {activeTab === 'Itinerary' && (
-            <Animated.View entering={FadeIn} style={{ gap: theme.spacing.lg }}>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  marginBottom: 4,
-                }}
-              >
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: theme.spacing.sm,
-                  }}
-                >
-                  <View
-                    style={{
-                      width: 36,
-                      height: 36,
-                      borderRadius: 12,
-                      backgroundColor: `${theme.colors.primary}15`,
-                      borderWidth: 1,
-                      borderColor: `${theme.colors.primary}30`,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <AppIcon
-                      name="map"
-                      size={18}
-                      color={theme.colors.primary}
-                    />
-                  </View>
-                  <Typography
-                    variant="h3"
-                    weight="extrabold"
-                    color="textPrimary"
-                  >
-                    Your Itinerary
-                  </Typography>
-                  {itinerary.length > 0 && (
-                    <View
-                      style={{
-                        backgroundColor: `${theme.colors.primary}15`,
-                        paddingHorizontal: 8,
-                        paddingVertical: 3,
-                        borderRadius: 999,
-                      }}
-                    >
-                      <Typography
-                        variant="caption"
-                        weight="bold"
-                        style={{ color: theme.colors.primary, fontSize: 11 }}
-                      >
-                        {itinerary.length}{' '}
-                        {itinerary.length === 1 ? 'DAY' : 'DAYS'}
-                      </Typography>
-                    </View>
-                  )}
-                </View>
-                <View style={{ flexDirection: 'row', gap: 10 }}>
-                  <InteractiveWrapper onPress={() => generateItinerary()}>
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 6,
-                        paddingHorizontal: 14,
-                        paddingVertical: 8,
-                        borderRadius: 999,
-                        borderWidth: 1,
-                        borderColor: `${theme.colors.primary}30`,
-                        backgroundColor: `${theme.colors.primary}10`,
-                      }}
-                    >
-                      <AppIcon
-                        name="sparkles"
-                        size={13}
-                        color={theme.colors.primary}
-                      />
-                      <Typography
-                        variant="caption"
-                        weight="bold"
-                        style={{ color: theme.colors.primary, fontSize: 12 }}
-                      >
-                        AI Plan
-                      </Typography>
-                    </View>
-                  </InteractiveWrapper>
-                  <InteractiveWrapper onPress={() => openWizard('day')}>
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 6,
-                        paddingHorizontal: 16,
-                        paddingVertical: 8,
-                        borderRadius: 999,
-                        backgroundColor: theme.colors.primary,
-
-                        ...Platform.select({
-                          web: {
-                            boxShadow: '0 2px 8px rgba(37,99,235,0.25)',
-                          } as any,
-
-                          default: {
-                            shadowColor: '#000',
-
-                            shadowOffset: {
-                              width: 0,
-                              height: 4,
-                            },
-
-                            shadowOpacity: 0.1,
-                            shadowRadius: 10,
-                            elevation: 4,
-                          },
-                        }),
-                      }}
-                    >
-                      <AppIcon name="plus" size={13} color="#FFFFFF" />
-                      <Typography
-                        variant="caption"
-                        weight="bold"
-                        style={{ color: '#FFFFFF', fontSize: 12 }}
-                      >
-                        Add Day
-                      </Typography>
-                    </View>
-                  </InteractiveWrapper>
-                </View>
-              </View>
-
-              {itinerary.length === 0 ? (
-                <EmptyState
-                  icon="map-pin"
-                  title="No Itinerary Yet"
-                  description="Plan your trip day-by-day or auto-generate one with AI."
-                  actionLabel="Add First Day"
-                  onAction={() => openWizard('day')}
-                />
-              ) : (
-                <ItineraryTimeline
-                  days={itinerary}
-                  onEdit={() => openWizard('day')}
-                  onDelete={(index: number) => {
-                    const day = itinerary[index];
-                    if (day?._id) deleteItineraryDay(day._id);
-                  }}
-                />
-              )}
-            </Animated.View>
-          )}
-
-          {/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ BOOKINGS TAB â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
-          {activeTab === 'Bookings' && (
-            <Animated.View entering={FadeIn} style={{ gap: theme.spacing.xl }}>
-              {/* Flights Section */}
-              <BookingSection
-                title="Flights"
-                icon="plane"
-                color={theme.colors.info}
-                count={flights.length}
-                onAdd={() => openWizard('flight')}
-              >
-                {flights.length === 0 ? (
-                  <EmptyState
-                    icon="plane"
-                    title="No Flights Added"
-                    description="Keep your flight boarding passes and tickets organized."
-                    actionLabel="Add Flight"
-                    onAction={() => openWizard('flight')}
-                  />
-                ) : (
-                  <View style={{ gap: theme.spacing.md }}>
-                    {flights.map((f: any, i: number) => (
-                      <Animated.View
-                        entering={FadeInDown.delay(i * 60)}
-                        key={f._id || i}
-                      >
-                        <FlightCard
-                          flight={f}
-                          onEdit={() => openWizard('flight')}
-                          onDelete={() => deleteFlight(f._id)}
-                        />
-                      </Animated.View>
-                    ))}
-                  </View>
-                )}
-              </BookingSection>
-
-              {/* Accommodations Section */}
-              <BookingSection
-                title="Accommodation"
-                icon="hotel"
-                color={theme.colors.warning}
-                count={hotels.length}
-                onAdd={() => openWizard('hotel')}
-              >
-                {hotels.length === 0 ? (
-                  <EmptyState
-                    icon="hotel"
-                    title="No Hotels Added"
-                    description="Add resort, villa, or hotel reservations."
-                    actionLabel="Add Hotel"
-                    onAction={() => openWizard('hotel')}
-                  />
-                ) : (
-                  <View style={{ gap: theme.spacing.md }}>
-                    {hotels.map((h: any, i: number) => (
-                      <Animated.View
-                        entering={FadeInDown.delay(i * 60)}
-                        key={h._id || i}
-                      >
-                        <HotelCard
-                          hotel={h}
-                          onEdit={() => openWizard('hotel')}
-                          onDelete={() => deleteHotel(h._id)}
-                        />
-                      </Animated.View>
-                    ))}
-                  </View>
-                )}
-              </BookingSection>
-
-              {/* Transport Section */}
-              <BookingSection
-                title="Transport"
-                icon="car"
-                color={theme.colors.success}
-                count={transports.length}
-                onAdd={() => openWizard('transport')}
-              >
-                {transports.length === 0 ? (
-                  <EmptyState
-                    icon="car"
-                    title="No Transport Added"
-                    description="Add trains, cabs, ferries, or rental car details."
-                    actionLabel="Add Transport"
-                    onAction={() => openWizard('transport')}
-                  />
-                ) : (
-                  <View style={{ gap: theme.spacing.md }}>
-                    {transports.map((t: any, i: number) => (
-                      <Animated.View
-                        entering={FadeInDown.delay(i * 60)}
-                        key={t._id || i}
-                      >
-                        <TransportCard
-                          transport={t}
-                          onEdit={() => openWizard('transport')}
-                          onDelete={() => deleteTransport(t._id)}
-                        />
-                      </Animated.View>
-                    ))}
-                  </View>
-                )}
-              </BookingSection>
-            </Animated.View>
-          )}
-
-          {/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ PACKING TAB â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
-          {activeTab === 'Packing' && (
-            <Animated.View entering={FadeIn} style={{ gap: theme.spacing.xl }}>
-              {/* To-Do Checklist */}
-              <View style={{ gap: theme.spacing.md }}>
-                <SectionHeader
-                  title="To-Do List"
-                  icon="check-square"
-                  iconColor={theme.colors.accent}
-                  count={checkItems.length}
-                  action={{
-                    label: 'Add Task',
-                    onPress: () => openWizard('checklist'),
-                  }}
-                />
-
-                {checkItems.length === 0 ? (
-                  <EmptyState
-                    icon="check-circle"
-                    title="All Tasks Clear!"
-                    description="Add tasks to stay on track before your trip."
-                    actionLabel="Add Task"
-                    onAction={() => openWizard('checklist')}
-                  />
-                ) : (
-                  <GlassCard
-                    variant="prominent"
-                    padding="none"
-                    style={styles.todoCard}
-                  >
-                    {/* Header with Progress Bar */}
-                    <View style={styles.todoProgressWrap}>
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                        }}
-                      >
-                        <Typography
-                          variant="caption"
-                          weight="semibold"
-                          color="textSecondary"
-                        >
-                          {checkDone} of {checkItems.length} tasks completed
-                        </Typography>
-                        <View style={styles.progressPill}>
-                          <Text style={styles.progressPillText}>
-                            {checkProgress}%
-                          </Text>
-                        </View>
-                      </View>
-                      <View
-                        style={[
-                          styles.progressBarTrack,
-                          {
-                            backgroundColor: theme.isDark
-                              ? 'rgba(255,255,255,0.08)'
-                              : 'rgba(0,0,0,0.06)',
-                          },
-                        ]}
-                      >
-                        <LinearGradient
-                          colors={['#FF6B00', '#EA580C']}
-                          start={{ x: 0, y: 0 }}
-                          end={{ x: 1, y: 0 }}
-                          style={[
-                            styles.progressBarFill,
-                            { width: `${Math.max(checkProgress, 3)}%` as any },
-                          ]}
-                        />
-                      </View>
-                    </View>
-
-                    {/* Task Rows */}
-                    <View style={styles.todoItemsList}>
-                      {checkItems.map((entry: any, index: number) => (
-                        <Animated.View
-                          entering={FadeInDown.delay(index * 25)}
-                          key={entry._id || index}
-                          layout={Layout.springify()}
-                        >
-                          <Pressable
-                            style={[
-                              styles.todoRow,
-                              { borderBottomColor: theme.colors.borderLight },
-                              index === checkItems.length - 1 && {
-                                borderBottomWidth: 0,
-                              },
-                            ]}
-                            onPress={() => toggleChecklistItem(entry._id)}
-                          >
-                            {/* Checkbox */}
-                            <View
-                              style={[
-                                styles.checkboxBubble,
-                                entry.checked
-                                  ? {
-                                      backgroundColor: '#10B981',
-                                      borderColor: '#10B981',
-                                    }
-                                  : {
-                                      backgroundColor: theme.isDark
-                                        ? 'rgba(255,255,255,0.06)'
-                                        : 'rgba(0,0,0,0.04)',
-                                      borderColor: theme.colors.borderStrong,
-                                    },
-                              ]}
-                            >
-                              {entry.checked && (
-                                <AppIcon
-                                  name="check"
-                                  size={13}
-                                  color="#FFFFFF"
-                                />
-                              )}
-                            </View>
-
-                            {/* Title & Metadata */}
-                            <View style={{ flex: 1, gap: 2 }}>
-                              <Text
-                                style={[
-                                  styles.todoText,
-                                  { color: theme.colors.textPrimary },
-                                  entry.checked && {
-                                    color: theme.colors.textTertiary,
-                                    textDecorationLine: 'line-through',
-                                  },
-                                ]}
-                                numberOfLines={2}
-                              >
-                                {entry.item}
-                              </Text>
-
-                              {entry.dueDate ? (
-                                <View style={styles.dueDateRow}>
-                                  <AppIcon
-                                    name="calendar"
-                                    size={10}
-                                    color={theme.colors.textTertiary}
-                                  />
-                                  <Text
-                                    style={[
-                                      styles.dueDateText,
-                                      { color: theme.colors.textTertiary },
-                                    ]}
-                                  >
-                                    Due{' '}
-                                    {format(new Date(entry.dueDate), 'MMM d')}
-                                  </Text>
-                                </View>
-                              ) : null}
-                            </View>
-
-                            {/* Priority Badge */}
-                            {entry.priority === 'high' && (
-                              <View
-                                style={[
-                                  styles.priorityPill,
-                                  {
-                                    backgroundColor: 'rgba(239, 68, 68, 0.12)',
-                                    borderColor: 'rgba(239, 68, 68, 0.3)',
-                                  },
-                                ]}
-                              >
-                                <Text
-                                  style={[
-                                    styles.priorityText,
-                                    { color: '#EF4444' },
-                                  ]}
-                                >
-                                  HIGH
-                                </Text>
-                              </View>
-                            )}
-                            {entry.priority === 'medium' && (
-                              <View
-                                style={[
-                                  styles.priorityPill,
-                                  {
-                                    backgroundColor: 'rgba(245, 158, 11, 0.12)',
-                                    borderColor: 'rgba(245, 158, 11, 0.3)',
-                                  },
-                                ]}
-                              >
-                                <Text
-                                  style={[
-                                    styles.priorityText,
-                                    { color: '#F59E0B' },
-                                  ]}
-                                >
-                                  MED
-                                </Text>
-                              </View>
-                            )}
-
-                            {/* Delete Action */}
-                            <Pressable
-                              onPress={() => deleteChecklistItem(entry._id)}
-                              style={styles.deleteTaskBtn}
-                              hitSlop={8}
-                            >
-                              <AppIcon
-                                name="trash-2"
-                                size={14}
-                                color={theme.colors.textTertiary}
-                              />
-                            </Pressable>
-                          </Pressable>
-                        </Animated.View>
-                      ))}
-                    </View>
-                  </GlassCard>
-                )}
-              </View>
-
-              {/* Packing List */}
-              <View style={{ gap: theme.spacing.md }}>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                  }}
-                >
-                  <SectionHeader
-                    title="Packing List"
-                    icon="package"
-                    iconColor={theme.colors.danger}
-                    count={packTotal}
-                  />
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
-                    {packingCategories.length === 0 && (
-                      <InteractiveWrapper
-                        onPress={() => initializePackingList()}
-                      >
-                        <View
-                          style={{
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            gap: 5,
-                            paddingHorizontal: 11,
-                            paddingVertical: 6,
-                            borderRadius: 20,
-                            borderWidth: 1,
-                            borderColor: `${theme.colors.primary}30`,
-                            backgroundColor: `${theme.colors.primary}15`,
-                          }}
-                        >
-                          <AppIcon
-                            name="zap"
-                            size={12}
-                            color={theme.colors.primary}
-                          />
-                          <Typography
-                            variant="caption"
-                            weight="bold"
-                            style={{ color: theme.colors.primary }}
-                          >
-                            Default List
-                          </Typography>
-                        </View>
-                      </InteractiveWrapper>
-                    )}
-                    <InteractiveWrapper onPress={() => openWizard('packing')}>
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 5,
-                          paddingHorizontal: 12,
-                          paddingVertical: 6,
-                          borderRadius: 20,
-                          borderWidth: 1,
-                          borderColor: `${theme.colors.danger}30`,
-                          backgroundColor: `${theme.colors.danger}15`,
-                        }}
-                      >
-                        <AppIcon
-                          name="plus"
-                          size={12}
-                          color={theme.colors.danger}
-                        />
-                        <Typography
-                          variant="caption"
-                          weight="bold"
-                          style={{ color: theme.colors.danger }}
-                        >
-                          Add Item
-                        </Typography>
-                      </View>
-                    </InteractiveWrapper>
-                  </View>
-                </View>
-
-                {packingCategories.length === 0 ? (
-                  <EmptyState
-                    icon="package"
-                    title="Nothing Packed Yet"
-                    description="Create your luggage packing checklist or load standard items."
-                    actionLabel="Load Default List"
-                    onAction={() => initializePackingList()}
-                  />
-                ) : (
-                  <View style={{ gap: theme.spacing.md }}>
-                    {/* Overall Packing Progress */}
-                    <GlassCard
-                      variant="prominent"
-                      padding="none"
-                      style={styles.todoProgressWrap}
-                    >
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                        }}
-                      >
-                        <Typography
-                          variant="caption"
-                          weight="semibold"
-                          color="textSecondary"
-                        >
-                          {packDone} of {packTotal} items packed
-                        </Typography>
-                        <View
-                          style={[
-                            styles.progressPill,
-                            { backgroundColor: 'rgba(239, 68, 68, 0.12)' },
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.progressPillText,
-                              { color: '#EF4444' },
-                            ]}
-                          >
-                            {packProgress}%
-                          </Text>
-                        </View>
-                      </View>
-                      <View
-                        style={[
-                          styles.progressBarTrack,
-                          {
-                            backgroundColor: theme.isDark
-                              ? 'rgba(255,255,255,0.08)'
-                              : 'rgba(0,0,0,0.06)',
-                          },
-                        ]}
-                      >
-                        <LinearGradient
-                          colors={['#F43F5E', '#E11D48']}
-                          start={{ x: 0, y: 0 }}
-                          end={{ x: 1, y: 0 }}
-                          style={[
-                            styles.progressBarFill,
-                            { width: `${Math.max(packProgress, 3)}%` as any },
-                          ]}
-                        />
-                      </View>
-                    </GlassCard>
-
-                    {/* Categorized Cards */}
-                    {packingCategories.map(
-                      (category: any, catIndex: number) => {
-                        const catConfig = getCategoryConfig(category.category);
-                        const catItems = category.items || [];
-                        const catDone = catItems.filter(
-                          (i: any) => i.checked,
-                        ).length;
-
-                        return (
-                          <Animated.View
-                            key={`cat-${category._id || catIndex}`}
-                            entering={FadeInDown.delay(catIndex * 40)}
-                          >
-                            <GlassCard
-                              variant="prominent"
-                              padding="none"
-                              style={styles.packingCard}
-                            >
-                              {/* Category Header */}
-                              <View
-                                style={[
-                                  styles.packingCatHeader,
-                                  {
-                                    borderBottomColor: theme.colors.borderLight,
-                                  },
-                                ]}
-                              >
-                                <View
-                                  style={{
-                                    flexDirection: 'row',
-                                    alignItems: 'center',
-                                    gap: 10,
-                                  }}
-                                >
-                                  <View
-                                    style={[
-                                      styles.catIconBubble,
-                                      {
-                                        backgroundColor: `${catConfig.color}18`,
-                                        borderColor: `${catConfig.color}30`,
-                                      },
-                                    ]}
-                                  >
-                                    <AppIcon
-                                      name={catConfig.icon as any}
-                                      size={15}
-                                      color={catConfig.color}
-                                    />
-                                  </View>
-                                  <Text
-                                    style={[
-                                      styles.packingCatTitle,
-                                      { color: theme.colors.textPrimary },
-                                    ]}
-                                  >
-                                    {category.category}
-                                  </Text>
-                                </View>
-                                <View
-                                  style={[
-                                    styles.catCountBadge,
-                                    { backgroundColor: `${catConfig.color}15` },
-                                  ]}
-                                >
-                                  <Text
-                                    style={[
-                                      styles.catCountText,
-                                      { color: catConfig.color },
-                                    ]}
-                                  >
-                                    {catDone}/{catItems.length}
-                                  </Text>
-                                </View>
-                              </View>
-
-                              {/* Category Items */}
-                              <View style={styles.catItemsList}>
-                                {catItems.map(
-                                  (entry: any, itemIndex: number) => (
-                                    <Animated.View
-                                      key={`pack-${category._id}-${entry._id || itemIndex}`}
-                                      entering={FadeInDown.delay(
-                                        itemIndex * 20,
-                                      )}
-                                      layout={Layout.springify()}
-                                    >
-                                      <Pressable
-                                        style={[
-                                          styles.packingRow,
-                                          {
-                                            borderBottomColor:
-                                              theme.colors.borderLight,
-                                          },
-                                          itemIndex === catItems.length - 1 && {
-                                            borderBottomWidth: 0,
-                                          },
-                                        ]}
-                                        onPress={() =>
-                                          togglePackingItem({
-                                            categoryId: category._id,
-                                            itemId: entry._id,
-                                          })
-                                        }
-                                      >
-                                        <View
-                                          style={[
-                                            styles.checkboxBubble,
-                                            entry.checked
-                                              ? {
-                                                  backgroundColor: '#10B981',
-                                                  borderColor: '#10B981',
-                                                }
-                                              : {
-                                                  backgroundColor: theme.isDark
-                                                    ? 'rgba(255,255,255,0.06)'
-                                                    : 'rgba(0,0,0,0.04)',
-                                                  borderColor:
-                                                    theme.colors.borderStrong,
-                                                },
-                                          ]}
-                                        >
-                                          {entry.checked && (
-                                            <AppIcon
-                                              name="check"
-                                              size={13}
-                                              color="#FFFFFF"
-                                            />
-                                          )}
-                                        </View>
-
-                                        <Text
-                                          style={[
-                                            styles.packingItemText,
-                                            { color: theme.colors.textPrimary },
-                                            entry.checked && {
-                                              color: theme.colors.textTertiary,
-                                              textDecorationLine:
-                                                'line-through',
-                                            },
-                                          ]}
-                                          numberOfLines={1}
-                                        >
-                                          {entry.name}
-                                        </Text>
-
-                                        {entry.quantity > 1 && (
-                                          <View
-                                            style={[
-                                              styles.quantityPill,
-                                              {
-                                                backgroundColor: theme.isDark
-                                                  ? 'rgba(255,255,255,0.08)'
-                                                  : 'rgba(0,0,0,0.05)',
-                                              },
-                                            ]}
-                                          >
-                                            <Text
-                                              style={[
-                                                styles.quantityText,
-                                                {
-                                                  color:
-                                                    theme.colors.textSecondary,
-                                                },
-                                              ]}
-                                            >
-                                              Ã— {entry.quantity}
-                                            </Text>
-                                          </View>
-                                        )}
-
-                                        {entry.priority === 'essential' && (
-                                          <View
-                                            style={[
-                                              styles.priorityPill,
-                                              {
-                                                backgroundColor:
-                                                  'rgba(239, 68, 68, 0.12)',
-                                                borderColor:
-                                                  'rgba(239, 68, 68, 0.3)',
-                                              },
-                                            ]}
-                                          >
-                                            <Text
-                                              style={[
-                                                styles.priorityText,
-                                                { color: '#EF4444' },
-                                              ]}
-                                            >
-                                              MUST
-                                            </Text>
-                                          </View>
-                                        )}
-
-                                        <Pressable
-                                          onPress={() =>
-                                            deletePackingItem({
-                                              categoryId: category._id,
-                                              itemId: entry._id,
-                                            })
-                                          }
-                                          style={styles.deleteTaskBtn}
-                                          hitSlop={8}
-                                        >
-                                          <AppIcon
-                                            name="trash-2"
-                                            size={14}
-                                            color={theme.colors.textTertiary}
-                                          />
-                                        </Pressable>
-                                      </Pressable>
-                                    </Animated.View>
-                                  ),
-                                )}
-                              </View>
-                            </GlassCard>
-                          </Animated.View>
-                        );
-                      },
-                    )}
-                  </View>
-                )}
-              </View>
-            </Animated.View>
-          )}
-
-          {/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ CONTACTS TAB â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
-          {activeTab === 'Contacts' && (
-            <Animated.View entering={FadeIn} style={{ gap: theme.spacing.md }}>
-              <SectionHeader
-                title="Important Contacts"
-                icon="users"
-                iconColor={theme.colors.success}
-                count={contacts.length}
-                action={{ label: 'Add', onPress: () => openWizard('contact') }}
-              />
-              {contacts.length === 0 ? (
-                <EmptyState
-                  icon="phone"
-                  title="No Contacts Added"
-                  description="Add emergency contacts, hotel info, embassy, and travel insurance."
-                  actionLabel="Add First Contact"
-                  onAction={() => openWizard('contact')}
-                />
-              ) : (
-                <View style={{ gap: theme.spacing.md }}>
-                  {contacts.map((contact: IContact) => (
-                    <ContactCard
-                      key={contact._id}
-                      contact={contact}
-                      onEdit={() => openWizard('contact', contact)}
-                      onDelete={() => {
-                        Alert.alert('Delete Contact', 'Are you sure?', [
-                          { text: 'Cancel', style: 'cancel' },
-                          {
-                            text: 'Delete',
-                            style: 'destructive',
-                            onPress: () => deleteContact(contact._id!),
-                          },
-                        ]);
-                      }}
-                      onSetPrimary={() =>
-                        setPrimaryContact({
-                          contactId: contact._id!,
-                          type: contact.type,
-                        })
-                      }
-                      showSetPrimary={
-                        !contact.isPrimary &&
-                        contacts.filter(
-                          (c: IContact) => c.type === contact.type,
-                        ).length > 1
-                      }
-                    />
-                  ))}
-                </View>
-              )}
-            </Animated.View>
-          )}
+      {/* Main Content Area */}
+      {scrollEnabled ? (
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[
+            layoutStyles(theme).scrollContent,
+            { paddingHorizontal: showHero ? (isDesktop ? 24 : 16) : 0 },
+          ]}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={theme.colors.primary}
+              colors={[theme.colors.primary]}
+              progressBackgroundColor={theme.colors.surface}
+            />
+          }
+        >
+          {contentBody}
+        </ScrollView>
+      ) : (
+        <View
+          style={{
+            paddingHorizontal: showHero ? (isDesktop ? 24 : 16) : 0,
+            paddingBottom: 40,
+            width: '100%',
+            minWidth: 0,
+          }}
+        >
+          {contentBody}
         </View>
-      </ScrollView>
+      )}
 
       {/* Modal Wizard Form */}
       {wizardConfig && (
@@ -2516,66 +3033,70 @@ export default function PlannerTab({
       <Modal visible={showActivationModal} transparent animationType="fade">
         <View style={modalStyles(theme).overlay}>
           <Animated.View
-            entering={ZoomIn}
+            entering={ZoomIn.springify()}
             style={[
               modalStyles(theme).container,
               { backgroundColor: theme.colors.surface },
             ]}
           >
-            <View style={modalStyles(theme).iconArea}>
-              <View
-                style={[
-                  modalStyles(theme).iconCircle,
-                  { backgroundColor: theme.colors.primary },
-                ]}
-              >
-                <AppIcon name="zap" size={28} color="#FFF" />
-              </View>
+            <View
+              style={[
+                modalStyles(theme).iconCircle,
+                { backgroundColor: `${theme.colors.primary}18` },
+              ]}
+            >
+              <AppIcon name="zap" size={26} color={theme.colors.primary} />
             </View>
-            <Typography
-              variant="h2"
-              weight="extrabold"
-              color="textPrimary"
-              align="center"
+            <Text
+              style={[
+                modalStyles(theme).title,
+                { color: theme.colors.textPrimary },
+              ]}
             >
               Activate Your Trip
-            </Typography>
-            <Typography variant="body" color="textSecondary" align="center">
-              This will mark your travel plan as active and kick off your
-              adventure!
-            </Typography>
-            <View
-              style={{
-                flexDirection: 'row',
-                gap: theme.spacing.md,
-                width: '100%',
-              }}
+            </Text>
+            <Text
+              style={[
+                modalStyles(theme).subtitle,
+                { color: theme.colors.textSecondary },
+              ]}
             >
-              <Button
-                title="Cancel"
-                variant="outline"
-                size="lg"
-                fullWidth
+              This will transition your itinerary into active mode and unlock
+              real-time trip alerts.
+            </Text>
+            <View style={modalStyles(theme).btnRow}>
+              <Pressable
                 onPress={() => setShowActivationModal(false)}
-              />
-              <Button
-                title="Activate"
-                variant="primary"
-                size="lg"
-                fullWidth
+                style={[
+                  modalStyles(theme).cancelBtn,
+                  { borderColor: theme.colors.borderLight },
+                ]}
+              >
+                <Text
+                  style={[
+                    modalStyles(theme).cancelBtnText,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  Cancel
+                </Text>
+              </Pressable>
+              <Pressable
                 onPress={() => {
                   haptics.medium();
                   activateTrip();
                   setShowActivationModal(false);
                 }}
-                leftIcon={
-                  <AppIcon
-                    name="zap"
-                    size={16}
-                    color={theme.colors.textInverse}
-                  />
-                }
-              />
+                style={[
+                  modalStyles(theme).confirmBtn,
+                  { backgroundColor: theme.colors.primary },
+                ]}
+              >
+                <AppIcon name="zap" size={14} color="#FFFFFF" />
+                <Text style={modalStyles(theme).confirmBtnText}>
+                  Activate Now
+                </Text>
+              </Pressable>
             </View>
           </Animated.View>
         </View>
@@ -2584,167 +3105,524 @@ export default function PlannerTab({
   );
 }
 
-// â”€â”€â”€ Styles â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-const styles = StyleSheet.create({
-  root: { flex: 1 },
-  centerContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 40,
-  },
-  todoCard: {
-    borderRadius: 20,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  todoProgressWrap: {
-    padding: 16,
-    gap: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  progressPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 999,
-    backgroundColor: 'rgba(234, 88, 12, 0.12)',
-  },
-  progressPillText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#EA580C',
-  },
-  progressBarTrack: {
-    height: 6,
-    borderRadius: 3,
-    overflow: 'hidden',
-  },
-  progressBarFill: {
-    height: '100%',
-    borderRadius: 3,
-  },
-  todoItemsList: {
-    paddingHorizontal: 16,
-    paddingBottom: 4,
-  },
-  todoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-    gap: 12,
-    borderBottomWidth: 1,
-  },
-  checkboxBubble: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  todoText: {
-    fontSize: 14,
-    fontWeight: '600',
-    letterSpacing: -0.2,
-  },
-  dueDateRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  dueDateText: {
-    fontSize: 10,
-    fontWeight: '600',
-  },
-  priorityPill: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-    borderWidth: 1,
-  },
-  priorityText: {
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.4,
-  },
-  deleteTaskBtn: {
-    padding: 6,
-    borderRadius: 6,
-  },
-  packingCard: {
-    borderRadius: 20,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  packingCatHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-  },
-  catIconBubble: {
-    width: 30,
-    height: 30,
-    borderRadius: 10,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  packingCatTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    letterSpacing: -0.2,
-  },
-  catCountBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  catCountText: {
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  catItemsList: {
-    paddingHorizontal: 16,
-    paddingBottom: 4,
-  },
-  packingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 11,
-    gap: 12,
-    borderBottomWidth: 1,
-  },
-  packingItemText: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  quantityPill: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  quantityText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
+// ─── STYLES ──────────────────────────────────────────────────────
+const contactListStyles = (isDesktop: boolean) => ({
+  flexDirection: isDesktop ? ('row' as const) : ('column' as const),
+  flexWrap: isDesktop ? ('wrap' as const) : ('nowrap' as const),
+  gap: 8,
 });
 
-function inputStyles(theme: Theme) {
+function headerStyles(theme: Theme) {
   return StyleSheet.create({
+    container: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    left: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 7,
+      flex: 1,
+    },
+    iconBox: {
+      width: 26,
+      height: 26,
+      borderRadius: 7,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    title: {
+      fontSize: 13,
+      fontWeight: '700',
+      letterSpacing: -0.2,
+    },
+    countPill: {
+      paddingHorizontal: 6,
+      paddingVertical: 1,
+      borderRadius: 999,
+    },
+    countText: {
+      fontSize: 10,
+      fontWeight: '700',
+    },
+    actionBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 9,
+      paddingVertical: 4,
+      borderRadius: 7,
+      borderWidth: 1,
+    },
+    actionLabel: {
+      fontSize: 11,
+      fontWeight: '600',
+    },
+  });
+}
+
+function contactStyles(theme: Theme) {
+  return StyleSheet.create({
+    card: {
+      borderRadius: 12,
+      borderWidth: 1,
+      padding: 12,
+      gap: 10,
+    },
+    mainRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 10,
+    },
+    avatar: {
+      width: 34,
+      height: 34,
+      borderRadius: 10,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    infoCol: {
+      flex: 1,
+      gap: 2,
+    },
+    nameRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    nameText: {
+      fontSize: 13,
+      fontWeight: '700',
+      letterSpacing: -0.2,
+    },
+    primaryPill: {
+      backgroundColor: 'rgba(37, 99, 235, 0.12)',
+      paddingHorizontal: 5,
+      paddingVertical: 1,
+      borderRadius: 4,
+    },
+    primaryText: {
+      fontSize: 9,
+      fontWeight: '800',
+      color: '#3B82F6',
+      letterSpacing: 0.3,
+    },
+    typeRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    typeText: {
+      fontSize: 10,
+      fontWeight: '700',
+      letterSpacing: 0.4,
+    },
+    relationText: {
+      fontSize: 11,
+      fontWeight: '500',
+    },
+    actionGroup: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 2,
+    },
+    iconBtn: {
+      padding: 5,
+      borderRadius: 6,
+    },
+    detailsStrip: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 6,
+      paddingTop: 8,
+      borderTopWidth: 1,
+    },
+    linkPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 7,
+      paddingVertical: 3,
+      borderRadius: 6,
+      backgroundColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.04)'
+        : 'rgba(0, 0, 0, 0.03)',
+    },
+    linkText: {
+      fontSize: 11,
+      fontWeight: '500',
+    },
+  });
+}
+
+function taskStyles(theme: Theme) {
+  return StyleSheet.create({
+    wrapper: {
+      borderRadius: 12,
+      borderWidth: 1,
+      overflow: 'hidden',
+    },
+    progressStrip: {
+      padding: 12,
+      gap: 6,
+      borderBottomWidth: 1,
+    },
+    progressLabel: {
+      fontSize: 11,
+      fontWeight: '600',
+    },
+    progressPill: {
+      paddingHorizontal: 7,
+      paddingVertical: 1.5,
+      borderRadius: 999,
+      backgroundColor: 'rgba(234, 88, 12, 0.12)',
+    },
+    progressPillText: {
+      fontSize: 10,
+      fontWeight: '800',
+      color: '#EA580C',
+    },
+    progressTrack: {
+      height: 4,
+      borderRadius: 2,
+      overflow: 'hidden',
+    },
+    progressFill: {
+      height: '100%',
+      borderRadius: 2,
+    },
+    list: {
+      paddingHorizontal: 12,
+    },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: 9,
+      gap: 10,
+    },
+    checkbox: {
+      width: 20,
+      height: 20,
+      borderRadius: 6,
+      borderWidth: 1.5,
+      alignItems: 'center',
+      justifyContent: 'center',
+      ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
+    },
+    taskText: {
+      fontSize: 13,
+      fontWeight: '500',
+      lineHeight: 18,
+    },
+    dueRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+    },
+    dueText: {
+      fontSize: 10,
+      fontWeight: '500',
+    },
+    priorityPill: {
+      paddingHorizontal: 6,
+      paddingVertical: 1.5,
+      borderRadius: 4,
+      borderWidth: 1,
+    },
+    priorityText: {
+      fontSize: 9,
+      fontWeight: '800',
+      letterSpacing: 0.3,
+    },
+    actionBtn: {
+      padding: 6,
+      borderRadius: 6,
+      alignItems: 'center',
+      justifyContent: 'center',
+      ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
+    },
+    topActionBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 8,
+      paddingVertical: 3.5,
+      borderRadius: 6,
+      borderWidth: 1,
+    },
+    topActionText: {
+      fontSize: 10,
+      fontWeight: '700',
+    },
+    catHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+      borderBottomWidth: 1,
+    },
+    catIconBox: {
+      width: 22,
+      height: 22,
+      borderRadius: 6,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    catTitle: {
+      fontSize: 12,
+      fontWeight: '700',
+      letterSpacing: -0.2,
+    },
+    catCountPill: {
+      paddingHorizontal: 6,
+      paddingVertical: 1.5,
+      borderRadius: 999,
+    },
+    catCountText: {
+      fontSize: 10,
+      fontWeight: '700',
+    },
+    qtyPill: {
+      paddingHorizontal: 5,
+      paddingVertical: 1,
+      borderRadius: 4,
+    },
+    qtyText: {
+      fontSize: 10,
+      fontWeight: '700',
+    },
+  });
+}
+
+function layoutStyles(theme: Theme) {
+  return StyleSheet.create({
+    root: { flex: 1 },
+    centerContainer: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: 40,
+    },
+    loadingText: { fontSize: 13, fontWeight: '500', marginTop: 12 },
+    tabBarWrapper: {
+      paddingHorizontal: 16,
+      paddingBottom: 10,
+    },
+    scrollContent: {
+      paddingBottom: 100,
+    },
+
+    // Desktop Split Pane
+    desktopContainer: {
+      flexDirection: 'row',
+      gap: 20,
+      alignItems: 'flex-start',
+      width: '100%',
+      minWidth: 0,
+    },
+    desktopMainCol: {
+      flex: 1,
+      width: '100%',
+      minWidth: 0,
+    },
+    desktopSideCol: {
+      width: 300,
+      flexShrink: 0,
+      gap: 14,
+      position: Platform.OS === 'web' ? ('sticky' as any) : 'relative',
+      top: Platform.OS === 'web' ? 16 : 0,
+    },
+
+    // Launch Banner
+    launchBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      padding: 12,
+      borderRadius: 12,
+      borderWidth: 1,
+      gap: 12,
+    },
+    launchIcon: {
+      width: 32,
+      height: 32,
+      borderRadius: 9,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    launchTitle: {
+      fontSize: 13,
+      fontWeight: '700',
+    },
+    launchSub: {
+      fontSize: 11,
+      fontWeight: '400',
+    },
+    launchBtn: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 7,
+    },
+    launchBtnText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: '#FFFFFF',
+    },
+
+    // Notepad
+    notepadCard: {
+      borderRadius: 12,
+      borderWidth: 1,
+      padding: 12,
+      gap: 6,
+    },
     notesInput: {
-      minHeight: 130,
-      fontSize: 15,
+      minHeight: 90,
+      fontSize: 13,
+      lineHeight: 20,
       textAlignVertical: 'top',
-      lineHeight: 22,
-      fontFamily: theme.typography.fontFamily.sans,
+    },
+    notesFooter: {
+      flexDirection: 'row',
+      justifyContent: 'flex-end',
+    },
+    notesAutoSave: {
+      fontSize: 10,
+      fontWeight: '500',
+    },
+    sideNotepadTitle: {
+      fontSize: 11,
+      fontWeight: '700',
+      letterSpacing: 0.3,
+      textTransform: 'uppercase',
+    },
+    sideNotesInput: {
+      minHeight: 70,
+      fontSize: 12,
+      lineHeight: 18,
+      textAlignVertical: 'top',
+    },
+
+    // Reminders
+    emptyReminders: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      padding: 12,
+      borderRadius: 10,
+      borderWidth: 1,
+    },
+    emptyRemindersText: {
+      fontSize: 11,
+      fontWeight: '500',
+      flex: 1,
+    },
+    reminderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      padding: 10,
+      borderRadius: 10,
+      borderWidth: 1,
+    },
+    reminderTitle: {
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    reminderMsg: {
+      fontSize: 10,
+      fontWeight: '400',
+    },
+    activeBadge: {
+      backgroundColor: 'rgba(16, 185, 129, 0.12)',
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 4,
+    },
+    activeBadgeText: {
+      fontSize: 9,
+      fontWeight: '800',
+      color: '#10B981',
+    },
+
+    // Itinerary Header
+    itineraryHeaderBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      flexWrap: 'wrap',
+      gap: 10,
+    },
+    itineraryTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 7,
+      flex: 1,
+    },
+    tabIconBox: {
+      width: 26,
+      height: 26,
+      borderRadius: 7,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    itineraryTitle: {
+      fontSize: 14,
+      fontWeight: '700',
+      letterSpacing: -0.2,
+    },
+    dayCountPill: {
+      paddingHorizontal: 6,
+      paddingVertical: 1,
+      borderRadius: 999,
+    },
+    dayCountText: {
+      fontSize: 10,
+      fontWeight: '800',
+    },
+    aiPlanBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 8,
+      paddingVertical: 5,
+      borderRadius: 7,
+      borderWidth: 1,
+    },
+    aiPlanText: {
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    addDayBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 7,
+    },
+    addDayBtnText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: '#FFFFFF',
+    },
+
+    // Day Chips
+    dayChip: {
+      paddingHorizontal: 10,
+      paddingVertical: 4.5,
+      borderRadius: 7,
+      borderWidth: 1,
+    },
+    dayChipText: {
+      fontSize: 11,
+      fontWeight: '600',
     },
   });
 }
@@ -2753,33 +3631,74 @@ function modalStyles(theme: Theme) {
   return StyleSheet.create({
     overlay: {
       flex: 1,
-      backgroundColor: 'rgba(0,0,0,0.5)',
+      backgroundColor: 'rgba(0, 0, 0, 0.55)',
       alignItems: 'center',
       justifyContent: 'center',
       padding: 24,
     },
     container: {
       width: '100%',
-      maxWidth: 400,
-      borderRadius: 24,
-      padding: 32,
+      maxWidth: 380,
+      borderRadius: 16,
+      padding: 24,
       alignItems: 'center',
-      gap: theme.spacing.lg,
-    },
-    iconArea: {
-      width: 80,
-      height: 80,
-      borderRadius: 40,
-      backgroundColor: `${theme.colors.primary}18`,
-      alignItems: 'center',
-      justifyContent: 'center',
+      gap: 12,
+      borderWidth: 1,
+      borderColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.1)'
+        : 'rgba(0, 0, 0, 0.08)',
     },
     iconCircle: {
-      width: 56,
-      height: 56,
-      borderRadius: 28,
+      width: 48,
+      height: 48,
+      borderRadius: 24,
       alignItems: 'center',
       justifyContent: 'center',
+      marginBottom: 4,
+    },
+    title: {
+      fontSize: 17,
+      fontWeight: '700',
+      textAlign: 'center',
+      letterSpacing: -0.3,
+    },
+    subtitle: {
+      fontSize: 13,
+      fontWeight: '400',
+      textAlign: 'center',
+      lineHeight: 19,
+    },
+    btnRow: {
+      flexDirection: 'row',
+      gap: 8,
+      width: '100%',
+      marginTop: 8,
+    },
+    cancelBtn: {
+      flex: 1,
+      paddingVertical: 9,
+      borderRadius: 8,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    cancelBtnText: {
+      fontSize: 13,
+      fontWeight: '600',
+    },
+    confirmBtn: {
+      flex: 1,
+      flexDirection: 'row',
+      paddingVertical: 9,
+      borderRadius: 8,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+    },
+    confirmBtnText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: '#FFFFFF',
     },
   });
 }

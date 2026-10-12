@@ -8,7 +8,8 @@ import { queryKeys } from '../hooks/queryKeys';
 
 // Lazy getters to break circular dependencies:
 // syncEngine ↔ trip.repository, syncEngine ↔ expense.repository, syncEngine ↔ widgetService
-const getWidgetService = () => ({ updateAllWidgets: async () => {} });
+const getWidgetService = () =>
+  require('../services/widget/widgetService').widgetService;
 const getTripRepository = () =>
   require('../repositories/trip.repository').tripRepository;
 const getExpenseRepository = () =>

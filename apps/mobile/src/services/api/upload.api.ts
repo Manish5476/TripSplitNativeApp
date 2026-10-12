@@ -9,16 +9,37 @@ export const uploadApi = {
     onProgress?: (progress: number) => void,
   ): Promise<ApiResponse<any>> => {
     const formData = new FormData();
-    const filename = `receipt-${Date.now()}.jpg`;
+    const extensionMatch = imageUri.match(/\.([a-zA-Z0-9]+)(\?.*)?$/);
+    const rawExt = (
+      extensionMatch ? extensionMatch[1].toLowerCase() : 'jpg'
+    ).replace('jpeg', 'jpg');
+    const ext = ['png', 'jpg', 'webp', 'heic'].includes(rawExt)
+      ? rawExt
+      : 'jpg';
+    const mimeType =
+      ext === 'png'
+        ? 'image/png'
+        : ext === 'webp'
+          ? 'image/webp'
+          : ext === 'heic'
+            ? 'image/heic'
+            : 'image/jpeg';
+    const filename = `receipt-${Date.now()}.${ext}`;
 
     if (Platform.OS === 'web') {
       const res = await fetch(imageUri);
       const blob = await res.blob();
       formData.append('receipt', blob, filename);
     } else {
+      const cleanUri =
+        Platform.OS === 'android' &&
+        !imageUri.startsWith('file://') &&
+        !imageUri.startsWith('content://')
+          ? `file://${imageUri}`
+          : imageUri;
       formData.append('receipt', {
-        uri: imageUri,
-        type: 'image/jpeg',
+        uri: cleanUri,
+        type: mimeType,
         name: filename,
       } as any);
     }

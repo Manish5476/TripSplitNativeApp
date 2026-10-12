@@ -1,44 +1,66 @@
-import React from 'react';
-import { View, Text, StyleSheet, Image, Pressable } from 'react-native';
-import { colors, radius, typography } from '../theme/tokens';
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Image,
+  Pressable,
+  Platform,
+  Linking,
+} from 'react-native';
+import { radius, shadow } from '../theme/tokens';
 import { useResponsive } from '../theme/useResponsive';
-import { AppStoreBadges } from './AppStoreBadges';
-import { PhoneMockupsHero } from './PhoneMockupsHero';
-import { IconCheck } from '../icons/LandingIcons';
+import { useAppRelease } from '../../../hooks/useAppRelease';
 import AppIcon from '../../common/AppIcon';
 
 interface PremiumHeroSectionProps {
   onStartTrip: () => void;
+  onSeeHowItWorks?: () => void;
 }
 
-const AVATARS = [
-  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&q=80',
-  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&q=80',
-  'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&q=80',
-  'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=100&q=80',
-];
-
-export function PremiumHeroSection({ onStartTrip }: PremiumHeroSectionProps) {
+export function PremiumHeroSection({
+  onStartTrip,
+  onSeeHowItWorks,
+}: PremiumHeroSectionProps) {
   const { isDesktop, isTablet, isWide } = useResponsive();
+  const { downloadUrl, version } = useAppRelease('android');
+  const [downloading, setDownloading] = useState(false);
+
+  const handleDownloadClick = () => {
+    setDownloading(true);
+    setTimeout(() => setDownloading(false), 2000);
+    if (downloadUrl) {
+      if (Platform.OS === 'web') {
+        window.open(downloadUrl, '_blank');
+      } else {
+        Linking.openURL(downloadUrl).catch(() => onStartTrip());
+      }
+    } else {
+      onStartTrip();
+    }
+  };
 
   return (
     <View style={styles.sectionOuter}>
       <View
         style={[styles.sectionInner, isDesktop && styles.sectionInnerDesktop]}
       >
-        {/* LEFT COLUMN: Editorial Copy & Actions */}
+        {/* LEFT COLUMN: Editorial Travel & Split Copy */}
         <View
           style={[styles.copyColumn, isDesktop && styles.copyColumnDesktop]}
         >
-          {/* Eyebrow Pill */}
+          {/* Eyebrow */}
           <View style={styles.eyebrowPill}>
+            <View style={styles.eyebrowDot} />
             <Text style={styles.eyebrowText}>
-              Smart • Simple • Stress-free ✦
+              TRAVEL TOGETHER. SPLIT SMARTER.
             </Text>
           </View>
 
-          {/* Large Editorial Headline */}
+          {/* Headline */}
           <Text
+            accessibilityRole="header"
+            {...({ 'aria-level': 1 } as any)}
             style={[
               styles.heading,
               isDesktop
@@ -52,63 +74,145 @@ export function PremiumHeroSection({ onStartTrip }: PremiumHeroSectionProps) {
             <Text style={styles.headingAccent}>Split everything.</Text>
           </Text>
 
-          {/* Subtitle Description */}
-          <Text style={styles.description}>
-            The complete operating system for group travel. Plan daily
-            itineraries, track expenses in any currency, settle in 1-tap with
-            UPI, and relive your journey with beautiful trip stories.
+          {/* Subheadline */}
+          <Text style={styles.subheadline}>
+            Plan trips, track shared expenses, see who owes whom, and settle up
+            without the spreadsheet chaos.
           </Text>
 
-          {/* Feature Check Points */}
-          <View style={styles.checksList}>
-            <View style={styles.checkItem}>
-              <IconCheck size={14} color="#10B981" />
-              <Text style={styles.checkText}>No more awkward money talks</Text>
+          {/* Primary Action Buttons */}
+          <View style={styles.ctaRow}>
+            <Pressable
+              onPress={handleDownloadClick}
+              style={({ pressed }) => [
+                styles.primaryCtaBtn,
+                pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
+              ]}
+            >
+              <AppIcon name="download" size={16} color="#FFFFFF" />
+              <Text style={styles.primaryCtaText}>
+                {downloading ? 'Opening download...' : 'Get TripSplit'}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={onSeeHowItWorks || onStartTrip}
+              style={({ pressed }) => [
+                styles.secondaryCtaBtn,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Text style={styles.secondaryCtaText}>See how it works</Text>
+              <AppIcon name="arrow-right" size={14} color="#0F172A" />
+            </Pressable>
+          </View>
+
+          {/* Trust / Reliability Micro-Proof */}
+          <View style={styles.trustStrip}>
+            <View style={styles.trustItem}>
+              <View style={styles.trustIconCircle}>
+                <AppIcon name="shield-check" size={12} color="#10B981" />
+              </View>
+              <Text style={styles.trustText}>Clear expense tracking</Text>
             </View>
-            <View style={styles.checkItem}>
-              <IconCheck size={14} color="#10B981" />
-              <Text style={styles.checkText}>100% Free</Text>
+            <View style={styles.trustItem}>
+              <View style={styles.trustIconCircle}>
+                <AppIcon name="check" size={12} color="#10B981" />
+              </View>
+              <Text style={styles.trustText}>Transparent balances</Text>
             </View>
-            <View style={styles.checkItem}>
-              <IconCheck size={14} color="#10B981" />
-              <Text style={styles.checkText}>Works offline</Text>
-            </View>
-            <View style={styles.checkItem}>
-              <IconCheck size={14} color="#10B981" />
-              <Text style={styles.checkText}>Loved by travelers</Text>
+            <View style={styles.trustItem}>
+              <View style={styles.trustIconCircle}>
+                <AppIcon name="zap" size={12} color="#10B981" />
+              </View>
+              <Text style={styles.trustText}>Easy group settlement</Text>
             </View>
           </View>
 
-          {/* App Store / Play Store Badges */}
-          <View style={styles.badgesWrap}>
-            <AppStoreBadges
-              onPressAppStore={onStartTrip}
-              onPressGooglePlay={onStartTrip}
-            />
-          </View>
-
-          {/* Social Proof */}
-          <View style={styles.socialProofRow}>
-            <View style={styles.avatarGroup}>
-              {AVATARS.map((url, i) => (
-                <Image
-                  key={i}
-                  source={{ uri: url }}
-                  style={[styles.avatar, { marginLeft: i === 0 ? 0 : -8 }]}
-                />
-              ))}
-            </View>
-            <Text style={styles.socialProofText}>
-              Trusted by 50,000+ travelers worldwide
+          {version && (
+            <Text style={styles.versionNote}>
+              Latest Android APK v{version} • No credit card required • 100%
+              Free
             </Text>
-          </View>
+          )}
         </View>
 
-        {/* RIGHT COLUMN: Dual Phone Mockup Composition */}
+        {/* RIGHT COLUMN: Real Travel Photography Anchor + Realistic Floating TripSplit UI */}
         <View
           style={[styles.visualColumn, isDesktop && styles.visualColumnDesktop]}
         >
-          <PhoneMockupsHero />
+          <View style={styles.imageAnchorContainer}>
+            {/* Visual Anchor: High-Resolution Travel Photography */}
+            <Image
+              source={{ uri: '/landing/hero-travel.jpg' }}
+              style={styles.heroTravelImage}
+              resizeMode="cover"
+              accessibilityLabel="Friends enjoying scenic mountain sunset journey together"
+            />
+
+            {/* Soft Ambient Depth Gradient */}
+            <View style={styles.imageGradientOverlay} />
+
+            {/* Floating Realistic TripSplit Product UI Card 1: Dinner Split */}
+            <View style={[styles.productCardOverlay, styles.cardDinner]}>
+              <View style={styles.cardHeaderRow}>
+                <View style={styles.categoryBadge}>
+                  <Text style={{ fontSize: 13 }}>🍽️</Text>
+                  <Text style={styles.categoryBadgeText}>Dinner</Text>
+                </View>
+                <Text style={styles.expenseTotalText}>₹2,450</Text>
+              </View>
+
+              <View style={styles.cardDetailRow}>
+                <Text style={styles.detailLabel}>You paid</Text>
+                <Text style={styles.detailValue}>₹3,000</Text>
+              </View>
+
+              <View style={styles.cardDetailRow}>
+                <Text style={styles.detailLabel}>Shared with</Text>
+                <Text style={styles.detailValueSub}>3 people shared</Text>
+              </View>
+
+              <View style={styles.cardDivider} />
+
+              <View style={styles.cardBalanceRow}>
+                <View style={styles.balanceIndicatorDot} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.balanceLabel}>Trip Balance</Text>
+                  <Text style={styles.balanceHighlight}>₹550 owed to you</Text>
+                </View>
+                <View style={styles.settlePill}>
+                  <Text style={styles.settlePillText}>Ready ✓</Text>
+                </View>
+              </View>
+            </View>
+
+            {/* Floating Realistic TripSplit Product UI Card 2: Travel Itinerary Leg */}
+            <View style={[styles.productCardOverlay, styles.cardItinerary]}>
+              <View style={styles.cardHeaderRow}>
+                <View
+                  style={[styles.categoryBadge, { backgroundColor: '#EFF6FF' }]}
+                >
+                  <Text style={{ fontSize: 13 }}>🏔️</Text>
+                  <Text
+                    style={[styles.categoryBadgeText, { color: '#2563EB' }]}
+                  >
+                    Manali Expedition
+                  </Text>
+                </View>
+                <View style={styles.activeTripTag}>
+                  <View style={styles.livePulseDot} />
+                  <Text style={styles.activeTripTagText}>Day 2 Active</Text>
+                </View>
+              </View>
+              <Text style={styles.itineraryLegTitle}>
+                Solang Pass & Cafe Hopping
+              </Text>
+              <Text style={styles.itineraryLegMeta}>
+                4 members · All 12 expenses synchronized
+              </Text>
+            </View>
+          </View>
         </View>
       </View>
     </View>
@@ -119,129 +223,309 @@ const styles = StyleSheet.create({
   sectionOuter: {
     width: '100%',
     backgroundColor: '#FFFFFF',
-    paddingVertical: 40,
+    paddingVertical: 36,
   },
   sectionInner: {
     maxWidth: 1360,
     width: '100%',
     alignSelf: 'center',
-    paddingHorizontal: 24,
+    paddingHorizontal: 20,
     flexDirection: 'column',
-    gap: 40,
+    gap: 36,
   },
   sectionInnerDesktop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 28,
+    paddingVertical: 24,
     gap: 56,
   },
-
-  // Left Copy Column
   copyColumn: {
-    width: '100%',
+    flex: 1,
+    maxWidth: 580,
   },
   copyColumnDesktop: {
-    flex: 1.15,
-    maxWidth: 620,
+    paddingRight: 12,
   },
   eyebrowPill: {
     alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     backgroundColor: '#EFF6FF',
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: radius.pill,
-    marginBottom: 20,
+    marginBottom: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(37, 99, 235, 0.15)',
+  },
+  eyebrowDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#2563EB',
   },
   eyebrowText: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 11,
+    fontWeight: '800',
     color: '#2563EB',
-    letterSpacing: -0.2,
+    letterSpacing: 0.8,
   },
   heading: {
-    color: '#0F172A',
     fontWeight: '900',
-    letterSpacing: -1.4,
-  },
-  headingWide: {
-    fontSize: 60,
-    lineHeight: 68,
-  },
-  headingDesktop: {
-    fontSize: 52,
-    lineHeight: 60,
+    color: '#0F172A',
+    letterSpacing: -1.2,
   },
   headingMobile: {
     fontSize: 38,
     lineHeight: 44,
   },
+  headingDesktop: {
+    fontSize: 52,
+    lineHeight: 58,
+  },
+  headingWide: {
+    fontSize: 60,
+    lineHeight: 66,
+  },
   headingAccent: {
     color: '#2563EB',
   },
-  description: {
-    fontSize: 17,
+  subheadline: {
+    fontSize: 18,
     lineHeight: 28,
     color: '#475569',
     marginTop: 18,
-    marginBottom: 26,
-    maxWidth: 540,
+    maxWidth: 500,
   },
-
-  // Checks
-  checksList: {
+  ctaRow: {
     flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    marginTop: 30,
     flexWrap: 'wrap',
-    gap: 16,
-    marginBottom: 32,
   },
-  checkItem: {
+  primaryCtaBtn: {
+    backgroundColor: '#2563EB',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 26,
+    paddingVertical: 14,
+    borderRadius: radius.pill,
+    ...shadow.soft,
+  },
+  primaryCtaText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  secondaryCtaBtn: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 22,
+    paddingVertical: 14,
+    borderRadius: radius.pill,
+  },
+  secondaryCtaText: {
+    color: '#0F172A',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  trustStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 18,
+    marginTop: 28,
+    flexWrap: 'wrap',
+  },
+  trustItem: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  checkText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#334155',
-  },
-
-  // Badges
-  badgesWrap: {
-    marginBottom: 28,
-  },
-
-  // Social Proof
-  socialProofRow: {
-    flexDirection: 'row',
+  trustIconCircle: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#ECFDF5',
     alignItems: 'center',
-    gap: 12,
+    justifyContent: 'center',
   },
-  avatarGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  avatar: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-  },
-  socialProofText: {
-    fontSize: 13,
+  trustText: {
+    fontSize: 12.5,
     fontWeight: '600',
-    color: '#64748B',
+    color: '#475569',
   },
-
-  // Right Visual Column
+  versionNote: {
+    fontSize: 12,
+    color: '#94A3B8',
+    marginTop: 14,
+  },
   visualColumn: {
+    flex: 1,
     width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
   },
   visualColumnDesktop: {
-    flex: 1,
-    maxWidth: 580,
+    maxWidth: 620,
+  },
+  imageAnchorContainer: {
+    width: '100%',
+    height: 460,
+    borderRadius: 28,
+    overflow: 'hidden',
+    position: 'relative',
+    backgroundColor: '#0F172A',
+    ...shadow.card,
+  },
+  heroTravelImage: {
+    width: '100%',
+    height: '100%',
+  },
+  imageGradientOverlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(15, 23, 42, 0.12)',
+  },
+  productCardOverlay: {
+    position: 'absolute',
+    backgroundColor: 'rgba(255, 255, 255, 0.96)',
+    borderRadius: 18,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.8)',
+    ...shadow.card,
+  },
+  cardDinner: {
+    bottom: 22,
+    left: 20,
+    right: 20,
+    maxWidth: 340,
+  },
+  cardItinerary: {
+    top: 20,
+    right: 20,
+    maxWidth: 290,
+  },
+  cardHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  categoryBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+  },
+  categoryBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  expenseTotalText: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  cardDetailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginVertical: 2,
+  },
+  detailLabel: {
+    fontSize: 12,
+    color: '#64748B',
+    fontWeight: '500',
+  },
+  detailValue: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  detailValueSub: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#2563EB',
+  },
+  cardDivider: {
+    height: 1,
+    backgroundColor: '#F1F5F9',
+    marginVertical: 10,
+  },
+  cardBalanceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  balanceIndicatorDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#10B981',
+  },
+  balanceLabel: {
+    fontSize: 10.5,
+    color: '#64748B',
+    fontWeight: '600',
+    textTransform: 'uppercase',
+  },
+  balanceHighlight: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#10B981',
+  },
+  settlePill: {
+    backgroundColor: '#ECFDF5',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  settlePillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#10B981',
+  },
+  activeTripTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#ECFDF5',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radius.pill,
+  },
+  livePulseDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#10B981',
+  },
+  activeTripTagText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#059669',
+  },
+  itineraryLegTitle: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginTop: 4,
+  },
+  itineraryLegMeta: {
+    fontSize: 11.5,
+    color: '#64748B',
+    marginTop: 2,
   },
 });

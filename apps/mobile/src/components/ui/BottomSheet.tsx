@@ -15,6 +15,7 @@ export interface AppBottomSheetProps extends Omit<
   snapPoints?: string[];
   enableDynamicSizing?: boolean;
   showBackdrop?: boolean;
+  enablePanDownToClose?: boolean;
 }
 
 export const BottomSheet = forwardRef<BottomSheetModal, AppBottomSheetProps>(
@@ -24,6 +25,7 @@ export const BottomSheet = forwardRef<BottomSheetModal, AppBottomSheetProps>(
       snapPoints: userSnapPoints = ['50%', '90%'],
       enableDynamicSizing = false,
       showBackdrop = true,
+      enablePanDownToClose = true,
       ...props
     },
     ref,
@@ -46,6 +48,7 @@ export const BottomSheet = forwardRef<BottomSheetModal, AppBottomSheetProps>(
     return (
       <BottomSheetModal
         ref={ref}
+        enablePanDownToClose={enablePanDownToClose}
         backdropComponent={renderBackdrop}
         backgroundStyle={{
           backgroundColor: theme.glass.background,
@@ -55,7 +58,7 @@ export const BottomSheet = forwardRef<BottomSheetModal, AppBottomSheetProps>(
         }}
         handleIndicatorStyle={{
           backgroundColor: theme.colors.borderStrong,
-          width: 40,
+          width: 48,
           height: 5,
           borderRadius: 3,
         }}

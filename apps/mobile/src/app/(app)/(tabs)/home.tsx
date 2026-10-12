@@ -256,8 +256,8 @@ function BentoStatsCard({
         <GlassCard
           key={item.label}
           style={bentoStyles(theme).statTile}
+          intensity={theme.isDark ? 18 : 12}
           padding="none"
-          softMode
         >
           <View style={bentoStyles(theme).statTopRow}>
             <View
@@ -323,7 +323,7 @@ function FilterTabBar({
       <TripTabs
         tabs={tabs}
         activeTab={active ?? 'all'}
-        onChange={(val: string) => onChange(val === 'all' ? undefined : val)}
+        onChange={val => onChange(val === 'all' ? undefined : val)}
         variant="segmented"
         size="sm"
         scrollable
@@ -341,8 +341,7 @@ function FeaturedRow({
   onTripPress: () => void;
 }) {
   const theme = useTheme();
-  const { isDesktop: isWideViewport } = useResponsive();
-  const isDesktop = Platform.OS === 'web' && isWideViewport;
+  const { isDesktop } = useResponsive();
 
   return (
     <View
@@ -408,15 +407,7 @@ function FeaturedRow({
 export default function HomeScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const {
-    isDesktop: isWideViewport,
-    isMobile,
-    width,
-    isLandscape,
-  } = useResponsive();
-  // Native navigation retains the floating mobile tab bar in landscape.
-  // Keep the page in its mobile composition until the web shell is active.
-  const isDesktop = Platform.OS === 'web' && isWideViewport;
+  const { isDesktop, isMobile, width, isLandscape } = useResponsive();
   const styles = homeStyles(theme);
 
   const [filter, setFilter] = useState<string | undefined>(undefined);
@@ -1180,10 +1171,8 @@ function bentoStyles(theme: Theme) {
       minWidth: 135,
       padding: 14,
       borderRadius: 18,
-      // Keep these metrics as one calm, opaque surface on native. Stacking a
-      // blur, tint, and white reflection made the center look like an inset.
-      backgroundColor: theme.colors.elevated,
-      borderWidth: 0,
+      borderWidth: 1,
+      borderColor: theme.isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
 
       ...Platform.select({
         web: {
@@ -1198,9 +1187,9 @@ function bentoStyles(theme: Theme) {
             height: 4,
           },
 
-          shadowOpacity: 0.06,
-          shadowRadius: 8,
-          elevation: 2,
+          shadowOpacity: 0.1,
+          shadowRadius: 10,
+          elevation: 4,
         },
       }),
 

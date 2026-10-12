@@ -9,12 +9,13 @@ import {
 import { useTheme } from '../../providers/ThemeProvider';
 import { useThemeStore } from '../../stores/theme.store';
 import { themePresets, themeMeta, ThemePreset } from '../../theme/presets';
+import AppIcon from '../common/AppIcon';
 
 const PRESETS = Object.keys(themePresets) as ThemePreset[];
 
 export function ThemePicker() {
   const theme = useTheme();
-  const { preset, setPreset } = useThemeStore();
+  const { preset, setPreset, cardStyle, setCardStyle } = useThemeStore();
 
   return (
     <View style={{ marginBottom: theme.spacing['6'] }}>
@@ -109,15 +110,11 @@ export function ThemePicker() {
                       justifyContent: 'center',
                     }}
                   >
-                    <Text
-                      style={{
-                        color: theme.colors.background,
-                        fontSize: 10,
-                        fontWeight: '800',
-                      }}
-                    >
-                      ✓
-                    </Text>
+                    <AppIcon
+                      name="check"
+                      size={12}
+                      color={theme.colors.background}
+                    />
                   </View>
                 )}
               </TouchableOpacity>
@@ -125,6 +122,80 @@ export function ThemePicker() {
           })}
         </View>
       </ScrollView>
+
+      {/* Card Appearance Selector */}
+      <View style={{ marginTop: theme.spacing['4'] }}>
+        <Text
+          style={{
+            fontSize: theme.typography.fontSize.xs,
+            fontWeight: theme.typography.fontWeight.semibold,
+            color: theme.colors.textSecondary,
+            textTransform: 'uppercase',
+            letterSpacing: 0.5,
+            marginBottom: theme.spacing['2'],
+          }}
+        >
+          🪟 Card Appearance
+        </Text>
+        <View style={{ flexDirection: 'row', gap: theme.spacing['2'] }}>
+          {[
+            {
+              key: 'glass',
+              label: '🍸 Frosted Glass',
+              desc: 'Modern blur & translucency',
+            },
+            {
+              key: 'solid',
+              label: '🔲 Solid Minimal',
+              desc: 'Crisp opaque surface',
+            },
+          ].map(item => {
+            const isCurrent = cardStyle === item.key;
+            return (
+              <TouchableOpacity
+                key={item.key}
+                style={{
+                  flex: 1,
+                  padding: theme.spacing['3'],
+                  borderRadius: theme.borderRadius.xl,
+                  backgroundColor: isCurrent
+                    ? theme.isDark
+                      ? 'rgba(255,255,255,0.08)'
+                      : 'rgba(15,23,42,0.04)'
+                    : theme.colors.surface,
+                  borderWidth: isCurrent ? 2 : 1,
+                  borderColor: isCurrent
+                    ? theme.colors.primary
+                    : theme.colors.borderLight,
+                }}
+                onPress={() => setCardStyle(item.key as any)}
+                activeOpacity={0.7}
+              >
+                <Text
+                  style={{
+                    fontSize: theme.typography.fontSize.sm,
+                    fontWeight: isCurrent ? '700' : '500',
+                    color: isCurrent
+                      ? theme.colors.primary
+                      : theme.colors.textPrimary,
+                  }}
+                >
+                  {item.label}
+                </Text>
+                <Text
+                  style={{
+                    fontSize: 10,
+                    color: theme.colors.textTertiary,
+                    marginTop: 2,
+                  }}
+                >
+                  {item.desc}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
     </View>
   );
 }

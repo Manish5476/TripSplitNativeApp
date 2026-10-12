@@ -13,6 +13,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { colors, spacing, radius, shadow, typography } from '../theme/tokens';
 import { IconCheck, IconArrowRight, IconSparkles } from '../icons/LandingIcons';
 import AppIcon from '../../common/AppIcon';
+import { APP_NAME } from '../../../config/branding';
 
 if (
   Platform.OS === 'android' &&
@@ -24,19 +25,19 @@ if (
 const FAQS = [
   {
     q: 'How does the minimal transfer algorithm work?',
-    a: 'TripSplit calculates the exact net balance of every traveler across multiple currencies and solves a minimum-cost network flow graph. This eliminates circular and bilateral debts, letting groups settle in 2 to 3 direct transfers instead of 10+ messy payments.',
+    a: `${APP_NAME} calculates the exact net balance of every traveler across multiple currencies and solves a minimum-cost network flow graph. This eliminates circular and bilateral debts, letting groups settle in 2 to 3 direct transfers instead of 10+ messy payments.`,
   },
   {
-    q: 'Does TripSplit work completely offline or on flights?',
-    a: 'Yes! TripSplit is designed offline-first with local encrypted SQLite storage. You can log expenses, check itinerary stops, and view balances at 30,000 feet or in remote hiking trails with zero internet. Once reconnected, changes sync conflict-free automatically.',
+    q: `Does ${APP_NAME} work completely offline or on flights?`,
+    a: `Yes! ${APP_NAME} is designed offline-first with local encrypted SQLite storage. You can log expenses, check itinerary stops, and view balances at 30,000 feet or in remote hiking trails with zero internet. Once reconnected, changes sync conflict-free automatically.`,
   },
   {
     q: 'How does multi-currency splitting & live FX work?',
-    a: 'You can log expenses in any global currency (EUR, USD, GBP, JPY, THB, AED, INR). TripSplit locks in institutional real-time exchange rates, automatically converting each member’s share to their preferred home currency.',
+    a: `You can log expenses in any global currency (EUR, USD, GBP, JPY, THB, AED, INR). ${APP_NAME} locks in institutional real-time exchange rates, automatically converting each member’s share to their preferred home currency.`,
   },
   {
     q: 'What is Trip Wrapped and how does it work?',
-    a: 'Just like Spotify Wrapped, TripSplit automatically generates an interactive animated story recap at the end of your trip. It showcases total kilometers traveled, spending superlatives (The Bank, Frugal King), trip soundtracks, and unforgettable highlights.',
+    a: `Just like Spotify Wrapped, ${APP_NAME} automatically generates an interactive animated story recap at the end of your trip. It showcases total kilometers traveled, spending superlatives (The Bank, Frugal King), trip soundtracks, and unforgettable highlights.`,
   },
   {
     q: 'Is my data secure and private?',

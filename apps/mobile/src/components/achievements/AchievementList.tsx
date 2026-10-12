@@ -69,7 +69,7 @@ export function AchievementList({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    minHeight: 400, // Important for FlatList when inside ScrollView or nesting
+    minHeight: 400,
   },
   sectionTitle: {
     fontSize: 20,

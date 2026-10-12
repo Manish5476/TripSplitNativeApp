@@ -357,7 +357,7 @@ function LensSwitch({
         { id: 'trips', label: compact ? '+ Trips' : 'Include trips' },
       ]}
       activeTab={includeTrips ? 'trips' : 'personal'}
-      onChange={(id: 'personal' | 'trips') => onChange(id === 'trips')}
+      onChange={id => onChange(id === 'trips')}
       variant="segmented"
       size="sm"
       style={style}

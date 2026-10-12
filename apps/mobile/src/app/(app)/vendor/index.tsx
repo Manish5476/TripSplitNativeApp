@@ -6,6 +6,7 @@ import {
   RefreshControl,
   TouchableOpacity,
   Platform,
+  Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -21,6 +22,7 @@ import {
   useVendorBusinesses,
   useVendorProfile,
   useActivateBusinessMode,
+  useVendorSession,
 } from '../../../hooks/useLocal';
 import { useAuthStore } from '../../../stores/auth.store';
 
@@ -30,26 +32,35 @@ export default function VendorDashboardScreen() {
   const user = useAuthStore(s => s.user);
 
   const {
-    data: profile,
-    isLoading: isProfileLoading,
-    refetch: refetchProfile,
-  } = useVendorProfile();
+    data: sessionData,
+    isLoading: isSessionLoading,
+    refetch: refetchSession,
+  } = useVendorSession();
+  const hasVendor = !!(sessionData?.hasVendorAccount && sessionData?.vendor);
+  const profile = sessionData?.vendor;
   const {
     data: businesses = [],
     isLoading: isBizLoading,
     refetch: refetchBiz,
-  } = useVendorBusinesses();
+  } = useVendorBusinesses(hasVendor);
   const activateBusinessMode = useActivateBusinessMode();
 
-  const isLoading = isProfileLoading || isBizLoading;
+  const isLoading = isSessionLoading || (hasVendor && isBizLoading);
 
   const handleActivate = async () => {
     try {
       await activateBusinessMode.mutateAsync(user?.phoneNumber);
-      refetchProfile();
-      refetchBiz();
+      await refetchSession();
+      if (refetchBiz) refetchBiz();
     } catch (e: any) {
       console.error('Failed to activate business mode', e);
+      const isUnavailable =
+        e?.message?.toLowerCase().includes('unavailable') ||
+        e?.statusCode === 500;
+      const msg = isUnavailable
+        ? 'The merchant database service is starting up on the cloud server. Please retry in a moment.'
+        : e?.message || 'Could not activate Business Mode. Please try again.';
+      Alert.alert('Business Activation', msg);
     }
   };
 
@@ -114,15 +125,15 @@ export default function VendorDashboardScreen() {
             <RefreshControl
               refreshing={isLoading}
               onRefresh={() => {
-                refetchProfile();
-                refetchBiz();
+                refetchSession();
+                if (hasVendor) refetchBiz();
               }}
             />
           }
           showsVerticalScrollIndicator={false}
         >
           {/* If user hasn't activated Business Mode yet */}
-          {!profile && !isProfileLoading ? (
+          {!hasVendor && !isSessionLoading ? (
             <GlassCard
               variant="prominent"
               padding="lg"
