@@ -888,7 +888,7 @@ export default function VendorBusinessManageScreen() {
                           )}
                           <Badge
                             label={m.moderationStatus || 'APPROVED'}
-                            variant={isApproved ? 'verified' : 'secondary'}
+                            variant={isApproved ? 'verified' : 'neutral'}
                           />
                         </View>
                       </View>

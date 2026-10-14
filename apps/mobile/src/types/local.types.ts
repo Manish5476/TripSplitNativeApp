@@ -49,6 +49,7 @@ export interface BusinessMedia {
   provider?: string;
   mediaType: 'image' | 'video' | 'logo' | 'cover';
   altText?: string;
+  isCover?: boolean;
   sortOrder: number;
   moderationStatus: MediaModerationStatus;
   createdAt: string;
