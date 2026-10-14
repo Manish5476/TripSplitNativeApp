@@ -24,6 +24,7 @@ import {
   CreateReviewModal,
   ReportBusinessModal,
 } from '../../../../components/local';
+import { ServiceBadges } from '../../../../components/vendor/ServiceBadges';
 import {
   useBusinessDetail,
   useBusinessServices,
@@ -445,47 +446,18 @@ export default function BusinessDetailScreen() {
                       ]}
                     >
                       <View style={{ flex: 1 }}>
-                        <View
-                          style={{
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            flexWrap: 'wrap',
-                            gap: 6,
-                          }}
+                        <Typography
+                          variant="body"
+                          weight="semibold"
+                          style={{ color: theme.colors.textPrimary }}
                         >
-                          <Typography
-                            variant="body"
-                            weight="semibold"
-                            style={{ color: theme.colors.textPrimary }}
-                          >
-                            {sName}
-                          </Typography>
-                          {svc.serviceType && (
-                            <Badge
-                              label={svc.serviceType
-                                .replace('_', ' ')
-                                .toUpperCase()}
-                              variant="info"
-                            />
-                          )}
-                          {attrs?.cuisine ? (
-                            <Badge
-                              label={`🍽️ ${attrs.cuisine}`}
-                              variant="neutral"
-                            />
-                          ) : null}
-                          {attrs?.isVeg === true ? (
-                            <Badge label="🟢 VEG" variant="success" />
-                          ) : null}
-                          {attrs?.isVeg === false ? (
-                            <Badge label="🔴 NON-VEG" variant="danger" />
-                          ) : null}
-                          {attrs?.isVegan === true ? (
-                            <Badge label="🌱 VEGAN" variant="success" />
-                          ) : null}
-                          {attrs?.mealPeriod ? (
-                            <Badge label={attrs.mealPeriod} variant="warning" />
-                          ) : null}
+                          {sName}
+                        </Typography>
+                        <View style={{ marginTop: 4 }}>
+                          <ServiceBadges
+                            serviceType={svc.serviceType}
+                            attributes={svc.attributes}
+                          />
                         </View>
                         {svc.description && (
                           <Typography

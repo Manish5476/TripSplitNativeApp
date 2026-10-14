@@ -87,10 +87,30 @@ export interface BusinessService {
   priceUnit?: string;
   isAvailable?: boolean;
   attributes?: {
+    // Stays & Accommodations (Hotels, Resorts, Homestays, Hostels)
+    roomType?: string;
+    bedType?: string;
+    maxGuests?: number;
+    hasAc?: boolean;
+    amenities?: string[];
+
+    // Dining & Hospitality
     cuisine?: string;
     isVeg?: boolean;
     isVegan?: boolean;
     mealPeriod?: string;
+
+    // Vehicles & Rentals
+    vehicleType?: string;
+    transmission?: string;
+    fuelType?: string;
+    seatingCapacity?: number;
+    inclusions?: string[];
+
+    // Tours & Activities
+    duration?: string;
+    groupType?: string;
+
     [key: string]: any;
   };
   createdAt?: string;
