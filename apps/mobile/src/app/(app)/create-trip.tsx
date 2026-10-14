@@ -37,6 +37,9 @@ import { Avatar } from '../../components/ui/Avatar';
 import { haptics } from '../../utils/haptics';
 import { showToast } from '../../utils/toast';
 import { locationApi } from '../../services/api/location.api';
+import { LeafletMap } from '../../components/map/LeafletMap';
+import { LocationVendorSuggestions } from '../../components/local';
+import { useThemeStore } from '../../stores/theme.store';
 import AppIcon from '../../components/common/AppIcon';
 import GlobalLoader from '../../components/common/GlobalLoader';
 import {
@@ -60,6 +63,17 @@ interface TripFormData {
   defaultSplitMethod: SplitMethod;
   allowAnyPayer: boolean;
   memberIds: string[];
+}
+
+export interface DestinationLocation {
+  latitude: number;
+  longitude: number;
+  name: string;
+  city?: string;
+  state?: string;
+  countryCode?: string;
+  currency?: string;
+  address?: string;
 }
 
 const STEPS = [
@@ -802,6 +816,126 @@ export default function CreateTripScreen() {
   const [showEndDate, setShowEndDate] = useState(false);
   const [showCurrencies, setShowCurrencies] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const isDarkMode = useThemeStore(s => s.mode) === 'dark';
+
+  // ── Destination & Planning-Time Location Pin State ──
+  const [destinationLocation, setDestinationLocation] =
+    useState<DestinationLocation | null>(null);
+  const [tempDestinationLocation, setTempDestinationLocation] = useState<{
+    latitude: number;
+    longitude: number;
+  } | null>(null);
+  const [showDestinationMapPicker, setShowDestinationMapPicker] =
+    useState(false);
+  const [isGeocodingDestination, setIsGeocodingDestination] = useState(false);
+  const [destinationQuery, setDestinationQuery] = useState('');
+  const [destinationResults, setDestinationResults] = useState<any[]>([]);
+  const [isSearchingDestination, setIsSearchingDestination] = useState(false);
+  const destinationSearchTimeout = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+
+  const handleDestinationSearch = (text: string) => {
+    setDestinationQuery(text);
+    if (destinationSearchTimeout.current)
+      clearTimeout(destinationSearchTimeout.current);
+    if (!text.trim()) {
+      setDestinationResults([]);
+      return;
+    }
+    destinationSearchTimeout.current = setTimeout(async () => {
+      setIsSearchingDestination(true);
+      try {
+        const res = (await locationApi.searchLocations(text.trim())) as any;
+        setDestinationResults(res?.data?.results || []);
+      } catch {
+        setDestinationResults([]);
+      } finally {
+        setIsSearchingDestination(false);
+      }
+    }, 350);
+  };
+
+  const handleSelectDestination = (result: any) => {
+    haptics.light();
+    const destName =
+      result.name || result.displayName || result.city || 'Destination';
+    const dest: DestinationLocation = {
+      latitude: result.lat,
+      longitude: result.lng,
+      name: destName,
+      city: result.city || result.district,
+      state: result.state,
+      countryCode: result.countryCode,
+      address: result.displayName || result.formattedAddress,
+    };
+    setDestinationLocation(dest);
+    setDestinationQuery('');
+    setDestinationResults([]);
+
+    if (!formData.title.trim()) {
+      handleUpdateField(
+        'title',
+        dest.city ? `Trip to ${dest.city}` : dest.name,
+      );
+    }
+  };
+
+  const handleConfirmDestinationPin = async () => {
+    if (tempDestinationLocation) {
+      const initialPinned: DestinationLocation = {
+        latitude: tempDestinationLocation.latitude,
+        longitude: tempDestinationLocation.longitude,
+        name: 'Pinned Destination',
+      };
+      setDestinationLocation(initialPinned);
+      setShowDestinationMapPicker(false);
+      setIsGeocodingDestination(true);
+
+      try {
+        const geoRes = (await locationApi.getLocationInfo(
+          tempDestinationLocation.latitude,
+          tempDestinationLocation.longitude,
+        )) as any;
+        const place = geoRes?.data;
+        if (place) {
+          setDestinationLocation({
+            latitude: tempDestinationLocation.latitude,
+            longitude: tempDestinationLocation.longitude,
+            name:
+              place.city ||
+              place.state ||
+              place.displayName ||
+              'Pinned Destination',
+            city: place.city,
+            state: place.state,
+            countryCode: place.countryCode,
+            currency: place.currency,
+            address: place.displayName,
+          });
+          if (!formData.title.trim()) {
+            handleUpdateField(
+              'title',
+              place.city ? `Trip to ${place.city}` : 'Vacation Trip',
+            );
+          }
+          if (
+            place.currency &&
+            formData.baseCurrency === 'INR' &&
+            place.countryCode !== 'IN'
+          ) {
+            handleUpdateField('baseCurrency', place.currency);
+          }
+        }
+      } catch {
+        // silent fail
+      } finally {
+        setIsGeocodingDestination(false);
+      }
+    } else {
+      setShowDestinationMapPicker(false);
+    }
+  };
 
   // Entitlements & Subscription Limits
   const { planName, getLimitStatus } = useEntitlements();
@@ -920,11 +1054,20 @@ export default function CreateTripScreen() {
 
     try {
       const initialStop = {
-        name: formData.title.trim(),
-        currency: formData.baseCurrency,
+        name: destinationLocation?.name || formData.title.trim(),
+        currency: destinationLocation?.currency || formData.baseCurrency,
+        country: destinationLocation?.countryCode || undefined,
         currentExchangeRate: 1.0,
         startDate: formData.startDate.toISOString(),
         endDate: formData.endDate.toISOString(),
+        location: destinationLocation
+          ? {
+              lat: destinationLocation.latitude,
+              lng: destinationLocation.longitude,
+              formattedAddress:
+                destinationLocation.address || destinationLocation.name,
+            }
+          : undefined,
       };
 
       createTrip(
@@ -1175,6 +1318,249 @@ export default function CreateTripScreen() {
             />
           </View>
         </View>
+      </View>
+
+      {/* ── CARD 1.5: VACATION DESTINATION & MAP PIN (WITH LIVE VENDOR DISCOVERY) ── */}
+      <View
+        style={[
+          screenStyles.sectionCard,
+          { backgroundColor: theme.colors.surface },
+        ]}
+      >
+        <View style={screenStyles.sectionHeaderRow}>
+          <View
+            style={[
+              screenStyles.sectionIconBadge,
+              { backgroundColor: 'rgba(168, 85, 247, 0.15)' },
+            ]}
+          >
+            <AppIcon name="map-pin" size={16} color="#A855F7" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text
+              style={[
+                screenStyles.sectionTitle,
+                { color: theme.colors.textPrimary },
+              ]}
+            >
+              Vacation Destination & Pin
+            </Text>
+            <Text
+              style={[
+                screenStyles.sectionSubtitle,
+                { color: theme.colors.textSecondary },
+              ]}
+            >
+              Pin your destination on the map beforehand to discover verified
+              stays, dining & rentals
+            </Text>
+          </View>
+        </View>
+
+        {/* Location Search Bar */}
+        <View style={screenStyles.fieldGroup}>
+          <Text
+            style={[
+              screenStyles.fieldLabel,
+              { color: theme.colors.textSecondary },
+            ]}
+          >
+            SEARCH DESTINATION OR CITY
+          </Text>
+          <View
+            style={[
+              screenStyles.inputBox,
+              {
+                backgroundColor: theme.colors.background,
+                borderColor: theme.isDark
+                  ? 'rgba(255,255,255,0.08)'
+                  : 'rgba(15,23,42,0.08)',
+              },
+            ]}
+          >
+            <AppIcon
+              name="search"
+              size={16}
+              color={theme.colors.textTertiary}
+            />
+            <TextInput
+              style={[
+                screenStyles.textInput,
+                { color: theme.colors.textPrimary },
+              ]}
+              placeholder="e.g. North Goa, Vagator, Manali, Kyoto..."
+              placeholderTextColor={theme.colors.textTertiary}
+              value={destinationQuery}
+              onChangeText={handleDestinationSearch}
+            />
+            {isSearchingDestination && (
+              <GlobalLoader
+                variant="inline"
+                size="small"
+                color={theme.colors.primary}
+              />
+            )}
+          </View>
+
+          {/* Autocomplete Results */}
+          {destinationResults.length > 0 && (
+            <View
+              style={[
+                screenStyles.searchResultsBox,
+                {
+                  backgroundColor: theme.colors.background,
+                  borderColor: theme.colors.borderLight,
+                },
+              ]}
+            >
+              {destinationResults.slice(0, 5).map((result, idx) => (
+                <Pressable
+                  key={`dest_res_${idx}`}
+                  onPress={() => handleSelectDestination(result)}
+                  style={({ pressed }) => [
+                    screenStyles.searchResultItem,
+                    { borderBottomColor: theme.colors.borderLight },
+                    pressed && { backgroundColor: `${theme.colors.primary}12` },
+                  ]}
+                >
+                  <AppIcon
+                    name="map-pin"
+                    size={14}
+                    color={theme.colors.primary}
+                  />
+                  <View style={{ flex: 1, marginLeft: 8 }}>
+                    <Text
+                      style={[
+                        screenStyles.searchResultTitle,
+                        { color: theme.colors.textPrimary },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {result.name || result.city}
+                    </Text>
+                    <Text
+                      style={[
+                        screenStyles.searchResultSubtitle,
+                        { color: theme.colors.textSecondary },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {result.displayName || result.country}
+                    </Text>
+                  </View>
+                </Pressable>
+              ))}
+            </View>
+          )}
+        </View>
+
+        {/* Map Pin Dropper Button */}
+        <View style={screenStyles.fieldGroup}>
+          <Text
+            style={[
+              screenStyles.fieldLabel,
+              { color: theme.colors.textSecondary },
+            ]}
+          >
+            OR DROP EXACT PIN ON MAP
+          </Text>
+          <Pressable
+            style={({ pressed }) => [
+              screenStyles.pinButton,
+              {
+                backgroundColor: destinationLocation
+                  ? `${theme.colors.primary}12`
+                  : theme.colors.background,
+                borderColor: destinationLocation
+                  ? theme.colors.primary
+                  : theme.isDark
+                    ? 'rgba(255,255,255,0.08)'
+                    : 'rgba(15,23,42,0.08)',
+              },
+              pressed && { opacity: 0.8 },
+            ]}
+            onPress={() => {
+              haptics.light();
+              setTempDestinationLocation(
+                destinationLocation
+                  ? {
+                      latitude: destinationLocation.latitude,
+                      longitude: destinationLocation.longitude,
+                    }
+                  : null,
+              );
+              setShowDestinationMapPicker(true);
+            }}
+          >
+            <AppIcon
+              name="map"
+              size={16}
+              color={
+                destinationLocation
+                  ? theme.colors.primary
+                  : theme.colors.textSecondary
+              }
+            />
+            <View style={{ flex: 1, marginLeft: 8 }}>
+              <Text
+                style={[
+                  screenStyles.pinButtonTitle,
+                  {
+                    color: destinationLocation
+                      ? theme.colors.textPrimary
+                      : theme.colors.textSecondary,
+                  },
+                ]}
+              >
+                {isGeocodingDestination
+                  ? 'Resolving pinned location...'
+                  : destinationLocation
+                    ? `📍 Pinned: ${destinationLocation.name} (${destinationLocation.latitude.toFixed(4)}, ${destinationLocation.longitude.toFixed(4)})`
+                    : 'Tap to pick exact location with map pointer'}
+              </Text>
+              {destinationLocation?.address && (
+                <Text
+                  style={[
+                    screenStyles.pinButtonAddress,
+                    { color: theme.colors.textTertiary },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {destinationLocation.address}
+                </Text>
+              )}
+            </View>
+
+            {destinationLocation ? (
+              <Pressable
+                hitSlop={8}
+                onPress={() => {
+                  haptics.light();
+                  setDestinationLocation(null);
+                }}
+              >
+                <AppIcon name="x" size={16} color={theme.colors.textTertiary} />
+              </Pressable>
+            ) : (
+              <AppIcon
+                name="chevron-right"
+                size={16}
+                color={theme.colors.textTertiary}
+              />
+            )}
+          </Pressable>
+        </View>
+
+        {/* Live Planning-Time Vendor Suggestions Near Pinned Destination */}
+        {destinationLocation && (
+          <LocationVendorSuggestions
+            latitude={destinationLocation.latitude}
+            longitude={destinationLocation.longitude}
+            locationName={destinationLocation.city || destinationLocation.name}
+            radiusKm={15}
+            title={`Verified Spots in ${destinationLocation.city || destinationLocation.name}`}
+          />
+        )}
       </View>
 
       {/* ── CARD 2: TRAVEL TIMELINE & DURATION ── */}
@@ -2381,6 +2767,39 @@ export default function CreateTripScreen() {
           </View>
         ) : null}
 
+        {destinationLocation ? (
+          <View style={screenStyles.reviewRow}>
+            <Text
+              style={[
+                screenStyles.reviewLabel,
+                { color: theme.colors.textSecondary },
+              ]}
+            >
+              Destination Pin
+            </Text>
+            <View style={{ flex: 1, alignItems: 'flex-end' }}>
+              <Text
+                style={[
+                  screenStyles.reviewValue,
+                  { color: theme.colors.primary, fontWeight: '700' },
+                ]}
+              >
+                📍 {destinationLocation.name}
+              </Text>
+              <Text
+                style={{
+                  fontSize: 11,
+                  color: theme.colors.textTertiary,
+                  marginTop: 2,
+                }}
+              >
+                {destinationLocation.latitude.toFixed(4)},{' '}
+                {destinationLocation.longitude.toFixed(4)}
+              </Text>
+            </View>
+          </View>
+        ) : null}
+
         <View style={screenStyles.reviewRow}>
           <Text
             style={[
@@ -2802,6 +3221,101 @@ export default function CreateTripScreen() {
         currentUsage={limitModalData.currentUsage ?? tripsStatus.used}
         message={limitModalData.message}
       />
+
+      {/* Destination Map Pointer Modal */}
+      <Modal
+        visible={showDestinationMapPicker}
+        animationType="slide"
+        transparent={false}
+      >
+        <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+          <View
+            style={{
+              paddingTop: insets.top + 16,
+              paddingBottom: 16,
+              paddingHorizontal: 20,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              borderBottomWidth: 1,
+              borderBottomColor: theme.colors.borderLight,
+              backgroundColor: theme.colors.surface,
+            }}
+          >
+            <Pressable
+              onPress={() => setShowDestinationMapPicker(false)}
+              hitSlop={8}
+            >
+              <Text style={{ fontSize: 16, color: theme.colors.textSecondary }}>
+                Cancel
+              </Text>
+            </Pressable>
+            <Text
+              style={{
+                fontSize: 17,
+                fontWeight: '700',
+                color: theme.colors.textPrimary,
+              }}
+            >
+              Pick Vacation Destination
+            </Text>
+            <Pressable onPress={handleConfirmDestinationPin} hitSlop={8}>
+              <Text
+                style={{
+                  fontSize: 16,
+                  fontWeight: '700',
+                  color: theme.colors.primary,
+                }}
+              >
+                Done
+              </Text>
+            </Pressable>
+          </View>
+
+          <View
+            style={{
+              paddingVertical: 10,
+              paddingHorizontal: 16,
+              backgroundColor: `${theme.colors.primary}15`,
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 13,
+                fontWeight: '600',
+                color: theme.colors.primary,
+                textAlign: 'center',
+              }}
+            >
+              Tap anywhere on the map to drop your vacation destination pin.
+            </Text>
+          </View>
+
+          <LeafletMap
+            style={{ flex: 1 }}
+            initialRegion={{
+              latitude: destinationLocation?.latitude || 15.2993,
+              longitude: destinationLocation?.longitude || 74.124,
+            }}
+            markers={
+              tempDestinationLocation
+                ? [
+                    {
+                      id: 'temp_dest',
+                      latitude: tempDestinationLocation.latitude,
+                      longitude: tempDestinationLocation.longitude,
+                      title: 'Destination',
+                      emoji: '📍',
+                    },
+                  ]
+                : []
+            }
+            interactive={true}
+            onMapPress={coord => setTempDestinationLocation(coord)}
+            darkMode={isDarkMode}
+          />
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -2809,6 +3323,44 @@ export default function CreateTripScreen() {
 // ─── STYLES ──────────────────────────────────────────────────
 const screenStyles = StyleSheet.create({
   container: { flex: 1, backgroundColor: 'transparent' },
+
+  searchResultsBox: {
+    borderRadius: 14,
+    borderWidth: 1,
+    marginTop: 6,
+    overflow: 'hidden',
+  },
+  searchResultItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  searchResultTitle: {
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  searchResultSubtitle: {
+    fontSize: 11.5,
+    marginTop: 1,
+  },
+  pinButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  pinButtonTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  pinButtonAddress: {
+    fontSize: 11,
+    marginTop: 2,
+  },
 
   limitWarningBanner: {
     flexDirection: 'row',

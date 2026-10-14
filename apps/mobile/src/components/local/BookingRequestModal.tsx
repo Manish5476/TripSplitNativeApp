@@ -7,7 +7,10 @@ import {
   ScrollView,
   TextInput,
   Alert,
+  Platform,
 } from 'react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
+import { format } from 'date-fns';
 import { useTheme } from '../../providers/ThemeProvider';
 import { Typography } from '../ui/Typography';
 import { Button } from '../ui/Button';
@@ -37,8 +40,10 @@ export function BookingRequestModal({
   const [selectedServiceId, setSelectedServiceId] = useState<
     string | undefined
   >(services[0]?.id);
+  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  const [showDatePicker, setShowDatePicker] = useState<boolean>(false);
   const [bookingDate, setBookingDate] = useState<string>(
-    new Date().toISOString().split('T')[0],
+    format(new Date(), 'yyyy-MM-dd'),
   );
   const [guestCount, setGuestCount] = useState<string>('2');
   const [notes, setNotes] = useState<string>('');
@@ -172,29 +177,65 @@ export function BookingRequestModal({
               </View>
             )}
 
-            {/* Date Input */}
+            {/* Interactive Date Picker */}
             <View style={styles.section}>
               <Typography
                 variant="body"
                 weight="semibold"
                 style={{ color: theme.colors.textPrimary, marginBottom: 6 }}
               >
-                Booking Date (YYYY-MM-DD)
+                Booking Date
               </Typography>
-              <TextInput
-                value={bookingDate}
-                onChangeText={setBookingDate}
-                placeholder="YYYY-MM-DD"
-                placeholderTextColor={theme.colors.textTertiary}
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => setShowDatePicker(true)}
                 style={[
                   styles.input,
                   {
-                    color: theme.colors.textPrimary,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
                     borderColor: theme.colors.border,
                     backgroundColor: theme.colors.borderLight,
                   },
                 ]}
-              />
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <AppIcon
+                    name="calendar"
+                    size={16}
+                    color={theme.colors.primary}
+                  />
+                  <Typography
+                    variant="body"
+                    weight="medium"
+                    style={{ color: theme.colors.textPrimary, marginLeft: 8 }}
+                  >
+                    {format(selectedDate, 'EEEE, MMM d, yyyy')}
+                  </Typography>
+                </View>
+                <AppIcon
+                  name="chevron-down"
+                  size={16}
+                  color={theme.colors.textTertiary}
+                />
+              </TouchableOpacity>
+
+              {showDatePicker && (
+                <DateTimePicker
+                  value={selectedDate}
+                  mode="date"
+                  display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                  minimumDate={new Date()}
+                  onChange={(_, date) => {
+                    setShowDatePicker(Platform.OS === 'ios');
+                    if (date) {
+                      setSelectedDate(date);
+                      setBookingDate(format(date, 'yyyy-MM-dd'));
+                    }
+                  }}
+                />
+              )}
             </View>
 
             {/* Guests */}

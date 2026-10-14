@@ -36,6 +36,7 @@ import { haptics } from '../../../../utils/haptics';
 import { showToast } from '../../../../utils/toast';
 import { LeafletMap } from '../../../../components/map/LeafletMap';
 import { GlassCard } from '../../../../components/ui/GlassCard';
+import { LocationVendorSuggestions } from '../../../../components/local';
 import { locationApi } from '../../../../services/api/location.api';
 import {
   COUNTRY_CURRENCY_MAP as DEFAULT_COUNTRY_MAP,
@@ -744,6 +745,26 @@ export default function AddStopScreen() {
                       />
                     )}
                   </Pressable>
+
+                  {/* Planning-time verified vendor recommendations for this pinned coordinate */}
+                  {location && (
+                    <LocationVendorSuggestions
+                      latitude={location.latitude}
+                      longitude={location.longitude}
+                      locationName={name || city || undefined}
+                      radiusKm={15}
+                      onAddToNotes={business => {
+                        const noteItem = `• ${business.businessName} (${business.category}) - ${business.address}`;
+                        setNotes(prev =>
+                          prev ? `${prev}\n${noteItem}` : noteItem,
+                        );
+                        showToast.success(
+                          'Added to Notes',
+                          `${business.businessName} added to itinerary notes.`,
+                        );
+                      }}
+                    />
+                  )}
                 </View>
               </View>
             </GlassCard>
