@@ -78,9 +78,14 @@ export default function VendorBusinessManageScreen() {
 
   const [isAddServiceModalOpen, setIsAddServiceModalOpen] = useState(false);
   const [serviceName, setServiceName] = useState('');
-  const [serviceType, setServiceType] = useState('other');
+  const [serviceType, setServiceType] = useState('room');
+  const [serviceCuisine, setServiceCuisine] = useState('');
+  const [serviceDietary, setServiceDietary] = useState<
+    'veg' | 'non_veg' | 'vegan' | 'none'
+  >('none');
+  const [serviceMealPeriod, setServiceMealPeriod] = useState('');
   const [servicePrice, setServicePrice] = useState('');
-  const [serviceUnit, setServiceUnit] = useState('per person');
+  const [serviceUnit, setServiceUnit] = useState('per night');
   const [serviceDescription, setServiceDescription] = useState('');
   const [isSubmittingService, setIsSubmittingService] = useState(false);
 
@@ -301,6 +306,17 @@ export default function VendorBusinessManageScreen() {
 
     try {
       setIsSubmittingService(true);
+      const attributes: Record<string, any> = {};
+      if (serviceCuisine.trim()) attributes.cuisine = serviceCuisine.trim();
+      if (serviceDietary === 'veg') attributes.isVeg = true;
+      if (serviceDietary === 'non_veg') attributes.isVeg = false;
+      if (serviceDietary === 'vegan') {
+        attributes.isVeg = true;
+        attributes.isVegan = true;
+      }
+      if (serviceMealPeriod.trim())
+        attributes.mealPeriod = serviceMealPeriod.trim();
+
       await createServiceMutation.mutateAsync({
         businessId: id,
         data: {
@@ -309,14 +325,19 @@ export default function VendorBusinessManageScreen() {
           basePriceMinor: Math.round(priceNum * 100),
           priceUnit: serviceUnit.trim() || 'per person',
           description: serviceDescription.trim() || undefined,
+          attributes:
+            Object.keys(attributes).length > 0 ? attributes : undefined,
         },
       });
       setIsAddServiceModalOpen(false);
       setServiceName('');
       setServicePrice('');
       setServiceDescription('');
-      setServiceType('other');
-      setServiceUnit('per person');
+      setServiceType('room');
+      setServiceCuisine('');
+      setServiceDietary('none');
+      setServiceMealPeriod('');
+      setServiceUnit('per night');
       refetchServices();
       Alert.alert('Success', 'Service created successfully!');
     } catch (err: any) {
@@ -1008,15 +1029,44 @@ export default function VendorBusinessManageScreen() {
                           >
                             {sName}
                           </Typography>
-                          {svc.serviceType && (
-                            <Badge
-                              label={svc.serviceType
-                                .replace('_', ' ')
-                                .toUpperCase()}
-                              variant="info"
-                              style={{ marginTop: 4, alignSelf: 'flex-start' }}
-                            />
-                          )}
+                          <View
+                            style={{
+                              flexDirection: 'row',
+                              flexWrap: 'wrap',
+                              gap: 6,
+                              marginTop: 4,
+                            }}
+                          >
+                            {svc.serviceType && (
+                              <Badge
+                                label={svc.serviceType
+                                  .replace('_', ' ')
+                                  .toUpperCase()}
+                                variant="info"
+                              />
+                            )}
+                            {svc.attributes?.cuisine && (
+                              <Badge
+                                label={`🍽️ ${svc.attributes.cuisine}`}
+                                variant="accent"
+                              />
+                            )}
+                            {svc.attributes?.isVeg === true && (
+                              <Badge label="🟢 VEG" variant="success" />
+                            )}
+                            {svc.attributes?.isVeg === false && (
+                              <Badge label="🔴 NON-VEG" variant="danger" />
+                            )}
+                            {svc.attributes?.isVegan === true && (
+                              <Badge label="🌱 VEGAN" variant="success" />
+                            )}
+                            {svc.attributes?.mealPeriod && (
+                              <Badge
+                                label={svc.attributes.mealPeriod.toUpperCase()}
+                                variant="neutral"
+                              />
+                            )}
+                          </View>
                         </View>
                         <View style={{ alignItems: 'flex-end' }}>
                           <Typography
@@ -1302,24 +1352,57 @@ export default function VendorBusinessManageScreen() {
                     { color: theme.colors.textSecondary, marginTop: 12 },
                   ]}
                 >
-                  SERVICE TYPE
+                  SERVICE CATEGORY
                 </Typography>
                 <View style={styles.chipGrid}>
                   {[
-                    { label: 'Room', value: 'room' },
-                    { label: 'Table', value: 'table' },
-                    { label: 'Rental', value: 'rental_unit' },
-                    { label: 'Activity', value: 'activity' },
-                    { label: 'Tour', value: 'tour' },
-                    { label: 'Package', value: 'package' },
-                    { label: 'Menu Item', value: 'menu_item' },
-                    { label: 'Other', value: 'other' },
+                    {
+                      label: 'Room / Stay',
+                      value: 'room',
+                      defaultUnit: 'per night',
+                    },
+                    {
+                      label: 'Dining / Meal Plan',
+                      value: 'table',
+                      defaultUnit: 'per person',
+                    },
+                    {
+                      label: 'Cuisine / Dish',
+                      value: 'menu_item',
+                      defaultUnit: 'per plate',
+                    },
+                    {
+                      label: 'Buffet / Package',
+                      value: 'package',
+                      defaultUnit: 'per person',
+                    },
+                    {
+                      label: 'Activity',
+                      value: 'activity',
+                      defaultUnit: 'per person',
+                    },
+                    { label: 'Tour', value: 'tour', defaultUnit: 'per person' },
+                    {
+                      label: 'Rental',
+                      value: 'rental_unit',
+                      defaultUnit: 'per day',
+                    },
+                    { label: 'Other', value: 'other', defaultUnit: 'per item' },
                   ].map(type => {
                     const isSelected = serviceType === type.value;
                     return (
                       <TouchableOpacity
                         key={type.value}
-                        onPress={() => setServiceType(type.value)}
+                        onPress={() => {
+                          setServiceType(type.value);
+                          if (
+                            !serviceUnit ||
+                            serviceUnit === 'per night' ||
+                            serviceUnit === 'per person'
+                          ) {
+                            setServiceUnit(type.defaultUnit);
+                          }
+                        }}
                         style={[
                           styles.modalChip,
                           {
@@ -1349,6 +1432,213 @@ export default function VendorBusinessManageScreen() {
                     );
                   })}
                 </View>
+
+                {/* Cuisine & Food Details (Active for Dining, Menu Items, Packages) */}
+                {(serviceType === 'table' ||
+                  serviceType === 'menu_item' ||
+                  serviceType === 'package') && (
+                  <View
+                    style={{
+                      marginTop: 14,
+                      padding: 12,
+                      borderRadius: 12,
+                      backgroundColor: theme.isDark
+                        ? 'rgba(255,255,255,0.04)'
+                        : 'rgba(0,0,0,0.02)',
+                      borderWidth: 1,
+                      borderColor: theme.colors.borderLight,
+                    }}
+                  >
+                    <Typography
+                      variant="caption"
+                      weight="bold"
+                      style={{ color: theme.colors.primary, marginBottom: 8 }}
+                    >
+                      CUISINE & DIETARY DETAILS
+                    </Typography>
+
+                    <Typography
+                      variant="caption"
+                      style={{
+                        color: theme.colors.textSecondary,
+                        marginBottom: 6,
+                      }}
+                    >
+                      Cuisine Type
+                    </Typography>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        flexWrap: 'wrap',
+                        gap: 6,
+                        marginBottom: 12,
+                      }}
+                    >
+                      {[
+                        'North Indian',
+                        'South Indian',
+                        'Chinese',
+                        'Continental',
+                        'Italian',
+                        'Coastal / Seafood',
+                        'Mughlai',
+                        'Pan-Asian',
+                        'Bakery / Desserts',
+                        'Beverages / Bar',
+                        'Multi-Cuisine',
+                      ].map(c => {
+                        const isSel = serviceCuisine === c;
+                        return (
+                          <TouchableOpacity
+                            key={c}
+                            onPress={() => setServiceCuisine(isSel ? '' : c)}
+                            style={{
+                              paddingHorizontal: 10,
+                              paddingVertical: 5,
+                              borderRadius: 8,
+                              borderWidth: 1,
+                              borderColor: isSel
+                                ? theme.colors.primary
+                                : theme.colors.borderLight,
+                              backgroundColor: isSel
+                                ? theme.colors.primary
+                                : 'transparent',
+                            }}
+                          >
+                            <Typography
+                              variant="caption"
+                              style={{
+                                color: isSel
+                                  ? theme.colors.textInverse
+                                  : theme.colors.textSecondary,
+                                fontSize: 11,
+                              }}
+                            >
+                              {c}
+                            </Typography>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+
+                    <Typography
+                      variant="caption"
+                      style={{
+                        color: theme.colors.textSecondary,
+                        marginBottom: 6,
+                      }}
+                    >
+                      Dietary Preference
+                    </Typography>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        gap: 8,
+                        marginBottom: 12,
+                      }}
+                    >
+                      {[
+                        { key: 'veg', label: '🟢 Veg' },
+                        { key: 'non_veg', label: '🔴 Non-Veg' },
+                        { key: 'vegan', label: '🌱 Vegan' },
+                        { key: 'none', label: 'Not Specified' },
+                      ].map(d => {
+                        const isSel = serviceDietary === d.key;
+                        return (
+                          <TouchableOpacity
+                            key={d.key}
+                            onPress={() => setServiceDietary(d.key as any)}
+                            style={{
+                              flex: 1,
+                              paddingVertical: 7,
+                              borderRadius: 8,
+                              alignItems: 'center',
+                              borderWidth: 1,
+                              borderColor: isSel
+                                ? theme.colors.primary
+                                : theme.colors.borderLight,
+                              backgroundColor: isSel
+                                ? theme.isDark
+                                  ? 'rgba(99,102,241,0.2)'
+                                  : 'rgba(99,102,241,0.1)'
+                                : 'transparent',
+                            }}
+                          >
+                            <Typography
+                              variant="caption"
+                              weight={isSel ? 'bold' : 'normal'}
+                              style={{
+                                color: isSel
+                                  ? theme.colors.primary
+                                  : theme.colors.textSecondary,
+                                fontSize: 11,
+                              }}
+                            >
+                              {d.label}
+                            </Typography>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+
+                    <Typography
+                      variant="caption"
+                      style={{
+                        color: theme.colors.textSecondary,
+                        marginBottom: 6,
+                      }}
+                    >
+                      Meal Period (Optional)
+                    </Typography>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        flexWrap: 'wrap',
+                        gap: 6,
+                      }}
+                    >
+                      {[
+                        'Breakfast',
+                        'Lunch',
+                        'Dinner',
+                        'All Day',
+                        'Buffet',
+                      ].map(m => {
+                        const isSel = serviceMealPeriod === m;
+                        return (
+                          <TouchableOpacity
+                            key={m}
+                            onPress={() => setServiceMealPeriod(isSel ? '' : m)}
+                            style={{
+                              paddingHorizontal: 10,
+                              paddingVertical: 5,
+                              borderRadius: 8,
+                              borderWidth: 1,
+                              borderColor: isSel
+                                ? theme.colors.primary
+                                : theme.colors.borderLight,
+                              backgroundColor: isSel
+                                ? theme.colors.primary
+                                : 'transparent',
+                            }}
+                          >
+                            <Typography
+                              variant="caption"
+                              style={{
+                                color: isSel
+                                  ? theme.colors.textInverse
+                                  : theme.colors.textSecondary,
+                                fontSize: 11,
+                              }}
+                            >
+                              {m}
+                            </Typography>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  </View>
+                )}
 
                 <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>
                   <View style={{ flex: 1 }}>

@@ -36,6 +36,10 @@ interface DraftService {
   price: string;
   priceUnit: string;
   description: string;
+  cuisine?: string;
+  isVeg?: boolean;
+  isVegan?: boolean;
+  mealPeriod?: string;
 }
 
 interface CategoryOption {
@@ -62,6 +66,29 @@ const DEFAULT_CATEGORIES: CategoryOption[] = [
   { key: 'travel_agent', label: 'Travel Agent', icon: 'plane' },
   { key: 'photographer', label: 'Photographer', icon: 'camera' },
 ];
+
+const CUISINE_OPTIONS = [
+  'North Indian',
+  'South Indian',
+  'Chinese',
+  'Continental',
+  'Italian',
+  'Coastal / Seafood',
+  'Mughlai',
+  'Pan-Asian',
+  'Bakery / Desserts',
+  'Beverages / Bar',
+  'Multi-Cuisine',
+];
+
+const DIETARY_OPTIONS = [
+  { key: 'veg', label: '🟢 Veg' },
+  { key: 'non_veg', label: '🔴 Non-Veg' },
+  { key: 'vegan', label: '🌱 Vegan' },
+  { key: 'none', label: 'Not Specified' },
+];
+
+const MEAL_PERIODS = ['Breakfast', 'Lunch', 'Dinner', 'All Day', 'Buffet'];
 
 function extractCoordsFromUrl(url?: string): { lat?: number; lng?: number } {
   if (!url || typeof url !== 'string') return {};
@@ -198,6 +225,11 @@ export default function CreateBusinessScreen() {
   const [initialServices, setInitialServices] = useState<DraftService[]>([]);
   const [draftServiceName, setDraftServiceName] = useState('');
   const [draftServiceType, setDraftServiceType] = useState('other');
+  const [draftCuisine, setDraftCuisine] = useState('');
+  const [draftDietary, setDraftDietary] = useState<
+    'veg' | 'non_veg' | 'vegan' | 'none'
+  >('none');
+  const [draftMealPeriod, setDraftMealPeriod] = useState('');
   const [draftServicePrice, setDraftServicePrice] = useState('');
   const [draftServiceUnit, setDraftServiceUnit] = useState('per person');
   const [draftServiceDesc, setDraftServiceDesc] = useState('');
@@ -213,6 +245,14 @@ export default function CreateBusinessScreen() {
       Alert.alert('Invalid Price', 'Please enter a valid price in ₹ INR.');
       return;
     }
+    const isVeg =
+      draftDietary === 'veg'
+        ? true
+        : draftDietary === 'non_veg'
+          ? false
+          : undefined;
+    const isVegan = draftDietary === 'vegan' ? true : undefined;
+
     const newService: DraftService = {
       id: Date.now().toString(),
       serviceName: draftServiceName.trim(),
@@ -220,6 +260,10 @@ export default function CreateBusinessScreen() {
       price: draftServicePrice.trim(),
       priceUnit: draftServiceUnit.trim() || 'per person',
       description: draftServiceDesc.trim(),
+      cuisine: draftCuisine.trim() || undefined,
+      isVeg,
+      isVegan,
+      mealPeriod: draftMealPeriod.trim() || undefined,
     };
     setInitialServices(prev => [...prev, newService]);
     setDraftServiceName('');
@@ -227,6 +271,9 @@ export default function CreateBusinessScreen() {
     setDraftServiceDesc('');
     setDraftServiceType('other');
     setDraftServiceUnit('per person');
+    setDraftCuisine('');
+    setDraftDietary('none');
+    setDraftMealPeriod('');
     setShowAddServiceForm(false);
   };
 
@@ -430,6 +477,12 @@ export default function CreateBusinessScreen() {
               priceUnit: s.priceUnit,
               description: s.description || undefined,
               currency: 'INR',
+              attributes: {
+                cuisine: s.cuisine,
+                isVeg: s.isVeg,
+                isVegan: s.isVegan,
+                mealPeriod: s.mealPeriod,
+              },
             });
           } catch (svcErr) {
             console.warn(
@@ -1067,6 +1120,7 @@ export default function CreateBusinessScreen() {
                           style={{
                             flexDirection: 'row',
                             alignItems: 'center',
+                            flexWrap: 'wrap',
                             gap: 6,
                           }}
                         >
@@ -1083,6 +1137,24 @@ export default function CreateBusinessScreen() {
                               .toUpperCase()}
                             variant="info"
                           />
+                          {svc.cuisine ? (
+                            <Badge
+                              label={`🍽️ ${svc.cuisine}`}
+                              variant="neutral"
+                            />
+                          ) : null}
+                          {svc.isVeg === true ? (
+                            <Badge label="🟢 VEG" variant="success" />
+                          ) : null}
+                          {svc.isVeg === false ? (
+                            <Badge label="🔴 NON-VEG" variant="danger" />
+                          ) : null}
+                          {svc.isVegan === true ? (
+                            <Badge label="🌱 VEGAN" variant="success" />
+                          ) : null}
+                          {svc.mealPeriod ? (
+                            <Badge label={svc.mealPeriod} variant="warning" />
+                          ) : null}
                         </View>
                         {svc.description ? (
                           <Typography
@@ -1179,20 +1251,61 @@ export default function CreateBusinessScreen() {
                     }}
                   >
                     {[
-                      { label: 'Room', value: 'room' },
-                      { label: 'Table', value: 'table' },
-                      { label: 'Rental', value: 'rental_unit' },
-                      { label: 'Activity', value: 'activity' },
-                      { label: 'Tour', value: 'tour' },
-                      { label: 'Package', value: 'package' },
-                      { label: 'Menu Item', value: 'menu_item' },
-                      { label: 'Other', value: 'other' },
+                      {
+                        label: 'Room / Stay',
+                        value: 'room',
+                        defaultUnit: 'per night',
+                      },
+                      {
+                        label: 'Dining / Meal Plan',
+                        value: 'table',
+                        defaultUnit: 'per person',
+                      },
+                      {
+                        label: 'Cuisine / Dish',
+                        value: 'menu_item',
+                        defaultUnit: 'per plate',
+                      },
+                      {
+                        label: 'Buffet / Package',
+                        value: 'package',
+                        defaultUnit: 'per person',
+                      },
+                      {
+                        label: 'Activity',
+                        value: 'activity',
+                        defaultUnit: 'per person',
+                      },
+                      {
+                        label: 'Tour',
+                        value: 'tour',
+                        defaultUnit: 'per person',
+                      },
+                      {
+                        label: 'Rental',
+                        value: 'rental_unit',
+                        defaultUnit: 'per day',
+                      },
+                      {
+                        label: 'Other',
+                        value: 'other',
+                        defaultUnit: 'per item',
+                      },
                     ].map(type => {
                       const isSel = draftServiceType === type.value;
                       return (
                         <TouchableOpacity
                           key={type.value}
-                          onPress={() => setDraftServiceType(type.value)}
+                          onPress={() => {
+                            setDraftServiceType(type.value);
+                            if (
+                              !draftServiceUnit ||
+                              draftServiceUnit === 'per night' ||
+                              draftServiceUnit === 'per person'
+                            ) {
+                              setDraftServiceUnit(type.defaultUnit);
+                            }
+                          }}
                           style={{
                             paddingHorizontal: 10,
                             paddingVertical: 5,
@@ -1220,6 +1333,191 @@ export default function CreateBusinessScreen() {
                       );
                     })}
                   </View>
+
+                  {/* Cuisine & Food Details (Active for Dining, Menu Items, Packages) */}
+                  {(draftServiceType === 'table' ||
+                    draftServiceType === 'menu_item' ||
+                    draftServiceType === 'package') && (
+                    <View
+                      style={{
+                        marginTop: 10,
+                        marginBottom: 12,
+                        padding: 10,
+                        borderRadius: 12,
+                        backgroundColor: theme.isDark
+                          ? 'rgba(255,255,255,0.04)'
+                          : 'rgba(0,0,0,0.02)',
+                        borderWidth: 1,
+                        borderColor: theme.colors.borderLight,
+                      }}
+                    >
+                      <Typography
+                        variant="caption"
+                        weight="bold"
+                        style={{ color: theme.colors.primary, marginBottom: 8 }}
+                      >
+                        CUISINE & DIETARY DETAILS
+                      </Typography>
+
+                      <Typography
+                        variant="caption"
+                        style={{
+                          color: theme.colors.textSecondary,
+                          marginBottom: 6,
+                        }}
+                      >
+                        Cuisine Type
+                      </Typography>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          flexWrap: 'wrap',
+                          gap: 6,
+                          marginBottom: 10,
+                        }}
+                      >
+                        {CUISINE_OPTIONS.map(c => {
+                          const isSel = draftCuisine === c;
+                          return (
+                            <TouchableOpacity
+                              key={c}
+                              onPress={() => setDraftCuisine(isSel ? '' : c)}
+                              style={{
+                                paddingHorizontal: 10,
+                                paddingVertical: 5,
+                                borderRadius: 8,
+                                borderWidth: 1,
+                                borderColor: isSel
+                                  ? theme.colors.primary
+                                  : theme.colors.borderLight,
+                                backgroundColor: isSel
+                                  ? theme.colors.primary
+                                  : 'transparent',
+                              }}
+                            >
+                              <Typography
+                                variant="caption"
+                                style={{
+                                  color: isSel
+                                    ? theme.colors.textInverse
+                                    : theme.colors.textSecondary,
+                                  fontSize: 11,
+                                }}
+                              >
+                                {c}
+                              </Typography>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+
+                      <Typography
+                        variant="caption"
+                        style={{
+                          color: theme.colors.textSecondary,
+                          marginBottom: 6,
+                        }}
+                      >
+                        Dietary Preference
+                      </Typography>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          gap: 6,
+                          marginBottom: 10,
+                        }}
+                      >
+                        {DIETARY_OPTIONS.map(d => {
+                          const isSel = draftDietary === d.key;
+                          return (
+                            <TouchableOpacity
+                              key={d.key}
+                              onPress={() => setDraftDietary(d.key as any)}
+                              style={{
+                                flex: 1,
+                                paddingVertical: 6,
+                                borderRadius: 8,
+                                alignItems: 'center',
+                                borderWidth: 1,
+                                borderColor: isSel
+                                  ? theme.colors.primary
+                                  : theme.colors.borderLight,
+                                backgroundColor: isSel
+                                  ? theme.isDark
+                                    ? 'rgba(99,102,241,0.2)'
+                                    : 'rgba(99,102,241,0.1)'
+                                  : 'transparent',
+                              }}
+                            >
+                              <Typography
+                                variant="caption"
+                                weight={isSel ? 'bold' : 'normal'}
+                                style={{
+                                  color: isSel
+                                    ? theme.colors.primary
+                                    : theme.colors.textSecondary,
+                                  fontSize: 11,
+                                }}
+                              >
+                                {d.label}
+                              </Typography>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+
+                      <Typography
+                        variant="caption"
+                        style={{
+                          color: theme.colors.textSecondary,
+                          marginBottom: 6,
+                        }}
+                      >
+                        Meal Period
+                      </Typography>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          flexWrap: 'wrap',
+                          gap: 6,
+                        }}
+                      >
+                        {MEAL_PERIODS.map(m => {
+                          const isSel = draftMealPeriod === m;
+                          return (
+                            <TouchableOpacity
+                              key={m}
+                              onPress={() => setDraftMealPeriod(isSel ? '' : m)}
+                              style={{
+                                paddingHorizontal: 10,
+                                paddingVertical: 5,
+                                borderRadius: 8,
+                                borderWidth: 1,
+                                borderColor: isSel
+                                  ? theme.colors.primary
+                                  : theme.colors.borderLight,
+                                backgroundColor: isSel
+                                  ? theme.colors.primary
+                                  : 'transparent',
+                              }}
+                            >
+                              <Typography
+                                variant="caption"
+                                style={{
+                                  color: isSel
+                                    ? theme.colors.textInverse
+                                    : theme.colors.textSecondary,
+                                  fontSize: 11,
+                                }}
+                              >
+                                {m}
+                              </Typography>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  )}
 
                   <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
                     <View style={{ flex: 1 }}>

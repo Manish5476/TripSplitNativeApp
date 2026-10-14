@@ -86,6 +86,13 @@ export interface BusinessService {
   unit?: string;
   priceUnit?: string;
   isAvailable?: boolean;
+  attributes?: {
+    cuisine?: string;
+    isVeg?: boolean;
+    isVegan?: boolean;
+    mealPeriod?: string;
+    [key: string]: any;
+  };
   createdAt?: string;
 }
 

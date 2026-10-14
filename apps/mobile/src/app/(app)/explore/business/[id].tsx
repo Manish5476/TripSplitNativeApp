@@ -43,6 +43,9 @@ export default function BusinessDetailScreen() {
   const [bookingModalVisible, setBookingModalVisible] = useState(false);
   const [reviewModalVisible, setReviewModalVisible] = useState(false);
   const [reportModalVisible, setReportModalVisible] = useState(false);
+  const [serviceFilter, setServiceFilter] = useState<
+    'all' | 'rooms' | 'dining' | 'packages'
+  >('all');
 
   const { data: business, isLoading: isLoadingBusiness } =
     useBusinessDetail(id);
@@ -50,6 +53,42 @@ export default function BusinessDetailScreen() {
   const { data: offers = [] } = useBusinessOffers(id);
   const { data: reviews = [] } = useBusinessReviews(id);
   const { data: summary } = useReviewsSummary(id);
+
+  const filteredServices = services.filter(svc => {
+    if (serviceFilter === 'all') return true;
+    if (serviceFilter === 'rooms') return svc.serviceType === 'room';
+    if (serviceFilter === 'dining') {
+      return (
+        svc.serviceType === 'table' ||
+        svc.serviceType === 'menu_item' ||
+        Boolean(svc.attributes?.cuisine)
+      );
+    }
+    if (serviceFilter === 'packages') {
+      return (
+        svc.serviceType === 'package' ||
+        svc.serviceType === 'activity' ||
+        svc.serviceType === 'tour' ||
+        svc.serviceType === 'rental_unit'
+      );
+    }
+    return true;
+  });
+
+  const hasDiningServices = services.some(
+    svc =>
+      svc.serviceType === 'table' ||
+      svc.serviceType === 'menu_item' ||
+      Boolean(svc.attributes?.cuisine),
+  );
+  const hasRoomServices = services.some(svc => svc.serviceType === 'room');
+  const hasPackageServices = services.some(
+    svc =>
+      svc.serviceType === 'package' ||
+      svc.serviceType === 'activity' ||
+      svc.serviceType === 'tour' ||
+      svc.serviceType === 'rental_unit',
+  );
 
   if (isLoadingBusiness || !business) {
     return <GlobalLoader message="Loading business details..." />;
@@ -321,16 +360,81 @@ export default function BusinessDetailScreen() {
               <Typography
                 variant="body"
                 weight="bold"
-                style={{ color: theme.colors.textPrimary, marginBottom: 10 }}
+                style={{ color: theme.colors.textPrimary, marginBottom: 8 }}
               >
-                Services & Pricing ({services.length})
+                Services & Menu Catalog ({services.length})
               </Typography>
-              {services.length > 0 ? (
-                services.map(svc => {
+
+              {/* Category Filter Chips for Multi-Service Businesses */}
+              {services.length > 0 &&
+                ((hasDiningServices ? 1 : 0) +
+                  (hasRoomServices ? 1 : 0) +
+                  (hasPackageServices ? 1 : 0) >
+                  1 ||
+                  hasDiningServices) && (
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      flexWrap: 'wrap',
+                      gap: 6,
+                      marginTop: 8,
+                      marginBottom: 12,
+                    }}
+                  >
+                    {[
+                      { key: 'all', label: `All (${services.length})` },
+                      ...(hasRoomServices
+                        ? [{ key: 'rooms', label: '🛏️ Rooms & Stays' }]
+                        : []),
+                      ...(hasDiningServices
+                        ? [{ key: 'dining', label: '🍽️ Dining & Food' }]
+                        : []),
+                      ...(hasPackageServices
+                        ? [{ key: 'packages', label: '🎒 Tours & Packages' }]
+                        : []),
+                    ].map(f => {
+                      const isSel = serviceFilter === f.key;
+                      return (
+                        <TouchableOpacity
+                          key={f.key}
+                          onPress={() => setServiceFilter(f.key as any)}
+                          style={{
+                            paddingHorizontal: 10,
+                            paddingVertical: 5,
+                            borderRadius: 12,
+                            borderWidth: 1,
+                            borderColor: isSel
+                              ? theme.colors.primary
+                              : theme.colors.borderLight,
+                            backgroundColor: isSel
+                              ? theme.colors.primary
+                              : 'transparent',
+                          }}
+                        >
+                          <Typography
+                            variant="caption"
+                            weight={isSel ? 'bold' : 'normal'}
+                            style={{
+                              color: isSel
+                                ? theme.colors.textInverse
+                                : theme.colors.textSecondary,
+                            }}
+                          >
+                            {f.label}
+                          </Typography>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                )}
+
+              {filteredServices.length > 0 ? (
+                filteredServices.map(svc => {
                   const sName = svc.serviceName || svc.name || 'Service';
                   const priceVal =
                     (svc.basePriceMinor ?? svc.priceMinor ?? 0) / 100;
                   const unit = svc.priceUnit;
+                  const attrs = svc.attributes as any;
 
                   return (
                     <View
@@ -364,6 +468,24 @@ export default function BusinessDetailScreen() {
                               variant="info"
                             />
                           )}
+                          {attrs?.cuisine ? (
+                            <Badge
+                              label={`🍽️ ${attrs.cuisine}`}
+                              variant="neutral"
+                            />
+                          ) : null}
+                          {attrs?.isVeg === true ? (
+                            <Badge label="🟢 VEG" variant="success" />
+                          ) : null}
+                          {attrs?.isVeg === false ? (
+                            <Badge label="🔴 NON-VEG" variant="danger" />
+                          ) : null}
+                          {attrs?.isVegan === true ? (
+                            <Badge label="🌱 VEGAN" variant="success" />
+                          ) : null}
+                          {attrs?.mealPeriod ? (
+                            <Badge label={attrs.mealPeriod} variant="warning" />
+                          ) : null}
                         </View>
                         {svc.description && (
                           <Typography
@@ -401,7 +523,7 @@ export default function BusinessDetailScreen() {
                 <GlassCard
                   variant="subtle"
                   padding="md"
-                  style={{ borderRadius: 12 }}
+                  style={{ borderRadius: 12, marginVertical: 8 }}
                 >
                   <Typography
                     variant="caption"
@@ -410,9 +532,9 @@ export default function BusinessDetailScreen() {
                       textAlign: 'center',
                     }}
                   >
-                    No specific service packages listed online yet. Contact the
-                    business directly via Call or WhatsApp for current rates and
-                    availability.
+                    {services.length > 0
+                      ? 'No services found for this filter.'
+                      : 'No specific service packages listed online yet. Contact the business directly via Call or WhatsApp for current rates and availability.'}
                   </Typography>
                 </GlassCard>
               )}
