@@ -288,9 +288,20 @@ export default function AddExpenseScreen() {
   const { width } = useWindowDimensions();
 
   const isWebDesktop = Platform.OS === 'web' && width > 768;
-  const { id: tripId, stopId: paramStopId } = useLocalSearchParams<{
+  const {
+    id: tripId,
+    stopId: paramStopId,
+    presetTitle,
+    presetAmount,
+    presetCategory,
+    presetNotes,
+  } = useLocalSearchParams<{
     id: string;
     stopId?: string;
+    presetTitle?: string;
+    presetAmount?: string;
+    presetCategory?: string;
+    presetNotes?: string;
   }>();
   const [currentStep, setCurrentStep] = useState(0);
   const { user } = useAuthStore();
@@ -367,16 +378,16 @@ export default function AddExpenseScreen() {
 
   const [formData, setFormData] = useState<ExpenseFormData>({
     stopId: paramStopId || stops[0]?._id || '',
-    title: '',
-    category: 'other',
-    amountLocal: '',
+    title: presetTitle || '',
+    category: presetCategory || 'other',
+    amountLocal: presetAmount || '',
     paidBy:
       user?._id && activeMembers.some((m: any) => m.userId === user._id)
         ? user._id
         : activeMembers[0]?.userId || '',
     date: new Date(),
-    notes: '',
-    tags: [],
+    notes: presetNotes || '',
+    tags: presetTitle ? ['booking', 'vendor'] : [],
     location: undefined,
     splitMethod: 'equal',
     splitData: { memberIds: activeMembers.map((m: any) => m.userId) },

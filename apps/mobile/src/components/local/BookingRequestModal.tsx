@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   StyleSheet,
@@ -37,36 +37,56 @@ export function BookingRequestModal({
   const theme = useTheme();
   const createBookingMutation = useCreateBookingRequest();
 
+  const isStayCategory = [
+    'stay',
+    'hotel',
+    'resort',
+    'homestay',
+    'hostel',
+  ].includes((business.category || '').toLowerCase());
+
   const [selectedServiceId, setSelectedServiceId] = useState<
     string | undefined
   >(services[0]?.id);
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [showDatePicker, setShowDatePicker] = useState<boolean>(false);
-  const [bookingDate, setBookingDate] = useState<string>(
-    format(new Date(), 'yyyy-MM-dd'),
+  const [selectedCheckOutDate, setSelectedCheckOutDate] = useState<Date>(
+    new Date(Date.now() + 24 * 60 * 60 * 1000),
   );
+  const [showCheckOutPicker, setShowCheckOutPicker] = useState<boolean>(false);
   const [guestCount, setGuestCount] = useState<string>('2');
   const [notes, setNotes] = useState<string>('');
 
+  const stayNights = useMemo(() => {
+    if (!isStayCategory) return 1;
+    const diff = Math.ceil(
+      (selectedCheckOutDate.getTime() - selectedDate.getTime()) /
+        (1000 * 60 * 60 * 24),
+    );
+    return Math.max(1, diff);
+  }, [isStayCategory, selectedDate, selectedCheckOutDate]);
+
   const selectedService = services.find(s => s.id === selectedServiceId);
-  const estimatedPriceMinor = selectedService
+  const basePriceMinor = selectedService
     ? selectedService.priceMinor
     : business.priceMinor || 0;
+  const estimatedPriceMinor = isStayCategory
+    ? basePriceMinor * stayNights
+    : basePriceMinor;
 
   const handleSubmit = async () => {
-    if (!bookingDate) {
-      Alert.alert('Required', 'Please select a date.');
-      return;
-    }
+    const stayNotes = isStayCategory
+      ? `Stay: ${format(selectedDate, 'MMM d')} → ${format(selectedCheckOutDate, 'MMM d, yyyy')} (${stayNights} Night${stayNights > 1 ? 's' : ''}). ${notes.trim()}`
+      : notes.trim();
 
     try {
       await createBookingMutation.mutateAsync({
         businessId: business.id,
         payload: {
           serviceId: selectedServiceId,
-          bookingDate,
+          bookingDate: format(selectedDate, 'yyyy-MM-dd'),
           guestCount: parseInt(guestCount, 10) || 1,
-          notes: notes.trim() || undefined,
+          notes: stayNotes || undefined,
         },
       });
 
@@ -177,66 +197,241 @@ export function BookingRequestModal({
               </View>
             )}
 
-            {/* Interactive Date Picker */}
-            <View style={styles.section}>
-              <Typography
-                variant="body"
-                weight="semibold"
-                style={{ color: theme.colors.textPrimary, marginBottom: 6 }}
-              >
-                Booking Date
-              </Typography>
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={() => setShowDatePicker(true)}
-                style={[
-                  styles.input,
-                  {
+            {/* Interactive Date Picker (Check-In & Check-Out for Stays) */}
+            {isStayCategory ? (
+              <View style={styles.section}>
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  {/* Check-In */}
+                  <View style={{ flex: 1 }}>
+                    <Typography
+                      variant="body"
+                      weight="semibold"
+                      style={{
+                        color: theme.colors.textPrimary,
+                        marginBottom: 6,
+                      }}
+                    >
+                      Check-In Date
+                    </Typography>
+                    <TouchableOpacity
+                      activeOpacity={0.8}
+                      onPress={() => setShowDatePicker(true)}
+                      style={[
+                        styles.input,
+                        {
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          borderColor: theme.colors.border,
+                          backgroundColor: theme.colors.borderLight,
+                          paddingHorizontal: 10,
+                        },
+                      ]}
+                    >
+                      <View
+                        style={{ flexDirection: 'row', alignItems: 'center' }}
+                      >
+                        <AppIcon
+                          name="calendar"
+                          size={14}
+                          color={theme.colors.primary}
+                        />
+                        <Typography
+                          variant="caption"
+                          weight="medium"
+                          style={{
+                            color: theme.colors.textPrimary,
+                            marginLeft: 6,
+                          }}
+                        >
+                          {format(selectedDate, 'MMM d, yyyy')}
+                        </Typography>
+                      </View>
+                    </TouchableOpacity>
+
+                    {showDatePicker && (
+                      <DateTimePicker
+                        value={selectedDate}
+                        mode="date"
+                        display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                        minimumDate={new Date()}
+                        onChange={(_, date) => {
+                          setShowDatePicker(Platform.OS === 'ios');
+                          if (date) {
+                            setSelectedDate(date);
+                            if (date >= selectedCheckOutDate) {
+                              setSelectedCheckOutDate(
+                                new Date(date.getTime() + 24 * 60 * 60 * 1000),
+                              );
+                            }
+                          }
+                        }}
+                      />
+                    )}
+                  </View>
+
+                  {/* Check-Out */}
+                  <View style={{ flex: 1 }}>
+                    <Typography
+                      variant="body"
+                      weight="semibold"
+                      style={{
+                        color: theme.colors.textPrimary,
+                        marginBottom: 6,
+                      }}
+                    >
+                      Check-Out Date
+                    </Typography>
+                    <TouchableOpacity
+                      activeOpacity={0.8}
+                      onPress={() => setShowCheckOutPicker(true)}
+                      style={[
+                        styles.input,
+                        {
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          borderColor: theme.colors.border,
+                          backgroundColor: theme.colors.borderLight,
+                          paddingHorizontal: 10,
+                        },
+                      ]}
+                    >
+                      <View
+                        style={{ flexDirection: 'row', alignItems: 'center' }}
+                      >
+                        <AppIcon
+                          name="calendar"
+                          size={14}
+                          color={theme.colors.primary}
+                        />
+                        <Typography
+                          variant="caption"
+                          weight="medium"
+                          style={{
+                            color: theme.colors.textPrimary,
+                            marginLeft: 6,
+                          }}
+                        >
+                          {format(selectedCheckOutDate, 'MMM d, yyyy')}
+                        </Typography>
+                      </View>
+                    </TouchableOpacity>
+
+                    {showCheckOutPicker && (
+                      <DateTimePicker
+                        value={selectedCheckOutDate}
+                        mode="date"
+                        display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                        minimumDate={
+                          new Date(selectedDate.getTime() + 24 * 60 * 60 * 1000)
+                        }
+                        onChange={(_, date) => {
+                          setShowCheckOutPicker(Platform.OS === 'ios');
+                          if (date) {
+                            setSelectedCheckOutDate(date);
+                          }
+                        }}
+                      />
+                    )}
+                  </View>
+                </View>
+
+                {/* Stay Duration Pill */}
+                <View
+                  style={{
                     flexDirection: 'row',
                     alignItems: 'center',
-                    justifyContent: 'space-between',
-                    borderColor: theme.colors.border,
-                    backgroundColor: theme.colors.borderLight,
-                  },
-                ]}
-              >
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    justifyContent: 'center',
+                    backgroundColor: `${theme.colors.primary}12`,
+                    paddingVertical: 6,
+                    paddingHorizontal: 12,
+                    borderRadius: 8,
+                    marginTop: 8,
+                  }}
+                >
                   <AppIcon
-                    name="calendar"
-                    size={16}
+                    name="clock"
+                    size={13}
                     color={theme.colors.primary}
                   />
                   <Typography
-                    variant="body"
-                    weight="medium"
-                    style={{ color: theme.colors.textPrimary, marginLeft: 8 }}
+                    variant="caption"
+                    weight="bold"
+                    style={{ color: theme.colors.primary, marginLeft: 6 }}
                   >
-                    {format(selectedDate, 'EEEE, MMM d, yyyy')}
+                    {stayNights} Night{stayNights > 1 ? 's' : ''} Stay (
+                    {format(selectedDate, 'MMM d')} →{' '}
+                    {format(selectedCheckOutDate, 'MMM d')})
                   </Typography>
                 </View>
-                <AppIcon
-                  name="chevron-down"
-                  size={16}
-                  color={theme.colors.textTertiary}
-                />
-              </TouchableOpacity>
-
-              {showDatePicker && (
-                <DateTimePicker
-                  value={selectedDate}
-                  mode="date"
-                  display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                  minimumDate={new Date()}
-                  onChange={(_, date) => {
-                    setShowDatePicker(Platform.OS === 'ios');
-                    if (date) {
-                      setSelectedDate(date);
-                      setBookingDate(format(date, 'yyyy-MM-dd'));
-                    }
+              </View>
+            ) : (
+              <View style={styles.section}>
+                <Typography
+                  variant="body"
+                  weight="semibold"
+                  style={{
+                    color: theme.colors.textPrimary,
+                    marginBottom: 6,
                   }}
-                />
-              )}
-            </View>
+                >
+                  Booking Date
+                </Typography>
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() => setShowDatePicker(true)}
+                  style={[
+                    styles.input,
+                    {
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      borderColor: theme.colors.border,
+                      backgroundColor: theme.colors.borderLight,
+                    },
+                  ]}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <AppIcon
+                      name="calendar"
+                      size={16}
+                      color={theme.colors.primary}
+                    />
+                    <Typography
+                      variant="body"
+                      weight="medium"
+                      style={{
+                        color: theme.colors.textPrimary,
+                        marginLeft: 8,
+                      }}
+                    >
+                      {format(selectedDate, 'EEEE, MMM d, yyyy')}
+                    </Typography>
+                  </View>
+                  <AppIcon
+                    name="chevron-down"
+                    size={16}
+                    color={theme.colors.textTertiary}
+                  />
+                </TouchableOpacity>
+
+                {showDatePicker && (
+                  <DateTimePicker
+                    value={selectedDate}
+                    mode="date"
+                    display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                    minimumDate={new Date()}
+                    onChange={(_, date) => {
+                      setShowDatePicker(Platform.OS === 'ios');
+                      if (date) {
+                        setSelectedDate(date);
+                      }
+                    }}
+                  />
+                )}
+              </View>
+            )}
 
             {/* Guests */}
             <View style={styles.section}>

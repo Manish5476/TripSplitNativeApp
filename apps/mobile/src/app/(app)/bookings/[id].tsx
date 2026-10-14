@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   Alert,
   Platform,
+  Modal,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
@@ -21,13 +22,21 @@ import {
   useTravelerBookingDetail,
   useCancelBookingRequest,
 } from '../../../hooks/useLocal';
+import { useMyTrips } from '../../../hooks';
 import { formatAmount } from '../../../utils/formatters';
+import { haptics } from '../../../utils/haptics';
 
 export default function BookingDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const cancelMutation = useCancelBookingRequest();
+
+  const [showTripPicker, setShowTripPicker] = useState(false);
+  const { data: myTripsData } = useMyTrips();
+  const trips =
+    (myTripsData as any)?.trips ||
+    (Array.isArray(myTripsData) ? myTripsData : []);
 
   const { data: booking, isLoading } = useTravelerBookingDetail(id);
 
@@ -55,6 +64,60 @@ export default function BookingDetailScreen() {
         },
       ],
     );
+  };
+
+  const handleSplitWithGroup = () => {
+    haptics.light();
+    if (!trips || trips.length === 0) {
+      Alert.alert(
+        'No Trips Found',
+        'Create a trip first to split this booking cost with your travel group.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Create Trip',
+            onPress: () => router.push('/(app)/create-trip' as any),
+          },
+        ],
+      );
+      return;
+    }
+
+    if (trips.length === 1) {
+      navigateToSplit(trips[0]._id || trips[0].id);
+      return;
+    }
+
+    setShowTripPicker(true);
+  };
+
+  const navigateToSplit = (targetTripId: string) => {
+    setShowTripPicker(false);
+    haptics.medium();
+
+    let category = 'other';
+    const cat = (booking.businessCategory || '').toLowerCase();
+    if (['stay', 'hotel', 'resort', 'homestay', 'hostel'].includes(cat)) {
+      category = 'stay';
+    } else if (['dining', 'restaurant', 'cafe', 'bakery'].includes(cat)) {
+      category = 'food';
+    } else if (
+      ['rental', 'cab', 'taxi', 'bike_rental', 'car_rental'].includes(cat)
+    ) {
+      category = 'transport';
+    } else if (['activity', 'tour_guide', 'tour_operator'].includes(cat)) {
+      category = 'activity';
+    }
+
+    router.push({
+      pathname: `/(app)/trips/${targetTripId}/add-expense`,
+      params: {
+        presetTitle: `${booking.businessName || 'Local Booking'} (#${booking.bookingReference})`,
+        presetAmount: (booking.priceSnapshotMinor / 100).toString(),
+        presetCategory: category,
+        presetNotes: `Booking Ref: #${booking.bookingReference}. Reserved at ${booking.businessName}.`,
+      },
+    } as any);
   };
 
   return (
@@ -265,14 +328,22 @@ export default function BookingDetailScreen() {
           {/* Actions depending on booking status */}
           <View style={{ gap: 8, marginTop: 8 }}>
             {booking.status === 'ACCEPTED' && (
-              <Button
-                title="View Check-in Voucher"
-                variant="primary"
-                size="lg"
-                onPress={() =>
-                  router.push(`/(app)/reservations/${booking.id}` as any)
-                }
-              />
+              <>
+                <Button
+                  title="View Check-in Voucher"
+                  variant="primary"
+                  size="lg"
+                  onPress={() =>
+                    router.push(`/(app)/reservations/${booking.id}` as any)
+                  }
+                />
+                <Button
+                  title="Split Booking Cost with Group"
+                  variant="outline"
+                  size="lg"
+                  onPress={handleSplitWithGroup}
+                />
+              </>
             )}
 
             {booking.businessId && (
@@ -300,6 +371,110 @@ export default function BookingDetailScreen() {
           </View>
         </ScrollView>
       </View>
+
+      {/* Trip Picker Modal */}
+      <Modal
+        visible={showTripPicker}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowTripPicker(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View
+            style={[
+              styles.modalCard,
+              {
+                backgroundColor: theme.colors.card,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            <View style={styles.modalHeader}>
+              <Typography
+                variant="h3"
+                weight="bold"
+                style={{ color: theme.colors.textPrimary }}
+              >
+                Select Trip to Split
+              </Typography>
+              <TouchableOpacity
+                onPress={() => setShowTripPicker(false)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <AppIcon
+                  name="x"
+                  size={20}
+                  color={theme.colors.textSecondary}
+                />
+              </TouchableOpacity>
+            </View>
+
+            <Typography
+              variant="caption"
+              style={{
+                color: theme.colors.textSecondary,
+                marginBottom: 16,
+              }}
+            >
+              Choose the trip where this expense will be added and divided among
+              members.
+            </Typography>
+
+            <ScrollView style={{ maxHeight: 300 }}>
+              {trips.map((t: any) => {
+                const tripId = t._id || t.id;
+                return (
+                  <TouchableOpacity
+                    key={tripId}
+                    style={[
+                      styles.tripItem,
+                      { borderColor: theme.colors.border },
+                    ]}
+                    onPress={() => navigateToSplit(tripId)}
+                  >
+                    <View
+                      style={[
+                        styles.tripIcon,
+                        { backgroundColor: theme.colors.primary + '15' },
+                      ]}
+                    >
+                      <AppIcon
+                        name="compass"
+                        size={18}
+                        color={theme.colors.primary}
+                      />
+                    </View>
+                    <View style={{ flex: 1, marginLeft: 12 }}>
+                      <Typography
+                        variant="body"
+                        weight="semibold"
+                        style={{ color: theme.colors.textPrimary }}
+                        numberOfLines={1}
+                      >
+                        {t.title || t.name}
+                      </Typography>
+                      {t.destination && (
+                        <Typography
+                          variant="caption"
+                          style={{ color: theme.colors.textSecondary }}
+                          numberOfLines={1}
+                        >
+                          {t.destination}
+                        </Typography>
+                      )}
+                    </View>
+                    <AppIcon
+                      name="chevron-right"
+                      size={18}
+                      color={theme.colors.textTertiary}
+                    />
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </GlobalBackground>
   );
 }
@@ -338,5 +513,39 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(0,0,0,0.05)',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 420,
+    borderRadius: 20,
+    padding: 20,
+    borderWidth: 1,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  tripItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  tripIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 });

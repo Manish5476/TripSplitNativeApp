@@ -9,9 +9,11 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
+  Image,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useTheme } from '../../providers/ThemeProvider';
+import { useThemeStore } from '../../stores/theme.store';
 import { Typography } from '../ui/Typography';
 import { GlassCard } from '../ui/GlassCard';
 import { Button } from '../ui/Button';
@@ -19,10 +21,12 @@ import { Badge } from '../ui/Badge';
 import { EmptyState } from '../ui/EmptyState';
 import AppIcon from '../common/AppIcon';
 import { BusinessCard, CategoryFilterBar } from '../local';
+import { LeafletMap, LeafletMarker } from '../map/LeafletMap';
 import {
   useNearbyBusinesses,
   useDestinationBusinesses,
 } from '../../hooks/useLocal';
+import { formatAmount } from '../../utils/formatters';
 import type { BusinessCategory } from '../../types/local.types';
 import type { IStop } from '../../types/trip.types';
 
@@ -119,6 +123,78 @@ export function TripLocalTab({
   const refetch = hasCoords ? refetchNearby : refetchDest;
 
   const displayCity = effectiveStop?.name || destinationCity || 'Your Stop';
+
+  const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
+  const [selectedMapBusinessId, setSelectedMapBusinessId] = useState<
+    string | null
+  >(null);
+  const isDarkMode = useThemeStore(s => s.mode) === 'dark';
+
+  const mapMarkers = useMemo<LeafletMarker[]>(() => {
+    const list: LeafletMarker[] = [];
+
+    // Center / Stop Focus Pin
+    if (activeCoords) {
+      list.push({
+        id: 'stop_focus',
+        latitude: activeCoords.lat,
+        longitude: activeCoords.lng,
+        title: effectiveStop?.name || 'Stop Focus',
+        emoji: '📍',
+        isHighlighted: true,
+      });
+    }
+
+    // Nearby Businesses Pins
+    businesses.forEach((b: any) => {
+      const bLat = b.latitude ?? b.location?.latitude;
+      const bLng = b.longitude ?? b.location?.longitude;
+      if (
+        typeof bLat === 'number' &&
+        typeof bLng === 'number' &&
+        !isNaN(bLat) &&
+        !isNaN(bLng)
+      ) {
+        const cat = (b.category || '').toUpperCase();
+        let emoji = '📍';
+        if (['STAY', 'HOTEL', 'RESORT', 'HOMESTAY', 'HOSTEL'].includes(cat)) {
+          emoji = '🏨';
+        } else if (['DINING', 'RESTAURANT', 'CAFE', 'BAKERY'].includes(cat)) {
+          emoji = '🍽️';
+        } else if (
+          ['RENTAL', 'BIKE_RENTAL', 'CAR_RENTAL', 'CAB', 'TAXI'].includes(cat)
+        ) {
+          emoji = '🛵';
+        } else if (
+          [
+            'ACTIVITY',
+            'TOUR_GUIDE',
+            'TOUR_OPERATOR',
+            'ACTIVITY_PROVIDER',
+          ].includes(cat)
+        ) {
+          emoji = '🏄';
+        }
+
+        list.push({
+          id: b.id,
+          latitude: bLat,
+          longitude: bLng,
+          title: b.businessName,
+          emoji,
+          category: b.category,
+          isHighlighted: selectedMapBusinessId === b.id,
+        });
+      }
+    });
+
+    return list;
+  }, [activeCoords, effectiveStop, businesses, selectedMapBusinessId]);
+
+  const selectedMapBiz = useMemo(() => {
+    if (!selectedMapBusinessId) return null;
+    return businesses.find((b: any) => b.id === selectedMapBusinessId) || null;
+  }, [businesses, selectedMapBusinessId]);
 
   return (
     <View style={styles.container}>
@@ -420,7 +496,7 @@ export function TripLocalTab({
                   flexDirection: 'row',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  marginBottom: 8,
+                  marginBottom: 10,
                 }}
               >
                 <Typography
@@ -431,25 +507,289 @@ export function TripLocalTab({
                   {businesses.length !== 1 ? 's' : ''} found
                   {hasCoords ? ` within ${radiusKm} km` : ''}
                 </Typography>
-                <TouchableOpacity onPress={() => refetch()}>
-                  <AppIcon
-                    name="refresh-cw"
-                    size={14}
-                    color={theme.colors.textTertiary}
-                  />
-                </TouchableOpacity>
+
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 8,
+                  }}
+                >
+                  {/* View Mode Toggle Pill */}
+                  <View
+                    style={[
+                      styles.viewModeToggle,
+                      {
+                        backgroundColor: theme.colors.card,
+                        borderColor: theme.colors.borderLight,
+                      },
+                    ]}
+                  >
+                    <TouchableOpacity
+                      onPress={() => setViewMode('list')}
+                      style={[
+                        styles.viewModeBtn,
+                        viewMode === 'list' && {
+                          backgroundColor: theme.colors.primary,
+                        },
+                      ]}
+                    >
+                      <AppIcon
+                        name="list"
+                        size={13}
+                        color={
+                          viewMode === 'list'
+                            ? theme.colors.textInverse
+                            : theme.colors.textSecondary
+                        }
+                      />
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      onPress={() => setViewMode('map')}
+                      style={[
+                        styles.viewModeBtn,
+                        viewMode === 'map' && {
+                          backgroundColor: theme.colors.primary,
+                        },
+                      ]}
+                    >
+                      <AppIcon
+                        name="map"
+                        size={13}
+                        color={
+                          viewMode === 'map'
+                            ? theme.colors.textInverse
+                            : theme.colors.textSecondary
+                        }
+                      />
+                    </TouchableOpacity>
+                  </View>
+
+                  <TouchableOpacity
+                    onPress={() => refetch()}
+                    hitSlop={6}
+                    style={styles.refreshBtn}
+                  >
+                    <AppIcon
+                      name="refresh-cw"
+                      size={14}
+                      color={theme.colors.textTertiary}
+                    />
+                  </TouchableOpacity>
+                </View>
               </View>
 
-              {businesses.map((b: any) => (
-                <BusinessCard
-                  key={b.id}
-                  business={b}
-                  showDistance={hasCoords}
-                  onPress={() =>
-                    router.push(`/(app)/explore/business/${b.id}` as any)
-                  }
-                />
-              ))}
+              {viewMode === 'map' ? (
+                <View style={styles.mapContainer}>
+                  <LeafletMap
+                    style={styles.mapView}
+                    initialRegion={{
+                      latitude:
+                        activeCoords?.lat ||
+                        (mapMarkers[0]?.latitude ?? 15.2993),
+                      longitude:
+                        activeCoords?.lng ||
+                        (mapMarkers[0]?.longitude ?? 74.124),
+                    }}
+                    markers={mapMarkers}
+                    interactive={true}
+                    onMarkerPress={markerId => {
+                      if (markerId !== 'stop_focus') {
+                        setSelectedMapBusinessId(markerId);
+                      }
+                    }}
+                    darkMode={isDarkMode}
+                  />
+
+                  {/* Selected Business Preview Floating Card */}
+                  {selectedMapBiz ? (
+                    <GlassCard
+                      variant="prominent"
+                      padding="md"
+                      style={styles.mapBizCard}
+                    >
+                      <View style={styles.mapBizRow}>
+                        <Image
+                          source={{
+                            uri:
+                              selectedMapBiz.media?.find(
+                                (m: any) =>
+                                  m.mediaType === 'cover' ||
+                                  m.moderationStatus === 'APPROVED',
+                              )?.url ||
+                              selectedMapBiz.media?.[0]?.url ||
+                              'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=500',
+                          }}
+                          style={styles.mapBizImage}
+                          resizeMode="cover"
+                        />
+                        <View style={{ flex: 1, marginLeft: 10 }}>
+                          <View
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                            }}
+                          >
+                            <Badge
+                              label={selectedMapBiz.category}
+                              variant="primary"
+                            />
+                            <TouchableOpacity
+                              onPress={() => setSelectedMapBusinessId(null)}
+                              hitSlop={8}
+                            >
+                              <AppIcon
+                                name="x"
+                                size={15}
+                                color={theme.colors.textTertiary}
+                              />
+                            </TouchableOpacity>
+                          </View>
+
+                          <Typography
+                            variant="body"
+                            weight="bold"
+                            numberOfLines={1}
+                            style={{
+                              color: theme.colors.textPrimary,
+                              marginTop: 4,
+                            }}
+                          >
+                            {selectedMapBiz.businessName}
+                          </Typography>
+
+                          <View
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              gap: 6,
+                              marginTop: 2,
+                            }}
+                          >
+                            {selectedMapBiz.rating !== undefined && (
+                              <View
+                                style={{
+                                  flexDirection: 'row',
+                                  alignItems: 'center',
+                                }}
+                              >
+                                <AppIcon
+                                  name="star"
+                                  size={11}
+                                  color="#F59E0B"
+                                />
+                                <Typography
+                                  variant="caption"
+                                  weight="bold"
+                                  style={{
+                                    color: theme.colors.textPrimary,
+                                    fontSize: 11,
+                                    marginLeft: 2,
+                                  }}
+                                >
+                                  {selectedMapBiz.rating.toFixed(1)}
+                                </Typography>
+                              </View>
+                            )}
+                            {selectedMapBiz.distanceKm !== undefined && (
+                              <Typography
+                                variant="caption"
+                                style={{
+                                  color: theme.colors.textTertiary,
+                                  fontSize: 11,
+                                }}
+                              >
+                                📍 {selectedMapBiz.distanceKm.toFixed(1)} km
+                                away
+                              </Typography>
+                            )}
+                          </View>
+
+                          <View
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              marginTop: 6,
+                            }}
+                          >
+                            <Typography
+                              variant="caption"
+                              weight="bold"
+                              style={{ color: theme.colors.primary }}
+                            >
+                              {selectedMapBiz.priceMinor
+                                ? `From ${formatAmount(selectedMapBiz.priceMinor / 100, selectedMapBiz.currency || 'INR')}`
+                                : 'Rates on request'}
+                            </Typography>
+
+                            <TouchableOpacity
+                              onPress={() =>
+                                router.push(
+                                  `/(app)/explore/business/${selectedMapBiz.id}` as any,
+                                )
+                              }
+                              style={[
+                                styles.mapBizBtn,
+                                { backgroundColor: theme.colors.primary },
+                              ]}
+                            >
+                              <Typography
+                                variant="caption"
+                                weight="bold"
+                                style={{
+                                  color: theme.colors.textInverse,
+                                  fontSize: 11,
+                                }}
+                              >
+                                View Details
+                              </Typography>
+                            </TouchableOpacity>
+                          </View>
+                        </View>
+                      </View>
+                    </GlassCard>
+                  ) : (
+                    <View
+                      style={[
+                        styles.mapHintBanner,
+                        {
+                          backgroundColor: theme.colors.card,
+                          borderColor: theme.colors.borderLight,
+                        },
+                      ]}
+                    >
+                      <AppIcon
+                        name="info"
+                        size={12}
+                        color={theme.colors.primary}
+                      />
+                      <Typography
+                        variant="caption"
+                        style={{
+                          color: theme.colors.textSecondary,
+                          marginLeft: 6,
+                        }}
+                      >
+                        Tap any vendor pin on the map to preview details & rates
+                      </Typography>
+                    </View>
+                  )}
+                </View>
+              ) : (
+                businesses.map((b: any) => (
+                  <BusinessCard
+                    key={b.id}
+                    business={b}
+                    showDistance={hasCoords}
+                    onPress={() =>
+                      router.push(`/(app)/explore/business/${b.id}` as any)
+                    }
+                  />
+                ))
+              )}
 
               <Button
                 title="Browse All Places in Explore"
@@ -527,5 +867,68 @@ const styles = StyleSheet.create({
   list: {
     paddingTop: 4,
     paddingBottom: 24,
+  },
+  viewModeToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 8,
+    borderWidth: 1,
+    padding: 2,
+  },
+  viewModeBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  refreshBtn: {
+    padding: 6,
+  },
+  mapContainer: {
+    borderRadius: 16,
+    overflow: 'hidden',
+    height: 420,
+    position: 'relative',
+    marginBottom: 16,
+  },
+  mapView: {
+    flex: 1,
+    width: '100%',
+  },
+  mapBizCard: {
+    position: 'absolute',
+    bottom: 12,
+    left: 12,
+    right: 12,
+    borderRadius: 14,
+  },
+  mapBizRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  mapBizImage: {
+    width: 80,
+    height: 80,
+    borderRadius: 10,
+    backgroundColor: '#0F172A',
+  },
+  mapBizBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  mapHintBanner: {
+    position: 'absolute',
+    bottom: 12,
+    left: 16,
+    right: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
   },
 });

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   StyleSheet,
@@ -18,6 +18,14 @@ import { useNearbyBusinesses } from '../../hooks/useLocal';
 import { Business } from '../../types/local.types';
 import { formatAmount } from '../../utils/formatters';
 import { haptics } from '../../utils/haptics';
+
+const CATEGORY_CHIPS = [
+  { key: 'ALL', label: 'All', emoji: '✨' },
+  { key: 'STAY', label: 'Stays', emoji: '🏨' },
+  { key: 'DINING', label: 'Dining', emoji: '🍽️' },
+  { key: 'RENTAL', label: 'Rentals', emoji: '🛵' },
+  { key: 'ACTIVITY', label: 'Activities', emoji: '🏄' },
+] as const;
 
 interface LocationVendorSuggestionsProps {
   latitude?: number;
@@ -39,6 +47,7 @@ export function LocationVendorSuggestions({
   compact = false,
 }: LocationVendorSuggestionsProps) {
   const theme = useTheme();
+  const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
 
   const hasCoords =
     typeof latitude === 'number' &&
@@ -52,6 +61,33 @@ export function LocationVendorSuggestions({
     hasCoords ? longitude : undefined,
     radiusKm,
   );
+
+  const filteredBusinesses = useMemo(() => {
+    if (selectedCategory === 'ALL') return businesses;
+    return businesses.filter(b => {
+      const cat = (b.category || '').toUpperCase();
+      if (selectedCategory === 'STAY') {
+        return ['STAY', 'HOTEL', 'RESORT', 'HOMESTAY', 'HOSTEL'].includes(cat);
+      }
+      if (selectedCategory === 'DINING') {
+        return ['DINING', 'RESTAURANT', 'CAFE', 'BAKERY'].includes(cat);
+      }
+      if (selectedCategory === 'RENTAL') {
+        return ['RENTAL', 'BIKE_RENTAL', 'CAR_RENTAL', 'CAB', 'TAXI'].includes(
+          cat,
+        );
+      }
+      if (selectedCategory === 'ACTIVITY') {
+        return [
+          'ACTIVITY',
+          'TOUR_GUIDE',
+          'TOUR_OPERATOR',
+          'ACTIVITY_PROVIDER',
+        ].includes(cat);
+      }
+      return cat === selectedCategory;
+    });
+  }, [businesses, selectedCategory]);
 
   if (!hasCoords) {
     return null;
@@ -99,6 +135,94 @@ export function LocationVendorSuggestions({
         )}
       </View>
 
+      {/* Category Filter Chips */}
+      {!isLoading && businesses.length > 0 && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.categoryChipsScroll}
+        >
+          {CATEGORY_CHIPS.map(chip => {
+            const count =
+              chip.key === 'ALL'
+                ? businesses.length
+                : businesses.filter(b => {
+                    const cat = (b.category || '').toUpperCase();
+                    if (chip.key === 'STAY') {
+                      return [
+                        'STAY',
+                        'HOTEL',
+                        'RESORT',
+                        'HOMESTAY',
+                        'HOSTEL',
+                      ].includes(cat);
+                    }
+                    if (chip.key === 'DINING') {
+                      return [
+                        'DINING',
+                        'RESTAURANT',
+                        'CAFE',
+                        'BAKERY',
+                      ].includes(cat);
+                    }
+                    if (chip.key === 'RENTAL') {
+                      return [
+                        'RENTAL',
+                        'BIKE_RENTAL',
+                        'CAR_RENTAL',
+                        'CAB',
+                        'TAXI',
+                      ].includes(cat);
+                    }
+                    if (chip.key === 'ACTIVITY') {
+                      return [
+                        'ACTIVITY',
+                        'TOUR_GUIDE',
+                        'TOUR_OPERATOR',
+                        'ACTIVITY_PROVIDER',
+                      ].includes(cat);
+                    }
+                    return false;
+                  }).length;
+
+            const isSelected = selectedCategory === chip.key;
+
+            return (
+              <TouchableOpacity
+                key={chip.key}
+                activeOpacity={0.8}
+                onPress={() => {
+                  haptics.selection();
+                  setSelectedCategory(chip.key);
+                }}
+                style={[
+                  styles.categoryChip,
+                  {
+                    backgroundColor: isSelected
+                      ? theme.colors.primary
+                      : theme.colors.surface,
+                    borderColor: isSelected
+                      ? theme.colors.primary
+                      : theme.colors.borderLight,
+                  },
+                ]}
+              >
+                <Typography
+                  variant="caption"
+                  weight={isSelected ? 'bold' : 'medium'}
+                  style={{
+                    color: isSelected ? '#FFFFFF' : theme.colors.textSecondary,
+                    fontSize: 11,
+                  }}
+                >
+                  {chip.emoji} {chip.label} {count > 0 ? `(${count})` : ''}
+                </Typography>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      )}
+
       {/* Loading State */}
       {isLoading && (
         <GlassCard variant="subtle" padding="md" style={styles.loadingCard}>
@@ -145,14 +269,29 @@ export function LocationVendorSuggestions({
         </GlassCard>
       )}
 
+      {/* No Category Matches */}
+      {!isLoading &&
+        businesses.length > 0 &&
+        filteredBusinesses.length === 0 && (
+          <View style={styles.noCategoryMatches}>
+            <Typography
+              variant="caption"
+              style={{ color: theme.colors.textTertiary }}
+            >
+              No {selectedCategory.toLowerCase()} spots found within {radiusKm}{' '}
+              km of this pin. Select "All" to see other options.
+            </Typography>
+          </View>
+        )}
+
       {/* Suggestions List */}
-      {!isLoading && businesses.length > 0 && (
+      {!isLoading && filteredBusinesses.length > 0 && (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.scrollList}
         >
-          {businesses.map(business => {
+          {filteredBusinesses.map(business => {
             const coverMedia =
               business.media?.find(
                 m =>
@@ -343,6 +482,21 @@ const styles = StyleSheet.create({
   emptyContent: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  categoryChipsScroll: {
+    paddingVertical: 4,
+    gap: 6,
+    marginBottom: 4,
+  },
+  categoryChip: {
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  noCategoryMatches: {
+    paddingVertical: 12,
+    paddingHorizontal: 8,
   },
   scrollList: {
     paddingVertical: 4,
