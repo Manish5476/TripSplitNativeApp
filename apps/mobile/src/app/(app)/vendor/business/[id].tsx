@@ -34,6 +34,12 @@ import {
   useVendorLeads,
   useVendorServices,
   useVendorMedia,
+  useVendorOffers,
+  useCreateVendorOffer,
+  useUpdateVendorOfferStatus,
+  useDeleteVendorOffer,
+  useVendorReviews,
+  useReplyToReview,
   useUploadVendorMedia,
   useDeleteVendorMedia,
   useSetCoverMedia,
@@ -45,6 +51,10 @@ import {
 } from '../../../../hooks/useLocal';
 import { ServiceFacilityForm } from '../../../../components/vendor/ServiceFacilityForm';
 import { ServiceBadges } from '../../../../components/vendor/ServiceBadges';
+import type {
+  BusinessOffer,
+  BusinessReview,
+} from '../../../../types/local.types';
 
 export default function VendorBusinessManageScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -53,7 +63,14 @@ export default function VendorBusinessManageScreen() {
   const insets = useSafeAreaInsets();
 
   const [activeTab, setActiveTab] = useState<
-    'OVERVIEW' | 'PHOTOS' | 'SERVICES' | 'BOOKINGS' | 'RESERVATIONS' | 'LEADS'
+    | 'OVERVIEW'
+    | 'SERVICES'
+    | 'OFFERS'
+    | 'PHOTOS'
+    | 'REVIEWS'
+    | 'BOOKINGS'
+    | 'RESERVATIONS'
+    | 'LEADS'
   >('OVERVIEW');
 
   const { data: business, isLoading: isLoadingBusiness } =
@@ -68,6 +85,8 @@ export default function VendorBusinessManageScreen() {
   const { data: services = [], refetch: refetchServices } =
     useVendorServices(id);
   const { data: media = [], refetch: refetchMedia } = useVendorMedia(id);
+  const { data: offers = [], refetch: refetchOffers } = useVendorOffers(id);
+  const { data: reviews = [], refetch: refetchReviews } = useVendorReviews(id);
 
   const updateBookingMutation = useUpdateBookingRequestStatus();
   const completeReservationMutation = useCompleteReservation();
@@ -77,6 +96,10 @@ export default function VendorBusinessManageScreen() {
   const uploadMediaMutation = useUploadVendorMedia();
   const deleteMediaMutation = useDeleteVendorMedia();
   const setCoverMediaMutation = useSetCoverMedia();
+  const createOfferMutation = useCreateVendorOffer();
+  const updateOfferStatusMutation = useUpdateVendorOfferStatus();
+  const deleteOfferMutation = useDeleteVendorOffer();
+  const replyToReviewMutation = useReplyToReview();
 
   const [isAddServiceModalOpen, setIsAddServiceModalOpen] = useState(false);
   const [serviceName, setServiceName] = useState('');
@@ -88,6 +111,25 @@ export default function VendorBusinessManageScreen() {
   const [serviceUnit, setServiceUnit] = useState('per night');
   const [serviceDescription, setServiceDescription] = useState('');
   const [isSubmittingService, setIsSubmittingService] = useState(false);
+
+  // Offers State
+  const [isAddOfferModalOpen, setIsAddOfferModalOpen] = useState(false);
+  const [offerTitle, setOfferTitle] = useState('');
+  const [offerDiscountType, setOfferDiscountType] = useState<
+    'PERCENTAGE' | 'FIXED' | 'SPECIAL'
+  >('PERCENTAGE');
+  const [offerDiscountValue, setOfferDiscountValue] = useState('');
+  const [offerTerms, setOfferTerms] = useState('');
+  const [offerValidityDays, setOfferValidityDays] = useState<number | null>(30);
+  const [isSubmittingOffer, setIsSubmittingOffer] = useState(false);
+
+  // Reviews & Replies State
+  const [isReplyModalOpen, setIsReplyModalOpen] = useState(false);
+  const [selectedReview, setSelectedReview] = useState<BusinessReview | null>(
+    null,
+  );
+  const [replyText, setReplyText] = useState('');
+  const [isSubmittingReply, setIsSubmittingReply] = useState(false);
 
   const [isAddMediaModalOpen, setIsAddMediaModalOpen] = useState(false);
   const [mediaUrl, setMediaUrl] = useState('');
@@ -361,6 +403,130 @@ export default function VendorBusinessManageScreen() {
     );
   };
 
+  const handleCreateOffer = async () => {
+    if (!offerTitle.trim()) {
+      Alert.alert('Validation Error', 'Offer title is required.');
+      return;
+    }
+    const valNum = parseFloat(offerDiscountValue);
+    if (offerDiscountType !== 'SPECIAL' && (isNaN(valNum) || valNum <= 0)) {
+      Alert.alert('Validation Error', 'Please enter a valid discount value.');
+      return;
+    }
+    if (!id) return;
+
+    try {
+      setIsSubmittingOffer(true);
+      const validUntil = offerValidityDays
+        ? new Date(
+            Date.now() + offerValidityDays * 24 * 60 * 60 * 1000,
+          ).toISOString()
+        : undefined;
+
+      await createOfferMutation.mutateAsync({
+        businessId: id,
+        data: {
+          title: offerTitle.trim(),
+          discountType: offerDiscountType,
+          discountValue: isNaN(valNum) ? 0 : valNum,
+          description: offerTerms.trim() || undefined,
+          terms: offerTerms.trim() || undefined,
+          endAt: validUntil,
+        },
+      });
+
+      setIsAddOfferModalOpen(false);
+      setOfferTitle('');
+      setOfferDiscountType('PERCENTAGE');
+      setOfferDiscountValue('');
+      setOfferTerms('');
+      setOfferValidityDays(30);
+      refetchOffers();
+      Alert.alert(
+        'Offer Published',
+        'Your promotional deal is now active and visible to travelers!',
+      );
+    } catch (err: any) {
+      Alert.alert('Error', err.message || 'Failed to create offer.');
+    } finally {
+      setIsSubmittingOffer(false);
+    }
+  };
+
+  const handleToggleOfferStatus = async (offer: BusinessOffer) => {
+    if (!id) return;
+    const nextStatus = offer.status === 'active' ? 'inactive' : 'active';
+    try {
+      await updateOfferStatusMutation.mutateAsync({
+        offerId: offer.id,
+        status: nextStatus,
+        businessId: id,
+      });
+      refetchOffers();
+    } catch (err: any) {
+      Alert.alert('Error', err.message || 'Failed to update offer status.');
+    }
+  };
+
+  const handleDeleteOffer = (offerId: string, offerTitleStr: string) => {
+    Alert.alert(
+      'Delete Offer',
+      `Are you sure you want to remove the offer "${offerTitleStr}"?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            if (!id) return;
+            try {
+              await deleteOfferMutation.mutateAsync({
+                offerId,
+                businessId: id,
+              });
+              refetchOffers();
+            } catch (err: any) {
+              Alert.alert('Error', err.message || 'Failed to delete offer.');
+            }
+          },
+        },
+      ],
+    );
+  };
+
+  const handleOpenReplyModal = (review: BusinessReview) => {
+    setSelectedReview(review);
+    setReplyText(review.vendorReply || '');
+    setIsReplyModalOpen(true);
+  };
+
+  const handleSubmitReply = async () => {
+    if (!selectedReview) return;
+    if (replyText.trim().length < 5) {
+      Alert.alert(
+        'Validation Error',
+        'Please write a response of at least 5 characters.',
+      );
+      return;
+    }
+    try {
+      setIsSubmittingReply(true);
+      await replyToReviewMutation.mutateAsync({
+        reviewId: selectedReview.id,
+        reply: replyText.trim(),
+      });
+      setIsReplyModalOpen(false);
+      setSelectedReview(null);
+      setReplyText('');
+      refetchReviews();
+      Alert.alert('Reply Published', 'Your official response has been posted.');
+    } catch (err: any) {
+      Alert.alert('Error', err.message || 'Failed to post reply.');
+    } finally {
+      setIsSubmittingReply(false);
+    }
+  };
+
   return (
     <GlobalBackground>
       <View
@@ -398,47 +564,77 @@ export default function VendorBusinessManageScreen() {
         </View>
 
         {/* Tab Selector */}
-        <View style={styles.tabsRow}>
-          {(
-            [
-              'OVERVIEW',
-              'SERVICES',
-              'BOOKINGS',
-              'RESERVATIONS',
-              'LEADS',
-            ] as const
-          ).map(tab => {
-            const isSelected = activeTab === tab;
-            return (
-              <TouchableOpacity
-                key={tab}
-                onPress={() => setActiveTab(tab)}
-                style={[
-                  styles.tabChip,
-                  {
-                    backgroundColor: isSelected
-                      ? theme.colors.primary
-                      : 'transparent',
-                    borderColor: isSelected
-                      ? theme.colors.primary
-                      : theme.colors.borderLight,
-                  },
-                ]}
-              >
-                <Typography
-                  variant="caption"
-                  weight={isSelected ? 'bold' : 'normal'}
-                  style={{
-                    color: isSelected
-                      ? theme.colors.textInverse
-                      : theme.colors.textSecondary,
-                  }}
+        <View style={styles.tabsWrapper}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.tabsScrollContent}
+          >
+            {(
+              [
+                'OVERVIEW',
+                'SERVICES',
+                'OFFERS',
+                'PHOTOS',
+                'REVIEWS',
+                'BOOKINGS',
+                'RESERVATIONS',
+                'LEADS',
+              ] as const
+            ).map(tab => {
+              const isSelected = activeTab === tab;
+              const count =
+                tab === 'SERVICES'
+                  ? services.length
+                  : tab === 'OFFERS'
+                    ? offers.length
+                    : tab === 'PHOTOS'
+                      ? media.length
+                      : tab === 'REVIEWS'
+                        ? reviews.length
+                        : tab === 'BOOKINGS'
+                          ? bookingRequests.filter(
+                              b => b.status === 'REQUESTED',
+                            ).length
+                          : tab === 'RESERVATIONS'
+                            ? reservations.filter(r => r.status === 'CONFIRMED')
+                                .length
+                            : tab === 'LEADS'
+                              ? leads.length
+                              : undefined;
+
+              return (
+                <TouchableOpacity
+                  key={tab}
+                  onPress={() => setActiveTab(tab)}
+                  style={[
+                    styles.tabChip,
+                    {
+                      backgroundColor: isSelected
+                        ? theme.colors.primary
+                        : theme.colors.card,
+                      borderColor: isSelected
+                        ? theme.colors.primary
+                        : theme.colors.borderLight,
+                    },
+                  ]}
                 >
-                  {tab.charAt(0) + tab.slice(1).toLowerCase()}
-                </Typography>
-              </TouchableOpacity>
-            );
-          })}
+                  <Typography
+                    variant="caption"
+                    weight={isSelected ? 'bold' : 'normal'}
+                    style={{
+                      color: isSelected
+                        ? theme.colors.textInverse
+                        : theme.colors.textSecondary,
+                    }}
+                  >
+                    {tab.charAt(0) + tab.slice(1).toLowerCase()}
+                    {count !== undefined && count > 0 ? ` (${count})` : ''}
+                  </Typography>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
         </View>
 
         <ScrollView
@@ -1066,6 +1262,388 @@ export default function VendorBusinessManageScreen() {
                           onPress={() => handleDeleteService(svc.id, sName)}
                         />
                       </View>
+                    </GlassCard>
+                  );
+                })
+              )}
+            </View>
+          )}
+
+          {activeTab === 'OFFERS' && (
+            <View style={{ gap: 12 }}>
+              <View style={styles.rowBetween}>
+                <Typography
+                  variant="body"
+                  weight="bold"
+                  style={{ color: theme.colors.textPrimary }}
+                >
+                  Deals & Promotional Offers ({offers.length})
+                </Typography>
+                <Button
+                  title="+ New Offer"
+                  variant="primary"
+                  size="sm"
+                  onPress={() => setIsAddOfferModalOpen(true)}
+                />
+              </View>
+
+              {offers.length === 0 ? (
+                <GlassCard variant="subtle" padding="lg" style={styles.card}>
+                  <View style={{ alignItems: 'center', paddingVertical: 24 }}>
+                    <AppIcon
+                      name="tag"
+                      size={44}
+                      color={theme.colors.textTertiary}
+                    />
+                    <Typography
+                      variant="body"
+                      weight="bold"
+                      style={{ color: theme.colors.textPrimary, marginTop: 12 }}
+                    >
+                      No promotional deals created yet
+                    </Typography>
+                    <Typography
+                      variant="caption"
+                      style={{
+                        color: theme.colors.textSecondary,
+                        textAlign: 'center',
+                        marginTop: 4,
+                        marginBottom: 16,
+                        maxWidth: 290,
+                      }}
+                    >
+                      Attract more travelers by publishing early-bird discounts,
+                      seasonal perks, or flat booking vouchers.
+                    </Typography>
+                    <Button
+                      title="Create First Offer"
+                      variant="primary"
+                      size="sm"
+                      onPress={() => setIsAddOfferModalOpen(true)}
+                    />
+                  </View>
+                </GlassCard>
+              ) : (
+                offers.map(offer => {
+                  const isActive = offer.status === 'active';
+                  const discountLabel =
+                    offer.discountType === 'PERCENTAGE'
+                      ? `${offer.discountValue || 0}% OFF`
+                      : offer.discountType === 'FIXED'
+                        ? `₹${offer.discountValue || 0} OFF`
+                        : 'SPECIAL DEAL';
+
+                  const expiryStr = offer.endAt
+                    ? `Expires ${new Date(offer.endAt).toLocaleDateString()}`
+                    : 'Ongoing / No Expiry';
+
+                  return (
+                    <GlassCard
+                      key={offer.id}
+                      variant="subtle"
+                      padding="md"
+                      style={[styles.card, { opacity: isActive ? 1 : 0.75 }]}
+                    >
+                      <View style={styles.rowBetween}>
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 8,
+                          }}
+                        >
+                          <Badge
+                            label={discountLabel}
+                            variant={isActive ? 'warning' : 'neutral'}
+                          />
+                          <Badge
+                            label={isActive ? 'ACTIVE' : 'PAUSED'}
+                            variant={isActive ? 'success' : 'neutral'}
+                          />
+                        </View>
+                        <Typography
+                          variant="caption"
+                          style={{
+                            color: theme.colors.textTertiary,
+                            fontSize: 11,
+                          }}
+                        >
+                          {expiryStr}
+                        </Typography>
+                      </View>
+
+                      <Typography
+                        variant="body"
+                        weight="bold"
+                        style={{
+                          color: theme.colors.textPrimary,
+                          marginTop: 8,
+                        }}
+                      >
+                        {offer.title}
+                      </Typography>
+
+                      {offer.description || offer.terms ? (
+                        <Typography
+                          variant="caption"
+                          style={{
+                            color: theme.colors.textSecondary,
+                            marginTop: 4,
+                            lineHeight: 18,
+                          }}
+                        >
+                          {offer.description || offer.terms}
+                        </Typography>
+                      ) : null}
+
+                      <View
+                        style={[
+                          styles.actionRow,
+                          {
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            marginTop: 12,
+                          },
+                        ]}
+                      >
+                        <Button
+                          title={isActive ? 'Pause Deal' : 'Activate Deal'}
+                          variant="outline"
+                          size="sm"
+                          onPress={() => handleToggleOfferStatus(offer)}
+                        />
+                        <Button
+                          title="Delete"
+                          variant="danger"
+                          size="sm"
+                          onPress={() =>
+                            handleDeleteOffer(offer.id, offer.title)
+                          }
+                        />
+                      </View>
+                    </GlassCard>
+                  );
+                })
+              )}
+            </View>
+          )}
+
+          {activeTab === 'REVIEWS' && (
+            <View style={{ gap: 12 }}>
+              <View style={styles.rowBetween}>
+                <View>
+                  <Typography
+                    variant="body"
+                    weight="bold"
+                    style={{ color: theme.colors.textPrimary }}
+                  >
+                    Traveler Reviews & Feedback ({reviews.length})
+                  </Typography>
+                  {reviews.length > 0 && (
+                    <Typography
+                      variant="caption"
+                      style={{
+                        color: theme.colors.textSecondary,
+                        marginTop: 2,
+                      }}
+                    >
+                      Average Rating: ⭐{' '}
+                      {(
+                        reviews.reduce((acc, r) => acc + (r.rating || 0), 0) /
+                        reviews.length
+                      ).toFixed(1)}{' '}
+                      / 5.0
+                    </Typography>
+                  )}
+                </View>
+              </View>
+
+              {reviews.length === 0 ? (
+                <GlassCard variant="subtle" padding="lg" style={styles.card}>
+                  <View style={{ alignItems: 'center', paddingVertical: 24 }}>
+                    <AppIcon
+                      name="star"
+                      size={44}
+                      color={theme.colors.textTertiary}
+                    />
+                    <Typography
+                      variant="body"
+                      weight="bold"
+                      style={{ color: theme.colors.textPrimary, marginTop: 12 }}
+                    >
+                      No reviews received yet
+                    </Typography>
+                    <Typography
+                      variant="caption"
+                      style={{
+                        color: theme.colors.textSecondary,
+                        textAlign: 'center',
+                        marginTop: 4,
+                        maxWidth: 290,
+                      }}
+                    >
+                      When verified travelers complete bookings or experiences
+                      at your business, their ratings and reviews will show up
+                      here.
+                    </Typography>
+                  </View>
+                </GlassCard>
+              ) : (
+                reviews.map(rev => {
+                  const hasReply = !!rev.vendorReply;
+                  return (
+                    <GlassCard
+                      key={rev.id}
+                      variant="subtle"
+                      padding="md"
+                      style={styles.card}
+                    >
+                      <View style={styles.rowBetween}>
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 6,
+                          }}
+                        >
+                          <View
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                            }}
+                          >
+                            <AppIcon name="star" size={14} color="#F59E0B" />
+                            <Typography
+                              variant="caption"
+                              weight="bold"
+                              style={{
+                                color: theme.colors.textPrimary,
+                                marginLeft: 4,
+                              }}
+                            >
+                              {rev.rating} / 5
+                            </Typography>
+                          </View>
+                          <Badge
+                            label={
+                              rev.provenance === 'VERIFIED_BOOKING' ||
+                              rev.provenance === 'VERIFIED_STAY'
+                                ? '✓ Verified Stay'
+                                : 'Direct Customer'
+                            }
+                            variant={
+                              rev.provenance === 'VERIFIED_BOOKING' ||
+                              rev.provenance === 'VERIFIED_STAY'
+                                ? 'verified'
+                                : 'neutral'
+                            }
+                          />
+                        </View>
+                        <Typography
+                          variant="caption"
+                          style={{
+                            color: theme.colors.textTertiary,
+                            fontSize: 11,
+                          }}
+                        >
+                          {new Date(rev.createdAt).toLocaleDateString()}
+                        </Typography>
+                      </View>
+
+                      {rev.comment ? (
+                        <Typography
+                          variant="body"
+                          style={{
+                            color: theme.colors.textPrimary,
+                            marginTop: 8,
+                            fontSize: 13,
+                            lineHeight: 19,
+                          }}
+                        >
+                          {rev.comment}
+                        </Typography>
+                      ) : null}
+
+                      {hasReply ? (
+                        <View
+                          style={[
+                            styles.vendorReplyBox,
+                            {
+                              backgroundColor: theme.isDark
+                                ? 'rgba(255,255,255,0.06)'
+                                : 'rgba(0,0,0,0.04)',
+                              marginTop: 10,
+                            },
+                          ]}
+                        >
+                          <View style={styles.rowBetween}>
+                            <Typography
+                              variant="caption"
+                              weight="bold"
+                              style={{ color: theme.colors.primary }}
+                            >
+                              Your Official Response:
+                            </Typography>
+                            {rev.vendorRepliedAt ? (
+                              <Typography
+                                variant="caption"
+                                style={{
+                                  color: theme.colors.textTertiary,
+                                  fontSize: 10,
+                                }}
+                              >
+                                {new Date(
+                                  rev.vendorRepliedAt,
+                                ).toLocaleDateString()}
+                              </Typography>
+                            ) : null}
+                          </View>
+                          <Typography
+                            variant="caption"
+                            style={{
+                              color: theme.colors.textSecondary,
+                              marginTop: 4,
+                              lineHeight: 18,
+                            }}
+                          >
+                            {rev.vendorReply}
+                          </Typography>
+                          <View
+                            style={{ alignItems: 'flex-end', marginTop: 6 }}
+                          >
+                            <TouchableOpacity
+                              onPress={() => handleOpenReplyModal(rev)}
+                              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                            >
+                              <Typography
+                                variant="caption"
+                                weight="bold"
+                                style={{
+                                  color: theme.colors.primary,
+                                  fontSize: 12,
+                                }}
+                              >
+                                Edit Response
+                              </Typography>
+                            </TouchableOpacity>
+                          </View>
+                        </View>
+                      ) : (
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            justifyContent: 'flex-end',
+                            marginTop: 10,
+                          }}
+                        >
+                          <Button
+                            title="+ Reply to Traveler"
+                            variant="outline"
+                            size="sm"
+                            onPress={() => handleOpenReplyModal(rev)}
+                          />
+                        </View>
+                      )}
                     </GlassCard>
                   );
                 })
@@ -1769,6 +2347,451 @@ export default function VendorBusinessManageScreen() {
             </View>
           </View>
         </Modal>
+
+        {/* Add Promotional Offer Modal */}
+        <Modal
+          visible={isAddOfferModalOpen}
+          animationType="slide"
+          transparent
+          onRequestClose={() => setIsAddOfferModalOpen(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <View
+              style={[
+                styles.modalCard,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.borderLight,
+                },
+              ]}
+            >
+              <View style={styles.modalHeader}>
+                <Typography
+                  variant="h3"
+                  weight="bold"
+                  style={{ color: theme.colors.textPrimary }}
+                >
+                  Create Promotional Offer
+                </Typography>
+                <TouchableOpacity
+                  onPress={() => setIsAddOfferModalOpen(false)}
+                  style={{ padding: 4 }}
+                >
+                  <AppIcon
+                    name="x"
+                    size={20}
+                    color={theme.colors.textTertiary}
+                  />
+                </TouchableOpacity>
+              </View>
+
+              <ScrollView showsVerticalScrollIndicator={false}>
+                {/* Offer Title */}
+                <Typography
+                  variant="caption"
+                  weight="bold"
+                  style={[
+                    styles.modalLabel,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  OFFER / DEAL TITLE *
+                </Typography>
+                <TextInput
+                  style={[
+                    styles.modalInput,
+                    {
+                      color: theme.colors.textPrimary,
+                      borderColor: theme.colors.borderLight,
+                      backgroundColor: theme.isDark
+                        ? 'rgba(255,255,255,0.06)'
+                        : 'rgba(0,0,0,0.04)',
+                    },
+                  ]}
+                  placeholder="e.g. 20% Off Weekend Special, Free Breakfast Deal"
+                  placeholderTextColor={theme.colors.textTertiary}
+                  value={offerTitle}
+                  onChangeText={setOfferTitle}
+                />
+
+                {/* Discount Type Selector */}
+                <Typography
+                  variant="caption"
+                  weight="bold"
+                  style={[
+                    styles.modalLabel,
+                    { color: theme.colors.textSecondary, marginTop: 14 },
+                  ]}
+                >
+                  DISCOUNT TYPE
+                </Typography>
+                <View style={styles.chipGrid}>
+                  {(
+                    [
+                      { key: 'PERCENTAGE', label: '% Percentage Off' },
+                      { key: 'FIXED', label: '₹ Flat Amount Off' },
+                      { key: 'SPECIAL', label: '🎁 Special Perk / Freebie' },
+                    ] as const
+                  ).map(t => {
+                    const isSelected = offerDiscountType === t.key;
+                    return (
+                      <TouchableOpacity
+                        key={t.key}
+                        onPress={() => setOfferDiscountType(t.key)}
+                        style={[
+                          styles.modalChip,
+                          {
+                            backgroundColor: isSelected
+                              ? theme.colors.primary
+                              : 'transparent',
+                            borderColor: isSelected
+                              ? theme.colors.primary
+                              : theme.colors.borderLight,
+                          },
+                        ]}
+                      >
+                        <Typography
+                          variant="caption"
+                          weight={isSelected ? 'bold' : 'normal'}
+                          style={{
+                            color: isSelected
+                              ? theme.colors.textInverse
+                              : theme.colors.textSecondary,
+                          }}
+                        >
+                          {t.label}
+                        </Typography>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                {/* Discount Value (if not SPECIAL perk) */}
+                {offerDiscountType !== 'SPECIAL' && (
+                  <View style={{ marginTop: 14 }}>
+                    <Typography
+                      variant="caption"
+                      weight="bold"
+                      style={[
+                        styles.modalLabel,
+                        { color: theme.colors.textSecondary },
+                      ]}
+                    >
+                      {offerDiscountType === 'PERCENTAGE'
+                        ? 'DISCOUNT PERCENTAGE (%) *'
+                        : 'DISCOUNT AMOUNT (₹) *'}
+                    </Typography>
+                    <TextInput
+                      style={[
+                        styles.modalInput,
+                        {
+                          color: theme.colors.textPrimary,
+                          borderColor: theme.colors.borderLight,
+                          backgroundColor: theme.isDark
+                            ? 'rgba(255,255,255,0.06)'
+                            : 'rgba(0,0,0,0.04)',
+                        },
+                      ]}
+                      placeholder={
+                        offerDiscountType === 'PERCENTAGE'
+                          ? 'e.g. 20'
+                          : 'e.g. 500'
+                      }
+                      placeholderTextColor={theme.colors.textTertiary}
+                      value={offerDiscountValue}
+                      onChangeText={setOfferDiscountValue}
+                      keyboardType="numeric"
+                    />
+                  </View>
+                )}
+
+                {/* Validity Period */}
+                <Typography
+                  variant="caption"
+                  weight="bold"
+                  style={[
+                    styles.modalLabel,
+                    { color: theme.colors.textSecondary, marginTop: 14 },
+                  ]}
+                >
+                  DEAL VALIDITY
+                </Typography>
+                <View style={styles.chipGrid}>
+                  {[
+                    { label: '7 Days', days: 7 },
+                    { label: '15 Days', days: 15 },
+                    { label: '30 Days', days: 30 },
+                    { label: '90 Days', days: 90 },
+                    { label: 'Ongoing', days: null },
+                  ].map(v => {
+                    const isSelected = offerValidityDays === v.days;
+                    return (
+                      <TouchableOpacity
+                        key={v.label}
+                        onPress={() => setOfferValidityDays(v.days)}
+                        style={[
+                          styles.modalChip,
+                          {
+                            backgroundColor: isSelected
+                              ? theme.colors.primary
+                              : 'transparent',
+                            borderColor: isSelected
+                              ? theme.colors.primary
+                              : theme.colors.borderLight,
+                          },
+                        ]}
+                      >
+                        <Typography
+                          variant="caption"
+                          weight={isSelected ? 'bold' : 'normal'}
+                          style={{
+                            color: isSelected
+                              ? theme.colors.textInverse
+                              : theme.colors.textSecondary,
+                          }}
+                        >
+                          {v.label}
+                        </Typography>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                {/* Terms / Redemption Details */}
+                <Typography
+                  variant="caption"
+                  weight="bold"
+                  style={[
+                    styles.modalLabel,
+                    { color: theme.colors.textSecondary, marginTop: 14 },
+                  ]}
+                >
+                  TERMS & REDEMPTION DETAILS (OPTIONAL)
+                </Typography>
+                <TextInput
+                  style={[
+                    styles.modalInput,
+                    {
+                      color: theme.colors.textPrimary,
+                      borderColor: theme.colors.borderLight,
+                      backgroundColor: theme.isDark
+                        ? 'rgba(255,255,255,0.06)'
+                        : 'rgba(0,0,0,0.04)',
+                      height: 80,
+                      textAlignVertical: 'top',
+                    },
+                  ]}
+                  placeholder="e.g. Valid on stays of 2+ nights. Show offer voucher upon arrival."
+                  placeholderTextColor={theme.colors.textTertiary}
+                  value={offerTerms}
+                  onChangeText={setOfferTerms}
+                  multiline
+                />
+
+                {/* Modal Buttons */}
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    gap: 12,
+                    marginTop: 20,
+                    marginBottom: 10,
+                  }}
+                >
+                  <Button
+                    title="Cancel"
+                    variant="secondary"
+                    size="md"
+                    onPress={() => setIsAddOfferModalOpen(false)}
+                    style={{ flex: 1 }}
+                  />
+                  <Button
+                    title={
+                      isSubmittingOffer ? 'Publishing...' : 'Publish Offer'
+                    }
+                    variant="primary"
+                    size="md"
+                    onPress={handleCreateOffer}
+                    loading={isSubmittingOffer}
+                    style={{ flex: 1 }}
+                  />
+                </View>
+              </ScrollView>
+            </View>
+          </View>
+        </Modal>
+
+        {/* Reply to Review Modal */}
+        <Modal
+          visible={isReplyModalOpen}
+          animationType="slide"
+          transparent
+          onRequestClose={() => setIsReplyModalOpen(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <View
+              style={[
+                styles.modalCard,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.borderLight,
+                },
+              ]}
+            >
+              <View style={styles.modalHeader}>
+                <Typography
+                  variant="h3"
+                  weight="bold"
+                  style={{ color: theme.colors.textPrimary }}
+                >
+                  Reply to Customer Review
+                </Typography>
+                <TouchableOpacity
+                  onPress={() => setIsReplyModalOpen(false)}
+                  style={{ padding: 4 }}
+                >
+                  <AppIcon
+                    name="x"
+                    size={20}
+                    color={theme.colors.textTertiary}
+                  />
+                </TouchableOpacity>
+              </View>
+
+              <ScrollView showsVerticalScrollIndicator={false}>
+                {selectedReview && (
+                  <View
+                    style={{
+                      padding: 12,
+                      borderRadius: 12,
+                      backgroundColor: theme.isDark
+                        ? 'rgba(255,255,255,0.06)'
+                        : 'rgba(0,0,0,0.04)',
+                      marginBottom: 16,
+                      borderLeftWidth: 3,
+                      borderLeftColor: theme.colors.primary,
+                    }}
+                  >
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                      }}
+                    >
+                      <View
+                        style={{ flexDirection: 'row', alignItems: 'center' }}
+                      >
+                        <AppIcon name="star" size={14} color="#F59E0B" />
+                        <Typography
+                          variant="caption"
+                          weight="bold"
+                          style={{
+                            color: theme.colors.textPrimary,
+                            marginLeft: 4,
+                          }}
+                        >
+                          {selectedReview.rating} / 5
+                        </Typography>
+                      </View>
+                      <Typography
+                        variant="caption"
+                        style={{
+                          color: theme.colors.textTertiary,
+                          fontSize: 10,
+                        }}
+                      >
+                        {new Date(
+                          selectedReview.createdAt,
+                        ).toLocaleDateString()}
+                      </Typography>
+                    </View>
+                    {selectedReview.comment ? (
+                      <Typography
+                        variant="caption"
+                        style={{
+                          color: theme.colors.textSecondary,
+                          marginTop: 6,
+                          fontStyle: 'italic',
+                          lineHeight: 18,
+                        }}
+                      >
+                        "{selectedReview.comment}"
+                      </Typography>
+                    ) : null}
+                  </View>
+                )}
+
+                <Typography
+                  variant="caption"
+                  weight="bold"
+                  style={[
+                    styles.modalLabel,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  OFFICIAL OWNER RESPONSE * (Min 5 chars)
+                </Typography>
+                <TextInput
+                  style={[
+                    styles.modalInput,
+                    {
+                      color: theme.colors.textPrimary,
+                      borderColor: theme.colors.borderLight,
+                      backgroundColor: theme.isDark
+                        ? 'rgba(255,255,255,0.06)'
+                        : 'rgba(0,0,0,0.04)',
+                      height: 110,
+                      textAlignVertical: 'top',
+                    },
+                  ]}
+                  placeholder="Thank the traveler for visiting, address any questions, or explain improvements you've made..."
+                  placeholderTextColor={theme.colors.textTertiary}
+                  value={replyText}
+                  onChangeText={setReplyText}
+                  multiline
+                />
+
+                <Typography
+                  variant="caption"
+                  style={{
+                    color: theme.colors.textTertiary,
+                    marginTop: 6,
+                    fontSize: 11,
+                  }}
+                >
+                  Your reply will be displayed publicly beneath this review on
+                  your verified shop listing.
+                </Typography>
+
+                {/* Modal Buttons */}
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    gap: 12,
+                    marginTop: 20,
+                    marginBottom: 10,
+                  }}
+                >
+                  <Button
+                    title="Cancel"
+                    variant="secondary"
+                    size="md"
+                    onPress={() => setIsReplyModalOpen(false)}
+                    style={{ flex: 1 }}
+                  />
+                  <Button
+                    title={isSubmittingReply ? 'Posting...' : 'Post Reply'}
+                    variant="primary"
+                    size="md"
+                    onPress={handleSubmitReply}
+                    loading={isSubmittingReply}
+                    style={{ flex: 1 }}
+                  />
+                </View>
+              </ScrollView>
+            </View>
+          </View>
+        </Modal>
       </View>
     </GlobalBackground>
   );
@@ -1787,6 +2810,13 @@ const getStyles = (theme: ReturnType<typeof useTheme>) =>
     },
     backBtn: {
       padding: theme.spacing[1.5],
+    },
+    tabsWrapper: {
+      marginBottom: theme.spacing[3],
+    },
+    tabsScrollContent: {
+      paddingHorizontal: theme.spacing[4],
+      gap: theme.spacing[2],
     },
     tabsRow: {
       flexDirection: 'row',
@@ -1869,5 +2899,10 @@ const getStyles = (theme: ReturnType<typeof useTheme>) =>
       paddingVertical: 6,
       borderRadius: 16,
       borderWidth: 1,
+    },
+    vendorReplyBox: {
+      padding: 10,
+      borderRadius: 10,
+      marginTop: 8,
     },
   });

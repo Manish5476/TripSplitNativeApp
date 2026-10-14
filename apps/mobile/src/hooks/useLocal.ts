@@ -7,7 +7,11 @@ import {
   localMasterApi,
   localServicesApi,
 } from '../services/api/local';
-import type { BusinessService, BusinessMedia } from '../types/local.types';
+import type {
+  BusinessService,
+  BusinessMedia,
+  BusinessOffer,
+} from '../types/local.types';
 
 // ============================================================
 // Discovery & Business Hooks
@@ -653,6 +657,71 @@ export function useSetCoverMedia() {
       });
       queryClient.invalidateQueries({
         queryKey: queryKeys.local.vendorBusiness(variables.businessId),
+      });
+    },
+  });
+}
+
+export function useCreateVendorOffer() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      businessId,
+      data,
+    }: {
+      businessId: string;
+      data: Partial<BusinessOffer>;
+    }) => localVendorApi.createOffer(businessId, data),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorOffers(variables.businessId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.offers(variables.businessId),
+      });
+    },
+  });
+}
+
+export function useUpdateVendorOfferStatus() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      offerId,
+      status,
+      businessId: _businessId,
+    }: {
+      offerId: string;
+      status: 'active' | 'inactive' | 'expired';
+      businessId: string;
+    }) => localVendorApi.updateOfferStatus(offerId, status),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorOffers(variables.businessId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.offers(variables.businessId),
+      });
+    },
+  });
+}
+
+export function useDeleteVendorOffer() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      offerId,
+      businessId: _businessId,
+    }: {
+      offerId: string;
+      businessId: string;
+    }) => localVendorApi.deleteOffer(offerId),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorOffers(variables.businessId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.offers(variables.businessId),
       });
     },
   });

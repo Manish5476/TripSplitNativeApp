@@ -195,7 +195,7 @@ export const localVendorApi = {
   replyToReview: (reviewId: string, reply: string) =>
     apiClient.post<{ success: boolean; data: BusinessReview }>(
       `/vendor/reviews/${reviewId}/reply`,
-      { reply },
+      { reply, replyText: reply },
     ),
 
   getCampaigns: (businessId: string) =>
