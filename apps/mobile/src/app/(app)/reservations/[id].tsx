@@ -294,6 +294,7 @@ export default function ReservationDetailScreen() {
           {/* Quick Actions Row */}
           <View style={styles.actionRow}>
             <TouchableOpacity
+              activeOpacity={0.7}
               onPress={handleOpenDirections}
               style={[
                 styles.actionPill,
@@ -305,13 +306,18 @@ export default function ReservationDetailScreen() {
             >
               <AppIcon
                 name="navigation"
-                size={16}
+                size={15}
                 color={theme.colors.primary}
               />
               <Typography
                 variant="caption"
                 weight="bold"
-                style={{ color: theme.colors.textPrimary, marginLeft: 6 }}
+                numberOfLines={1}
+                style={{
+                  color: theme.colors.textPrimary,
+                  marginLeft: 5,
+                  fontSize: 12,
+                }}
               >
                 Directions
               </Typography>
@@ -319,6 +325,7 @@ export default function ReservationDetailScreen() {
 
             {phone && (
               <TouchableOpacity
+                activeOpacity={0.7}
                 onPress={handleCallVenue}
                 style={[
                   styles.actionPill,
@@ -328,11 +335,16 @@ export default function ReservationDetailScreen() {
                   },
                 ]}
               >
-                <AppIcon name="phone" size={16} color={theme.colors.primary} />
+                <AppIcon name="phone" size={15} color={theme.colors.primary} />
                 <Typography
                   variant="caption"
                   weight="bold"
-                  style={{ color: theme.colors.textPrimary, marginLeft: 6 }}
+                  numberOfLines={1}
+                  style={{
+                    color: theme.colors.textPrimary,
+                    marginLeft: 5,
+                    fontSize: 12,
+                  }}
                 >
                   Call Venue
                 </Typography>
@@ -340,6 +352,7 @@ export default function ReservationDetailScreen() {
             )}
 
             <TouchableOpacity
+              activeOpacity={0.7}
               onPress={handlePinPress}
               style={[
                 styles.actionPill,
@@ -351,13 +364,18 @@ export default function ReservationDetailScreen() {
             >
               <AppIcon
                 name="calendar-plus"
-                size={16}
+                size={15}
                 color={theme.colors.primary}
               />
               <Typography
                 variant="caption"
                 weight="bold"
-                style={{ color: theme.colors.textPrimary, marginLeft: 6 }}
+                numberOfLines={1}
+                style={{
+                  color: theme.colors.textPrimary,
+                  marginLeft: 5,
+                  fontSize: 12,
+                }}
               >
                 Pin to Plan
               </Typography>
@@ -374,7 +392,12 @@ export default function ReservationDetailScreen() {
               Reservation Details
             </Typography>
 
-            <View style={styles.row}>
+            <View
+              style={[
+                styles.row,
+                { borderBottomColor: theme.colors.borderLight },
+              ]}
+            >
               <Typography
                 variant="caption"
                 style={{ color: theme.colors.textSecondary }}
@@ -391,7 +414,12 @@ export default function ReservationDetailScreen() {
             </View>
 
             {reservation.serviceName && (
-              <View style={styles.row}>
+              <View
+                style={[
+                  styles.row,
+                  { borderBottomColor: theme.colors.borderLight },
+                ]}
+              >
                 <Typography
                   variant="caption"
                   style={{ color: theme.colors.textSecondary }}
@@ -408,7 +436,12 @@ export default function ReservationDetailScreen() {
               </View>
             )}
 
-            <View style={styles.row}>
+            <View
+              style={[
+                styles.row,
+                { borderBottomColor: theme.colors.borderLight },
+              ]}
+            >
               <Typography
                 variant="caption"
                 style={{ color: theme.colors.textSecondary }}
@@ -425,7 +458,12 @@ export default function ReservationDetailScreen() {
               </Typography>
             </View>
 
-            <View style={styles.row}>
+            <View
+              style={[
+                styles.row,
+                { borderBottomColor: theme.colors.borderLight },
+              ]}
+            >
               <Typography
                 variant="caption"
                 style={{ color: theme.colors.textSecondary }}
@@ -555,7 +593,7 @@ export default function ReservationDetailScreen() {
                     key={tripId}
                     style={[
                       styles.tripItem,
-                      { borderColor: theme.colors.border },
+                      { borderBottomColor: theme.colors.borderLight },
                     ]}
                     onPress={() => executePin(tripId)}
                     disabled={isPinning}

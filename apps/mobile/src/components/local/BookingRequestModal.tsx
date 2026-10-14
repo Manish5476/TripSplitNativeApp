@@ -223,7 +223,7 @@ export function BookingRequestModal({
                           alignItems: 'center',
                           justifyContent: 'space-between',
                           borderColor: theme.colors.border,
-                          backgroundColor: theme.colors.borderLight,
+                          backgroundColor: theme.colors.surface,
                           paddingHorizontal: 10,
                         },
                       ]}
@@ -292,7 +292,7 @@ export function BookingRequestModal({
                           alignItems: 'center',
                           justifyContent: 'space-between',
                           borderColor: theme.colors.border,
-                          backgroundColor: theme.colors.borderLight,
+                          backgroundColor: theme.colors.surface,
                           paddingHorizontal: 10,
                         },
                       ]}
@@ -344,9 +344,11 @@ export function BookingRequestModal({
                     alignItems: 'center',
                     justifyContent: 'center',
                     backgroundColor: `${theme.colors.primary}12`,
-                    paddingVertical: 6,
+                    borderWidth: 1,
+                    borderColor: `${theme.colors.primary}25`,
+                    paddingVertical: 7,
                     paddingHorizontal: 12,
-                    borderRadius: 8,
+                    borderRadius: 10,
                     marginTop: 8,
                   }}
                 >
@@ -388,7 +390,7 @@ export function BookingRequestModal({
                       alignItems: 'center',
                       justifyContent: 'space-between',
                       borderColor: theme.colors.border,
-                      backgroundColor: theme.colors.borderLight,
+                      backgroundColor: theme.colors.surface,
                     },
                   ]}
                 >
@@ -451,7 +453,7 @@ export function BookingRequestModal({
                   {
                     color: theme.colors.textPrimary,
                     borderColor: theme.colors.border,
-                    backgroundColor: theme.colors.borderLight,
+                    backgroundColor: theme.colors.surface,
                   },
                 ]}
               />
@@ -478,7 +480,7 @@ export function BookingRequestModal({
                   {
                     color: theme.colors.textPrimary,
                     borderColor: theme.colors.border,
-                    backgroundColor: theme.colors.borderLight,
+                    backgroundColor: theme.colors.surface,
                   },
                 ]}
               />

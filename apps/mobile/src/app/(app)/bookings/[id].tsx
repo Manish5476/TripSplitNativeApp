@@ -207,7 +207,12 @@ export default function BookingDetailScreen() {
               Booking Overview
             </Typography>
 
-            <View style={styles.detailRow}>
+            <View
+              style={[
+                styles.detailRow,
+                { borderBottomColor: theme.colors.borderLight },
+              ]}
+            >
               <Typography
                 variant="caption"
                 style={{ color: theme.colors.textSecondary }}
@@ -223,7 +228,12 @@ export default function BookingDetailScreen() {
               </Typography>
             </View>
 
-            <View style={styles.detailRow}>
+            <View
+              style={[
+                styles.detailRow,
+                { borderBottomColor: theme.colors.borderLight },
+              ]}
+            >
               <Typography
                 variant="caption"
                 style={{ color: theme.colors.textSecondary }}
@@ -240,7 +250,12 @@ export default function BookingDetailScreen() {
             </View>
 
             {booking.serviceName && (
-              <View style={styles.detailRow}>
+              <View
+                style={[
+                  styles.detailRow,
+                  { borderBottomColor: theme.colors.borderLight },
+                ]}
+              >
                 <Typography
                   variant="caption"
                   style={{ color: theme.colors.textSecondary }}
@@ -258,7 +273,12 @@ export default function BookingDetailScreen() {
             )}
 
             {booking.guestCount && (
-              <View style={styles.detailRow}>
+              <View
+                style={[
+                  styles.detailRow,
+                  { borderBottomColor: theme.colors.borderLight },
+                ]}
+              >
                 <Typography
                   variant="caption"
                   style={{ color: theme.colors.textSecondary }}
@@ -276,7 +296,15 @@ export default function BookingDetailScreen() {
             )}
 
             {booking.notes && (
-              <View style={[styles.detailRow, { alignItems: 'flex-start' }]}>
+              <View
+                style={[
+                  styles.detailRow,
+                  {
+                    alignItems: 'flex-start',
+                    borderBottomColor: theme.colors.borderLight,
+                  },
+                ]}
+              >
                 <Typography
                   variant="caption"
                   style={{ color: theme.colors.textSecondary }}
@@ -334,7 +362,9 @@ export default function BookingDetailScreen() {
                   variant="primary"
                   size="lg"
                   onPress={() =>
-                    router.push(`/(app)/reservations/${booking.id}` as any)
+                    router.push(
+                      `/(app)/reservations/${booking.reservation?.id || booking.id}` as any,
+                    )
                   }
                 />
                 <Button
@@ -428,7 +458,7 @@ export default function BookingDetailScreen() {
                     key={tripId}
                     style={[
                       styles.tripItem,
-                      { borderColor: theme.colors.border },
+                      { borderBottomColor: theme.colors.borderLight },
                     ]}
                     onPress={() => navigateToSplit(tripId)}
                   >

@@ -111,18 +111,31 @@ export function VoucherQRCode({
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <AppIcon name="shield-check" size={14} color="#059669" />
+        <AppIcon name="shield-check" size={14} color={theme.colors.success} />
         <Typography
           variant="caption"
           weight="bold"
-          style={{ color: '#059669', letterSpacing: 0.8, marginLeft: 5 }}
+          style={{
+            color: theme.colors.success,
+            letterSpacing: 0.8,
+            marginLeft: 5,
+          }}
         >
           {label}
         </Typography>
       </View>
 
       {/* High-contrast QR Scanner Frame */}
-      <View style={[styles.qrWrapper, { width: size + 24, height: size + 24 }]}>
+      <View
+        style={[
+          styles.qrWrapper,
+          {
+            width: size + 24,
+            height: size + 24,
+            borderColor: theme.colors.borderLight,
+          },
+        ]}
+      >
         <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
           <G>
             {matrix.map((row, r) =>
@@ -200,6 +213,7 @@ const styles = StyleSheet.create({
   qrWrapper: {
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
+    borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 12,

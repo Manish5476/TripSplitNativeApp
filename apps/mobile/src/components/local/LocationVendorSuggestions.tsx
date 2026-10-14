@@ -211,7 +211,9 @@ export function LocationVendorSuggestions({
                   variant="caption"
                   weight={isSelected ? 'bold' : 'medium'}
                   style={{
-                    color: isSelected ? '#FFFFFF' : theme.colors.textSecondary,
+                    color: isSelected
+                      ? theme.colors.textInverse
+                      : theme.colors.textSecondary,
                     fontSize: 11,
                   }}
                 >
@@ -328,7 +330,7 @@ export function LocationVendorSuggestions({
                     <Typography
                       variant="caption"
                       weight="bold"
-                      style={{ color: theme.colors.primary, fontSize: 10 }}
+                      style={{ color: '#FFFFFF', fontSize: 10 }}
                     >
                       {business.category}
                     </Typography>
@@ -378,7 +380,12 @@ export function LocationVendorSuggestions({
                   </View>
 
                   {/* Starting Price & Action */}
-                  <View style={styles.cardFooter}>
+                  <View
+                    style={[
+                      styles.cardFooter,
+                      { borderTopColor: theme.colors.borderLight },
+                    ]}
+                  >
                     <View>
                       {business.priceMinor ? (
                         <Typography

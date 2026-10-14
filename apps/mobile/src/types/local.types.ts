@@ -203,6 +203,7 @@ export interface BookingRequest {
   bookingDate: string;
   guestCount?: number;
   notes?: string;
+  reservation?: Reservation;
   createdAt: string;
   updatedAt?: string;
 }
