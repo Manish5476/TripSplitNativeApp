@@ -1,5 +1,5 @@
 // src/app/(app)/vendor/business/create.tsx
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   StyleSheet,
@@ -9,6 +9,7 @@ import {
   TextInput,
   Platform,
   KeyboardAvoidingView,
+  Modal,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -16,32 +17,142 @@ import { useTheme } from '../../../../providers/ThemeProvider';
 import { Typography } from '../../../../components/ui/Typography';
 import { GlassCard } from '../../../../components/ui/GlassCard';
 import { Button } from '../../../../components/ui/Button';
+import { Badge } from '../../../../components/ui/Badge';
 import { GlobalBackground } from '../../../../components/ui/GlobalBackground';
 import AppIcon from '../../../../components/common/AppIcon';
 import { useCreateVendorBusiness } from '../../../../hooks/useLocal';
+import { LeafletMap } from '../../../../components/map/LeafletMap';
+import { localMasterApi } from '../../../../services/api/local/master.api';
 import type { BusinessCategory } from '../../../../types/local.types';
 
-const CATEGORIES: { key: BusinessCategory; label: string; icon: string }[] = [
-  { key: 'STAY', label: 'Stay / Hotel', icon: 'hotel' },
-  { key: 'DINING', label: 'Dining / Café', icon: 'utensils' },
-  { key: 'TRANSPORT', label: 'Transport', icon: 'car' },
-  { key: 'RENTAL', label: 'Rental', icon: 'key' },
-  { key: 'ACTIVITY', label: 'Activity', icon: 'compass' },
+interface CategoryOption {
+  key: string;
+  label: string;
+  icon: string;
+}
+
+const DEFAULT_CATEGORIES: CategoryOption[] = [
+  { key: 'hotel', label: 'Hotel', icon: 'hotel' },
+  { key: 'resort', label: 'Resort', icon: 'umbrella-beach' },
+  { key: 'homestay', label: 'Homestay', icon: 'home' },
+  { key: 'hostel', label: 'Hostel', icon: 'bed' },
+  { key: 'restaurant', label: 'Restaurant', icon: 'utensils' },
+  { key: 'cafe', label: 'Cafe', icon: 'coffee' },
+  { key: 'bakery', label: 'Bakery', icon: 'bread-slice' },
+  { key: 'cab', label: 'Cab / Taxi', icon: 'taxi' },
+  { key: 'bike_rental', label: 'Bike Rental', icon: 'motorcycle' },
+  { key: 'car_rental', label: 'Car Rental', icon: 'car' },
+  { key: 'tour_guide', label: 'Tour Guide', icon: 'user-check' },
+  { key: 'tour_operator', label: 'Tour Operator', icon: 'map' },
+  { key: 'activity_provider', label: 'Activity Provider', icon: 'compass' },
+  { key: 'shop', label: 'Shop / Store', icon: 'shopping-bag' },
+  { key: 'travel_agent', label: 'Travel Agent', icon: 'plane' },
+  { key: 'photographer', label: 'Photographer', icon: 'camera' },
 ];
+
+function extractCoordsFromUrl(url?: string): { lat?: number; lng?: number } {
+  if (!url || typeof url !== 'string') return {};
+  const trimmed = url.trim();
+
+  // Pattern 1: /@15.2993,74.1240
+  const atMatch = trimmed.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+  if (atMatch) {
+    const lat = parseFloat(atMatch[1]);
+    const lng = parseFloat(atMatch[2]);
+    if (!isNaN(lat) && !isNaN(lng)) return { lat, lng };
+  }
+
+  // Pattern 2: ?q=15.2993,74.1240 or &q=15.2993,74.1240
+  const qMatch = trimmed.match(/[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/);
+  if (qMatch) {
+    const lat = parseFloat(qMatch[1]);
+    const lng = parseFloat(qMatch[2]);
+    if (!isNaN(lat) && !isNaN(lng)) return { lat, lng };
+  }
+
+  // Pattern 3: ?ll=15.2993,74.1240 or &ll=15.2993,74.1240
+  const llMatch = trimmed.match(/[?&]ll=(-?\d+\.\d+),(-?\d+\.\d+)/);
+  if (llMatch) {
+    const lat = parseFloat(llMatch[1]);
+    const lng = parseFloat(llMatch[2]);
+    if (!isNaN(lat) && !isNaN(lng)) return { lat, lng };
+  }
+
+  // Pattern 4: !3d15.2993!4d74.1240
+  const embedMatch = trimmed.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
+  if (embedMatch) {
+    const lat = parseFloat(embedMatch[1]);
+    const lng = parseFloat(embedMatch[2]);
+    if (!isNaN(lat) && !isNaN(lng)) return { lat, lng };
+  }
+
+  return {};
+}
 
 export default function CreateBusinessScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const createBusiness = useCreateVendorBusiness();
 
+  const [categories, setCategories] =
+    useState<CategoryOption[]>(DEFAULT_CATEGORIES);
   const [businessName, setBusinessName] = useState('');
   const [category, setCategory] = useState<BusinessCategory | null>(null);
+  const [subcategory, setSubcategory] = useState('');
+
+  useEffect(() => {
+    let isMounted = true;
+    localMasterApi
+      .getBusinessCategories()
+      .then(res => {
+        if (!isMounted) return;
+        const items = (res.data as any)?.data || (res as any)?.data;
+        if (Array.isArray(items) && items.length > 0) {
+          const mapped: CategoryOption[] = items.map((item: any) => {
+            const code = item.code?.toLowerCase() || item.id;
+            const fallbackIcon =
+              DEFAULT_CATEGORIES.find(c => c.key === code)?.icon || 'store';
+            return {
+              key: code,
+              label: item.name || item.title || code,
+              icon: item.icon || item.metadata?.icon || fallbackIcon,
+            };
+          });
+          setCategories(mapped);
+        }
+      })
+      .catch(() => {
+        // Fallback to DEFAULT_CATEGORIES
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
   const [city, setCity] = useState('');
+  const [state, setState] = useState('');
   const [country, setCountry] = useState('India');
+  const [postalCode, setPostalCode] = useState('');
   const [address, setAddress] = useState('');
+  const [latitude, setLatitude] = useState('');
+  const [longitude, setLongitude] = useState('');
+  const [googleMapsUrl, setGoogleMapsUrl] = useState('');
+  const [coordsAutoDetected, setCoordsAutoDetected] = useState(false);
   const [phone, setPhone] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
+  const [email, setEmail] = useState('');
+  const [websiteUrl, setWebsiteUrl] = useState('');
   const [description, setDescription] = useState('');
+
+  // Map Picker Modal State
+  const [isMapModalVisible, setIsMapModalVisible] = useState(false);
+  const [tempCoord, setTempCoord] = useState<{
+    latitude: number;
+    longitude: number;
+  }>({
+    latitude: 20.5937,
+    longitude: 78.9629,
+  });
+  const [isLocating, setIsLocating] = useState(false);
 
   const inputStyle = [
     styles.input,
@@ -54,9 +165,76 @@ export default function CreateBusinessScreen() {
     },
   ];
 
+  const handleGoogleMapsUrlChange = (text: string) => {
+    setGoogleMapsUrl(text);
+    const coords = extractCoordsFromUrl(text);
+    if (coords.lat != null && coords.lng != null) {
+      setLatitude(coords.lat.toString());
+      setLongitude(coords.lng.toString());
+      setCoordsAutoDetected(true);
+    } else {
+      setCoordsAutoDetected(false);
+    }
+  };
+
+  const handleOpenMapPicker = () => {
+    const lat = parseFloat(latitude);
+    const lng = parseFloat(longitude);
+    if (!isNaN(lat) && !isNaN(lng) && lat !== 0 && lng !== 0) {
+      setTempCoord({ latitude: lat, longitude: lng });
+    } else {
+      setTempCoord({ latitude: 20.5937, longitude: 78.9629 });
+    }
+    setIsMapModalVisible(true);
+  };
+
+  const handleConfirmMapLocation = () => {
+    setLatitude(tempCoord.latitude.toFixed(6));
+    setLongitude(tempCoord.longitude.toFixed(6));
+    setCoordsAutoDetected(false);
+    setIsMapModalVisible(false);
+  };
+
+  const handleGetCurrentLocation = () => {
+    if (typeof navigator !== 'undefined' && navigator.geolocation) {
+      setIsLocating(true);
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          setIsLocating(false);
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          setLatitude(lat.toFixed(6));
+          setLongitude(lng.toFixed(6));
+          setCoordsAutoDetected(false);
+          Alert.alert(
+            'GPS Location Detected',
+            `Coordinates set to:\n${lat.toFixed(4)}, ${lng.toFixed(4)}`,
+          );
+        },
+        err => {
+          setIsLocating(false);
+          Alert.alert(
+            'GPS Unavailable',
+            err.message ||
+              'Could not fetch device location. Please pin location on map.',
+          );
+        },
+        { enableHighAccuracy: true, timeout: 10000 },
+      );
+    } else {
+      Alert.alert(
+        'GPS Not Available',
+        'Please use the "Pin on Map" feature to mark your business location.',
+      );
+    }
+  };
+
   const handleSubmit = async () => {
-    if (!businessName.trim()) {
-      Alert.alert('Missing Info', 'Please enter your business name.');
+    if (!businessName.trim() || businessName.trim().length < 2) {
+      Alert.alert(
+        'Missing Info',
+        'Please enter a valid business name (at least 2 characters).',
+      );
       return;
     }
     if (!category) {
@@ -67,6 +245,50 @@ export default function CreateBusinessScreen() {
       Alert.alert('Missing Info', 'Please enter your city.');
       return;
     }
+
+    if (email.trim()) {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(email.trim())) {
+        Alert.alert(
+          'Invalid Email',
+          'Please enter a valid email address or leave it blank.',
+        );
+        return;
+      }
+    }
+
+    let latVal = 0;
+    let lngVal = 0;
+    if (latitude.trim()) {
+      latVal = parseFloat(latitude.trim());
+      if (isNaN(latVal) || latVal < -90 || latVal > 90) {
+        Alert.alert(
+          'Invalid Latitude',
+          'Latitude must be a valid number between -90 and 90.',
+        );
+        return;
+      }
+    }
+    if (longitude.trim()) {
+      lngVal = parseFloat(longitude.trim());
+      if (isNaN(lngVal) || lngVal < -180 || lngVal > 180) {
+        Alert.alert(
+          'Invalid Longitude',
+          'Longitude must be a valid number between -180 and 180.',
+        );
+        return;
+      }
+    }
+
+    let formattedWebsite: string | undefined = undefined;
+    if (websiteUrl.trim()) {
+      let web = websiteUrl.trim();
+      if (!/^https?:\/\//i.test(web)) {
+        web = `https://${web}`;
+      }
+      formattedWebsite = web;
+    }
+
     try {
       const payload: any = {
         businessName: businessName.trim(),
@@ -74,11 +296,18 @@ export default function CreateBusinessScreen() {
         city: city.trim(),
         country: country.trim() || 'India',
         address: address.trim() || city.trim(),
-        latitude: 0,
-        longitude: 0,
+        latitude: latVal,
+        longitude: lngVal,
       };
+
+      if (googleMapsUrl.trim()) payload.googleMapsUrl = googleMapsUrl.trim();
+      if (subcategory.trim()) payload.subcategory = subcategory.trim();
+      if (state.trim()) payload.state = state.trim();
+      if (postalCode.trim()) payload.postalCode = postalCode.trim();
       if (phone.trim()) payload.phone = phone.trim();
       if (whatsapp.trim()) payload.whatsappNumber = whatsapp.trim();
+      if (email.trim()) payload.email = email.trim();
+      if (formattedWebsite) payload.websiteUrl = formattedWebsite;
       if (description.trim()) payload.description = description.trim();
 
       await createBusiness.mutateAsync(payload);
@@ -88,11 +317,19 @@ export default function CreateBusinessScreen() {
         [{ text: 'OK', onPress: () => router.back() }],
       );
     } catch (e: any) {
-      const serverMsg =
-        e?.response?.data?.error?.details?.[0]?.message ||
-        e?.response?.data?.message ||
-        e?.message ||
-        'Failed to create business. Please try again.';
+      const details =
+        e?.response?.data?.details || e?.response?.data?.error?.details;
+      let serverMsg =
+        'Failed to create business. Please check required fields.';
+      if (Array.isArray(details) && details.length > 0) {
+        serverMsg = details
+          .map((d: any) => d.message || JSON.stringify(d))
+          .join('\n');
+      } else if (e?.response?.data?.message) {
+        serverMsg = e.response.data.message;
+      } else if (e?.message) {
+        serverMsg = e.message;
+      }
       Alert.alert('Submission Error', serverMsg);
     }
   };
@@ -128,7 +365,7 @@ export default function CreateBusinessScreen() {
                 variant="caption"
                 style={{ color: theme.colors.textSecondary }}
               >
-                Register your business on Wakeru
+                Register your business or shop on Wakeru
               </Typography>
             </View>
           </View>
@@ -178,7 +415,7 @@ export default function CreateBusinessScreen() {
               </Typography>
               <TextInput
                 style={[inputStyle, styles.textarea]}
-                placeholder="Tell travelers about your business..."
+                placeholder="Tell travelers about your business, facilities, and uniqueness..."
                 placeholderTextColor={theme.colors.textTertiary}
                 value={description}
                 onChangeText={setDescription}
@@ -198,7 +435,7 @@ export default function CreateBusinessScreen() {
                 Category *
               </Typography>
               <View style={styles.categoryGrid}>
-                {CATEGORIES.map(cat => {
+                {categories.map(cat => {
                   const isSelected = category === cat.key;
                   return (
                     <TouchableOpacity
@@ -243,32 +480,213 @@ export default function CreateBusinessScreen() {
                   );
                 })}
               </View>
+
+              <Typography
+                variant="caption"
+                style={[
+                  styles.label,
+                  { color: theme.colors.textSecondary, marginTop: 12 },
+                ]}
+              >
+                SPECIFIC BUSINESS TYPE / SUBCATEGORY
+              </Typography>
+              <TextInput
+                style={inputStyle}
+                placeholder="e.g. Boutique Resort, Italian Cafe, Bike Rental"
+                placeholderTextColor={theme.colors.textTertiary}
+                value={subcategory}
+                onChangeText={setSubcategory}
+              />
             </GlassCard>
 
-            {/* Location */}
+            {/* Location & Maps Section */}
             <GlassCard variant="subtle" padding="md" style={styles.section}>
               <Typography
                 variant="body"
                 weight="bold"
                 style={{ color: theme.colors.textPrimary, marginBottom: 12 }}
               >
-                Location *
+                Location & Map Placement *
               </Typography>
 
+              {/* Google Maps Link Field */}
               <Typography
                 variant="caption"
                 style={[styles.label, { color: theme.colors.textSecondary }]}
+              >
+                GOOGLE MAPS LINK (OPTIONAL)
+              </Typography>
+              <TextInput
+                style={inputStyle}
+                placeholder="https://maps.app.goo.gl/... or https://maps.google.com/?q=..."
+                placeholderTextColor={theme.colors.textTertiary}
+                value={googleMapsUrl}
+                onChangeText={handleGoogleMapsUrlChange}
+                autoCapitalize="none"
+                keyboardType="url"
+              />
+              {coordsAutoDetected && (
+                <View style={styles.autoDetectedBanner}>
+                  <AppIcon
+                    name="check-circle"
+                    size={14}
+                    color={theme.colors.success}
+                  />
+                  <Typography
+                    variant="caption"
+                    style={{ color: theme.colors.success, marginLeft: 6 }}
+                  >
+                    Coordinates auto-detected from Google Maps link!
+                  </Typography>
+                </View>
+              )}
+
+              {/* Coordinates & Map Picker Buttons */}
+              <View style={{ marginTop: 14, marginBottom: 8 }}>
+                <Typography
+                  variant="caption"
+                  style={[styles.label, { color: theme.colors.textSecondary }]}
+                >
+                  GPS COORDINATES (LATITUDE & LONGITUDE)
+                </Typography>
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <View style={{ flex: 1 }}>
+                    <TextInput
+                      style={inputStyle}
+                      placeholder="Latitude (e.g. 15.4989)"
+                      placeholderTextColor={theme.colors.textTertiary}
+                      value={latitude}
+                      onChangeText={setLatitude}
+                      keyboardType="numeric"
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <TextInput
+                      style={inputStyle}
+                      placeholder="Longitude (e.g. 73.8278)"
+                      placeholderTextColor={theme.colors.textTertiary}
+                      value={longitude}
+                      onChangeText={setLongitude}
+                      keyboardType="numeric"
+                    />
+                  </View>
+                </View>
+
+                {/* Map Action Buttons */}
+                <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+                  <TouchableOpacity
+                    onPress={handleOpenMapPicker}
+                    style={[
+                      styles.mapActionBtn,
+                      {
+                        backgroundColor: theme.colors.primary,
+                        borderColor: theme.colors.primary,
+                      },
+                    ]}
+                  >
+                    <AppIcon
+                      name="map-pin"
+                      size={15}
+                      color={theme.colors.textInverse}
+                    />
+                    <Typography
+                      variant="caption"
+                      weight="bold"
+                      style={{ color: theme.colors.textInverse, marginLeft: 6 }}
+                    >
+                      Pin on In-Built Map
+                    </Typography>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    onPress={handleGetCurrentLocation}
+                    style={[
+                      styles.mapActionBtn,
+                      {
+                        borderColor: theme.colors.borderLight,
+                        backgroundColor: theme.isDark
+                          ? 'rgba(255,255,255,0.06)'
+                          : 'rgba(0,0,0,0.04)',
+                      },
+                    ]}
+                  >
+                    <AppIcon
+                      name="crosshair"
+                      size={15}
+                      color={theme.colors.textSecondary}
+                    />
+                    <Typography
+                      variant="caption"
+                      weight="semibold"
+                      style={{
+                        color: theme.colors.textSecondary,
+                        marginLeft: 6,
+                      }}
+                    >
+                      {isLocating ? 'Locating...' : 'Current GPS'}
+                    </Typography>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              <Typography
+                variant="caption"
+                style={[
+                  styles.label,
+                  { color: theme.colors.textSecondary, marginTop: 14 },
+                ]}
               >
                 CITY *
               </Typography>
               <TextInput
                 style={inputStyle}
-                placeholder="e.g. Manali"
+                placeholder="e.g. Panaji"
                 placeholderTextColor={theme.colors.textTertiary}
                 value={city}
                 onChangeText={setCity}
                 autoCapitalize="words"
               />
+
+              <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+                <View style={{ flex: 1 }}>
+                  <Typography
+                    variant="caption"
+                    style={[
+                      styles.label,
+                      { color: theme.colors.textSecondary },
+                    ]}
+                  >
+                    STATE / PROVINCE
+                  </Typography>
+                  <TextInput
+                    style={inputStyle}
+                    placeholder="e.g. Goa"
+                    placeholderTextColor={theme.colors.textTertiary}
+                    value={state}
+                    onChangeText={setState}
+                    autoCapitalize="words"
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Typography
+                    variant="caption"
+                    style={[
+                      styles.label,
+                      { color: theme.colors.textSecondary },
+                    ]}
+                  >
+                    PIN / POSTAL CODE
+                  </Typography>
+                  <TextInput
+                    style={inputStyle}
+                    placeholder="e.g. 403001"
+                    placeholderTextColor={theme.colors.textTertiary}
+                    value={postalCode}
+                    onChangeText={setPostalCode}
+                    keyboardType="numeric"
+                  />
+                </View>
+              </View>
 
               <Typography
                 variant="caption"
@@ -295,11 +713,11 @@ export default function CreateBusinessScreen() {
                   { color: theme.colors.textSecondary, marginTop: 12 },
                 ]}
               >
-                ADDRESS
+                ADDRESS / STREET / LANDMARK
               </Typography>
               <TextInput
                 style={inputStyle}
-                placeholder="Street address or landmark"
+                placeholder="Street address or nearest landmark"
                 placeholderTextColor={theme.colors.textTertiary}
                 value={address}
                 onChangeText={setAddress}
@@ -313,7 +731,7 @@ export default function CreateBusinessScreen() {
                 weight="bold"
                 style={{ color: theme.colors.textPrimary, marginBottom: 12 }}
               >
-                Contact (Optional)
+                Contact & Online Info (Optional)
               </Typography>
 
               <Typography
@@ -338,7 +756,7 @@ export default function CreateBusinessScreen() {
                   { color: theme.colors.textSecondary, marginTop: 12 },
                 ]}
               >
-                WHATSAPP
+                WHATSAPP NUMBER
               </Typography>
               <TextInput
                 style={inputStyle}
@@ -347,6 +765,44 @@ export default function CreateBusinessScreen() {
                 value={whatsapp}
                 onChangeText={setWhatsapp}
                 keyboardType="phone-pad"
+              />
+
+              <Typography
+                variant="caption"
+                style={[
+                  styles.label,
+                  { color: theme.colors.textSecondary, marginTop: 12 },
+                ]}
+              >
+                BUSINESS EMAIL
+              </Typography>
+              <TextInput
+                style={inputStyle}
+                placeholder="contact@mybusiness.com"
+                placeholderTextColor={theme.colors.textTertiary}
+                value={email}
+                onChangeText={setEmail}
+                keyboardType="email-address"
+                autoCapitalize="none"
+              />
+
+              <Typography
+                variant="caption"
+                style={[
+                  styles.label,
+                  { color: theme.colors.textSecondary, marginTop: 12 },
+                ]}
+              >
+                WEBSITE URL
+              </Typography>
+              <TextInput
+                style={inputStyle}
+                placeholder="https://mybusiness.com"
+                placeholderTextColor={theme.colors.textTertiary}
+                value={websiteUrl}
+                onChangeText={setWebsiteUrl}
+                keyboardType="url"
+                autoCapitalize="none"
               />
             </GlassCard>
 
@@ -361,6 +817,123 @@ export default function CreateBusinessScreen() {
             />
           </ScrollView>
         </View>
+
+        {/* In-Built Leaflet Map Picker Modal */}
+        <Modal
+          visible={isMapModalVisible}
+          animationType="slide"
+          presentationStyle="fullScreen"
+          onRequestClose={() => setIsMapModalVisible(false)}
+        >
+          <GlobalBackground>
+            <View
+              style={[styles.modalContainer, { paddingTop: insets.top + 8 }]}
+            >
+              {/* Modal Header */}
+              <View style={styles.modalHeader}>
+                <View style={{ flex: 1 }}>
+                  <Typography
+                    variant="h3"
+                    weight="bold"
+                    style={{ color: theme.colors.textPrimary }}
+                  >
+                    Pin Shop Location
+                  </Typography>
+                  <Typography
+                    variant="caption"
+                    style={{ color: theme.colors.textSecondary, marginTop: 2 }}
+                  >
+                    Tap anywhere on the map to pinpoint your location
+                  </Typography>
+                </View>
+                <TouchableOpacity
+                  onPress={() => setIsMapModalVisible(false)}
+                  style={styles.modalCloseBtn}
+                >
+                  <AppIcon
+                    name="x"
+                    size={22}
+                    color={theme.colors.textPrimary}
+                  />
+                </TouchableOpacity>
+              </View>
+
+              {/* Map Container */}
+              <View style={styles.mapWrapper}>
+                <LeafletMap
+                  interactive={true}
+                  initialRegion={{
+                    latitude: tempCoord.latitude,
+                    longitude: tempCoord.longitude,
+                  }}
+                  markers={[
+                    {
+                      id: 'selected-location-pin',
+                      latitude: tempCoord.latitude,
+                      longitude: tempCoord.longitude,
+                      name: businessName.trim() || 'My Business',
+                      emoji: '📍',
+                      subtitle: 'Selected Shop Location',
+                    },
+                  ]}
+                  onMapPress={coord => {
+                    setTempCoord({
+                      latitude: coord.latitude,
+                      longitude: coord.longitude,
+                    });
+                  }}
+                  showControls={true}
+                />
+              </View>
+
+              {/* Modal Bottom Controls */}
+              <GlassCard
+                variant="prominent"
+                padding="md"
+                style={[
+                  styles.modalFooterCard,
+                  { paddingBottom: Math.max(insets.bottom, 16) },
+                ]}
+              >
+                <View style={styles.coordDisplayRow}>
+                  <View style={{ flex: 1 }}>
+                    <Typography
+                      variant="caption"
+                      weight="bold"
+                      style={{ color: theme.colors.textSecondary }}
+                    >
+                      SELECTED COORDINATES
+                    </Typography>
+                    <Typography
+                      variant="body"
+                      weight="bold"
+                      style={{ color: theme.colors.primary, marginTop: 2 }}
+                    >
+                      {tempCoord.latitude.toFixed(6)},{' '}
+                      {tempCoord.longitude.toFixed(6)}
+                    </Typography>
+                  </View>
+                  <Badge label="Interactive Pin" variant="primary" />
+                </View>
+
+                <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+                  <Button
+                    title="Cancel"
+                    variant="outline"
+                    onPress={() => setIsMapModalVisible(false)}
+                    style={{ flex: 1 }}
+                  />
+                  <Button
+                    title="Confirm Location"
+                    variant="primary"
+                    onPress={handleConfirmMapLocation}
+                    style={{ flex: 1 }}
+                  />
+                </View>
+              </GlassCard>
+            </View>
+          </GlobalBackground>
+        </Modal>
       </KeyboardAvoidingView>
     </GlobalBackground>
   );
@@ -407,5 +980,50 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 12,
     borderWidth: 1,
+  },
+  autoDetectedBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 6,
+    paddingHorizontal: 4,
+  },
+  mapActionBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 38,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+  },
+  modalContainer: {
+    flex: 1,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+  },
+  modalCloseBtn: {
+    padding: 8,
+    borderRadius: 20,
+  },
+  mapWrapper: {
+    flex: 1,
+    width: '100%',
+  },
+  modalFooterCard: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+    marginTop: -20,
+  },
+  coordDisplayRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
 });

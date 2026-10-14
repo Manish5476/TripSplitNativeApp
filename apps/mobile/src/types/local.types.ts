@@ -1,5 +1,27 @@
 export type BusinessCategory =
-  'STAY' | 'DINING' | 'TRANSPORT' | 'RENTAL' | 'ACTIVITY';
+  | 'STAY'
+  | 'DINING'
+  | 'TRANSPORT'
+  | 'RENTAL'
+  | 'ACTIVITY'
+  | 'hotel'
+  | 'resort'
+  | 'homestay'
+  | 'hostel'
+  | 'restaurant'
+  | 'cafe'
+  | 'bakery'
+  | 'cab'
+  | 'taxi'
+  | 'bike_rental'
+  | 'car_rental'
+  | 'tour_guide'
+  | 'tour_operator'
+  | 'activity_provider'
+  | 'shop'
+  | 'travel_agent'
+  | 'photographer'
+  | (string & {});
 export type VerificationStatus =
   'PENDING' | 'VERIFIED' | 'REJECTED' | 'REVOKED';
 export type MediaModerationStatus =
@@ -52,12 +74,17 @@ export interface BusinessService {
   id: string;
   businessId: string;
   name: string;
+  serviceName?: string;
   serviceType?: string;
   description?: string;
   priceMinor: number;
+  basePriceMinor?: number;
   currency: string;
   capacity?: number;
+  maxCapacity?: number;
   unit?: string;
+  priceUnit?: string;
+  isAvailable?: boolean;
   createdAt?: string;
 }
 
@@ -92,13 +119,27 @@ export interface Business {
   location?: BusinessLocation;
   address: string;
   city: string;
+  state?: string;
   country: string;
+  postalCode?: string;
+  latitude?: number;
+  longitude?: number;
+  googleMapsUrl?: string;
   phone?: string;
   whatsapp?: string;
+  whatsappNumber?: string;
   email?: string;
   website?: string;
-  status: 'active' | 'suspended' | 'closed';
-  verificationStatus: VerificationStatus;
+  websiteUrl?: string;
+  status: 'active' | 'suspended' | 'closed' | 'draft' | string;
+  verificationStatus:
+    | VerificationStatus
+    | 'pending'
+    | 'verified'
+    | 'rejected'
+    | 'revoked'
+    | string;
+  rejectionReason?: string;
   verifiedAt?: string;
   createdAt: string;
   updatedAt: string;

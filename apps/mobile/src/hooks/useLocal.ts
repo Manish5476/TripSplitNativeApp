@@ -7,6 +7,7 @@ import {
   localMasterApi,
   localServicesApi,
 } from '../services/api/local';
+import type { BusinessService } from '../types/local.types';
 
 // ============================================================
 // Discovery & Business Hooks
@@ -534,6 +535,66 @@ export function useReplyToReview() {
   });
 }
 
+export function useRequestBusinessVerification() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      businessId,
+      documents = [],
+    }: {
+      businessId: string;
+      documents?: { documentType: string; documentUrl: string }[];
+    }) => localVendorApi.requestVerification(businessId, documents),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorBusiness(variables.businessId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorBusinesses,
+      });
+    },
+  });
+}
+
+export function useCreateVendorService() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      businessId,
+      data,
+    }: {
+      businessId: string;
+      data: Partial<BusinessService>;
+    }) => localVendorApi.createService(businessId, data),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorServices(variables.businessId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorBusiness(variables.businessId),
+      });
+    },
+  });
+}
+
+export function useDeleteVendorService() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      serviceId,
+      businessId: _businessId,
+    }: {
+      serviceId: string;
+      businessId: string;
+    }) => localVendorApi.deleteService(serviceId),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorServices(variables.businessId),
+      });
+    },
+  });
+}
+
 // ============================================================
 // Admin Operations Hooks
 // ============================================================
@@ -604,10 +665,12 @@ export function useVerifyBusiness() {
     mutationFn: ({
       id,
       status,
+      rejectionReason,
     }: {
       id: string;
       status: 'VERIFIED' | 'REJECTED' | 'REVOKED';
-    }) => localAdminApi.verifyBusiness(id, status),
+      rejectionReason?: string;
+    }) => localAdminApi.verifyBusiness(id, status, rejectionReason),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['local', 'admin'] });
     },

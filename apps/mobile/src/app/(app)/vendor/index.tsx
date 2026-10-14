@@ -26,8 +26,57 @@ import {
 } from '../../../hooks/useLocal';
 import { useAuthStore } from '../../../stores/auth.store';
 
+const getCategoryMeta = (cat?: string, primaryColor: string = '#6366F1') => {
+  const c = (cat || '').toUpperCase();
+  switch (c) {
+    case 'STAY':
+      return {
+        icon: 'hotel',
+        label: 'Stay / Hotel',
+        color: '#8B5CF6',
+        bg: 'rgba(139, 92, 246, 0.14)',
+      };
+    case 'DINING':
+      return {
+        icon: 'utensils',
+        label: 'Dining / Café',
+        color: '#10B981',
+        bg: 'rgba(16, 185, 129, 0.14)',
+      };
+    case 'TRANSPORT':
+      return {
+        icon: 'car',
+        label: 'Transport',
+        color: '#3B82F6',
+        bg: 'rgba(59, 130, 246, 0.14)',
+      };
+    case 'RENTAL':
+      return {
+        icon: 'key',
+        label: 'Rental',
+        color: '#F59E0B',
+        bg: 'rgba(245, 158, 11, 0.14)',
+      };
+    case 'ACTIVITY':
+      return {
+        icon: 'compass',
+        label: 'Activity',
+        color: '#EC4899',
+        bg: 'rgba(236, 72, 153, 0.14)',
+      };
+    default:
+      return {
+        icon: 'store',
+        label: cat || 'Local Business',
+        color: primaryColor,
+        bg: 'rgba(99, 102, 241, 0.14)',
+      };
+  }
+};
+
 export default function VendorDashboardScreen() {
   const theme = useTheme();
+  const styles = getStyles(theme);
   const insets = useSafeAreaInsets();
   const user = useAuthStore(s => s.user);
 
@@ -256,17 +305,42 @@ export default function VendorDashboardScreen() {
                 padding="md"
                 style={styles.profileCard}
               >
-                <View style={styles.rowBetween}>
-                  <View>
-                    <Typography
-                      variant="body"
-                      weight="bold"
-                      style={{ color: theme.colors.textPrimary }}
+                <View style={styles.profileRow}>
+                  <View
+                    style={[
+                      styles.avatarBox,
+                      {
+                        backgroundColor: theme.colors.primary + '18',
+                        borderColor: theme.colors.primary + '35',
+                      },
+                    ]}
+                  >
+                    <AppIcon
+                      name="store"
+                      size={22}
+                      color={theme.colors.primary}
+                    />
+                  </View>
+                  <View style={{ flex: 1, marginLeft: theme.spacing[3] }}>
+                    <View
+                      style={{ flexDirection: 'row', alignItems: 'center' }}
                     >
-                      {profile?.name ||
-                        user?.displayName ||
-                        'Local Merchant Partner'}
-                    </Typography>
+                      <Typography
+                        variant="body"
+                        weight="bold"
+                        style={{ color: theme.colors.textPrimary }}
+                      >
+                        {profile?.name ||
+                          user?.displayName ||
+                          'Local Merchant Partner'}
+                      </Typography>
+                      <AppIcon
+                        name="check-circle"
+                        size={14}
+                        color={theme.colors.success}
+                        style={{ marginLeft: 5 }}
+                      />
+                    </View>
                     <Typography
                       variant="caption"
                       style={{
@@ -276,6 +350,28 @@ export default function VendorDashboardScreen() {
                     >
                       {profile?.email || user?.email || 'vendor@wakeru.local'}
                     </Typography>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        marginTop: 4,
+                      }}
+                    >
+                      <View
+                        style={[
+                          styles.partnerPill,
+                          { backgroundColor: theme.colors.primary + '14' },
+                        ]}
+                      >
+                        <Typography
+                          variant="caption"
+                          weight="bold"
+                          style={{ color: theme.colors.primary, fontSize: 10 }}
+                        >
+                          WAKERU LOCAL PARTNER
+                        </Typography>
+                      </View>
+                    </View>
                   </View>
                   <Badge
                     label={profile?.status || 'ACTIVE'}
@@ -286,63 +382,177 @@ export default function VendorDashboardScreen() {
 
               {/* Quick Stats Grid */}
               <View style={styles.statsGrid}>
-                <GlassCard variant="subtle" padding="md" style={styles.statBox}>
-                  <Typography
-                    variant="caption"
-                    style={{ color: theme.colors.textTertiary }}
-                  >
-                    Listings
-                  </Typography>
-                  <Typography
-                    variant="h2"
-                    weight="bold"
-                    style={{ color: theme.colors.primary, marginTop: 4 }}
-                  >
-                    {businesses.length}
-                  </Typography>
+                <GlassCard
+                  variant="subtle"
+                  padding="none"
+                  style={styles.statBox}
+                >
+                  <View style={styles.statInner}>
+                    <View
+                      style={[
+                        styles.statIconBox,
+                        { backgroundColor: theme.colors.primary + '18' },
+                      ]}
+                    >
+                      <AppIcon
+                        name="store"
+                        size={17}
+                        color={theme.colors.primary}
+                      />
+                    </View>
+                    <Typography
+                      variant="h2"
+                      weight="bold"
+                      style={{
+                        color: theme.colors.textPrimary,
+                        marginTop: theme.spacing[1],
+                      }}
+                    >
+                      {businesses.length}
+                    </Typography>
+                    <Typography
+                      variant="caption"
+                      style={{
+                        color: theme.colors.textSecondary,
+                        marginTop: 2,
+                      }}
+                    >
+                      Total Shops
+                    </Typography>
+                  </View>
                 </GlassCard>
 
-                <GlassCard variant="subtle" padding="md" style={styles.statBox}>
-                  <Typography
-                    variant="caption"
-                    style={{ color: theme.colors.textTertiary }}
-                  >
-                    Verified
-                  </Typography>
-                  <Typography
-                    variant="h2"
-                    weight="bold"
-                    style={{ color: theme.colors.success, marginTop: 4 }}
-                  >
-                    {
-                      businesses.filter(
-                        (b: any) => b.verificationStatus === 'VERIFIED',
-                      ).length
-                    }
-                  </Typography>
+                <GlassCard
+                  variant="subtle"
+                  padding="none"
+                  style={styles.statBox}
+                >
+                  <View style={styles.statInner}>
+                    <View
+                      style={[
+                        styles.statIconBox,
+                        { backgroundColor: theme.colors.success + '18' },
+                      ]}
+                    >
+                      <AppIcon
+                        name="shield-check"
+                        size={17}
+                        color={theme.colors.success}
+                      />
+                    </View>
+                    <Typography
+                      variant="h2"
+                      weight="bold"
+                      style={{
+                        color: theme.colors.success,
+                        marginTop: theme.spacing[1],
+                      }}
+                    >
+                      {
+                        businesses.filter(
+                          (b: any) =>
+                            b.verificationStatus?.toUpperCase() === 'VERIFIED',
+                        ).length
+                      }
+                    </Typography>
+                    <Typography
+                      variant="caption"
+                      style={{
+                        color: theme.colors.textSecondary,
+                        marginTop: 2,
+                      }}
+                    >
+                      Verified
+                    </Typography>
+                  </View>
+                </GlassCard>
+
+                <GlassCard
+                  variant="subtle"
+                  padding="none"
+                  style={styles.statBox}
+                >
+                  <View style={styles.statInner}>
+                    <View
+                      style={[
+                        styles.statIconBox,
+                        { backgroundColor: theme.colors.warning + '18' },
+                      ]}
+                    >
+                      <AppIcon
+                        name="clock"
+                        size={17}
+                        color={theme.colors.warning}
+                      />
+                    </View>
+                    <Typography
+                      variant="h2"
+                      weight="bold"
+                      style={{
+                        color: theme.colors.warning,
+                        marginTop: theme.spacing[1],
+                      }}
+                    >
+                      {
+                        businesses.filter(
+                          (b: any) =>
+                            b.verificationStatus?.toUpperCase() === 'PENDING',
+                        ).length
+                      }
+                    </Typography>
+                    <Typography
+                      variant="caption"
+                      style={{
+                        color: theme.colors.textSecondary,
+                        marginTop: 2,
+                      }}
+                    >
+                      Pending
+                    </Typography>
+                  </View>
                 </GlassCard>
               </View>
 
               {/* Managed Listings Section */}
               <View style={styles.sectionHeader}>
-                <Typography
-                  variant="body"
-                  weight="bold"
-                  style={{ color: theme.colors.textPrimary }}
-                >
-                  Your Businesses
-                </Typography>
+                <View>
+                  <Typography
+                    variant="body"
+                    weight="bold"
+                    style={{ color: theme.colors.textPrimary }}
+                  >
+                    Your Businesses & Shops
+                  </Typography>
+                  <Typography
+                    variant="caption"
+                    style={{ color: theme.colors.textTertiary, marginTop: 2 }}
+                  >
+                    Multi-shop management & direct bookings
+                  </Typography>
+                </View>
                 <TouchableOpacity
                   onPress={() =>
                     router.push('/(app)/vendor/business/create' as any)
                   }
+                  activeOpacity={0.8}
+                  style={[
+                    styles.addBizBtn,
+                    {
+                      backgroundColor: theme.colors.primary,
+                    },
+                  ]}
                 >
+                  <AppIcon
+                    name="plus"
+                    size={13}
+                    color={theme.colors.textInverse}
+                  />
                   <Typography
                     variant="caption"
                     weight="bold"
-                    style={{ color: theme.colors.primary }}
+                    style={{ color: theme.colors.textInverse, marginLeft: 4 }}
                   >
-                    + Add Business
+                    Add Business
                   </Typography>
                 </TouchableOpacity>
               </View>
@@ -358,63 +568,199 @@ export default function VendorDashboardScreen() {
                   }
                 />
               ) : (
-                businesses.map((b: any) => (
-                  <TouchableOpacity
-                    key={b.id}
-                    onPress={() =>
-                      router.push(`/(app)/vendor/business/${b.id}` as any)
-                    }
-                    activeOpacity={0.85}
-                  >
-                    <GlassCard
-                      variant="subtle"
-                      padding="md"
-                      style={styles.businessCard}
-                    >
-                      <View style={styles.rowBetween}>
-                        <Typography
-                          variant="body"
-                          weight="bold"
-                          style={{ color: theme.colors.textPrimary }}
-                        >
-                          {b.businessName}
-                        </Typography>
-                        <Badge
-                          label={b.verificationStatus}
-                          variant={
-                            b.verificationStatus === 'VERIFIED'
-                              ? 'verified'
-                              : 'warning'
-                          }
-                        />
-                      </View>
-                      <Typography
-                        variant="caption"
-                        style={{
-                          color: theme.colors.textSecondary,
-                          marginTop: 4,
-                        }}
-                      >
-                        📍 {b.city}, {b.category}
-                      </Typography>
+                businesses.map((b: any) => {
+                  const isVerified =
+                    b.verificationStatus?.toUpperCase() === 'VERIFIED';
+                  const isRejected =
+                    b.verificationStatus?.toUpperCase() === 'REJECTED';
+                  const catMeta = getCategoryMeta(
+                    b.category,
+                    theme.colors.primary,
+                  );
 
-                      <View
-                        style={[
-                          styles.cardFooter,
-                          { borderTopColor: theme.colors.borderLight },
-                        ]}
+                  return (
+                    <TouchableOpacity
+                      key={b.id}
+                      onPress={() =>
+                        router.push(`/(app)/vendor/business/${b.id}` as any)
+                      }
+                      activeOpacity={0.88}
+                      style={{ marginBottom: theme.spacing[3] }}
+                    >
+                      <GlassCard
+                        variant="subtle"
+                        padding="none"
+                        style={styles.businessCard}
                       >
-                        <Typography
-                          variant="caption"
-                          weight="semibold"
-                          style={{ color: theme.colors.primary }}
-                        >
-                          Manage Dashboard →
-                        </Typography>
-                      </View>
-                    </GlassCard>
-                  </TouchableOpacity>
-                ))
+                        <View style={styles.cardPadding}>
+                          {/* Top Meta Row */}
+                          <View style={styles.rowBetween}>
+                            <View
+                              style={[
+                                styles.categoryBadge,
+                                { backgroundColor: catMeta.bg },
+                              ]}
+                            >
+                              <AppIcon
+                                name={catMeta.icon}
+                                size={12}
+                                color={catMeta.color}
+                              />
+                              <Typography
+                                variant="caption"
+                                weight="bold"
+                                style={{
+                                  color: catMeta.color,
+                                  marginLeft: 5,
+                                  fontSize: 11,
+                                }}
+                              >
+                                {catMeta.label}
+                              </Typography>
+                            </View>
+                            <Badge
+                              label={
+                                b.verificationStatus?.toUpperCase() || 'PENDING'
+                              }
+                              variant={
+                                isVerified
+                                  ? 'verified'
+                                  : isRejected
+                                    ? 'danger'
+                                    : 'warning'
+                              }
+                            />
+                          </View>
+
+                          {/* Business Name & Details */}
+                          <View style={{ marginTop: theme.spacing[2.5] }}>
+                            <Typography
+                              variant="h3"
+                              weight="bold"
+                              style={{ color: theme.colors.textPrimary }}
+                            >
+                              {b.businessName}
+                            </Typography>
+
+                            <View style={styles.locationRow}>
+                              <AppIcon
+                                name="map-pin"
+                                size={13}
+                                color={theme.colors.textSecondary}
+                              />
+                              <Typography
+                                variant="caption"
+                                style={{
+                                  color: theme.colors.textSecondary,
+                                  marginLeft: 4,
+                                }}
+                              >
+                                {b.city || 'Location unset'}
+                                {b.state ? `, ${b.state}` : ''}
+                              </Typography>
+
+                              {b.googleMapsUrl ? (
+                                <View
+                                  style={[
+                                    styles.geoPill,
+                                    {
+                                      backgroundColor:
+                                        theme.colors.primary + '14',
+                                    },
+                                  ]}
+                                >
+                                  <AppIcon
+                                    name="map"
+                                    size={10}
+                                    color={theme.colors.primary}
+                                  />
+                                  <Typography
+                                    variant="caption"
+                                    weight="medium"
+                                    style={{
+                                      color: theme.colors.primary,
+                                      fontSize: 10,
+                                      marginLeft: 3,
+                                    }}
+                                  >
+                                    Maps Linked
+                                  </Typography>
+                                </View>
+                              ) : null}
+
+                              {(b.latitude != null && b.latitude !== 0) ||
+                              (b.longitude != null && b.longitude !== 0) ? (
+                                <View
+                                  style={[
+                                    styles.geoPill,
+                                    {
+                                      backgroundColor:
+                                        theme.colors.success + '14',
+                                    },
+                                  ]}
+                                >
+                                  <AppIcon
+                                    name="navigation"
+                                    size={10}
+                                    color={theme.colors.success}
+                                  />
+                                  <Typography
+                                    variant="caption"
+                                    weight="medium"
+                                    style={{
+                                      color: theme.colors.success,
+                                      fontSize: 10,
+                                      marginLeft: 3,
+                                    }}
+                                  >
+                                    GPS Pinned
+                                  </Typography>
+                                </View>
+                              ) : null}
+                            </View>
+
+                            {b.description ? (
+                              <Typography
+                                variant="caption"
+                                numberOfLines={2}
+                                style={{
+                                  color: theme.colors.textTertiary,
+                                  marginTop: theme.spacing[1.5],
+                                }}
+                              >
+                                {b.description}
+                              </Typography>
+                            ) : null}
+                          </View>
+
+                          {/* Footer Action Bar */}
+                          <View
+                            style={[
+                              styles.cardFooter,
+                              { borderTopColor: theme.colors.borderLight },
+                            ]}
+                          >
+                            <View style={styles.actionPrompt}>
+                              <Typography
+                                variant="caption"
+                                weight="bold"
+                                style={{ color: theme.colors.primary }}
+                              >
+                                Manage Operations & Bookings
+                              </Typography>
+                              <AppIcon
+                                name="arrow-right"
+                                size={14}
+                                color={theme.colors.primary}
+                                style={{ marginLeft: 4 }}
+                              />
+                            </View>
+                          </View>
+                        </View>
+                      </GlassCard>
+                    </TouchableOpacity>
+                  );
+                })
               )}
             </>
           )}
@@ -424,93 +770,161 @@ export default function VendorDashboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    marginBottom: 12,
-  },
-  backBtn: {
-    padding: 6,
-  },
-  switchModeBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
-  content: {
-    flex: 1,
-  },
-  scrollBody: {
-    paddingHorizontal: 16,
-  },
-  activationCard: {
-    borderRadius: 24,
-    marginTop: 10,
-  },
-  activationHeader: {
-    alignItems: 'center',
-  },
-  activationIconBox: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  perksList: {
-    marginVertical: 18,
-    gap: 10,
-  },
-  perkRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  userBadge: {
-    padding: 10,
-    borderRadius: 12,
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  profileCard: {
-    borderRadius: 20,
-    marginBottom: 12,
-  },
-  rowBetween: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  statsGrid: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 16,
-  },
-  statBox: {
-    flex: 1,
-    borderRadius: 16,
-    alignItems: 'center',
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  businessCard: {
-    borderRadius: 16,
-    marginBottom: 12,
-  },
-  cardFooter: {
-    marginTop: 10,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-  },
-});
+const getStyles = (theme: ReturnType<typeof useTheme>) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: theme.spacing[4],
+      marginBottom: theme.spacing[3],
+    },
+    backBtn: {
+      padding: theme.spacing[1.5],
+    },
+    switchModeBtn: {
+      paddingHorizontal: theme.spacing[3],
+      paddingVertical: theme.spacing[1.5],
+      borderRadius: theme.borderRadius.full,
+      borderWidth: 1,
+    },
+    content: {
+      flex: 1,
+    },
+    scrollBody: {
+      paddingHorizontal: theme.spacing[4],
+    },
+    activationCard: {
+      borderRadius: theme.borderRadius['3xl'],
+      marginTop: theme.spacing[2.5],
+    },
+    activationHeader: {
+      alignItems: 'center',
+    },
+    activationIconBox: {
+      width: 64,
+      height: 64,
+      borderRadius: 32,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    perksList: {
+      marginVertical: theme.spacing[4],
+      gap: theme.spacing[2.5],
+    },
+    perkRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    userBadge: {
+      padding: theme.spacing[2.5],
+      borderRadius: theme.borderRadius.lg,
+      alignItems: 'center',
+      marginBottom: theme.spacing[2],
+    },
+    profileCard: {
+      borderRadius: theme.borderRadius['2xl'],
+      marginBottom: theme.spacing[3],
+    },
+    profileRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    avatarBox: {
+      width: 48,
+      height: 48,
+      borderRadius: theme.borderRadius.xl,
+      borderWidth: 1.5,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    partnerPill: {
+      paddingHorizontal: theme.spacing[2],
+      paddingVertical: 2,
+      borderRadius: theme.borderRadius.sm,
+    },
+    rowBetween: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    statsGrid: {
+      flexDirection: 'row',
+      gap: theme.spacing[3],
+      marginBottom: theme.spacing[4],
+    },
+    statBox: {
+      flex: 1,
+      borderRadius: theme.borderRadius.xl,
+      overflow: 'hidden',
+    },
+    statInner: {
+      alignItems: 'center',
+      paddingVertical: theme.spacing[3],
+      paddingHorizontal: theme.spacing[2],
+    },
+    statIconBox: {
+      width: 36,
+      height: 36,
+      borderRadius: theme.borderRadius.lg,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 2,
+    },
+    sectionHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: theme.spacing[3],
+      marginTop: theme.spacing[1],
+    },
+    addBizBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: theme.spacing[3],
+      paddingVertical: theme.spacing[1.5],
+      borderRadius: theme.borderRadius.full,
+    },
+    businessCard: {
+      borderRadius: theme.borderRadius['2xl'],
+      overflow: 'hidden',
+    },
+    cardPadding: {
+      padding: theme.spacing[4],
+    },
+    categoryBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: theme.spacing[2.5],
+      paddingVertical: 3,
+      borderRadius: theme.borderRadius.md,
+    },
+    locationRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      marginTop: theme.spacing[1.5],
+      gap: theme.spacing[1.5],
+    },
+    geoPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: theme.borderRadius.sm,
+    },
+    cardFooter: {
+      marginTop: theme.spacing[3],
+      paddingTop: theme.spacing[2.5],
+      borderTopWidth: 1,
+      flexDirection: 'row',
+      justifyContent: 'flex-end',
+      alignItems: 'center',
+    },
+    actionPrompt: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+  });

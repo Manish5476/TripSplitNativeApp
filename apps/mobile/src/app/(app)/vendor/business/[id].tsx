@@ -7,6 +7,9 @@ import {
   TouchableOpacity,
   Alert,
   Platform,
+  Linking,
+  Modal,
+  TextInput,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
@@ -26,17 +29,22 @@ import {
   useVendorBookingRequests,
   useVendorReservations,
   useVendorLeads,
+  useVendorServices,
+  useCreateVendorService,
+  useDeleteVendorService,
   useUpdateBookingRequestStatus,
   useCompleteReservation,
+  useRequestBusinessVerification,
 } from '../../../../hooks/useLocal';
 
 export default function VendorBusinessManageScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useTheme();
+  const styles = getStyles(theme);
   const insets = useSafeAreaInsets();
 
   const [activeTab, setActiveTab] = useState<
-    'OVERVIEW' | 'BOOKINGS' | 'RESERVATIONS' | 'LEADS'
+    'OVERVIEW' | 'SERVICES' | 'BOOKINGS' | 'RESERVATIONS' | 'LEADS'
   >('OVERVIEW');
 
   const { data: business, isLoading: isLoadingBusiness } =
@@ -48,9 +56,38 @@ export default function VendorBusinessManageScreen() {
   const { data: reservations = [], refetch: refetchReservations } =
     useVendorReservations(id);
   const { data: leads = [] } = useVendorLeads(id);
+  const { data: services = [], refetch: refetchServices } =
+    useVendorServices(id);
 
   const updateBookingMutation = useUpdateBookingRequestStatus();
   const completeReservationMutation = useCompleteReservation();
+  const requestVerificationMutation = useRequestBusinessVerification();
+  const createServiceMutation = useCreateVendorService();
+  const deleteServiceMutation = useDeleteVendorService();
+
+  const [isAddServiceModalOpen, setIsAddServiceModalOpen] = useState(false);
+  const [serviceName, setServiceName] = useState('');
+  const [serviceType, setServiceType] = useState('other');
+  const [servicePrice, setServicePrice] = useState('');
+  const [serviceUnit, setServiceUnit] = useState('per person');
+  const [serviceDescription, setServiceDescription] = useState('');
+  const [isSubmittingService, setIsSubmittingService] = useState(false);
+
+  const handleRequestVerification = async () => {
+    if (!id) return;
+    try {
+      await requestVerificationMutation.mutateAsync({ businessId: id });
+      Alert.alert(
+        'Verification Submitted',
+        'Your business verification request has been submitted for admin review.',
+      );
+    } catch (err: any) {
+      Alert.alert(
+        'Error',
+        err.message || 'Failed to submit verification request.',
+      );
+    }
+  };
 
   if (isLoadingBusiness) {
     return <GlobalLoader message="Loading business portal..." />;
@@ -133,6 +170,71 @@ export default function VendorBusinessManageScreen() {
     }
   };
 
+  const handleAddService = async () => {
+    if (!serviceName.trim()) {
+      Alert.alert('Validation Error', 'Service name is required.');
+      return;
+    }
+    const priceNum = parseFloat(servicePrice);
+    if (isNaN(priceNum) || priceNum < 0) {
+      Alert.alert('Validation Error', 'Please enter a valid price.');
+      return;
+    }
+    if (!id) return;
+
+    try {
+      setIsSubmittingService(true);
+      await createServiceMutation.mutateAsync({
+        businessId: id,
+        data: {
+          serviceName: serviceName.trim(),
+          serviceType: serviceType || 'other',
+          basePriceMinor: Math.round(priceNum * 100),
+          priceUnit: serviceUnit.trim() || 'per person',
+          description: serviceDescription.trim() || undefined,
+        },
+      });
+      setIsAddServiceModalOpen(false);
+      setServiceName('');
+      setServicePrice('');
+      setServiceDescription('');
+      setServiceType('other');
+      setServiceUnit('per person');
+      refetchServices();
+      Alert.alert('Success', 'Service created successfully!');
+    } catch (err: any) {
+      Alert.alert('Error', err.message || 'Failed to create service.');
+    } finally {
+      setIsSubmittingService(false);
+    }
+  };
+
+  const handleDeleteService = (serviceId: string, sName: string) => {
+    Alert.alert(
+      'Delete Service',
+      `Are you sure you want to delete "${sName}"?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            if (!id) return;
+            try {
+              await deleteServiceMutation.mutateAsync({
+                serviceId,
+                businessId: id,
+              });
+              refetchServices();
+            } catch (err: any) {
+              Alert.alert('Error', err.message || 'Failed to delete service.');
+            }
+          },
+        },
+      ],
+    );
+  };
+
   return (
     <GlobalBackground>
       <View
@@ -171,40 +273,46 @@ export default function VendorBusinessManageScreen() {
 
         {/* Tab Selector */}
         <View style={styles.tabsRow}>
-          {(['OVERVIEW', 'BOOKINGS', 'RESERVATIONS', 'LEADS'] as const).map(
-            tab => {
-              const isSelected = activeTab === tab;
-              return (
-                <TouchableOpacity
-                  key={tab}
-                  onPress={() => setActiveTab(tab)}
-                  style={[
-                    styles.tabChip,
-                    {
-                      backgroundColor: isSelected
-                        ? theme.colors.primary
-                        : 'transparent',
-                      borderColor: isSelected
-                        ? theme.colors.primary
-                        : theme.colors.borderLight,
-                    },
-                  ]}
+          {(
+            [
+              'OVERVIEW',
+              'SERVICES',
+              'BOOKINGS',
+              'RESERVATIONS',
+              'LEADS',
+            ] as const
+          ).map(tab => {
+            const isSelected = activeTab === tab;
+            return (
+              <TouchableOpacity
+                key={tab}
+                onPress={() => setActiveTab(tab)}
+                style={[
+                  styles.tabChip,
+                  {
+                    backgroundColor: isSelected
+                      ? theme.colors.primary
+                      : 'transparent',
+                    borderColor: isSelected
+                      ? theme.colors.primary
+                      : theme.colors.borderLight,
+                  },
+                ]}
+              >
+                <Typography
+                  variant="caption"
+                  weight={isSelected ? 'bold' : 'normal'}
+                  style={{
+                    color: isSelected
+                      ? theme.colors.textInverse
+                      : theme.colors.textSecondary,
+                  }}
                 >
-                  <Typography
-                    variant="caption"
-                    weight={isSelected ? 'bold' : 'normal'}
-                    style={{
-                      color: isSelected
-                        ? theme.colors.textInverse
-                        : theme.colors.textSecondary,
-                    }}
-                  >
-                    {tab.charAt(0) + tab.slice(1).toLowerCase()}
-                  </Typography>
-                </TouchableOpacity>
-              );
-            },
-          )}
+                  {tab.charAt(0) + tab.slice(1).toLowerCase()}
+                </Typography>
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
         <ScrollView
@@ -273,9 +381,11 @@ export default function VendorBusinessManageScreen() {
                     Verification:
                   </Typography>
                   <Badge
-                    label={business.verificationStatus}
+                    label={
+                      business.verificationStatus?.toUpperCase() || 'PENDING'
+                    }
                     variant={
-                      business.verificationStatus === 'VERIFIED'
+                      business.verificationStatus?.toUpperCase() === 'VERIFIED'
                         ? 'verified'
                         : 'warning'
                     }
@@ -296,7 +406,269 @@ export default function VendorBusinessManageScreen() {
                     {business.city}, {business.country}
                   </Typography>
                 </View>
+
+                {((business.latitude != null && business.latitude !== 0) ||
+                  (business.longitude != null && business.longitude !== 0)) && (
+                  <View style={styles.infoRow}>
+                    <Typography
+                      variant="caption"
+                      style={{ color: theme.colors.textSecondary }}
+                    >
+                      Coordinates:
+                    </Typography>
+                    <Typography
+                      variant="caption"
+                      weight="bold"
+                      style={{ color: theme.colors.textPrimary }}
+                    >
+                      {business.latitude?.toFixed(4)},{' '}
+                      {business.longitude?.toFixed(4)}
+                    </Typography>
+                  </View>
+                )}
+
+                {business.googleMapsUrl && (
+                  <View style={[styles.infoRow, { alignItems: 'center' }]}>
+                    <Typography
+                      variant="caption"
+                      style={{ color: theme.colors.textSecondary, width: 90 }}
+                    >
+                      Google Maps:
+                    </Typography>
+                    <TouchableOpacity
+                      onPress={() => {
+                        if (business.googleMapsUrl) {
+                          Linking.openURL(business.googleMapsUrl).catch(() => {
+                            Alert.alert(
+                              'Error',
+                              'Could not open Google Maps link.',
+                            );
+                          });
+                        }
+                      }}
+                      style={{
+                        flex: 1,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'flex-end',
+                      }}
+                    >
+                      <Typography
+                        variant="caption"
+                        weight="semibold"
+                        style={{ color: theme.colors.primary, marginRight: 4 }}
+                        numberOfLines={1}
+                      >
+                        Open in Google Maps
+                      </Typography>
+                      <AppIcon
+                        name="external-link"
+                        size={12}
+                        color={theme.colors.primary}
+                      />
+                    </TouchableOpacity>
+                  </View>
+                )}
+
+                {(business.verificationStatus === 'REJECTED' ||
+                  (business as any).verificationStatus === 'rejected') &&
+                  (business as any).rejectionReason && (
+                    <View
+                      style={{
+                        marginTop: 12,
+                        padding: 10,
+                        borderRadius: 10,
+                        backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                        borderWidth: 1,
+                        borderColor: 'rgba(239, 68, 68, 0.3)',
+                      }}
+                    >
+                      <Typography
+                        variant="caption"
+                        weight="bold"
+                        style={{ color: '#EF4444' }}
+                      >
+                        Review Rejection Reason:
+                      </Typography>
+                      <Typography
+                        variant="caption"
+                        style={{
+                          color: theme.colors.textSecondary,
+                          marginTop: 4,
+                        }}
+                      >
+                        {(business as any).rejectionReason}
+                      </Typography>
+                    </View>
+                  )}
+
+                {business.verificationStatus?.toUpperCase() !== 'VERIFIED' && (
+                  <View style={{ marginTop: 14 }}>
+                    <Button
+                      title={
+                        business.verificationStatus?.toUpperCase() ===
+                        'UNDER_REVIEW'
+                          ? 'Verification Under Review'
+                          : business.verificationStatus?.toUpperCase() ===
+                              'REJECTED'
+                            ? 'Re-submit for Review'
+                            : 'Submit for Review'
+                      }
+                      variant={
+                        business.verificationStatus?.toUpperCase() ===
+                        'UNDER_REVIEW'
+                          ? 'secondary'
+                          : 'primary'
+                      }
+                      disabled={
+                        business.verificationStatus?.toUpperCase() ===
+                          'UNDER_REVIEW' ||
+                        requestVerificationMutation.isPending
+                      }
+                      loading={requestVerificationMutation.isPending}
+                      onPress={handleRequestVerification}
+                    />
+                  </View>
+                )}
               </GlassCard>
+            </View>
+          )}
+
+          {activeTab === 'SERVICES' && (
+            <View style={{ gap: 12 }}>
+              <View style={styles.rowBetween}>
+                <Typography
+                  variant="body"
+                  weight="bold"
+                  style={{ color: theme.colors.textPrimary }}
+                >
+                  Services ({services.length})
+                </Typography>
+                <Button
+                  title="+ Add Service"
+                  variant="primary"
+                  size="sm"
+                  onPress={() => setIsAddServiceModalOpen(true)}
+                />
+              </View>
+
+              {services.length === 0 ? (
+                <GlassCard variant="subtle" padding="lg" style={styles.card}>
+                  <View style={{ alignItems: 'center', paddingVertical: 20 }}>
+                    <AppIcon
+                      name="layers"
+                      size={40}
+                      color={theme.colors.textTertiary}
+                    />
+                    <Typography
+                      variant="body"
+                      weight="bold"
+                      style={{ color: theme.colors.textPrimary, marginTop: 12 }}
+                    >
+                      No services listed yet
+                    </Typography>
+                    <Typography
+                      variant="caption"
+                      style={{
+                        color: theme.colors.textSecondary,
+                        textAlign: 'center',
+                        marginTop: 4,
+                        marginBottom: 16,
+                      }}
+                    >
+                      Offer rooms, dining packages, tours, rentals, or
+                      experiences to travelers.
+                    </Typography>
+                    <Button
+                      title="Add Your First Service"
+                      variant="primary"
+                      size="sm"
+                      onPress={() => setIsAddServiceModalOpen(true)}
+                    />
+                  </View>
+                </GlassCard>
+              ) : (
+                services.map((svc: any) => {
+                  const sName =
+                    svc.serviceName || svc.name || 'Unnamed Service';
+                  const price =
+                    (svc.basePriceMinor != null
+                      ? svc.basePriceMinor
+                      : svc.priceMinor || 0) / 100;
+                  const unit = svc.priceUnit || 'per person';
+
+                  return (
+                    <GlassCard
+                      key={svc.id}
+                      variant="subtle"
+                      padding="md"
+                      style={styles.card}
+                    >
+                      <View style={styles.rowBetween}>
+                        <View style={{ flex: 1, marginRight: 8 }}>
+                          <Typography
+                            variant="body"
+                            weight="bold"
+                            style={{ color: theme.colors.textPrimary }}
+                          >
+                            {sName}
+                          </Typography>
+                          {svc.serviceType && (
+                            <Badge
+                              label={svc.serviceType
+                                .replace('_', ' ')
+                                .toUpperCase()}
+                              variant="info"
+                              style={{ marginTop: 4, alignSelf: 'flex-start' }}
+                            />
+                          )}
+                        </View>
+                        <View style={{ alignItems: 'flex-end' }}>
+                          <Typography
+                            variant="body"
+                            weight="bold"
+                            style={{ color: theme.colors.primary }}
+                          >
+                            ₹{price.toLocaleString('en-IN')}
+                          </Typography>
+                          <Typography
+                            variant="caption"
+                            style={{ color: theme.colors.textTertiary }}
+                          >
+                            {unit}
+                          </Typography>
+                        </View>
+                      </View>
+
+                      {svc.description ? (
+                        <Typography
+                          variant="caption"
+                          style={{
+                            color: theme.colors.textSecondary,
+                            marginTop: 8,
+                          }}
+                        >
+                          {svc.description}
+                        </Typography>
+                      ) : null}
+
+                      <View
+                        style={[
+                          styles.actionRow,
+                          { justifyContent: 'flex-end', marginTop: 12 },
+                        ]}
+                      >
+                        <Button
+                          title="Delete"
+                          variant="danger"
+                          size="sm"
+                          onPress={() => handleDeleteService(svc.id, sName)}
+                        />
+                      </View>
+                    </GlassCard>
+                  );
+                })
+              )}
             </View>
           )}
 
@@ -463,62 +835,344 @@ export default function VendorBusinessManageScreen() {
             </View>
           )}
         </ScrollView>
+
+        {/* Add Service Modal */}
+        <Modal
+          visible={isAddServiceModalOpen}
+          animationType="slide"
+          transparent
+          onRequestClose={() => setIsAddServiceModalOpen(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <View
+              style={[
+                styles.modalCard,
+                {
+                  backgroundColor: theme.isDark ? theme.colors.card : '#FFFFFF',
+                },
+              ]}
+            >
+              <View style={styles.modalHeader}>
+                <Typography
+                  variant="h3"
+                  weight="bold"
+                  style={{ color: theme.colors.textPrimary }}
+                >
+                  Add New Service
+                </Typography>
+                <TouchableOpacity
+                  onPress={() => setIsAddServiceModalOpen(false)}
+                >
+                  <AppIcon
+                    name="x"
+                    size={22}
+                    color={theme.colors.textSecondary}
+                  />
+                </TouchableOpacity>
+              </View>
+
+              <ScrollView showsVerticalScrollIndicator={false}>
+                <Typography
+                  variant="caption"
+                  weight="bold"
+                  style={[
+                    styles.modalLabel,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  SERVICE NAME *
+                </Typography>
+                <TextInput
+                  style={[
+                    styles.modalInput,
+                    {
+                      color: theme.colors.textPrimary,
+                      borderColor: theme.colors.borderLight,
+                      backgroundColor: theme.isDark
+                        ? 'rgba(255,255,255,0.06)'
+                        : 'rgba(0,0,0,0.04)',
+                    },
+                  ]}
+                  placeholder="e.g. Deluxe Room, Sunset Tour, Bike Rental"
+                  placeholderTextColor={theme.colors.textTertiary}
+                  value={serviceName}
+                  onChangeText={setServiceName}
+                />
+
+                <Typography
+                  variant="caption"
+                  weight="bold"
+                  style={[
+                    styles.modalLabel,
+                    { color: theme.colors.textSecondary, marginTop: 12 },
+                  ]}
+                >
+                  SERVICE TYPE
+                </Typography>
+                <View style={styles.chipGrid}>
+                  {[
+                    { label: 'Room', value: 'room' },
+                    { label: 'Table', value: 'table' },
+                    { label: 'Rental', value: 'rental_unit' },
+                    { label: 'Activity', value: 'activity' },
+                    { label: 'Tour', value: 'tour' },
+                    { label: 'Package', value: 'package' },
+                    { label: 'Menu Item', value: 'menu_item' },
+                    { label: 'Other', value: 'other' },
+                  ].map(type => {
+                    const isSelected = serviceType === type.value;
+                    return (
+                      <TouchableOpacity
+                        key={type.value}
+                        onPress={() => setServiceType(type.value)}
+                        style={[
+                          styles.modalChip,
+                          {
+                            backgroundColor: isSelected
+                              ? theme.colors.primary
+                              : theme.isDark
+                                ? 'rgba(255,255,255,0.06)'
+                                : 'rgba(0,0,0,0.04)',
+                            borderColor: isSelected
+                              ? theme.colors.primary
+                              : theme.colors.borderLight,
+                          },
+                        ]}
+                      >
+                        <Typography
+                          variant="caption"
+                          weight={isSelected ? 'bold' : 'normal'}
+                          style={{
+                            color: isSelected
+                              ? theme.colors.textInverse
+                              : theme.colors.textSecondary,
+                          }}
+                        >
+                          {type.label}
+                        </Typography>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>
+                  <View style={{ flex: 1 }}>
+                    <Typography
+                      variant="caption"
+                      weight="bold"
+                      style={[
+                        styles.modalLabel,
+                        { color: theme.colors.textSecondary },
+                      ]}
+                    >
+                      PRICE (₹ INR) *
+                    </Typography>
+                    <TextInput
+                      style={[
+                        styles.modalInput,
+                        {
+                          color: theme.colors.textPrimary,
+                          borderColor: theme.colors.borderLight,
+                          backgroundColor: theme.isDark
+                            ? 'rgba(255,255,255,0.06)'
+                            : 'rgba(0,0,0,0.04)',
+                        },
+                      ]}
+                      placeholder="e.g. 1500"
+                      placeholderTextColor={theme.colors.textTertiary}
+                      value={servicePrice}
+                      onChangeText={setServicePrice}
+                      keyboardType="numeric"
+                    />
+                  </View>
+
+                  <View style={{ flex: 1 }}>
+                    <Typography
+                      variant="caption"
+                      weight="bold"
+                      style={[
+                        styles.modalLabel,
+                        { color: theme.colors.textSecondary },
+                      ]}
+                    >
+                      UNIT
+                    </Typography>
+                    <TextInput
+                      style={[
+                        styles.modalInput,
+                        {
+                          color: theme.colors.textPrimary,
+                          borderColor: theme.colors.borderLight,
+                          backgroundColor: theme.isDark
+                            ? 'rgba(255,255,255,0.06)'
+                            : 'rgba(0,0,0,0.04)',
+                        },
+                      ]}
+                      placeholder="e.g. per night"
+                      placeholderTextColor={theme.colors.textTertiary}
+                      value={serviceUnit}
+                      onChangeText={setServiceUnit}
+                    />
+                  </View>
+                </View>
+
+                <Typography
+                  variant="caption"
+                  weight="bold"
+                  style={[
+                    styles.modalLabel,
+                    { color: theme.colors.textSecondary, marginTop: 12 },
+                  ]}
+                >
+                  DESCRIPTION
+                </Typography>
+                <TextInput
+                  style={[
+                    styles.modalInput,
+                    {
+                      height: 80,
+                      textAlignVertical: 'top',
+                      color: theme.colors.textPrimary,
+                      borderColor: theme.colors.borderLight,
+                      backgroundColor: theme.isDark
+                        ? 'rgba(255,255,255,0.06)'
+                        : 'rgba(0,0,0,0.04)',
+                    },
+                  ]}
+                  placeholder="What is included in this service?"
+                  placeholderTextColor={theme.colors.textTertiary}
+                  value={serviceDescription}
+                  onChangeText={setServiceDescription}
+                  multiline
+                />
+
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    gap: 12,
+                    marginTop: 20,
+                    marginBottom: 16,
+                  }}
+                >
+                  <Button
+                    title="Cancel"
+                    variant="secondary"
+                    size="md"
+                    onPress={() => setIsAddServiceModalOpen(false)}
+                    style={{ flex: 1 }}
+                  />
+                  <Button
+                    title={isSubmittingService ? 'Adding...' : 'Create Service'}
+                    variant="primary"
+                    size="md"
+                    onPress={handleAddService}
+                    loading={isSubmittingService}
+                    style={{ flex: 1 }}
+                  />
+                </View>
+              </ScrollView>
+            </View>
+          </View>
+        </Modal>
       </View>
     </GlobalBackground>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    marginBottom: 12,
-  },
-  backBtn: {
-    padding: 6,
-  },
-  tabsRow: {
-    flexDirection: 'row',
-    paddingHorizontal: 16,
-    gap: 8,
-    marginBottom: 12,
-  },
-  tabChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  content: {
-    flex: 1,
-  },
-  scrollBody: {
-    paddingHorizontal: 16,
-  },
-  card: {
-    borderRadius: 16,
-    marginBottom: 10,
-  },
-  rowBetween: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  infoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 6,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0,0,0,0.05)',
-  },
-  actionRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 10,
-  },
-});
+const getStyles = (theme: ReturnType<typeof useTheme>) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: theme.spacing[4],
+      marginBottom: theme.spacing[3],
+    },
+    backBtn: {
+      padding: theme.spacing[1.5],
+    },
+    tabsRow: {
+      flexDirection: 'row',
+      paddingHorizontal: theme.spacing[4],
+      gap: theme.spacing[2],
+      marginBottom: theme.spacing[3],
+    },
+    tabChip: {
+      paddingHorizontal: theme.spacing[3],
+      paddingVertical: theme.spacing[1.5],
+      borderRadius: theme.borderRadius.full,
+      borderWidth: 1,
+    },
+    content: {
+      flex: 1,
+    },
+    scrollBody: {
+      paddingHorizontal: theme.spacing[4],
+    },
+    card: {
+      borderRadius: theme.borderRadius.xl,
+      marginBottom: theme.spacing[2.5],
+    },
+    rowBetween: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    infoRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingVertical: theme.spacing[2],
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.borderLight,
+    },
+    actionRow: {
+      flexDirection: 'row',
+      gap: theme.spacing[2],
+      marginTop: theme.spacing[2.5],
+    },
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: 'rgba(0, 0, 0, 0.6)',
+      justifyContent: 'flex-end',
+    },
+    modalCard: {
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+      paddingHorizontal: 20,
+      paddingTop: 20,
+      paddingBottom: Platform.OS === 'ios' ? 40 : 24,
+      maxHeight: '85%',
+    },
+    modalHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 16,
+    },
+    modalLabel: {
+      fontSize: 11,
+      letterSpacing: 0.5,
+      marginBottom: 6,
+    },
+    modalInput: {
+      borderWidth: 1,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      fontSize: 14,
+    },
+    chipGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    modalChip: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 16,
+      borderWidth: 1,
+    },
+  });

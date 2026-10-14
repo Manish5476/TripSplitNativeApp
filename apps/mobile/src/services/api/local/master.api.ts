@@ -11,6 +11,11 @@ export const localMasterApi = {
       '/master/categories',
     ),
 
+  getBusinessCategories: () =>
+    apiClient.get<{ success: boolean; data: MasterItem[] }>(
+      '/master/business-categories',
+    ),
+
   getCategoryItems: (slug: string) =>
     apiClient.get<{ success: boolean; data: MasterItem[] }>(
       `/master/categories/${slug}/items`,
