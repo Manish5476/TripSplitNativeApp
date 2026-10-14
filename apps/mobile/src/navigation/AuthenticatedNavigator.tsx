@@ -200,7 +200,59 @@ export function AuthenticatedNavigator() {
     return tabRoutes.includes(currentRoute);
   }, [currentRoute]);
 
-  const shouldShowGlobalBottomBar = !isDesktop && !isModalRoute;
+  const isDedicatedScreen = useMemo(() => {
+    const dedicatedRoutes = [
+      'BusinessDetail',
+      'TripDetails',
+      'TripExpenses',
+      'TripAnalytics',
+      'TripInsights',
+      'TripLeaderboard',
+      'TripMap',
+      'TripSettings',
+      'TripStory',
+      'TripSummary',
+      'TripStopDetails',
+      'TripStopsReorder',
+      'ExpenseDetails',
+      'TransactionDetails',
+      'SettlementDetails',
+      'ReviewDetail',
+      'BookingDetail',
+      'ReservationDetail',
+      'CompareBusinesses',
+      'VendorBusinessManage',
+      'VendorBusinessCreate',
+      'VendorHub',
+      'AdminBusinesses',
+      'AdminPlans',
+      'AdminPlanDetail',
+      'ReceiptScanner',
+      'ReceiptConfirm',
+      'PersonProfile',
+      'Banking',
+      'ChangePassword',
+      'ProfileDashboard',
+      'Feedback',
+      'Reviews',
+      'Sessions',
+      'Plans',
+      'Balances',
+      'Splits',
+    ];
+    return (
+      dedicatedRoutes.includes(currentRoute) ||
+      pathname.toLowerCase().includes('business') ||
+      pathname.toLowerCase().includes('vendor') ||
+      pathname.toLowerCase().includes('admin') ||
+      pathname.toLowerCase().includes('reservation') ||
+      pathname.toLowerCase().includes('trips/') ||
+      pathname.toLowerCase().includes('booking')
+    );
+  }, [currentRoute, pathname]);
+
+  const shouldShowGlobalBottomBar =
+    !isDesktop && isInsideTabs && !isModalRoute && !isDedicatedScreen;
   const sidebarOffset =
     isDesktop && sidebarOpen ? (sidebarCollapsed ? 96 : 294) : 0;
 

@@ -27,6 +27,7 @@ import {
   ReportBusinessModal,
 } from '../../../../components/local';
 import { ServiceBadges } from '../../../../components/vendor/ServiceBadges';
+import { ServiceCard } from '../../../../components/vendor/ServiceCard';
 import {
   useBusinessDetail,
   useBusinessServices,
@@ -481,67 +482,14 @@ export default function BusinessDetailScreen() {
                 )}
 
               {filteredServices.length > 0 ? (
-                filteredServices.map(svc => {
-                  const sName = svc.serviceName || svc.name || 'Service';
-                  const priceVal =
-                    (svc.basePriceMinor ?? svc.priceMinor ?? 0) / 100;
-                  const unit = svc.priceUnit;
-                  const attrs = svc.attributes as any;
-
-                  return (
-                    <View
-                      key={svc.id}
-                      style={[
-                        styles.serviceRow,
-                        { borderColor: theme.colors.borderLight },
-                      ]}
-                    >
-                      <View style={{ flex: 1 }}>
-                        <Typography
-                          variant="body"
-                          weight="semibold"
-                          style={{ color: theme.colors.textPrimary }}
-                        >
-                          {sName}
-                        </Typography>
-                        <View style={{ marginTop: 4 }}>
-                          <ServiceBadges
-                            serviceType={svc.serviceType}
-                            attributes={svc.attributes}
-                          />
-                        </View>
-                        {svc.description && (
-                          <Typography
-                            variant="caption"
-                            style={{
-                              color: theme.colors.textSecondary,
-                              marginTop: 4,
-                            }}
-                          >
-                            {svc.description}
-                          </Typography>
-                        )}
-                      </View>
-                      <View style={{ alignItems: 'flex-end', marginLeft: 12 }}>
-                        <Typography
-                          variant="body"
-                          weight="bold"
-                          style={{ color: theme.colors.primary }}
-                        >
-                          ₹{priceVal.toLocaleString('en-IN')}
-                        </Typography>
-                        {unit ? (
-                          <Typography
-                            variant="caption"
-                            style={{ color: theme.colors.textTertiary }}
-                          >
-                            {unit}
-                          </Typography>
-                        ) : null}
-                      </View>
-                    </View>
-                  );
-                })
+                filteredServices.map(svc => (
+                  <ServiceCard
+                    key={svc.id}
+                    service={svc}
+                    isVendor={false}
+                    onBook={() => setBookingModalVisible(true)}
+                  />
+                ))
               ) : (
                 <GlassCard
                   variant="subtle"
@@ -897,6 +845,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderTopWidth: 1,
     gap: 12,
+    zIndex: 100,
+    elevation: 10,
   },
   quickActions: {
     flexDirection: 'row',

@@ -86,6 +86,7 @@ export interface BusinessService {
   unit?: string;
   priceUnit?: string;
   isAvailable?: boolean;
+  images?: Array<{ url: string; altText?: string }>;
   attributes?: {
     // Stays & Accommodations (Hotels, Resorts, Homestays, Hostels)
     roomType?: string;

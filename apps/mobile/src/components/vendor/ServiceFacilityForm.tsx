@@ -1,6 +1,14 @@
 // src/components/vendor/ServiceFacilityForm.tsx
 import React from 'react';
-import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import {
+  View,
+  StyleSheet,
+  TouchableOpacity,
+  Image,
+  ScrollView,
+  Text,
+  TextInput,
+} from 'react-native';
 import { useTheme } from '../../providers/ThemeProvider';
 import { Typography } from '../ui/Typography';
 import {
@@ -18,6 +26,11 @@ import {
   TOUR_DURATION_OPTIONS,
   GROUP_TYPE_OPTIONS,
   TOUR_INCLUSIONS_OPTIONS,
+  GOIBIBO_ROOM_INCLUSIONS,
+  ROOM_VIEW_OPTIONS,
+  ROOM_SIZE_PRESETS,
+  CURATED_SERVICE_PHOTOS,
+  getServiceFallbackImage,
 } from '../../constants/serviceCatalog';
 
 interface ServiceFacilityFormProps {
@@ -25,6 +38,7 @@ interface ServiceFacilityFormProps {
   attributes: Record<string, any>;
   onChangeAttributes: (newAttrs: Record<string, any>) => void;
   onSelectPresetName?: (name: string) => void;
+  businessMedia?: any[];
 }
 
 export function ServiceFacilityForm({
@@ -32,6 +46,7 @@ export function ServiceFacilityForm({
   attributes,
   onChangeAttributes,
   onSelectPresetName,
+  businessMedia = [],
 }: ServiceFacilityFormProps) {
   const theme = useTheme();
 
@@ -64,12 +79,165 @@ export function ServiceFacilityForm({
     borderWidth: 1,
   };
 
+  const renderPhotoPicker = () => {
+    const photoCategory =
+      serviceType === 'room' ||
+      serviceType === 'stay' ||
+      serviceType === 'accommodation'
+        ? 'room'
+        : serviceType === 'table' ||
+            serviceType === 'menu_item' ||
+            serviceType === 'package' ||
+            serviceType === 'dining' ||
+            serviceType === 'restaurant'
+          ? 'dining'
+          : serviceType === 'rental_unit'
+            ? 'rental'
+            : 'tour';
+
+    const categoryPresets =
+      (CURATED_SERVICE_PHOTOS as any)[photoCategory] ||
+      CURATED_SERVICE_PHOTOS.room;
+    const currentPhoto = attributes.imageUrl || attributes.image;
+    const fallbackPreview = getServiceFallbackImage(
+      serviceType,
+      attributes.roomType,
+      attributes.cuisine,
+    );
+    const previewUri = currentPhoto || fallbackPreview;
+
+    return (
+      <View style={styles.photoSection}>
+        <Typography
+          variant="caption"
+          weight="bold"
+          style={{ color: theme.colors.primary, marginBottom: 8 }}
+        >
+          📷 SERVICE PHOTO & VISUAL PRESENTATION
+        </Typography>
+
+        {/* Live Image Preview Banner */}
+        <View style={styles.previewCard}>
+          <Image
+            source={{ uri: previewUri }}
+            style={styles.previewImage}
+            resizeMode="cover"
+          />
+          <View style={styles.previewOverlay}>
+            <Text style={styles.previewBadge}>
+              {currentPhoto
+                ? '✓ Selected Photo'
+                : '✨ Recommended Visual Preview'}
+            </Text>
+          </View>
+        </View>
+
+        {/* Presets Horizontal Carousel */}
+        <Typography
+          variant="caption"
+          style={{
+            color: theme.colors.textSecondary,
+            marginTop: 10,
+            marginBottom: 6,
+          }}
+        >
+          Tap to Select a High-Definition Photo:
+        </Typography>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 8, paddingBottom: 4 }}
+        >
+          {categoryPresets.map((preset: { label: string; url: string }) => {
+            const isSel = attributes.imageUrl === preset.url;
+            return (
+              <TouchableOpacity
+                key={preset.url}
+                onPress={() => updateAttr('imageUrl', isSel ? '' : preset.url)}
+                style={[
+                  styles.presetThumbWrap,
+                  {
+                    borderColor: isSel
+                      ? theme.colors.primary
+                      : theme.colors.borderLight,
+                    borderWidth: isSel ? 2 : 1,
+                  },
+                ]}
+              >
+                <Image
+                  source={{ uri: preset.url }}
+                  style={styles.presetThumb}
+                />
+                <Text
+                  style={[
+                    styles.presetThumbLabel,
+                    {
+                      color: isSel
+                        ? theme.colors.primary
+                        : theme.colors.textSecondary,
+                      fontWeight: isSel ? '700' : '500',
+                    },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {preset.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+
+          {/* Business Gallery Photos */}
+          {Array.isArray(businessMedia) &&
+            businessMedia.map((m: any) => {
+              const mUrl = m.url || m.mediaUrl;
+              if (!mUrl) return null;
+              const isSel = attributes.imageUrl === mUrl;
+              return (
+                <TouchableOpacity
+                  key={m.id || mUrl}
+                  onPress={() => updateAttr('imageUrl', isSel ? '' : mUrl)}
+                  style={[
+                    styles.presetThumbWrap,
+                    {
+                      borderColor: isSel
+                        ? theme.colors.primary
+                        : theme.colors.borderLight,
+                      borderWidth: isSel ? 2 : 1,
+                    },
+                  ]}
+                >
+                  <Image source={{ uri: mUrl }} style={styles.presetThumb} />
+                  <Text
+                    style={[
+                      styles.presetThumbLabel,
+                      {
+                        color: isSel
+                          ? theme.colors.primary
+                          : theme.colors.textSecondary,
+                        fontWeight: isSel ? '700' : '500',
+                      },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    Shop Photo
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+        </ScrollView>
+      </View>
+    );
+  };
+
   /* -------------------------------------------------------------
    * 1. ROOM / STAY CONFIGURATION
    * ------------------------------------------------------------- */
   if (serviceType === 'room') {
     const roomAmenities: string[] = Array.isArray(attributes.amenities)
       ? attributes.amenities
+      : [];
+    const roomInclusions: string[] = Array.isArray(attributes.inclusions)
+      ? attributes.inclusions
       : [];
 
     return (
@@ -84,10 +252,16 @@ export function ServiceFacilityForm({
           },
         ]}
       >
+        {renderPhotoPicker()}
+
         <Typography
           variant="caption"
           weight="bold"
-          style={{ color: theme.colors.primary, marginBottom: 8 }}
+          style={{
+            color: theme.colors.primary,
+            marginTop: 12,
+            marginBottom: 8,
+          }}
         >
           ROOM TYPE & FACILITIES
         </Typography>
@@ -283,6 +457,141 @@ export function ServiceFacilityForm({
           </View>
         </View>
 
+        {/* Room Size & Floor Area */}
+        <Typography
+          variant="caption"
+          style={{
+            color: theme.colors.textSecondary,
+            marginTop: 10,
+            marginBottom: 6,
+          }}
+        >
+          Room Size / Floor Area
+        </Typography>
+        <View style={styles.chipRow}>
+          {ROOM_SIZE_PRESETS.map(size => {
+            const isSel = attributes.floorArea === size;
+            return (
+              <TouchableOpacity
+                key={size}
+                onPress={() => updateAttr('floorArea', isSel ? '' : size)}
+                style={[
+                  chipBaseStyle,
+                  {
+                    borderColor: isSel
+                      ? theme.colors.primary
+                      : theme.colors.borderLight,
+                    backgroundColor: isSel
+                      ? theme.colors.primary
+                      : 'transparent',
+                  },
+                ]}
+              >
+                <Typography
+                  variant="caption"
+                  style={{
+                    color: isSel
+                      ? theme.colors.textInverse
+                      : theme.colors.textSecondary,
+                    fontSize: 11,
+                  }}
+                >
+                  {size}
+                </Typography>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {/* Room View & Balcony */}
+        <Typography
+          variant="caption"
+          style={{
+            color: theme.colors.textSecondary,
+            marginTop: 10,
+            marginBottom: 6,
+          }}
+        >
+          Room View & Balcony
+        </Typography>
+        <View style={styles.chipRow}>
+          {ROOM_VIEW_OPTIONS.map(view => {
+            const isSel = attributes.viewType === view;
+            return (
+              <TouchableOpacity
+                key={view}
+                onPress={() => updateAttr('viewType', isSel ? '' : view)}
+                style={[
+                  chipBaseStyle,
+                  {
+                    borderColor: isSel
+                      ? theme.colors.primary
+                      : theme.colors.borderLight,
+                    backgroundColor: isSel
+                      ? theme.colors.primary
+                      : 'transparent',
+                  },
+                ]}
+              >
+                <Typography
+                  variant="caption"
+                  style={{
+                    color: isSel
+                      ? theme.colors.textInverse
+                      : theme.colors.textSecondary,
+                    fontSize: 11,
+                  }}
+                >
+                  {view}
+                </Typography>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {/* Goibibo Signature Inclusions */}
+        <Typography
+          variant="caption"
+          style={{
+            color: theme.colors.textSecondary,
+            marginTop: 12,
+            marginBottom: 6,
+          }}
+        >
+          Key Inclusions & Guest Perks (Tap to toggle)
+        </Typography>
+        <View style={styles.chipRow}>
+          {GOIBIBO_ROOM_INCLUSIONS.map(inc => {
+            const isSel = roomInclusions.includes(inc);
+            return (
+              <TouchableOpacity
+                key={inc}
+                onPress={() => toggleArrayItem('inclusions', inc)}
+                style={[
+                  chipBaseStyle,
+                  {
+                    borderColor: isSel ? '#10B981' : theme.colors.borderLight,
+                    backgroundColor: isSel
+                      ? 'rgba(16, 185, 129, 0.15)'
+                      : 'transparent',
+                  },
+                ]}
+              >
+                <Typography
+                  variant="caption"
+                  weight={isSel ? 'bold' : 'normal'}
+                  style={{
+                    color: isSel ? '#059669' : theme.colors.textSecondary,
+                    fontSize: 11,
+                  }}
+                >
+                  {isSel ? `✓ ${inc}` : inc}
+                </Typography>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
         {/* Room Facilities & Amenities (Multi-Select) */}
         <Typography
           variant="caption"
@@ -341,7 +650,9 @@ export function ServiceFacilityForm({
   if (
     serviceType === 'table' ||
     serviceType === 'menu_item' ||
-    serviceType === 'package'
+    serviceType === 'package' ||
+    serviceType === 'dining' ||
+    serviceType === 'restaurant'
   ) {
     return (
       <View
@@ -355,10 +666,16 @@ export function ServiceFacilityForm({
           },
         ]}
       >
+        {renderPhotoPicker()}
+
         <Typography
           variant="caption"
           weight="bold"
-          style={{ color: theme.colors.primary, marginBottom: 8 }}
+          style={{
+            color: theme.colors.primary,
+            marginTop: 12,
+            marginBottom: 8,
+          }}
         >
           CUISINE & DIETARY DETAILS
         </Typography>
@@ -555,10 +872,16 @@ export function ServiceFacilityForm({
           },
         ]}
       >
+        {renderPhotoPicker()}
+
         <Typography
           variant="caption"
           weight="bold"
-          style={{ color: theme.colors.primary, marginBottom: 8 }}
+          style={{
+            color: theme.colors.primary,
+            marginTop: 12,
+            marginBottom: 8,
+          }}
         >
           VEHICLE SPECIFICATIONS & INCLUSIONS
         </Typography>
@@ -775,10 +1098,16 @@ export function ServiceFacilityForm({
           },
         ]}
       >
+        {renderPhotoPicker()}
+
         <Typography
           variant="caption"
           weight="bold"
-          style={{ color: theme.colors.primary, marginBottom: 8 }}
+          style={{
+            color: theme.colors.primary,
+            marginTop: 12,
+            marginBottom: 8,
+          }}
         >
           EXPERIENCE DURATION & INCLUSIONS
         </Typography>
@@ -925,7 +1254,21 @@ export function ServiceFacilityForm({
     );
   }
 
-  return null;
+  return (
+    <View
+      style={[
+        styles.container,
+        {
+          borderColor: theme.colors.borderLight,
+          backgroundColor: theme.isDark
+            ? 'rgba(255,255,255,0.04)'
+            : 'rgba(0,0,0,0.02)',
+        },
+      ]}
+    >
+      {renderPhotoPicker()}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -940,5 +1283,52 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 6,
+  },
+  photoSection: {
+    marginBottom: 14,
+  },
+  previewCard: {
+    width: '100%',
+    height: 140,
+    borderRadius: 12,
+    overflow: 'hidden',
+    position: 'relative',
+    backgroundColor: '#1E293B',
+  },
+  previewImage: {
+    width: '100%',
+    height: '100%',
+  },
+  previewOverlay: {
+    position: 'absolute',
+    bottom: 8,
+    left: 8,
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  previewBadge: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  presetThumbWrap: {
+    width: 95,
+    height: 78,
+    borderRadius: 10,
+    overflow: 'hidden',
+    position: 'relative',
+    backgroundColor: '#1E293B',
+  },
+  presetThumb: {
+    width: '100%',
+    height: 54,
+  },
+  presetThumbLabel: {
+    fontSize: 9,
+    textAlign: 'center',
+    paddingHorizontal: 2,
+    paddingVertical: 2,
   },
 });

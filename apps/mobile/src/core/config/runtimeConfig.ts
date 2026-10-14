@@ -11,13 +11,23 @@ export function createRuntimeConfig(): RuntimeConfig {
   try {
     const nativeConfig = NativeModules.TripSplitConfiguration as
       NativeRuntimeConfig | undefined;
-
-    const apiBaseUrl =
-      nativeConfig?.apiBaseUrl || config.API_URL || FALLBACK_API_URL;
-
+    const configuredUrl =
+      config.API_URL && !config.API_URL.includes('onrender')
+        ? config.API_URL
+        : null;
+    const apiBaseUrl = __DEV__
+      ? configuredUrl || 'http://localhost:8000/api/v1'
+      : nativeConfig?.apiBaseUrl || configuredUrl || FALLBACK_API_URL;
     return { apiBaseUrl };
   } catch {
-    // Native module not available — use env / hardcoded fallback.
-    return { apiBaseUrl: config.API_URL || FALLBACK_API_URL };
+    const configuredUrl =
+      config.API_URL && !config.API_URL.includes('onrender')
+        ? config.API_URL
+        : null;
+    return {
+      apiBaseUrl:
+        configuredUrl ||
+        (__DEV__ ? 'http://localhost:8000/api/v1' : FALLBACK_API_URL),
+    };
   }
 }

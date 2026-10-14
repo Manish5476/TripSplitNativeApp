@@ -57,6 +57,12 @@ export function BookingRequestModal({
   const [guestCount, setGuestCount] = useState<string>('2');
   const [notes, setNotes] = useState<string>('');
 
+  React.useEffect(() => {
+    if (services.length > 0 && !selectedServiceId) {
+      setSelectedServiceId(services[0].id);
+    }
+  }, [services, selectedServiceId]);
+
   const stayNights = useMemo(() => {
     if (!isStayCategory) return 1;
     const diff = Math.ceil(

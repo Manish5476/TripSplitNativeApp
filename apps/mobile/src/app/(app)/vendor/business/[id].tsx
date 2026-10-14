@@ -51,6 +51,7 @@ import {
 } from '../../../../hooks/useLocal';
 import { ServiceFacilityForm } from '../../../../components/vendor/ServiceFacilityForm';
 import { ServiceBadges } from '../../../../components/vendor/ServiceBadges';
+import { ServiceCard } from '../../../../components/vendor/ServiceCard';
 import type {
   BusinessOffer,
   BusinessReview,
@@ -77,16 +78,31 @@ export default function VendorBusinessManageScreen() {
     useVendorBusinessDetail(id);
   const { data: overview } = useVendorOverview(id);
   const { data: completeness } = useVendorCompleteness(id);
-  const { data: bookingRequests = [], refetch: refetchBookings } =
+  const { data: rawBookingRequests = [], refetch: refetchBookings } =
     useVendorBookingRequests(id);
-  const { data: reservations = [], refetch: refetchReservations } =
+  const { data: rawReservations = [], refetch: refetchReservations } =
     useVendorReservations(id);
-  const { data: leads = [] } = useVendorLeads(id);
-  const { data: services = [], refetch: refetchServices } =
+  const { data: rawLeads = [] } = useVendorLeads(id);
+  const { data: rawServices = [], refetch: refetchServices } =
     useVendorServices(id);
-  const { data: media = [], refetch: refetchMedia } = useVendorMedia(id);
-  const { data: offers = [], refetch: refetchOffers } = useVendorOffers(id);
-  const { data: reviews = [], refetch: refetchReviews } = useVendorReviews(id);
+  const { data: rawMedia = [], refetch: refetchMedia } = useVendorMedia(id);
+  const { data: rawOffers = [], refetch: refetchOffers } = useVendorOffers(id);
+  const { data: rawReviews = [], refetch: refetchReviews } =
+    useVendorReviews(id);
+
+  const services = Array.isArray(rawServices) ? rawServices : [];
+  const offers = Array.isArray(rawOffers) ? rawOffers : [];
+  const media = Array.isArray(rawMedia) ? rawMedia : [];
+  const reviews = Array.isArray(rawReviews) ? rawReviews : [];
+  const bookingRequests: any[] = Array.isArray(rawBookingRequests)
+    ? rawBookingRequests
+    : (rawBookingRequests as any)?.requests || [];
+  const reservations: any[] = Array.isArray(rawReservations)
+    ? rawReservations
+    : (rawReservations as any)?.reservations || [];
+  const leads: any[] = Array.isArray(rawLeads)
+    ? rawLeads
+    : (rawLeads as any)?.leads || [];
 
   const updateBookingMutation = useUpdateBookingRequestStatus();
   const completeReservationMutation = useCompleteReservation();
@@ -347,14 +363,21 @@ export default function VendorBusinessManageScreen() {
     if (!id) return;
 
     try {
+      setIsSubmittingService(true);
+      const photoUrl = serviceAttributes.imageUrl || serviceAttributes.image;
       await createServiceMutation.mutateAsync({
         businessId: id,
         data: {
           serviceName: serviceName.trim(),
           serviceType: serviceType || 'other',
           basePriceMinor: Math.round(priceNum * 100),
-          priceUnit: serviceUnit.trim() || 'per person',
+          priceUnit:
+            serviceUnit.trim() ||
+            (serviceType === 'room' ? 'per night' : 'per person'),
           description: serviceDescription.trim() || undefined,
+          images: photoUrl
+            ? [{ url: photoUrl, altText: serviceName.trim() }]
+            : undefined,
           attributes:
             Object.keys(serviceAttributes).length > 0
               ? serviceAttributes
@@ -1191,78 +1214,14 @@ export default function VendorBusinessManageScreen() {
                 services.map((svc: any) => {
                   const sName =
                     svc.serviceName || svc.name || 'Unnamed Service';
-                  const price =
-                    (svc.basePriceMinor != null
-                      ? svc.basePriceMinor
-                      : svc.priceMinor || 0) / 100;
-                  const unit = svc.priceUnit || 'per person';
 
                   return (
-                    <GlassCard
+                    <ServiceCard
                       key={svc.id}
-                      variant="subtle"
-                      padding="md"
-                      style={styles.card}
-                    >
-                      <View style={styles.rowBetween}>
-                        <View style={{ flex: 1, marginRight: 8 }}>
-                          <Typography
-                            variant="body"
-                            weight="bold"
-                            style={{ color: theme.colors.textPrimary }}
-                          >
-                            {sName}
-                          </Typography>
-                          <View style={{ marginTop: 4 }}>
-                            <ServiceBadges
-                              serviceType={svc.serviceType}
-                              attributes={svc.attributes}
-                            />
-                          </View>
-                        </View>
-                        <View style={{ alignItems: 'flex-end' }}>
-                          <Typography
-                            variant="body"
-                            weight="bold"
-                            style={{ color: theme.colors.primary }}
-                          >
-                            ₹{price.toLocaleString('en-IN')}
-                          </Typography>
-                          <Typography
-                            variant="caption"
-                            style={{ color: theme.colors.textTertiary }}
-                          >
-                            {unit}
-                          </Typography>
-                        </View>
-                      </View>
-
-                      {svc.description ? (
-                        <Typography
-                          variant="caption"
-                          style={{
-                            color: theme.colors.textSecondary,
-                            marginTop: 8,
-                          }}
-                        >
-                          {svc.description}
-                        </Typography>
-                      ) : null}
-
-                      <View
-                        style={[
-                          styles.actionRow,
-                          { justifyContent: 'flex-end', marginTop: 12 },
-                        ]}
-                      >
-                        <Button
-                          title="Delete"
-                          variant="danger"
-                          size="sm"
-                          onPress={() => handleDeleteService(svc.id, sName)}
-                        />
-                      </View>
-                    </GlassCard>
+                      service={svc}
+                      isVendor
+                      onDelete={() => handleDeleteService(svc.id, sName)}
+                    />
                   );
                 })
               )}
@@ -1975,6 +1934,7 @@ export default function VendorBusinessManageScreen() {
                   onSelectPresetName={suggested => {
                     if (!serviceName.trim()) setServiceName(suggested);
                   }}
+                  businessMedia={media}
                 />
 
                 <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>
@@ -2797,8 +2757,8 @@ export default function VendorBusinessManageScreen() {
   );
 }
 
-const getStyles = (theme: ReturnType<typeof useTheme>) =>
-  StyleSheet.create({
+function getStyles(theme: ReturnType<typeof useTheme>) {
+  return StyleSheet.create({
     container: {
       flex: 1,
     },
@@ -2906,3 +2866,4 @@ const getStyles = (theme: ReturnType<typeof useTheme>) =>
       marginTop: 8,
     },
   });
+}

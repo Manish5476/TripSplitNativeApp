@@ -383,7 +383,12 @@ export function useVendorMedia(businessId?: string) {
     queryFn: async () => {
       if (!businessId) return [];
       const res = await localVendorApi.getMedia(businessId);
-      return res.data || [];
+      const raw = res as any;
+      if (Array.isArray(raw)) return raw;
+      if (Array.isArray(raw?.media)) return raw.media;
+      if (Array.isArray(raw?.data)) return raw.data;
+      if (Array.isArray(raw?.data?.media)) return raw.data.media;
+      return [];
     },
     enabled: !!businessId,
   });
@@ -395,7 +400,12 @@ export function useVendorOffers(businessId?: string) {
     queryFn: async () => {
       if (!businessId) return [];
       const res = await localVendorApi.getOffers(businessId);
-      return res.data || [];
+      const raw = res as any;
+      if (Array.isArray(raw)) return raw;
+      if (Array.isArray(raw?.offers)) return raw.offers;
+      if (Array.isArray(raw?.data)) return raw.data;
+      if (Array.isArray(raw?.data?.offers)) return raw.data.offers;
+      return [];
     },
     enabled: !!businessId,
   });
@@ -407,7 +417,12 @@ export function useVendorServices(businessId?: string) {
     queryFn: async () => {
       if (!businessId) return [];
       const res = await localVendorApi.getServices(businessId);
-      return res.data || [];
+      const raw = res as any;
+      if (Array.isArray(raw)) return raw;
+      if (Array.isArray(raw?.services)) return raw.services;
+      if (Array.isArray(raw?.data)) return raw.data;
+      if (Array.isArray(raw?.data?.services)) return raw.data.services;
+      return [];
     },
     enabled: !!businessId,
   });
@@ -419,7 +434,12 @@ export function useVendorLeads(businessId?: string) {
     queryFn: async () => {
       if (!businessId) return [];
       const res = await localVendorApi.getLeads(businessId);
-      return res.data || [];
+      const raw = res as any;
+      if (Array.isArray(raw)) return raw;
+      if (Array.isArray(raw?.leads)) return raw.leads;
+      if (Array.isArray(raw?.data)) return raw.data;
+      if (Array.isArray(raw?.data?.leads)) return raw.data.leads;
+      return [];
     },
     enabled: !!businessId,
   });
@@ -431,7 +451,12 @@ export function useVendorBookingRequests(businessId?: string) {
     queryFn: async () => {
       if (!businessId) return [];
       const res = await localVendorApi.getBookingRequests(businessId);
-      return res.data || [];
+      const raw = res as any;
+      if (Array.isArray(raw)) return raw;
+      if (Array.isArray(raw?.requests)) return raw.requests;
+      if (Array.isArray(raw?.data)) return raw.data;
+      if (Array.isArray(raw?.data?.requests)) return raw.data.requests;
+      return [];
     },
     enabled: !!businessId,
   });
@@ -443,7 +468,12 @@ export function useVendorReservations(businessId?: string) {
     queryFn: async () => {
       if (!businessId) return [];
       const res = await localVendorApi.getReservations(businessId);
-      return res.data || [];
+      const raw = res as any;
+      if (Array.isArray(raw)) return raw;
+      if (Array.isArray(raw?.reservations)) return raw.reservations;
+      if (Array.isArray(raw?.data)) return raw.data;
+      if (Array.isArray(raw?.data?.reservations)) return raw.data.reservations;
+      return [];
     },
     enabled: !!businessId,
   });
@@ -455,7 +485,12 @@ export function useVendorReviews(businessId?: string) {
     queryFn: async () => {
       if (!businessId) return [];
       const res = await localVendorApi.getReviews(businessId);
-      return res.data || [];
+      const raw = res as any;
+      if (Array.isArray(raw)) return raw;
+      if (Array.isArray(raw?.reviews)) return raw.reviews;
+      if (Array.isArray(raw?.data)) return raw.data;
+      if (Array.isArray(raw?.data?.reviews)) return raw.data.reviews;
+      return [];
     },
     enabled: !!businessId,
   });
@@ -467,7 +502,12 @@ export function useVendorCampaigns(businessId?: string) {
     queryFn: async () => {
       if (!businessId) return [];
       const res = await localVendorApi.getCampaigns(businessId);
-      return res.data || [];
+      const raw = res as any;
+      if (Array.isArray(raw)) return raw;
+      if (Array.isArray(raw?.campaigns)) return raw.campaigns;
+      if (Array.isArray(raw?.data)) return raw.data;
+      if (Array.isArray(raw?.data?.campaigns)) return raw.data.campaigns;
+      return [];
     },
     enabled: !!businessId,
   });
