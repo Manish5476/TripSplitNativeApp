@@ -19,7 +19,12 @@ export const localDiscoverApi = {
     apiClient.get<{ success: boolean; data: Business[] }>(
       '/discover/businesses/nearby',
       {
-        params: { lat, lng, radius, category },
+        params: {
+          lat: String(lat),
+          lng: String(lng),
+          radiusKm: String(radius || 15),
+          category: category || undefined,
+        },
       },
     ),
 

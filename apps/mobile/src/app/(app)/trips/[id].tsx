@@ -3737,7 +3737,10 @@ export default function TripDetailScreen() {
                 {activeTab === 6 && (
                   <TripLocalTab
                     tripId={id as string}
-                    destinationCity={trip?.destination || 'Goa'}
+                    destinationCity={
+                      trip?.destination || trip?.stops?.[0]?.name || 'Goa'
+                    }
+                    stops={trip?.stops ?? []}
                   />
                 )}
               </View>
@@ -3925,7 +3928,10 @@ export default function TripDetailScreen() {
               {activeTab === 6 && (
                 <TripLocalTab
                   tripId={id as string}
-                  destinationCity={trip?.destination || 'Goa'}
+                  destinationCity={
+                    trip?.destination || trip?.stops?.[0]?.name || 'Goa'
+                  }
+                  stops={trip?.stops ?? []}
                 />
               )}
             </View>
