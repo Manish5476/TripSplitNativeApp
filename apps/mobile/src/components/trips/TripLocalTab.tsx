@@ -16,6 +16,7 @@ import {
 import { router } from 'expo-router';
 import { useTheme } from '../../providers/ThemeProvider';
 import { useThemeStore } from '../../stores/theme.store';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Typography } from '../ui/Typography';
 import { GlassCard } from '../ui/GlassCard';
 import { Button } from '../ui/Button';
@@ -24,6 +25,7 @@ import { EmptyState } from '../ui/EmptyState';
 import AppIcon from '../common/AppIcon';
 import { BusinessCard, CategoryFilterBar } from '../local';
 import { LeafletMap, LeafletMarker } from '../map/LeafletMap';
+import { haptics } from '../../utils/haptics';
 import {
   useNearbyBusinesses,
   useDestinationBusinesses,
@@ -223,20 +225,14 @@ export function TripLocalTab({
       <GlassCard variant="prominent" padding="md" style={styles.banner}>
         <View style={styles.bannerRow}>
           <View style={{ flex: 1 }}>
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 6,
-                flexWrap: 'wrap',
-              }}
-            >
+            <View style={styles.liveIndicatorRow}>
+              <View style={styles.liveDot} />
               <Typography
                 variant="caption"
                 weight="bold"
-                style={{ color: theme.colors.primary }}
+                style={{ color: '#10B981', fontSize: 10, letterSpacing: 0.3 }}
               >
-                LOCAL DISCOVERY
+                VERIFIED LOCAL DIRECTORY
               </Typography>
               {hasCoords && (
                 <Badge
@@ -250,7 +246,7 @@ export function TripLocalTab({
               weight="bold"
               style={{ color: theme.colors.textPrimary, marginTop: 4 }}
             >
-              Explore {displayCity}
+              Explore {displayCity} ✨
             </Typography>
             <Typography
               variant="caption"
@@ -293,18 +289,31 @@ export function TripLocalTab({
           </View>
 
           <TouchableOpacity
-            onPress={() => router.push('/(app)/explore' as any)}
+            activeOpacity={0.85}
+            onPress={() => {
+              haptics.light();
+              router.push('/(app)/explore' as any);
+            }}
             style={[
               styles.allPlacesBtn,
               { backgroundColor: theme.colors.primary },
             ]}
           >
+            <AppIcon
+              name="compass"
+              size={12}
+              color={theme.colors.textInverse}
+            />
             <Typography
               variant="caption"
               weight="bold"
-              style={{ color: theme.colors.textInverse }}
+              style={{
+                color: theme.colors.textInverse,
+                marginLeft: 4,
+                fontSize: 11,
+              }}
             >
-              All Places
+              Explore All
             </Typography>
           </TouchableOpacity>
         </View>
@@ -332,7 +341,11 @@ export function TripLocalTab({
               return (
                 <TouchableOpacity
                   key={stop._id}
-                  onPress={() => setSelectedStopId(stop._id)}
+                  activeOpacity={0.8}
+                  onPress={() => {
+                    haptics.selection();
+                    setSelectedStopId(stop._id);
+                  }}
                   style={[
                     styles.stopChip,
                     {
@@ -342,6 +355,10 @@ export function TripLocalTab({
                       borderColor: isActive
                         ? theme.colors.primary
                         : theme.colors.borderLight,
+                      shadowColor: isActive ? theme.colors.primary : '#000',
+                      shadowOpacity: isActive ? 0.25 : 0.03,
+                      shadowRadius: isActive ? 6 : 2,
+                      elevation: isActive ? 3 : 1,
                     },
                   ]}
                 >
@@ -376,7 +393,11 @@ export function TripLocalTab({
 
             {/* City-wide fallback chip */}
             <TouchableOpacity
-              onPress={() => setSelectedStopId('ALL_CITY')}
+              activeOpacity={0.8}
+              onPress={() => {
+                haptics.selection();
+                setSelectedStopId('ALL_CITY');
+              }}
               style={[
                 styles.stopChip,
                 {
@@ -388,6 +409,13 @@ export function TripLocalTab({
                     selectedStopId === 'ALL_CITY'
                       ? theme.colors.primary
                       : theme.colors.borderLight,
+                  shadowColor:
+                    selectedStopId === 'ALL_CITY'
+                      ? theme.colors.primary
+                      : '#000',
+                  shadowOpacity: selectedStopId === 'ALL_CITY' ? 0.25 : 0.03,
+                  shadowRadius: selectedStopId === 'ALL_CITY' ? 6 : 2,
+                  elevation: selectedStopId === 'ALL_CITY' ? 3 : 1,
                 },
               ]}
             >
@@ -433,12 +461,16 @@ export function TripLocalTab({
             return (
               <TouchableOpacity
                 key={r}
-                onPress={() => setRadiusKm(r)}
+                activeOpacity={0.8}
+                onPress={() => {
+                  haptics.selection();
+                  setRadiusKm(r);
+                }}
                 style={[
                   styles.radiusChip,
                   {
                     backgroundColor: isSelected
-                      ? `${theme.colors.primary}20`
+                      ? theme.colors.primary
                       : 'transparent',
                     borderColor: isSelected
                       ? theme.colors.primary
@@ -451,7 +483,7 @@ export function TripLocalTab({
                   weight={isSelected ? 'bold' : 'normal'}
                   style={{
                     color: isSelected
-                      ? theme.colors.primary
+                      ? theme.colors.textInverse
                       : theme.colors.textSecondary,
                   }}
                 >
@@ -541,13 +573,17 @@ export function TripLocalTab({
                     style={[
                       styles.viewModeToggle,
                       {
-                        backgroundColor: theme.colors.card,
+                        backgroundColor: theme.colors.surface,
                         borderColor: theme.colors.borderLight,
                       },
                     ]}
                   >
                     <TouchableOpacity
-                      onPress={() => setViewMode('list')}
+                      activeOpacity={0.8}
+                      onPress={() => {
+                        haptics.selection();
+                        setViewMode('list');
+                      }}
                       style={[
                         styles.viewModeBtn,
                         viewMode === 'list' && {
@@ -557,17 +593,35 @@ export function TripLocalTab({
                     >
                       <AppIcon
                         name="list"
-                        size={13}
+                        size={12}
                         color={
                           viewMode === 'list'
                             ? theme.colors.textInverse
                             : theme.colors.textSecondary
                         }
                       />
+                      <Typography
+                        variant="caption"
+                        weight={viewMode === 'list' ? 'bold' : 'medium'}
+                        style={{
+                          color:
+                            viewMode === 'list'
+                              ? theme.colors.textInverse
+                              : theme.colors.textSecondary,
+                          fontSize: 11,
+                          marginLeft: 4,
+                        }}
+                      >
+                        List
+                      </Typography>
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                      onPress={() => setViewMode('map')}
+                      activeOpacity={0.8}
+                      onPress={() => {
+                        haptics.selection();
+                        setViewMode('map');
+                      }}
                       style={[
                         styles.viewModeBtn,
                         viewMode === 'map' && {
@@ -577,13 +631,27 @@ export function TripLocalTab({
                     >
                       <AppIcon
                         name="map"
-                        size={13}
+                        size={12}
                         color={
                           viewMode === 'map'
                             ? theme.colors.textInverse
                             : theme.colors.textSecondary
                         }
                       />
+                      <Typography
+                        variant="caption"
+                        weight={viewMode === 'map' ? 'bold' : 'medium'}
+                        style={{
+                          color:
+                            viewMode === 'map'
+                              ? theme.colors.textInverse
+                              : theme.colors.textSecondary,
+                          fontSize: 11,
+                          marginLeft: 4,
+                        }}
+                      >
+                        Map
+                      </Typography>
                     </TouchableOpacity>
                   </View>
 
@@ -861,14 +929,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   banner: {
-    borderRadius: 16,
-    marginBottom: 10,
+    borderRadius: 18,
+    marginBottom: 12,
   },
   bannerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     gap: 8,
+  },
+  liveIndicatorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexWrap: 'wrap',
+    marginBottom: 2,
+  },
+  liveDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: '#10B981',
   },
   coordBadge: {
     flexDirection: 'row',
@@ -881,7 +962,9 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   allPlacesBtn: {
-    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 11,
     paddingVertical: 7,
     borderRadius: 12,
   },
@@ -891,8 +974,8 @@ const styles = StyleSheet.create({
   stopChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
     borderRadius: 20,
     borderWidth: 1,
   },
@@ -902,8 +985,8 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   radiusChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
     borderRadius: 14,
     borderWidth: 1,
     marginRight: 6,
@@ -920,16 +1003,17 @@ const styles = StyleSheet.create({
   viewModeToggle: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 8,
+    borderRadius: 10,
     borderWidth: 1,
-    padding: 2,
+    padding: 3,
+    gap: 2,
   },
   viewModeBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 7,
   },
   refreshBtn: {
     padding: 6,

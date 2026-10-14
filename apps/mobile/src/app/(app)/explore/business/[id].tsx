@@ -12,6 +12,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useTheme } from '../../../../providers/ThemeProvider';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Typography } from '../../../../components/ui/Typography';
 import { Button } from '../../../../components/ui/Button';
 import { Badge } from '../../../../components/ui/Badge';
@@ -19,6 +20,7 @@ import { GlassCard } from '../../../../components/ui/GlassCard';
 import { GlobalBackground } from '../../../../components/ui/GlobalBackground';
 import GlobalLoader from '../../../../components/common/GlobalLoader';
 import AppIcon from '../../../../components/common/AppIcon';
+import { haptics } from '../../../../utils/haptics';
 import {
   BookingRequestModal,
   CreateReviewModal,
@@ -162,6 +164,19 @@ export default function BusinessDetailScreen() {
               style={styles.mainImage}
               resizeMode="cover"
             />
+
+            {/* Top Gradient for controls */}
+            <LinearGradient
+              colors={['rgba(0,0,0,0.7)', 'rgba(0,0,0,0.2)', 'transparent']}
+              style={styles.topGradient}
+            />
+
+            {/* Bottom Gradient for smooth transition */}
+            <LinearGradient
+              colors={['transparent', 'rgba(0,0,0,0.2)', 'rgba(0,0,0,0.75)']}
+              style={styles.bottomGradient}
+            />
+
             {/* Top Back, Compare & Report floating buttons */}
             <View
               style={[
@@ -170,32 +185,52 @@ export default function BusinessDetailScreen() {
               ]}
             >
               <TouchableOpacity
-                onPress={() => router.back()}
+                activeOpacity={0.8}
+                onPress={() => {
+                  haptics.light();
+                  router.back();
+                }}
                 style={styles.circleBtn}
               >
-                <AppIcon name="arrow-left" size={18} color="#000" />
+                <AppIcon name="arrow-left" size={18} color="#FFFFFF" />
               </TouchableOpacity>
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <TouchableOpacity
-                  onPress={() =>
+                  activeOpacity={0.8}
+                  onPress={() => {
+                    haptics.light();
                     router.push(
                       `/(app)/explore/compare?ids=${business.id}` as any,
-                    )
-                  }
+                    );
+                  }}
                   style={styles.circleBtn}
                 >
-                  <AppIcon
-                    name="columns"
-                    size={16}
-                    color={theme.colors.primary}
-                  />
+                  <AppIcon name="columns" size={16} color="#FFFFFF" />
                 </TouchableOpacity>
                 <TouchableOpacity
-                  onPress={() => setReportModalVisible(true)}
+                  activeOpacity={0.8}
+                  onPress={() => {
+                    haptics.light();
+                    setReportModalVisible(true);
+                  }}
                   style={styles.circleBtn}
                 >
-                  <AppIcon name="flag" size={16} color="#DC2626" />
+                  <AppIcon name="flag" size={16} color="#F87171" />
                 </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* Bottom In-Image Badge */}
+            <View style={styles.galleryBottomOverlay}>
+              <View style={styles.photoCountBadge}>
+                <AppIcon name="shield" size={11} color="#10B981" />
+                <Typography
+                  variant="caption"
+                  weight="bold"
+                  style={{ color: '#FFFFFF', fontSize: 11, marginLeft: 4 }}
+                >
+                  Verified Venue
+                </Typography>
               </View>
             </View>
           </View>
@@ -746,9 +781,40 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: 'rgba(255,255,255,0.9)',
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.22)',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  topGradient: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 90,
+  },
+  bottomGradient: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 70,
+  },
+  galleryBottomOverlay: {
+    position: 'absolute',
+    bottom: 12,
+    right: 16,
+  },
+  photoCountBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
   },
   sectionPadding: {
     padding: 16,
