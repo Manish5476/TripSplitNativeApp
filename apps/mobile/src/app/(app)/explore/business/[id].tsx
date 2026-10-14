@@ -229,6 +229,44 @@ export default function BusinessDetailScreen() {
               </View>
             )}
 
+            {/* Photos & Storefront Gallery */}
+            {business.media && business.media.length > 1 && (
+              <View style={styles.block}>
+                <Typography
+                  variant="body"
+                  weight="bold"
+                  style={{ color: theme.colors.textPrimary, marginBottom: 10 }}
+                >
+                  Storefront & Photos ({business.media.length})
+                </Typography>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: 10 }}
+                >
+                  {business.media.map((m: any) => (
+                    <View
+                      key={m.id}
+                      style={{
+                        width: 140,
+                        height: 96,
+                        borderRadius: 12,
+                        overflow: 'hidden',
+                        borderWidth: 1,
+                        borderColor: theme.colors.borderLight,
+                      }}
+                    >
+                      <Image
+                        source={{ uri: m.url }}
+                        style={{ width: '100%', height: '100%' }}
+                        resizeMode="cover"
+                      />
+                    </View>
+                  ))}
+                </ScrollView>
+              </View>
+            )}
+
             {/* Active Offers */}
             {offers.length > 0 && (
               <View style={styles.block}>

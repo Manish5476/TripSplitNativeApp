@@ -7,7 +7,7 @@ import {
   localMasterApi,
   localServicesApi,
 } from '../services/api/local';
-import type { BusinessService } from '../types/local.types';
+import type { BusinessService, BusinessMedia } from '../types/local.types';
 
 // ============================================================
 // Discovery & Business Hooks
@@ -590,6 +590,69 @@ export function useDeleteVendorService() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({
         queryKey: queryKeys.local.vendorServices(variables.businessId),
+      });
+    },
+  });
+}
+
+export function useUploadVendorMedia() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      businessId,
+      data,
+    }: {
+      businessId: string;
+      data: Partial<BusinessMedia>;
+    }) => localVendorApi.uploadMedia(businessId, data),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorMedia(variables.businessId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorBusiness(variables.businessId),
+      });
+    },
+  });
+}
+
+export function useDeleteVendorMedia() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      mediaId,
+      businessId: _businessId,
+    }: {
+      mediaId: string;
+      businessId: string;
+    }) => localVendorApi.deleteMedia(mediaId),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorMedia(variables.businessId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorBusiness(variables.businessId),
+      });
+    },
+  });
+}
+
+export function useSetCoverMedia() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      businessId,
+      mediaId,
+    }: {
+      businessId: string;
+      mediaId: string;
+    }) => localVendorApi.setCoverMedia(businessId, mediaId),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorMedia(variables.businessId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorBusiness(variables.businessId),
       });
     },
   });

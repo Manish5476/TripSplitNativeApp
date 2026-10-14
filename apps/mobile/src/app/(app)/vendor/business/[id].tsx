@@ -10,9 +10,11 @@ import {
   Linking,
   Modal,
   TextInput,
+  Image,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
+import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../../../providers/ThemeProvider';
 import { Typography } from '../../../../components/ui/Typography';
 import { GlassCard } from '../../../../components/ui/GlassCard';
@@ -22,6 +24,7 @@ import { GlobalBackground } from '../../../../components/ui/GlobalBackground';
 import GlobalLoader from '../../../../components/common/GlobalLoader';
 import AppIcon from '../../../../components/common/AppIcon';
 import { BookingCard } from '../../../../components/local';
+import { usersApi } from '../../../../services/api/users.api';
 import {
   useVendorBusinessDetail,
   useVendorOverview,
@@ -30,6 +33,10 @@ import {
   useVendorReservations,
   useVendorLeads,
   useVendorServices,
+  useVendorMedia,
+  useUploadVendorMedia,
+  useDeleteVendorMedia,
+  useSetCoverMedia,
   useCreateVendorService,
   useDeleteVendorService,
   useUpdateBookingRequestStatus,
@@ -44,7 +51,7 @@ export default function VendorBusinessManageScreen() {
   const insets = useSafeAreaInsets();
 
   const [activeTab, setActiveTab] = useState<
-    'OVERVIEW' | 'SERVICES' | 'BOOKINGS' | 'RESERVATIONS' | 'LEADS'
+    'OVERVIEW' | 'PHOTOS' | 'SERVICES' | 'BOOKINGS' | 'RESERVATIONS' | 'LEADS'
   >('OVERVIEW');
 
   const { data: business, isLoading: isLoadingBusiness } =
@@ -58,12 +65,16 @@ export default function VendorBusinessManageScreen() {
   const { data: leads = [] } = useVendorLeads(id);
   const { data: services = [], refetch: refetchServices } =
     useVendorServices(id);
+  const { data: media = [], refetch: refetchMedia } = useVendorMedia(id);
 
   const updateBookingMutation = useUpdateBookingRequestStatus();
   const completeReservationMutation = useCompleteReservation();
   const requestVerificationMutation = useRequestBusinessVerification();
   const createServiceMutation = useCreateVendorService();
   const deleteServiceMutation = useDeleteVendorService();
+  const uploadMediaMutation = useUploadVendorMedia();
+  const deleteMediaMutation = useDeleteVendorMedia();
+  const setCoverMediaMutation = useSetCoverMedia();
 
   const [isAddServiceModalOpen, setIsAddServiceModalOpen] = useState(false);
   const [serviceName, setServiceName] = useState('');
@@ -72,6 +83,112 @@ export default function VendorBusinessManageScreen() {
   const [serviceUnit, setServiceUnit] = useState('per person');
   const [serviceDescription, setServiceDescription] = useState('');
   const [isSubmittingService, setIsSubmittingService] = useState(false);
+
+  const [isAddMediaModalOpen, setIsAddMediaModalOpen] = useState(false);
+  const [mediaUrl, setMediaUrl] = useState('');
+  const [mediaType, setMediaType] = useState<'image' | 'cover' | 'logo'>(
+    'image',
+  );
+  const [isUploadingMediaFile, setIsUploadingMediaFile] = useState(false);
+  const [isSubmittingMedia, setIsSubmittingMedia] = useState(false);
+
+  const handlePickMediaFile = async () => {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        quality: 0.85,
+      });
+
+      if (!result.canceled && result.assets?.[0]?.uri) {
+        setIsUploadingMediaFile(true);
+        const res = await usersApi.uploadProfilePicture(result.assets[0].uri);
+        const uploadedUrl = res.data?.photoURL || res.data?.url;
+        if (uploadedUrl) {
+          setMediaUrl(uploadedUrl);
+        }
+      }
+    } catch (err: any) {
+      Alert.alert(
+        'Upload Error',
+        err.message || 'Could not process selected image.',
+      );
+    } finally {
+      setIsUploadingMediaFile(false);
+    }
+  };
+
+  const handleAddMedia = async () => {
+    if (!mediaUrl.trim()) {
+      Alert.alert(
+        'Validation Error',
+        'Please enter an image URL or choose a photo from your gallery.',
+      );
+      return;
+    }
+    if (!id) return;
+    try {
+      setIsSubmittingMedia(true);
+      await uploadMediaMutation.mutateAsync({
+        businessId: id,
+        data: {
+          url: mediaUrl.trim(),
+          mediaType,
+          isCover: mediaType === 'cover',
+          provider: 'url',
+        },
+      });
+      setIsAddMediaModalOpen(false);
+      setMediaUrl('');
+      setMediaType('image');
+      refetchMedia();
+      Alert.alert(
+        'Photo Added',
+        'Your photo has been uploaded and queued for verified display.',
+      );
+    } catch (err: any) {
+      Alert.alert('Error', err.message || 'Failed to upload photo.');
+    } finally {
+      setIsSubmittingMedia(false);
+    }
+  };
+
+  const handleDeleteMedia = (mediaId: string) => {
+    Alert.alert(
+      'Delete Photo',
+      'Are you sure you want to remove this photo from your shop listing?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            if (!id) return;
+            try {
+              await deleteMediaMutation.mutateAsync({
+                mediaId,
+                businessId: id,
+              });
+              refetchMedia();
+            } catch (err: any) {
+              Alert.alert('Error', err.message || 'Failed to delete photo.');
+            }
+          },
+        },
+      ],
+    );
+  };
+
+  const handleSetCover = async (mediaId: string) => {
+    if (!id) return;
+    try {
+      await setCoverMediaMutation.mutateAsync({ businessId: id, mediaId });
+      refetchMedia();
+      Alert.alert('Success', 'Cover photo updated!');
+    } catch (err: any) {
+      Alert.alert('Error', err.message || 'Failed to set cover photo.');
+    }
+  };
 
   const handleRequestVerification = async () => {
     if (!id) return;
@@ -577,6 +694,238 @@ export default function VendorBusinessManageScreen() {
                   </TouchableOpacity>
                 )}
               </GlassCard>
+
+              {/* Quick Photos Overview Card */}
+              <GlassCard variant="prominent" padding="md" style={styles.card}>
+                <View style={styles.rowBetween}>
+                  <View style={{ flex: 1, marginRight: 8 }}>
+                    <Typography
+                      variant="body"
+                      weight="bold"
+                      style={{ color: theme.colors.textPrimary }}
+                    >
+                      Storefront & Shop Photos ({media.length})
+                    </Typography>
+                    <Typography
+                      variant="caption"
+                      style={{
+                        color: theme.colors.textSecondary,
+                        marginTop: 2,
+                      }}
+                    >
+                      {media.length === 0
+                        ? 'No photos uploaded yet. Add shop photos to attract travelers.'
+                        : `${media.length} photo(s) active on your public profile.`}
+                    </Typography>
+                  </View>
+                  <Button
+                    title="+ Add Photo"
+                    variant="primary"
+                    size="sm"
+                    onPress={() => setIsAddMediaModalOpen(true)}
+                  />
+                </View>
+
+                {media.length > 0 && (
+                  <View style={{ marginTop: 12 }}>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={{ gap: 8 }}
+                    >
+                      {media.map((m: any) => (
+                        <View
+                          key={m.id}
+                          style={{
+                            width: 72,
+                            height: 72,
+                            borderRadius: 10,
+                            overflow: 'hidden',
+                            borderWidth: 1,
+                            borderColor: theme.colors.borderLight,
+                          }}
+                        >
+                          <Image
+                            source={{ uri: m.url }}
+                            style={{ width: '100%', height: '100%' }}
+                            resizeMode="cover"
+                          />
+                          {m.mediaType === 'cover' && (
+                            <View
+                              style={{
+                                position: 'absolute',
+                                bottom: 0,
+                                left: 0,
+                                right: 0,
+                                backgroundColor: 'rgba(0,0,0,0.6)',
+                                alignItems: 'center',
+                                paddingVertical: 1,
+                              }}
+                            >
+                              <Typography
+                                variant="caption"
+                                style={{
+                                  color: '#fff',
+                                  fontSize: 8,
+                                  fontWeight: 'bold',
+                                }}
+                              >
+                                COVER
+                              </Typography>
+                            </View>
+                          )}
+                        </View>
+                      ))}
+                    </ScrollView>
+
+                    <TouchableOpacity
+                      onPress={() => setActiveTab('PHOTOS')}
+                      style={{ marginTop: 10, alignSelf: 'flex-start' }}
+                    >
+                      <Typography
+                        variant="caption"
+                        weight="bold"
+                        style={{ color: theme.colors.primary }}
+                      >
+                        View & Manage All Photos →
+                      </Typography>
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </GlassCard>
+            </View>
+          )}
+
+          {activeTab === 'PHOTOS' && (
+            <View style={{ gap: 12 }}>
+              <View style={styles.rowBetween}>
+                <Typography
+                  variant="body"
+                  weight="bold"
+                  style={{ color: theme.colors.textPrimary }}
+                >
+                  Shop Photos & Storefront ({media.length})
+                </Typography>
+                <Button
+                  title="+ Add Photo"
+                  variant="primary"
+                  size="sm"
+                  onPress={() => setIsAddMediaModalOpen(true)}
+                />
+              </View>
+
+              {media.length === 0 ? (
+                <GlassCard variant="subtle" padding="lg" style={styles.card}>
+                  <View style={{ alignItems: 'center', paddingVertical: 24 }}>
+                    <AppIcon
+                      name="image"
+                      size={44}
+                      color={theme.colors.textTertiary}
+                    />
+                    <Typography
+                      variant="body"
+                      weight="bold"
+                      style={{ color: theme.colors.textPrimary, marginTop: 12 }}
+                    >
+                      No shop photos uploaded yet
+                    </Typography>
+                    <Typography
+                      variant="caption"
+                      style={{
+                        color: theme.colors.textSecondary,
+                        textAlign: 'center',
+                        marginTop: 4,
+                        marginBottom: 16,
+                        maxWidth: 280,
+                      }}
+                    >
+                      Upload photos of your storefront, rooms, food menu, or
+                      vehicles to attract travelers on Wakeru.
+                    </Typography>
+                    <Button
+                      title="Add Your First Photo"
+                      variant="primary"
+                      size="sm"
+                      onPress={() => setIsAddMediaModalOpen(true)}
+                    />
+                  </View>
+                </GlassCard>
+              ) : (
+                media.map((m: any) => {
+                  const isCover = m.mediaType === 'cover';
+                  const isApproved = m.moderationStatus === 'APPROVED';
+
+                  return (
+                    <GlassCard
+                      key={m.id}
+                      variant="subtle"
+                      padding="none"
+                      style={[styles.card, { overflow: 'hidden' }]}
+                    >
+                      <View
+                        style={{
+                          height: 190,
+                          width: '100%',
+                          position: 'relative',
+                        }}
+                      >
+                        <Image
+                          source={{ uri: m.url }}
+                          style={{ width: '100%', height: '100%' }}
+                          resizeMode="cover"
+                        />
+                        <View
+                          style={{
+                            position: 'absolute',
+                            top: 10,
+                            left: 10,
+                            flexDirection: 'row',
+                            gap: 6,
+                          }}
+                        >
+                          {isCover && (
+                            <Badge label="COVER PHOTO" variant="warning" />
+                          )}
+                          <Badge
+                            label={m.moderationStatus || 'APPROVED'}
+                            variant={isApproved ? 'verified' : 'secondary'}
+                          />
+                        </View>
+                      </View>
+
+                      <View style={{ padding: 12 }}>
+                        <View style={styles.rowBetween}>
+                          <Typography
+                            variant="caption"
+                            style={{
+                              color: theme.colors.textTertiary,
+                              textTransform: 'uppercase',
+                            }}
+                          >
+                            Type: {m.mediaType || 'image'}
+                          </Typography>
+                          <View style={{ flexDirection: 'row', gap: 8 }}>
+                            {!isCover && (
+                              <Button
+                                title="Set as Cover"
+                                variant="secondary"
+                                size="sm"
+                                onPress={() => handleSetCover(m.id)}
+                              />
+                            )}
+                            <Button
+                              title="Delete"
+                              variant="danger"
+                              size="sm"
+                              onPress={() => handleDeleteMedia(m.id)}
+                            />
+                          </View>
+                        </View>
+                      </View>
+                    </GlassCard>
+                  );
+                })
+              )}
             </View>
           )}
 
@@ -1113,6 +1462,257 @@ export default function VendorBusinessManageScreen() {
                     size="md"
                     onPress={handleAddService}
                     loading={isSubmittingService}
+                    style={{ flex: 1 }}
+                  />
+                </View>
+              </ScrollView>
+            </View>
+          </View>
+        </Modal>
+
+        {/* Add Photo / Media Modal */}
+        <Modal
+          visible={isAddMediaModalOpen}
+          animationType="slide"
+          transparent
+          onRequestClose={() => setIsAddMediaModalOpen(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <View
+              style={[
+                styles.modalCard,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.borderLight,
+                },
+              ]}
+            >
+              <View style={styles.modalHeader}>
+                <Typography
+                  variant="h3"
+                  weight="bold"
+                  style={{ color: theme.colors.textPrimary }}
+                >
+                  Add Shop Photo
+                </Typography>
+                <TouchableOpacity
+                  onPress={() => setIsAddMediaModalOpen(false)}
+                  style={{ padding: 4 }}
+                >
+                  <AppIcon
+                    name="x"
+                    size={20}
+                    color={theme.colors.textTertiary}
+                  />
+                </TouchableOpacity>
+              </View>
+
+              <ScrollView showsVerticalScrollIndicator={false}>
+                {/* Pick from Gallery Button */}
+                <TouchableOpacity
+                  onPress={handlePickMediaFile}
+                  disabled={isUploadingMediaFile}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                    padding: 14,
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    borderStyle: 'dashed',
+                    borderColor: theme.colors.primary,
+                    backgroundColor: theme.isDark
+                      ? 'rgba(99, 102, 241, 0.08)'
+                      : 'rgba(99, 102, 241, 0.05)',
+                    marginTop: 8,
+                    marginBottom: 14,
+                  }}
+                >
+                  <AppIcon
+                    name="image"
+                    size={20}
+                    color={theme.colors.primary}
+                  />
+                  <Typography
+                    variant="body"
+                    weight="semibold"
+                    style={{ color: theme.colors.primary }}
+                  >
+                    {isUploadingMediaFile
+                      ? 'Processing Image...'
+                      : 'Choose Photo from Gallery'}
+                  </Typography>
+                </TouchableOpacity>
+
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 8,
+                    marginBottom: 12,
+                  }}
+                >
+                  <View
+                    style={{
+                      flex: 1,
+                      height: 1,
+                      backgroundColor: theme.colors.borderLight,
+                    }}
+                  />
+                  <Typography
+                    variant="caption"
+                    style={{ color: theme.colors.textTertiary }}
+                  >
+                    OR ENTER URL
+                  </Typography>
+                  <View
+                    style={{
+                      flex: 1,
+                      height: 1,
+                      backgroundColor: theme.colors.borderLight,
+                    }}
+                  />
+                </View>
+
+                {/* Photo URL Input */}
+                <Typography
+                  variant="caption"
+                  weight="bold"
+                  style={[
+                    styles.modalLabel,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  IMAGE URL *
+                </Typography>
+                <TextInput
+                  style={[
+                    styles.modalInput,
+                    {
+                      color: theme.colors.textPrimary,
+                      borderColor: theme.colors.borderLight,
+                      backgroundColor: theme.isDark
+                        ? 'rgba(255,255,255,0.06)'
+                        : 'rgba(0,0,0,0.04)',
+                    },
+                  ]}
+                  placeholder="https://images.unsplash.com/... or cloud URL"
+                  placeholderTextColor={theme.colors.textTertiary}
+                  value={mediaUrl}
+                  onChangeText={setMediaUrl}
+                  autoCapitalize="none"
+                  keyboardType="url"
+                />
+
+                {/* Live Image Preview */}
+                {mediaUrl.trim().length > 0 && (
+                  <View style={{ marginTop: 12, marginBottom: 8 }}>
+                    <Typography
+                      variant="caption"
+                      weight="bold"
+                      style={{
+                        color: theme.colors.textSecondary,
+                        marginBottom: 6,
+                      }}
+                    >
+                      PREVIEW
+                    </Typography>
+                    <View
+                      style={{
+                        height: 140,
+                        borderRadius: 12,
+                        overflow: 'hidden',
+                        borderWidth: 1,
+                        borderColor: theme.colors.borderLight,
+                      }}
+                    >
+                      <Image
+                        source={{ uri: mediaUrl.trim() }}
+                        style={{ width: '100%', height: '100%' }}
+                        resizeMode="cover"
+                      />
+                    </View>
+                  </View>
+                )}
+
+                {/* Photo Type Selector */}
+                <Typography
+                  variant="caption"
+                  weight="bold"
+                  style={[
+                    styles.modalLabel,
+                    { color: theme.colors.textSecondary, marginTop: 12 },
+                  ]}
+                >
+                  PHOTO ROLE
+                </Typography>
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+                  {[
+                    { key: 'image', label: 'Storefront / General' },
+                    { key: 'cover', label: 'Cover Banner' },
+                    { key: 'logo', label: 'Logo / Signage' },
+                  ].map(t => (
+                    <TouchableOpacity
+                      key={t.key}
+                      onPress={() => setMediaType(t.key as any)}
+                      style={{
+                        flex: 1,
+                        paddingVertical: 10,
+                        borderRadius: 10,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        borderWidth: 1,
+                        borderColor:
+                          mediaType === t.key
+                            ? theme.colors.primary
+                            : theme.colors.borderLight,
+                        backgroundColor:
+                          mediaType === t.key
+                            ? theme.colors.primary
+                            : 'transparent',
+                      }}
+                    >
+                      <Typography
+                        variant="caption"
+                        weight={mediaType === t.key ? 'bold' : 'normal'}
+                        style={{
+                          color:
+                            mediaType === t.key
+                              ? theme.colors.textInverse
+                              : theme.colors.textSecondary,
+                          fontSize: 11,
+                          textAlign: 'center',
+                        }}
+                      >
+                        {t.label}
+                      </Typography>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                {/* Submit Actions */}
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    gap: 12,
+                    marginTop: 20,
+                    marginBottom: 16,
+                  }}
+                >
+                  <Button
+                    title="Cancel"
+                    variant="secondary"
+                    size="md"
+                    onPress={() => setIsAddMediaModalOpen(false)}
+                    style={{ flex: 1 }}
+                  />
+                  <Button
+                    title={isSubmittingMedia ? 'Uploading...' : 'Save Photo'}
+                    variant="primary"
+                    size="md"
+                    onPress={handleAddMedia}
+                    loading={isSubmittingMedia}
                     style={{ flex: 1 }}
                   />
                 </View>

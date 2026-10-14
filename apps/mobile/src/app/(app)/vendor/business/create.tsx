@@ -10,9 +10,11 @@ import {
   Platform,
   KeyboardAvoidingView,
   Modal,
+  Image,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../../../providers/ThemeProvider';
 import { Typography } from '../../../../components/ui/Typography';
 import { GlassCard } from '../../../../components/ui/GlassCard';
@@ -24,6 +26,7 @@ import { useCreateVendorBusiness } from '../../../../hooks/useLocal';
 import { LeafletMap } from '../../../../components/map/LeafletMap';
 import { localMasterApi } from '../../../../services/api/local/master.api';
 import { localVendorApi } from '../../../../services/api/local/vendor.api';
+import { usersApi } from '../../../../services/api/users.api';
 import type { BusinessCategory } from '../../../../types/local.types';
 
 interface DraftService {
@@ -160,6 +163,36 @@ export default function CreateBusinessScreen() {
   const [email, setEmail] = useState('');
   const [websiteUrl, setWebsiteUrl] = useState('');
   const [description, setDescription] = useState('');
+
+  // Initial Cover Photo
+  const [coverPhotoUrl, setCoverPhotoUrl] = useState('');
+  const [isUploadingCover, setIsUploadingCover] = useState(false);
+
+  const handlePickCoverPhoto = async () => {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        quality: 0.85,
+      });
+
+      if (!result.canceled && result.assets?.[0]?.uri) {
+        setIsUploadingCover(true);
+        const res = await usersApi.uploadProfilePicture(result.assets[0].uri);
+        const uploadedUrl = res.data?.photoURL || res.data?.url;
+        if (uploadedUrl) {
+          setCoverPhotoUrl(uploadedUrl);
+        }
+      }
+    } catch (err: any) {
+      Alert.alert(
+        'Upload Error',
+        err.message || 'Could not process selected image.',
+      );
+    } finally {
+      setIsUploadingCover(false);
+    }
+  };
 
   // Initial Services to create alongside the business
   const [initialServices, setInitialServices] = useState<DraftService[]>([]);
@@ -373,6 +406,19 @@ export default function CreateBusinessScreen() {
         (createdRes as any)?.data?.id ||
         (createdRes as any)?.data?.business?.id ||
         (createdRes as any)?.id;
+
+      if (newBizId && coverPhotoUrl.trim()) {
+        try {
+          await localVendorApi.uploadMedia(newBizId, {
+            url: coverPhotoUrl.trim(),
+            mediaType: 'cover',
+            isCover: true,
+            provider: 'url',
+          });
+        } catch (mediaErr) {
+          console.warn('Could not auto-upload cover photo:', mediaErr);
+        }
+      }
 
       if (newBizId && initialServices.length > 0) {
         for (const s of initialServices) {
@@ -890,6 +936,83 @@ export default function CreateBusinessScreen() {
                 keyboardType="url"
                 autoCapitalize="none"
               />
+            </GlassCard>
+
+            {/* Storefront / Cover Photo Section */}
+            <GlassCard variant="subtle" padding="md" style={styles.section}>
+              <View style={styles.rowBetween}>
+                <View style={{ flex: 1, marginRight: 8 }}>
+                  <Typography
+                    variant="body"
+                    weight="bold"
+                    style={{ color: theme.colors.textPrimary }}
+                  >
+                    Storefront Photo / Cover (Optional)
+                  </Typography>
+                  <Typography
+                    variant="caption"
+                    style={{ color: theme.colors.textSecondary, marginTop: 2 }}
+                  >
+                    Add a storefront or banner image to attract travelers
+                  </Typography>
+                </View>
+                <Button
+                  title={isUploadingCover ? 'Picking...' : 'Pick Photo'}
+                  variant="secondary"
+                  size="sm"
+                  onPress={handlePickCoverPhoto}
+                  disabled={isUploadingCover}
+                />
+              </View>
+
+              <Typography
+                variant="caption"
+                style={[
+                  styles.label,
+                  { color: theme.colors.textSecondary, marginTop: 12 },
+                ]}
+              >
+                OR ENTER PHOTO URL
+              </Typography>
+              <TextInput
+                style={inputStyle}
+                placeholder="https://images.unsplash.com/... or image link"
+                placeholderTextColor={theme.colors.textTertiary}
+                value={coverPhotoUrl}
+                onChangeText={setCoverPhotoUrl}
+                keyboardType="url"
+                autoCapitalize="none"
+              />
+
+              {coverPhotoUrl.trim().length > 0 && (
+                <View style={{ marginTop: 10 }}>
+                  <Typography
+                    variant="caption"
+                    weight="bold"
+                    style={{
+                      color: theme.colors.textSecondary,
+                      marginBottom: 4,
+                    }}
+                  >
+                    PREVIEW
+                  </Typography>
+                  <View
+                    style={{
+                      height: 120,
+                      borderRadius: 12,
+                      overflow: 'hidden',
+                      borderWidth: 1,
+                      borderColor: theme.colors.borderLight,
+                    }}
+                  >
+                    <Image
+                      source={{ uri: coverPhotoUrl.trim() }}
+                      style={{ width: '100%', height: '100%' }}
+                      resizeMode="cover"
+                    />
+                  </View>
+                </View>
+              )}
             </GlassCard>
 
             {/* Services You Provide Section */}
