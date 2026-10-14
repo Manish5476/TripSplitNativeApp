@@ -121,3 +121,4 @@ export { useNetworkState } from './useNetworkState';
 export * from './useUserJourneyState';
 export { useAppRelease } from './useAppRelease';
 export * from './useLocal';
+export * from './useArrivalConcierge';

@@ -46,6 +46,7 @@ import {
   useTripSummary,
   useTripAnalytics,
   useInfiniteTripExpenses,
+  useArrivalConcierge,
 } from '../../../hooks';
 import { useQuery } from '@tanstack/react-query';
 import { achievementsApi } from '../../../services/api';
@@ -64,6 +65,7 @@ import { isUserTripAdmin } from '../../../utils/tripPermissions';
 import { InviteFriendModal } from '../../../components/trips/InviteFriendModal';
 import SettlementTab from '../../../components/trips/SettlementTab';
 import { TripLocalTab } from '../../../components/trips/TripLocalTab';
+import { ArrivalConciergeCard } from '../../../components/local';
 import PlannerTab from '../../../components/trips/PlannerTab';
 import ExpensesTab from '../../../components/trips/ExpensesTab';
 import { GlassCard } from '../../../components/ui/GlassCard';
@@ -516,6 +518,12 @@ export default function TripDetailScreen() {
   const { data: settlementData } = useSettlement(id as string);
   const { user } = useAuthStore();
   const isTripAdmin = useMemo(() => isUserTripAdmin(trip, user), [trip, user]);
+
+  const concierge = useArrivalConcierge({
+    tripId: (id as string) || '',
+    stops: trip?.stops || [],
+    enabled: Boolean(id && trip),
+  });
 
   useFocusEffect(
     useCallback(() => {
@@ -2253,6 +2261,17 @@ export default function TripDetailScreen() {
   // ============================================================
   const renderOverviewTab = () => (
     <View style={styles.tabContent}>
+      {concierge.isArrivalActive && concierge.arrivedStop && (
+        <ArrivalConciergeCard
+          tripId={(id as string) || ''}
+          stop={concierge.arrivedStop}
+          distanceKm={concierge.distanceKm ?? 0}
+          matchedBooking={concierge.matchedBooking}
+          onDismiss={concierge.dismissConcierge}
+          onOpenExplore={() => setActiveTab(6)}
+        />
+      )}
+
       {/* 5 Sleek Floating Action Buttons (matching media_1790183686571.jpg) */}
       <View style={styles.quickActionsBar}>
         <Pressable
