@@ -23,7 +23,17 @@ import AppIcon from '../../../../components/common/AppIcon';
 import { useCreateVendorBusiness } from '../../../../hooks/useLocal';
 import { LeafletMap } from '../../../../components/map/LeafletMap';
 import { localMasterApi } from '../../../../services/api/local/master.api';
+import { localVendorApi } from '../../../../services/api/local/vendor.api';
 import type { BusinessCategory } from '../../../../types/local.types';
+
+interface DraftService {
+  id: string;
+  serviceName: string;
+  serviceType: string;
+  price: string;
+  priceUnit: string;
+  description: string;
+}
 
 interface CategoryOption {
   key: string;
@@ -106,10 +116,18 @@ export default function CreateBusinessScreen() {
       .getBusinessCategories()
       .then(res => {
         if (!isMounted) return;
-        const items = (res.data as any)?.data || (res as any)?.data;
+        const items =
+          (res.data as any)?.data ||
+          (res as any)?.data ||
+          (Array.isArray(res.data) ? res.data : []);
         if (Array.isArray(items) && items.length > 0) {
           const mapped: CategoryOption[] = items.map((item: any) => {
-            const code = item.code?.toLowerCase() || item.id;
+            const code = (
+              item.slug ||
+              item.code ||
+              item.id ||
+              ''
+            ).toLowerCase();
             const fallbackIcon =
               DEFAULT_CATEGORIES.find(c => c.key === code)?.icon || 'store';
             return {
@@ -142,6 +160,46 @@ export default function CreateBusinessScreen() {
   const [email, setEmail] = useState('');
   const [websiteUrl, setWebsiteUrl] = useState('');
   const [description, setDescription] = useState('');
+
+  // Initial Services to create alongside the business
+  const [initialServices, setInitialServices] = useState<DraftService[]>([]);
+  const [draftServiceName, setDraftServiceName] = useState('');
+  const [draftServiceType, setDraftServiceType] = useState('other');
+  const [draftServicePrice, setDraftServicePrice] = useState('');
+  const [draftServiceUnit, setDraftServiceUnit] = useState('per person');
+  const [draftServiceDesc, setDraftServiceDesc] = useState('');
+  const [showAddServiceForm, setShowAddServiceForm] = useState(false);
+
+  const handleAddDraftService = () => {
+    if (!draftServiceName.trim()) {
+      Alert.alert('Required', 'Please enter a name for this service/package.');
+      return;
+    }
+    const p = parseFloat(draftServicePrice);
+    if (isNaN(p) || p < 0) {
+      Alert.alert('Invalid Price', 'Please enter a valid price in ₹ INR.');
+      return;
+    }
+    const newService: DraftService = {
+      id: Date.now().toString(),
+      serviceName: draftServiceName.trim(),
+      serviceType: draftServiceType || 'other',
+      price: draftServicePrice.trim(),
+      priceUnit: draftServiceUnit.trim() || 'per person',
+      description: draftServiceDesc.trim(),
+    };
+    setInitialServices(prev => [...prev, newService]);
+    setDraftServiceName('');
+    setDraftServicePrice('');
+    setDraftServiceDesc('');
+    setDraftServiceType('other');
+    setDraftServiceUnit('per person');
+    setShowAddServiceForm(false);
+  };
+
+  const removeInitialService = (idToRemove: string) => {
+    setInitialServices(prev => prev.filter(s => s.id !== idToRemove));
+  };
 
   // Map Picker Modal State
   const [isMapModalVisible, setIsMapModalVisible] = useState(false);
@@ -310,10 +368,38 @@ export default function CreateBusinessScreen() {
       if (formattedWebsite) payload.websiteUrl = formattedWebsite;
       if (description.trim()) payload.description = description.trim();
 
-      await createBusiness.mutateAsync(payload);
+      const createdRes = await createBusiness.mutateAsync(payload);
+      const newBizId =
+        (createdRes as any)?.data?.id ||
+        (createdRes as any)?.data?.business?.id ||
+        (createdRes as any)?.id;
+
+      if (newBizId && initialServices.length > 0) {
+        for (const s of initialServices) {
+          try {
+            await localVendorApi.createService(newBizId, {
+              serviceName: s.serviceName,
+              serviceType: s.serviceType,
+              basePriceMinor: Math.round(parseFloat(s.price) * 100),
+              priceUnit: s.priceUnit,
+              description: s.description || undefined,
+              currency: 'INR',
+            });
+          } catch (svcErr) {
+            console.warn(
+              'Could not auto-create service:',
+              s.serviceName,
+              svcErr,
+            );
+          }
+        }
+      }
+
       Alert.alert(
-        '🎉 Business Created!',
-        "Your listing is under review. We'll notify you once verified.",
+        '🎉 Business & Services Created!',
+        initialServices.length > 0
+          ? `Your business and ${initialServices.length} service(s) have been submitted for review.`
+          : "Your listing is under review. We'll notify you once verified.",
         [{ text: 'OK', onPress: () => router.back() }],
       );
     } catch (e: any) {
@@ -806,6 +892,295 @@ export default function CreateBusinessScreen() {
               />
             </GlassCard>
 
+            {/* Services You Provide Section */}
+            <GlassCard variant="subtle" padding="md" style={styles.section}>
+              <View style={styles.rowBetween}>
+                <View style={{ flex: 1 }}>
+                  <Typography
+                    variant="body"
+                    weight="bold"
+                    style={{ color: theme.colors.textPrimary }}
+                  >
+                    Services You Provide (Optional)
+                  </Typography>
+                  <Typography
+                    variant="caption"
+                    style={{ color: theme.colors.textSecondary, marginTop: 2 }}
+                  >
+                    Add rooms, meals, rentals, tours, or activities
+                  </Typography>
+                </View>
+                {!showAddServiceForm && (
+                  <Button
+                    title="+ Add Service"
+                    variant="secondary"
+                    size="sm"
+                    onPress={() => setShowAddServiceForm(true)}
+                  />
+                )}
+              </View>
+
+              {/* Added Services List */}
+              {initialServices.length > 0 && (
+                <View style={{ gap: 8, marginTop: 12 }}>
+                  {initialServices.map(svc => (
+                    <View
+                      key={svc.id}
+                      style={{
+                        padding: 12,
+                        borderRadius: 12,
+                        borderWidth: 1,
+                        borderColor: theme.colors.borderLight,
+                        backgroundColor: theme.isDark
+                          ? 'rgba(255,255,255,0.04)'
+                          : 'rgba(0,0,0,0.03)',
+                        flexDirection: 'row',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                      }}
+                    >
+                      <View style={{ flex: 1, marginRight: 8 }}>
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 6,
+                          }}
+                        >
+                          <Typography
+                            variant="body"
+                            weight="bold"
+                            style={{ color: theme.colors.textPrimary }}
+                          >
+                            {svc.serviceName}
+                          </Typography>
+                          <Badge
+                            label={svc.serviceType
+                              .replace('_', ' ')
+                              .toUpperCase()}
+                            variant="info"
+                          />
+                        </View>
+                        {svc.description ? (
+                          <Typography
+                            variant="caption"
+                            style={{
+                              color: theme.colors.textSecondary,
+                              marginTop: 2,
+                            }}
+                            numberOfLines={1}
+                          >
+                            {svc.description}
+                          </Typography>
+                        ) : null}
+                      </View>
+                      <View style={{ alignItems: 'flex-end' }}>
+                        <Typography
+                          variant="body"
+                          weight="bold"
+                          style={{ color: theme.colors.primary }}
+                        >
+                          ₹{parseFloat(svc.price).toLocaleString('en-IN')}
+                        </Typography>
+                        <Typography
+                          variant="caption"
+                          style={{ color: theme.colors.textTertiary }}
+                        >
+                          {svc.priceUnit}
+                        </Typography>
+                        <TouchableOpacity
+                          onPress={() => removeInitialService(svc.id)}
+                          style={{ marginTop: 4 }}
+                        >
+                          <Typography
+                            variant="caption"
+                            style={{ color: '#EF4444' }}
+                          >
+                            Remove
+                          </Typography>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              )}
+
+              {/* In-Line Add Service Sub-Form */}
+              {showAddServiceForm && (
+                <View
+                  style={{
+                    marginTop: 14,
+                    padding: 12,
+                    borderRadius: 14,
+                    borderWidth: 1,
+                    borderColor: theme.colors.primary + '50',
+                    backgroundColor: theme.isDark
+                      ? 'rgba(255,255,255,0.03)'
+                      : 'rgba(0,0,0,0.02)',
+                  }}
+                >
+                  <Typography
+                    variant="caption"
+                    weight="bold"
+                    style={[
+                      styles.label,
+                      { color: theme.colors.textSecondary },
+                    ]}
+                  >
+                    SERVICE / PACKAGE NAME *
+                  </Typography>
+                  <TextInput
+                    style={inputStyle}
+                    placeholder="e.g. Deluxe Room, Sunset Cruise, Bike Rental"
+                    placeholderTextColor={theme.colors.textTertiary}
+                    value={draftServiceName}
+                    onChangeText={setDraftServiceName}
+                  />
+
+                  <Typography
+                    variant="caption"
+                    weight="bold"
+                    style={[
+                      styles.label,
+                      { color: theme.colors.textSecondary, marginTop: 10 },
+                    ]}
+                  >
+                    SERVICE TYPE
+                  </Typography>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      flexWrap: 'wrap',
+                      gap: 6,
+                      marginVertical: 6,
+                    }}
+                  >
+                    {[
+                      { label: 'Room', value: 'room' },
+                      { label: 'Table', value: 'table' },
+                      { label: 'Rental', value: 'rental_unit' },
+                      { label: 'Activity', value: 'activity' },
+                      { label: 'Tour', value: 'tour' },
+                      { label: 'Package', value: 'package' },
+                      { label: 'Menu Item', value: 'menu_item' },
+                      { label: 'Other', value: 'other' },
+                    ].map(type => {
+                      const isSel = draftServiceType === type.value;
+                      return (
+                        <TouchableOpacity
+                          key={type.value}
+                          onPress={() => setDraftServiceType(type.value)}
+                          style={{
+                            paddingHorizontal: 10,
+                            paddingVertical: 5,
+                            borderRadius: 12,
+                            borderWidth: 1,
+                            borderColor: isSel
+                              ? theme.colors.primary
+                              : theme.colors.borderLight,
+                            backgroundColor: isSel
+                              ? theme.colors.primary
+                              : 'transparent',
+                          }}
+                        >
+                          <Typography
+                            variant="caption"
+                            style={{
+                              color: isSel
+                                ? theme.colors.textInverse
+                                : theme.colors.textSecondary,
+                            }}
+                          >
+                            {type.label}
+                          </Typography>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+
+                  <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
+                    <View style={{ flex: 1 }}>
+                      <Typography
+                        variant="caption"
+                        weight="bold"
+                        style={[
+                          styles.label,
+                          { color: theme.colors.textSecondary },
+                        ]}
+                      >
+                        PRICE (₹ INR) *
+                      </Typography>
+                      <TextInput
+                        style={inputStyle}
+                        placeholder="e.g. 1500"
+                        placeholderTextColor={theme.colors.textTertiary}
+                        value={draftServicePrice}
+                        onChangeText={setDraftServicePrice}
+                        keyboardType="numeric"
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Typography
+                        variant="caption"
+                        weight="bold"
+                        style={[
+                          styles.label,
+                          { color: theme.colors.textSecondary },
+                        ]}
+                      >
+                        UNIT
+                      </Typography>
+                      <TextInput
+                        style={inputStyle}
+                        placeholder="e.g. per night"
+                        placeholderTextColor={theme.colors.textTertiary}
+                        value={draftServiceUnit}
+                        onChangeText={setDraftServiceUnit}
+                      />
+                    </View>
+                  </View>
+
+                  <Typography
+                    variant="caption"
+                    weight="bold"
+                    style={[
+                      styles.label,
+                      { color: theme.colors.textSecondary, marginTop: 10 },
+                    ]}
+                  >
+                    DESCRIPTION
+                  </Typography>
+                  <TextInput
+                    style={[inputStyle, { height: 60 }]}
+                    placeholder="Short description of this service"
+                    placeholderTextColor={theme.colors.textTertiary}
+                    value={draftServiceDesc}
+                    onChangeText={setDraftServiceDesc}
+                    multiline
+                  />
+
+                  <View
+                    style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}
+                  >
+                    <Button
+                      title="Cancel"
+                      variant="secondary"
+                      size="sm"
+                      onPress={() => setShowAddServiceForm(false)}
+                      style={{ flex: 1 }}
+                    />
+                    <Button
+                      title="Add to Listing"
+                      variant="primary"
+                      size="sm"
+                      onPress={handleAddDraftService}
+                      style={{ flex: 1 }}
+                    />
+                  </View>
+                </View>
+              )}
+            </GlassCard>
+
             <Button
               title={
                 createBusiness.isPending ? 'Submitting...' : 'Submit for Review'
@@ -1022,6 +1397,11 @@ const styles = StyleSheet.create({
     marginTop: -20,
   },
   coordDisplayRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  rowBetween: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

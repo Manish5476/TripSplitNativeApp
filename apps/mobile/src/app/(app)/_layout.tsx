@@ -193,9 +193,16 @@ export default function AppLayout() {
     pathname.includes('/add-expense') ||
     pathname.includes('/quick-actions') ||
     pathname.includes('/join');
+  const isDedicatedScreen =
+    pathname.includes('/business/') ||
+    pathname.includes('/vendor') ||
+    pathname.includes('/admin') ||
+    pathname.includes('/reservations') ||
+    pathname.includes('/trips/') ||
+    pathname.includes('/bookings');
 
   const shouldShowGlobalBottomBar =
-    !isDesktop && !isInsideTabs && !isModalRoute;
+    !isDesktop && !isInsideTabs && !isModalRoute && !isDedicatedScreen;
 
   return (
     <SidebarMenuContext.Provider

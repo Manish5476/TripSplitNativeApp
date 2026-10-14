@@ -1,29 +1,78 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { useTheme } from '../../providers/ThemeProvider';
 import { Typography } from '../ui/Typography';
 import { BusinessCategory } from '../../types/local.types';
+import { localMasterApi } from '../../services/api/local/master.api';
 
 interface CategoryFilterBarProps {
   selectedCategory?: string;
   onSelectCategory: (category?: string) => void;
 }
 
-const CATEGORIES: { label: string; value?: BusinessCategory; icon: string }[] =
-  [
-    { label: 'All', value: undefined, icon: 'grid' },
-    { label: 'Stays', value: 'STAY', icon: 'home' },
-    { label: 'Dining', value: 'DINING', icon: 'utensils' },
-    { label: 'Transport', value: 'TRANSPORT', icon: 'car' },
-    { label: 'Rentals', value: 'RENTAL', icon: 'key' },
-    { label: 'Activities', value: 'ACTIVITY', icon: 'compass' },
-  ];
+interface FilterCategory {
+  label: string;
+  value?: BusinessCategory;
+}
+
+const DEFAULT_CATEGORIES: FilterCategory[] = [
+  { label: 'All', value: undefined },
+  { label: 'Hotels', value: 'hotel' },
+  { label: 'Resorts', value: 'resort' },
+  { label: 'Homestays', value: 'homestay' },
+  { label: 'Restaurants', value: 'restaurant' },
+  { label: 'Cafes', value: 'cafe' },
+  { label: 'Bike Rentals', value: 'bike_rental' },
+  { label: 'Car Rentals', value: 'car_rental' },
+  { label: 'Cabs', value: 'cab' },
+  { label: 'Tours', value: 'tour_operator' },
+  { label: 'Activities', value: 'activity_provider' },
+  { label: 'Shops', value: 'shop' },
+  { label: 'Photographers', value: 'photographer' },
+];
 
 export function CategoryFilterBar({
   selectedCategory,
   onSelectCategory,
 }: CategoryFilterBarProps) {
   const theme = useTheme();
+  const [categories, setCategories] =
+    useState<FilterCategory[]>(DEFAULT_CATEGORIES);
+
+  useEffect(() => {
+    let isMounted = true;
+    localMasterApi
+      .getBusinessCategories()
+      .then(res => {
+        if (!isMounted) return;
+        const items =
+          (res.data as any)?.data ||
+          (res as any)?.data ||
+          (Array.isArray(res.data) ? res.data : []);
+        if (Array.isArray(items) && items.length > 0) {
+          const mapped: FilterCategory[] = [
+            { label: 'All', value: undefined },
+            ...items.map((item: any) => ({
+              label: item.name || item.title || item.slug,
+              value: (
+                item.slug ||
+                item.code ||
+                item.id ||
+                ''
+              ).toLowerCase() as BusinessCategory,
+            })),
+          ];
+          setCategories(mapped);
+        }
+      })
+      .catch(() => {
+        // Fallback to DEFAULT_CATEGORIES
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   return (
     <View style={styles.container}>
@@ -32,8 +81,11 @@ export function CategoryFilterBar({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        {CATEGORIES.map(cat => {
-          const isSelected = selectedCategory === cat.value;
+        {categories.map(cat => {
+          const isSelected = !selectedCategory
+            ? !cat.value
+            : (cat.value || '').toLowerCase() ===
+              selectedCategory.toLowerCase();
           return (
             <TouchableOpacity
               key={cat.label}

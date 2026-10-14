@@ -169,6 +169,7 @@ export default function ExploreScreen() {
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
+            style={styles.destScroll}
             contentContainerStyle={styles.destList}
           >
             {destinations.map((d: any) => {
@@ -292,15 +293,22 @@ const styles = StyleSheet.create({
     fontSize: 14,
     height: '100%',
   },
-  destList: {
-    paddingHorizontal: 16,
-    gap: 6,
+  destScroll: {
+    flexGrow: 0,
+    height: 38,
     marginBottom: 8,
   },
+  destList: {
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    gap: 8,
+  },
   destChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 14,
+    paddingHorizontal: 14,
+    height: 32,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 16,
     borderWidth: 1,
   },
   feed: {

@@ -29,19 +29,76 @@ import { useAuthStore } from '../../../stores/auth.store';
 const getCategoryMeta = (cat?: string, primaryColor: string = '#6366F1') => {
   const c = (cat || '').toUpperCase();
   switch (c) {
+    case 'HOTEL':
+      return {
+        icon: 'hotel',
+        label: 'Hotel',
+        color: '#8B5CF6',
+        bg: 'rgba(139, 92, 246, 0.14)',
+      };
+    case 'RESORT':
+      return {
+        icon: 'umbrella-beach',
+        label: 'Resort',
+        color: '#8B5CF6',
+        bg: 'rgba(139, 92, 246, 0.14)',
+      };
+    case 'HOMESTAY':
+      return {
+        icon: 'home',
+        label: 'Homestay',
+        color: '#8B5CF6',
+        bg: 'rgba(139, 92, 246, 0.14)',
+      };
+    case 'HOSTEL':
+      return {
+        icon: 'bed',
+        label: 'Hostel',
+        color: '#8B5CF6',
+        bg: 'rgba(139, 92, 246, 0.14)',
+      };
     case 'STAY':
       return {
         icon: 'hotel',
-        label: 'Stay / Hotel',
+        label: 'Stay / Accommodation',
         color: '#8B5CF6',
         bg: 'rgba(139, 92, 246, 0.14)',
+      };
+    case 'RESTAURANT':
+      return {
+        icon: 'utensils',
+        label: 'Restaurant',
+        color: '#10B981',
+        bg: 'rgba(16, 185, 129, 0.14)',
+      };
+    case 'CAFE':
+      return {
+        icon: 'coffee',
+        label: 'Café',
+        color: '#10B981',
+        bg: 'rgba(16, 185, 129, 0.14)',
+      };
+    case 'BAKERY':
+      return {
+        icon: 'bread-slice',
+        label: 'Bakery',
+        color: '#10B981',
+        bg: 'rgba(16, 185, 129, 0.14)',
       };
     case 'DINING':
       return {
         icon: 'utensils',
-        label: 'Dining / Café',
+        label: 'Dining / Food',
         color: '#10B981',
         bg: 'rgba(16, 185, 129, 0.14)',
+      };
+    case 'CAB':
+    case 'TAXI':
+      return {
+        icon: 'taxi',
+        label: 'Cab / Taxi',
+        color: '#3B82F6',
+        bg: 'rgba(59, 130, 246, 0.14)',
       };
     case 'TRANSPORT':
       return {
@@ -50,6 +107,20 @@ const getCategoryMeta = (cat?: string, primaryColor: string = '#6366F1') => {
         color: '#3B82F6',
         bg: 'rgba(59, 130, 246, 0.14)',
       };
+    case 'BIKE_RENTAL':
+      return {
+        icon: 'motorcycle',
+        label: 'Bike Rental',
+        color: '#F59E0B',
+        bg: 'rgba(245, 158, 11, 0.14)',
+      };
+    case 'CAR_RENTAL':
+      return {
+        icon: 'car',
+        label: 'Car Rental',
+        color: '#F59E0B',
+        bg: 'rgba(245, 158, 11, 0.14)',
+      };
     case 'RENTAL':
       return {
         icon: 'key',
@@ -57,17 +128,56 @@ const getCategoryMeta = (cat?: string, primaryColor: string = '#6366F1') => {
         color: '#F59E0B',
         bg: 'rgba(245, 158, 11, 0.14)',
       };
+    case 'TOUR_GUIDE':
+      return {
+        icon: 'user-check',
+        label: 'Tour Guide',
+        color: '#EC4899',
+        bg: 'rgba(236, 72, 153, 0.14)',
+      };
+    case 'TOUR_OPERATOR':
+      return {
+        icon: 'map',
+        label: 'Tour Operator',
+        color: '#EC4899',
+        bg: 'rgba(236, 72, 153, 0.14)',
+      };
+    case 'ACTIVITY_PROVIDER':
     case 'ACTIVITY':
       return {
         icon: 'compass',
-        label: 'Activity',
+        label: 'Activity Provider',
         color: '#EC4899',
         bg: 'rgba(236, 72, 153, 0.14)',
+      };
+    case 'SHOP':
+    case 'SHOPPING':
+      return {
+        icon: 'shopping-bag',
+        label: 'Shop / Store',
+        color: '#F97316',
+        bg: 'rgba(249, 115, 22, 0.14)',
+      };
+    case 'TRAVEL_AGENT':
+      return {
+        icon: 'plane',
+        label: 'Travel Agent',
+        color: '#06B6D4',
+        bg: 'rgba(6, 182, 212, 0.14)',
+      };
+    case 'PHOTOGRAPHER':
+      return {
+        icon: 'camera',
+        label: 'Photographer',
+        color: '#84CC16',
+        bg: 'rgba(132, 204, 22, 0.14)',
       };
     default:
       return {
         icon: 'store',
-        label: cat || 'Local Business',
+        label: cat
+          ? cat.charAt(0).toUpperCase() + cat.slice(1).replace(/_/g, ' ')
+          : 'Local Business',
         color: primaryColor,
         bg: 'rgba(99, 102, 241, 0.14)',
       };

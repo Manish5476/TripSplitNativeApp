@@ -279,54 +279,106 @@ export default function BusinessDetailScreen() {
             )}
 
             {/* Services & Menus */}
-            {services.length > 0 && (
-              <View style={styles.block}>
-                <Typography
-                  variant="body"
-                  weight="bold"
-                  style={{ color: theme.colors.textPrimary, marginBottom: 10 }}
-                >
-                  Services & Pricing
-                </Typography>
-                {services.map(svc => (
-                  <View
-                    key={svc.id}
-                    style={[
-                      styles.serviceRow,
-                      { borderColor: theme.colors.borderLight },
-                    ]}
-                  >
-                    <View style={{ flex: 1 }}>
-                      <Typography
-                        variant="body"
-                        weight="semibold"
-                        style={{ color: theme.colors.textPrimary }}
-                      >
-                        {svc.name}
-                      </Typography>
-                      {svc.description && (
-                        <Typography
-                          variant="caption"
+            <View style={styles.block}>
+              <Typography
+                variant="body"
+                weight="bold"
+                style={{ color: theme.colors.textPrimary, marginBottom: 10 }}
+              >
+                Services & Pricing ({services.length})
+              </Typography>
+              {services.length > 0 ? (
+                services.map(svc => {
+                  const sName = svc.serviceName || svc.name || 'Service';
+                  const priceVal =
+                    (svc.basePriceMinor ?? svc.priceMinor ?? 0) / 100;
+                  const unit = svc.priceUnit;
+
+                  return (
+                    <View
+                      key={svc.id}
+                      style={[
+                        styles.serviceRow,
+                        { borderColor: theme.colors.borderLight },
+                      ]}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <View
                           style={{
-                            color: theme.colors.textSecondary,
-                            marginTop: 2,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            flexWrap: 'wrap',
+                            gap: 6,
                           }}
                         >
-                          {svc.description}
+                          <Typography
+                            variant="body"
+                            weight="semibold"
+                            style={{ color: theme.colors.textPrimary }}
+                          >
+                            {sName}
+                          </Typography>
+                          {svc.serviceType && (
+                            <Badge
+                              label={svc.serviceType
+                                .replace('_', ' ')
+                                .toUpperCase()}
+                              variant="info"
+                            />
+                          )}
+                        </View>
+                        {svc.description && (
+                          <Typography
+                            variant="caption"
+                            style={{
+                              color: theme.colors.textSecondary,
+                              marginTop: 4,
+                            }}
+                          >
+                            {svc.description}
+                          </Typography>
+                        )}
+                      </View>
+                      <View style={{ alignItems: 'flex-end', marginLeft: 12 }}>
+                        <Typography
+                          variant="body"
+                          weight="bold"
+                          style={{ color: theme.colors.primary }}
+                        >
+                          ₹{priceVal.toLocaleString('en-IN')}
                         </Typography>
-                      )}
+                        {unit ? (
+                          <Typography
+                            variant="caption"
+                            style={{ color: theme.colors.textTertiary }}
+                          >
+                            {unit}
+                          </Typography>
+                        ) : null}
+                      </View>
                     </View>
-                    <Typography
-                      variant="body"
-                      weight="bold"
-                      style={{ color: theme.colors.primary, marginLeft: 12 }}
-                    >
-                      {formatAmount(svc.priceMinor / 100, svc.currency)}
-                    </Typography>
-                  </View>
-                ))}
-              </View>
-            )}
+                  );
+                })
+              ) : (
+                <GlassCard
+                  variant="subtle"
+                  padding="md"
+                  style={{ borderRadius: 12 }}
+                >
+                  <Typography
+                    variant="caption"
+                    style={{
+                      color: theme.colors.textSecondary,
+                      textAlign: 'center',
+                    }}
+                  >
+                    No specific service packages listed online yet. Contact the
+                    business directly via Call or WhatsApp for current rates and
+                    availability.
+                  </Typography>
+                </GlassCard>
+              )}
+            </View>
 
             {/* Traveler Reviews Section */}
             <View style={styles.block}>

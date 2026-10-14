@@ -531,6 +531,52 @@ export default function VendorBusinessManageScreen() {
                   </View>
                 )}
               </GlassCard>
+
+              {/* Quick Services Overview Card */}
+              <GlassCard variant="prominent" padding="md" style={styles.card}>
+                <View style={styles.rowBetween}>
+                  <View style={{ flex: 1, marginRight: 8 }}>
+                    <Typography
+                      variant="body"
+                      weight="bold"
+                      style={{ color: theme.colors.textPrimary }}
+                    >
+                      Services & Packages ({services.length})
+                    </Typography>
+                    <Typography
+                      variant="caption"
+                      style={{
+                        color: theme.colors.textSecondary,
+                        marginTop: 2,
+                      }}
+                    >
+                      {services.length === 0
+                        ? 'No services listed yet. Add rooms, meals, rentals, or tours.'
+                        : `${services.length} active service(s) available for traveler bookings.`}
+                    </Typography>
+                  </View>
+                  <Button
+                    title="+ Add Service"
+                    variant="primary"
+                    size="sm"
+                    onPress={() => setIsAddServiceModalOpen(true)}
+                  />
+                </View>
+                {services.length > 0 && (
+                  <TouchableOpacity
+                    onPress={() => setActiveTab('SERVICES')}
+                    style={{ marginTop: 10, alignSelf: 'flex-start' }}
+                  >
+                    <Typography
+                      variant="caption"
+                      weight="bold"
+                      style={{ color: theme.colors.primary }}
+                    >
+                      View & Manage All Services →
+                    </Typography>
+                  </TouchableOpacity>
+                )}
+              </GlassCard>
             </View>
           )}
 
