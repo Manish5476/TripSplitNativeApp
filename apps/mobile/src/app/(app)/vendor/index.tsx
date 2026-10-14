@@ -623,6 +623,95 @@ export default function VendorDashboardScreen() {
                 </GlassCard>
               </View>
 
+              {/* Quick Actions Bar */}
+              <View style={styles.quickActionsRow}>
+                <TouchableOpacity
+                  onPress={() =>
+                    router.push('/(app)/vendor/business/create' as any)
+                  }
+                  activeOpacity={0.8}
+                  style={[
+                    styles.quickActionBtn,
+                    {
+                      backgroundColor: theme.colors.surface,
+                      borderColor: theme.colors.borderLight,
+                    },
+                  ]}
+                >
+                  <AppIcon
+                    name="plus-circle"
+                    size={15}
+                    color={theme.colors.primary}
+                  />
+                  <Typography
+                    variant="caption"
+                    weight="semibold"
+                    style={{
+                      color: theme.colors.textPrimary,
+                      marginLeft: 6,
+                    }}
+                  >
+                    New Shop
+                  </Typography>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => router.push('/(app)/bookings' as any)}
+                  activeOpacity={0.8}
+                  style={[
+                    styles.quickActionBtn,
+                    {
+                      backgroundColor: theme.colors.surface,
+                      borderColor: theme.colors.borderLight,
+                    },
+                  ]}
+                >
+                  <AppIcon
+                    name="calendar"
+                    size={15}
+                    color={theme.colors.success}
+                  />
+                  <Typography
+                    variant="caption"
+                    weight="semibold"
+                    style={{
+                      color: theme.colors.textPrimary,
+                      marginLeft: 6,
+                    }}
+                  >
+                    Bookings
+                  </Typography>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => router.push('/(app)/explore' as any)}
+                  activeOpacity={0.8}
+                  style={[
+                    styles.quickActionBtn,
+                    {
+                      backgroundColor: theme.colors.surface,
+                      borderColor: theme.colors.borderLight,
+                    },
+                  ]}
+                >
+                  <AppIcon
+                    name="compass"
+                    size={15}
+                    color={theme.colors.warning}
+                  />
+                  <Typography
+                    variant="caption"
+                    weight="semibold"
+                    style={{
+                      color: theme.colors.textPrimary,
+                      marginLeft: 6,
+                    }}
+                  >
+                    Explore
+                  </Typography>
+                </TouchableOpacity>
+              </View>
+
               {/* Managed Listings Section */}
               <View style={styles.sectionHeader}>
                 <View>
@@ -1036,5 +1125,20 @@ const getStyles = (theme: ReturnType<typeof useTheme>) =>
     actionPrompt: {
       flexDirection: 'row',
       alignItems: 'center',
+    },
+    quickActionsRow: {
+      flexDirection: 'row',
+      gap: theme.spacing[2.5],
+      marginBottom: theme.spacing[4],
+    },
+    quickActionBtn: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: theme.spacing[2.5],
+      paddingHorizontal: theme.spacing[2],
+      borderRadius: theme.borderRadius.xl,
+      borderWidth: 1,
     },
   });

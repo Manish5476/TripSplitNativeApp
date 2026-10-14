@@ -1,6 +1,6 @@
 // components/trips/TripLocalTab.tsx
-// Smart Explore tab that uses stop lat/lng for nearby discovery
-// Falls back to destination city name search when no coordinates available
+// Smart Explore tab that dynamically focuses stop lat/lng for nearby discovery
+// Supports reactive coordinate resolution, radius expansion, and city fallback
 
 import React, { useMemo, useState } from 'react';
 import {
@@ -33,6 +33,27 @@ interface TripLocalTabProps {
   stops?: IStop[];
 }
 
+const RADIUS_OPTIONS = [5, 15, 25, 50];
+
+/** Safely extracts valid numeric latitude and longitude from an IStop */
+function getStopCoords(
+  stop?: IStop | null,
+): { lat: number; lng: number } | null {
+  if (!stop) return null;
+  const lat = stop.location?.lat ?? (stop as any)?.latitude;
+  const lng = stop.location?.lng ?? (stop as any)?.longitude;
+  if (
+    typeof lat === 'number' &&
+    typeof lng === 'number' &&
+    !isNaN(lat) &&
+    !isNaN(lng) &&
+    (lat !== 0 || lng !== 0)
+  ) {
+    return { lat, lng };
+  }
+  return null;
+}
+
 export function TripLocalTab({
   tripId,
   destinationCity = 'Goa',
@@ -42,25 +63,33 @@ export function TripLocalTab({
   const [selectedCategory, setSelectedCategory] = useState<
     BusinessCategory | undefined
   >();
+  const [radiusKm, setRadiusKm] = useState<number>(15);
 
-  // Stops that have GPS coordinates
-  const geoStops = useMemo(
-    () =>
-      stops.filter(
-        s => s.location?.lat !== undefined && s.location?.lng !== undefined,
-      ),
+  // Filter stops that have valid GPS coordinates
+  const stopsWithCoords = useMemo(
+    () => stops.filter(s => getStopCoords(s) !== null),
     [stops],
   );
 
-  // Default selected stop: first active geo stop, else first geo stop
-  const [selectedStopId, setSelectedStopId] = useState<string | null>(
-    geoStops[0]?._id ?? null,
-  );
+  // Selected stop identifier: null = auto (first with coords), 'ALL_CITY' = city fallback, or string ID
+  const [selectedStopId, setSelectedStopId] = useState<string | null>(null);
 
-  const selectedStop = geoStops.find(s => s._id === selectedStopId) ?? null;
-  const hasCoords =
-    selectedStop?.location?.lat !== undefined &&
-    selectedStop?.location?.lng !== undefined;
+  // Reactively resolve the active stop whenever stops or selection changes
+  const effectiveStop = useMemo(() => {
+    if (selectedStopId === 'ALL_CITY') return null;
+    if (selectedStopId) {
+      const found = stops.find(s => s._id === selectedStopId);
+      if (found && getStopCoords(found)) return found;
+    }
+    // Auto-select the first stop with coordinates
+    return stopsWithCoords[0] ?? null;
+  }, [selectedStopId, stops, stopsWithCoords]);
+
+  const activeCoords = useMemo(
+    () => getStopCoords(effectiveStop),
+    [effectiveStop],
+  );
+  const hasCoords = !!activeCoords;
 
   // --- Nearby businesses (lat/lng-based) ---
   const {
@@ -68,9 +97,9 @@ export function TripLocalTab({
     isLoading: isNearbyLoading,
     refetch: refetchNearby,
   } = useNearbyBusinesses(
-    hasCoords ? selectedStop!.location!.lat : undefined,
-    hasCoords ? selectedStop!.location!.lng : undefined,
-    15, // 15 km radius
+    hasCoords ? activeCoords!.lat : undefined,
+    hasCoords ? activeCoords!.lng : undefined,
+    radiusKm,
     selectedCategory,
   );
 
@@ -89,8 +118,7 @@ export function TripLocalTab({
   const isLoading = hasCoords ? isNearbyLoading : isDestLoading;
   const refetch = hasCoords ? refetchNearby : refetchDest;
 
-  const displayCity =
-    selectedStop?.name || destinationCity || 'Your Destination';
+  const displayCity = effectiveStop?.name || destinationCity || 'Your Stop';
 
   return (
     <View style={styles.container}>
@@ -99,7 +127,12 @@ export function TripLocalTab({
         <View style={styles.bannerRow}>
           <View style={{ flex: 1 }}>
             <View
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                flexWrap: 'wrap',
+              }}
             >
               <Typography
                 variant="caption"
@@ -108,12 +141,17 @@ export function TripLocalTab({
               >
                 LOCAL DISCOVERY
               </Typography>
-              {hasCoords && <Badge label="📍 GPS Nearby" variant="verified" />}
+              {hasCoords && (
+                <Badge
+                  label={`📍 Focus: ${effectiveStop?.name}`}
+                  variant="verified"
+                />
+              )}
             </View>
             <Typography
               variant="h3"
               weight="bold"
-              style={{ color: theme.colors.textPrimary, marginTop: 2 }}
+              style={{ color: theme.colors.textPrimary, marginTop: 4 }}
             >
               Explore {displayCity}
             </Typography>
@@ -122,10 +160,41 @@ export function TripLocalTab({
               style={{ color: theme.colors.textSecondary, marginTop: 2 }}
             >
               {hasCoords
-                ? `Verified stays, dining & activities within 15 km`
-                : `Verified stays, dining, cabs & rentals for your trip itinerary`}
+                ? `Verified local stays, dining & activities within ${radiusKm} km of ${effectiveStop?.name}`
+                : `Verified stays, dining, cabs & rentals for ${destinationCity}`}
             </Typography>
+
+            {/* Latitude and Longitude Exact Coordinates Pill */}
+            {hasCoords && (
+              <View
+                style={[
+                  styles.coordBadge,
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.borderLight,
+                  },
+                ]}
+              >
+                <AppIcon
+                  name="navigation"
+                  size={11}
+                  color={theme.colors.primary}
+                />
+                <Typography
+                  variant="caption"
+                  style={{
+                    color: theme.colors.textSecondary,
+                    fontSize: 11,
+                    marginLeft: 4,
+                  }}
+                >
+                  GPS: {activeCoords!.lat.toFixed(4)}°,{' '}
+                  {activeCoords!.lng.toFixed(4)}°
+                </Typography>
+              </View>
+            )}
           </View>
+
           <TouchableOpacity
             onPress={() => router.push('/(app)/explore' as any)}
             style={[
@@ -144,23 +213,25 @@ export function TripLocalTab({
         </View>
       </GlassCard>
 
-      {/* Stop Selector – only shown when ≥2 geo stops exist */}
-      {geoStops.length > 1 && (
+      {/* Stop Selector Chips – when multiple stops are present */}
+      {stopsWithCoords.length > 0 && (
         <View style={styles.stopSelectorSection}>
           <Typography
             variant="caption"
             weight="bold"
             style={{ color: theme.colors.textSecondary, marginBottom: 8 }}
           >
-            SHOW PLACES NEAR STOP
+            FOCUS PLACES NEAR STOP
           </Typography>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={{ gap: 8, paddingBottom: 4 }}
           >
-            {geoStops.map(stop => {
-              const isActive = selectedStopId === stop._id;
+            {stopsWithCoords.map(stop => {
+              const isActive =
+                effectiveStop?._id === stop._id &&
+                selectedStopId !== 'ALL_CITY';
               return (
                 <TouchableOpacity
                   key={stop._id}
@@ -205,18 +276,19 @@ export function TripLocalTab({
                 </TouchableOpacity>
               );
             })}
-            {/* City-name fallback option */}
+
+            {/* City-wide fallback chip */}
             <TouchableOpacity
-              onPress={() => setSelectedStopId(null)}
+              onPress={() => setSelectedStopId('ALL_CITY')}
               style={[
                 styles.stopChip,
                 {
                   backgroundColor:
-                    selectedStopId === null
+                    selectedStopId === 'ALL_CITY'
                       ? theme.colors.primary
                       : theme.colors.card,
                   borderColor:
-                    selectedStopId === null
+                    selectedStopId === 'ALL_CITY'
                       ? theme.colors.primary
                       : theme.colors.borderLight,
                 },
@@ -226,17 +298,17 @@ export function TripLocalTab({
                 name="globe"
                 size={12}
                 color={
-                  selectedStopId === null
+                  selectedStopId === 'ALL_CITY'
                     ? theme.colors.textInverse
                     : theme.colors.primary
                 }
               />
               <Typography
                 variant="caption"
-                weight={selectedStopId === null ? 'bold' : 'normal'}
+                weight={selectedStopId === 'ALL_CITY' ? 'bold' : 'normal'}
                 style={{
                   color:
-                    selectedStopId === null
+                    selectedStopId === 'ALL_CITY'
                       ? theme.colors.textInverse
                       : theme.colors.textPrimary,
                   marginLeft: 4,
@@ -249,40 +321,49 @@ export function TripLocalTab({
         </View>
       )}
 
-      {/* No GPS Data Banner (when only city name available) */}
-      {!hasCoords && geoStops.length === 0 && (
-        <GlassCard
-          variant="subtle"
-          padding="sm"
-          style={{ marginBottom: 10, borderRadius: 12 }}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <AppIcon
-              name="map-pin"
-              size={14}
-              color={theme.colors.textTertiary}
-            />
-            <Typography
-              variant="caption"
-              style={{
-                color: theme.colors.textSecondary,
-                flex: 1,
-                lineHeight: 16,
-              }}
-            >
-              Add GPS location to your stops to see businesses nearest to your
-              exact location. Showing all in{' '}
-              <Typography
-                variant="caption"
-                weight="bold"
-                style={{ color: theme.colors.primary }}
+      {/* Radius Filter Chips (Visible when GPS coordinates are focused) */}
+      {hasCoords && (
+        <View style={styles.radiusRow}>
+          <Typography
+            variant="caption"
+            weight="medium"
+            style={{ color: theme.colors.textSecondary, marginRight: 8 }}
+          >
+            Radius:
+          </Typography>
+          {RADIUS_OPTIONS.map(r => {
+            const isSelected = radiusKm === r;
+            return (
+              <TouchableOpacity
+                key={r}
+                onPress={() => setRadiusKm(r)}
+                style={[
+                  styles.radiusChip,
+                  {
+                    backgroundColor: isSelected
+                      ? `${theme.colors.primary}20`
+                      : 'transparent',
+                    borderColor: isSelected
+                      ? theme.colors.primary
+                      : theme.colors.borderLight,
+                  },
+                ]}
               >
-                {destinationCity}
-              </Typography>
-              .
-            </Typography>
-          </View>
-        </GlassCard>
+                <Typography
+                  variant="caption"
+                  weight={isSelected ? 'bold' : 'normal'}
+                  style={{
+                    color: isSelected
+                      ? theme.colors.primary
+                      : theme.colors.textSecondary,
+                  }}
+                >
+                  {r} km
+                </Typography>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
       )}
 
       {/* Category Filter */}
@@ -304,7 +385,7 @@ export function TripLocalTab({
             }}
           >
             {hasCoords
-              ? `Finding verified places near ${displayCity}...`
+              ? `Finding verified places near ${displayCity} (within ${radiusKm} km)...`
               : `Loading places in ${displayCity}...`}
           </Typography>
         </View>
@@ -313,14 +394,24 @@ export function TripLocalTab({
           {businesses.length === 0 ? (
             <EmptyState
               icon="compass"
-              title={`No verified places found${hasCoords ? ' nearby' : ` in ${displayCity}`}`}
+              title={`No verified places found${hasCoords ? ` within ${radiusKm} km` : ` in ${displayCity}`}`}
               description={
                 hasCoords
-                  ? 'Try expanding the radius or switching to a different stop.'
+                  ? `Try expanding the radius to ${radiusKm < 25 ? '25 km' : '50 km'} or switching stops.`
                   : 'Browse all popular destinations or switch categories.'
               }
-              actionLabel="Open Explore Directory"
-              onAction={() => router.push('/(app)/explore' as any)}
+              actionLabel={
+                hasCoords && radiusKm < 50
+                  ? `Expand Radius to ${radiusKm < 25 ? 25 : 50} km`
+                  : 'Open Explore Directory'
+              }
+              onAction={() => {
+                if (hasCoords && radiusKm < 50) {
+                  setRadiusKm(radiusKm < 25 ? 25 : 50);
+                } else {
+                  router.push('/(app)/explore' as any);
+                }
+              }}
             />
           ) : (
             <>
@@ -336,9 +427,9 @@ export function TripLocalTab({
                   variant="caption"
                   style={{ color: theme.colors.textSecondary }}
                 >
-                  {businesses.length} place
+                  {businesses.length} suggested place
                   {businesses.length !== 1 ? 's' : ''} found
-                  {hasCoords ? ' nearby' : ''}
+                  {hasCoords ? ` within ${radiusKm} km` : ''}
                 </Typography>
                 <TouchableOpacity onPress={() => refetch()}>
                   <AppIcon
@@ -353,6 +444,7 @@ export function TripLocalTab({
                 <BusinessCard
                   key={b.id}
                   business={b}
+                  showDistance={hasCoords}
                   onPress={() =>
                     router.push(`/(app)/explore/business/${b.id}` as any)
                   }
@@ -360,7 +452,7 @@ export function TripLocalTab({
               ))}
 
               <Button
-                title="Browse All Places"
+                title="Browse All Places in Explore"
                 variant="outline"
                 size="sm"
                 onPress={() => router.push('/(app)/explore' as any)}
@@ -386,8 +478,18 @@ const styles = StyleSheet.create({
   bannerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 8,
+  },
+  coordBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    borderWidth: 1,
+    marginTop: 6,
   },
   allPlacesBtn: {
     paddingHorizontal: 12,
@@ -404,6 +506,18 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 20,
     borderWidth: 1,
+  },
+  radiusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  radiusChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginRight: 6,
   },
   loaderBox: {
     alignItems: 'center',
