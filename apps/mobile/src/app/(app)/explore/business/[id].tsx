@@ -76,6 +76,20 @@ export default function BusinessDetailScreen() {
 
   const handleDirections = () => {
     recordInteraction.mutate({ id: business.id, type: 'directions' });
+    if (business.googleMapsUrl) {
+      Linking.openURL(business.googleMapsUrl);
+      return;
+    }
+    if (
+      business.latitude != null &&
+      business.longitude != null &&
+      (business.latitude !== 0 || business.longitude !== 0)
+    ) {
+      Linking.openURL(
+        `https://maps.google.com/?q=${business.latitude},${business.longitude}`,
+      );
+      return;
+    }
     const query = encodeURIComponent(
       `${business.businessName}, ${business.address}, ${business.city}`,
     );

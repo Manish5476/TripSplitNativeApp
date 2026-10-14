@@ -2961,12 +2961,7 @@ export default function PlannerTab({
       )}
 
       {/* Top Segmented Navigation */}
-      <View
-        style={[
-          layoutStyles(theme).tabBarWrapper,
-          !showHero && { paddingHorizontal: 0 },
-        ]}
-      >
+      <View style={layoutStyles(theme).tabBarWrapper}>
         <PremiumSegmentedTabs
           tabs={tabsWithBadges}
           activeTab={activeTab}
@@ -2984,7 +2979,7 @@ export default function PlannerTab({
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[
             layoutStyles(theme).scrollContent,
-            { paddingHorizontal: showHero ? (isDesktop ? 24 : 16) : 0 },
+            { paddingHorizontal: isDesktop ? 24 : 16 },
           ]}
           refreshControl={
             <RefreshControl
@@ -3001,7 +2996,7 @@ export default function PlannerTab({
       ) : (
         <View
           style={{
-            paddingHorizontal: showHero ? (isDesktop ? 24 : 16) : 0,
+            paddingHorizontal: isDesktop ? 24 : 16,
             paddingBottom: 40,
             width: '100%',
             minWidth: 0,
@@ -3411,6 +3406,7 @@ function layoutStyles(theme: Theme) {
     loadingText: { fontSize: 13, fontWeight: '500', marginTop: 12 },
     tabBarWrapper: {
       paddingHorizontal: 16,
+      paddingTop: 8,
       paddingBottom: 10,
     },
     scrollContent: {

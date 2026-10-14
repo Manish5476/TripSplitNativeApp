@@ -27,11 +27,19 @@ export const localAdminApi = {
   verifyBusiness: (
     id: string,
     verificationStatus: 'VERIFIED' | 'REJECTED' | 'REVOKED',
+    rejectionReason?: string,
   ) =>
     apiClient.patch<{ success: boolean; data: Business }>(
       `/admin/businesses/${id}/verify`,
       {
         verificationStatus,
+        status: verificationStatus === 'VERIFIED' ? 'approved' : 'rejected',
+        action: verificationStatus === 'VERIFIED' ? 'approve' : 'reject',
+        rejectionReason:
+          rejectionReason ||
+          (verificationStatus === 'REJECTED' || verificationStatus === 'REVOKED'
+            ? 'Listing details do not meet marketplace verification requirements.'
+            : undefined),
       },
     ),
 
@@ -41,10 +49,25 @@ export const localAdminApi = {
   reviewMedia: (
     id: string,
     moderationStatus: 'APPROVED' | 'REJECTED' | 'HIDDEN',
-  ) =>
-    apiClient.post<{ success: boolean }>(`/admin/media/${id}/review`, {
+    reason?: string,
+  ) => {
+    const action =
+      moderationStatus === 'APPROVED'
+        ? 'approve'
+        : moderationStatus === 'HIDDEN'
+          ? 'hide'
+          : 'reject';
+    return apiClient.post<{ success: boolean }>(`/admin/media/${id}/review`, {
+      action,
       moderationStatus,
-    }),
+      status: moderationStatus,
+      reason:
+        reason ||
+        (action !== 'approve'
+          ? 'Media violates content guidelines.'
+          : undefined),
+    });
+  },
 
   getReviewReports: () =>
     apiClient.get<{ success: boolean; data: any[] }>('/admin/reviews/reports'),
@@ -84,10 +107,25 @@ export const localAdminApi = {
   getCampaigns: () =>
     apiClient.get<{ success: boolean; data: Campaign[] }>('/admin/campaigns'),
 
-  reviewCampaign: (id: string, status: 'active' | 'rejected') =>
-    apiClient.post<{ success: boolean }>(`/admin/campaigns/${id}/review`, {
-      status,
-    }),
+  reviewCampaign: (
+    id: string,
+    status: 'active' | 'rejected',
+    reason?: string,
+  ) => {
+    const action = status === 'active' ? 'approve' : 'reject';
+    return apiClient.post<{ success: boolean }>(
+      `/admin/campaigns/${id}/review`,
+      {
+        action,
+        status,
+        reason:
+          reason ||
+          (action !== 'approve'
+            ? 'Campaign violates advertising guidelines.'
+            : undefined),
+      },
+    );
+  },
 
   getAuditLogs: (page = 1) =>
     apiClient.get<{ success: boolean; data: AuditLog[]; pagination?: any }>(

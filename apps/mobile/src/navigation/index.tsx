@@ -57,6 +57,12 @@ const linking: LinkingOptions<any> = {
       Reviews: 'profile/reviews',
       ReviewDetail: 'profile/review-detail',
       Feedback: 'profile/feedback',
+      VendorHub: 'vendor',
+      VendorBusinessCreate: 'vendor/business/create',
+      VendorBusinessManage: 'vendor/business/:id',
+      AdminBusinesses: 'admin/businesses',
+      AdminPlans: 'admin/plans',
+      AdminPlanDetail: 'admin/plans/:id',
     },
   },
 };

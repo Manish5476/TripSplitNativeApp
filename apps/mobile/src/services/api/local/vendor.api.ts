@@ -69,6 +69,20 @@ export const localVendorApi = {
       data: { score: number; missingFields: string[] };
     }>(`/vendor/businesses/${id}/completeness`),
 
+  requestVerification: (
+    businessId: string,
+    documents: { documentType: string; documentUrl: string }[] = [],
+  ) =>
+    apiClient.post<{ success: boolean; data: any }>(
+      `/vendor/businesses/${businessId}/verification`,
+      { documents },
+    ),
+
+  getVerification: (businessId: string) =>
+    apiClient.get<{ success: boolean; data: any }>(
+      `/vendor/businesses/${businessId}/verification`,
+    ),
+
   getMedia: (businessId: string) =>
     apiClient.get<{ success: boolean; data: BusinessMedia[] }>(
       `/vendor/businesses/${businessId}/media`,

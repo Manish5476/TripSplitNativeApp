@@ -117,6 +117,7 @@ export function TripLocalTab({
 const styles = StyleSheet.create({
   container: {
     paddingTop: 8,
+    paddingHorizontal: 16,
   },
   banner: {
     borderRadius: 16,

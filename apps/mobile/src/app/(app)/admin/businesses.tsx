@@ -15,6 +15,8 @@ import { Typography } from '../../../components/ui/Typography';
 import { GlassCard } from '../../../components/ui/GlassCard';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
+import { Dialog } from '../../../components/ui/Dialog';
+import { Input } from '../../../components/ui/Input';
 import { GlobalBackground } from '../../../components/ui/GlobalBackground';
 import AppIcon from '../../../components/common/AppIcon';
 import {
@@ -33,6 +35,9 @@ export default function AdminPortalScreen() {
   const [activeTab, setActiveTab] = useState<'VERIFY' | 'MEDIA' | 'VENDORS'>(
     'VERIFY',
   );
+  const [rejectDialogVisible, setRejectDialogVisible] = useState(false);
+  const [rejectBusinessId, setRejectBusinessId] = useState<string | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
 
   const { data: businesses = [], refetch: refetchBiz } = useAdminBusinesses(1);
   const { data: mediaQueue = [], refetch: refetchMedia } = useAdminMediaQueue();
@@ -43,11 +48,37 @@ export default function AdminPortalScreen() {
   const suspendVendorMutation = useSuspendVendor();
 
   const handleVerify = async (id: string, status: 'VERIFIED' | 'REJECTED') => {
+    if (status === 'REJECTED') {
+      setRejectBusinessId(id);
+      setRejectReason('');
+      setRejectDialogVisible(true);
+      return;
+    }
     try {
       await verifyMutation.mutateAsync({ id, status });
       refetchBiz();
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Verification update failed.');
+    }
+  };
+
+  const handleConfirmReject = async () => {
+    if (!rejectBusinessId) return;
+    const reason =
+      rejectReason.trim() ||
+      'Business documentation or details could not be verified';
+    try {
+      await verifyMutation.mutateAsync({
+        id: rejectBusinessId,
+        status: 'REJECTED',
+        rejectionReason: reason,
+      });
+      setRejectDialogVisible(false);
+      setRejectBusinessId(null);
+      setRejectReason('');
+      refetchBiz();
+    } catch (err: any) {
+      Alert.alert('Error', err.message || 'Verification rejection failed.');
     }
   };
 
@@ -188,7 +219,7 @@ export default function AdminPortalScreen() {
                       <Badge
                         label={b.verificationStatus}
                         variant={
-                          b.verificationStatus === 'VERIFIED'
+                          b.verificationStatus?.toUpperCase() === 'VERIFIED'
                             ? 'verified'
                             : 'warning'
                         }
@@ -204,7 +235,7 @@ export default function AdminPortalScreen() {
                       Category: {b.category} · City: {b.city}
                     </Typography>
 
-                    {b.verificationStatus !== 'VERIFIED' && (
+                    {b.verificationStatus?.toUpperCase() !== 'VERIFIED' && (
                       <View style={styles.actionRow}>
                         <Button
                           title="Reject"
@@ -347,6 +378,34 @@ export default function AdminPortalScreen() {
             </View>
           )}
         </ScrollView>
+
+        <Dialog
+          visible={rejectDialogVisible}
+          onClose={() => setRejectDialogVisible(false)}
+          title="Reject Verification"
+          description="Provide a reason explaining why this business cannot be verified at this time."
+          primaryAction={{
+            label: 'Confirm Reject',
+            variant: 'danger',
+            loading: verifyMutation.isPending,
+            onPress: handleConfirmReject,
+          }}
+          secondaryAction={{
+            label: 'Cancel',
+            onPress: () => setRejectDialogVisible(false),
+          }}
+        >
+          <View style={{ marginTop: 12 }}>
+            <Input
+              label="Rejection Reason"
+              placeholder="e.g., Incomplete documentation, invalid address..."
+              value={rejectReason}
+              onChangeText={setRejectReason}
+              multiline
+              numberOfLines={3}
+            />
+          </View>
+        </Dialog>
       </View>
     </GlobalBackground>
   );

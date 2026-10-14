@@ -542,6 +542,10 @@ function buildHtml(
 
         window.map = map;
 
+        map.on('click', function(e) {
+          postToHost({ type: 'mapPress', latitude: e.latlng.lat, longitude: e.latlng.lng });
+        });
+
         ${controls.showZoom ? `L.control.zoom({ position: 'bottomright' }).addTo(map);` : ''}
 
         // --- Groups ---

@@ -477,9 +477,23 @@ export default function TripDetailScreen() {
   const isWideDesktop = Platform.OS === 'web' && width >= 1024;
   const showRightSummary = isWideDesktop && width >= 1360;
 
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, tab } = useLocalSearchParams<{ id: string; tab?: string }>();
   const { subscribeToTrip, unsubscribeFromTrip } = useSocket();
   const [activeTab, setActiveTab] = useState(0);
+
+  useEffect(() => {
+    if (tab !== undefined) {
+      const tabNum = parseInt(tab, 10);
+      if (!isNaN(tabNum) && tabNum >= 0 && tabNum < TABS.length) {
+        setActiveTab(tabNum);
+      } else {
+        const idx = TABS.findIndex(t => t.toLowerCase() === tab.toLowerCase());
+        if (idx !== -1) {
+          setActiveTab(idx);
+        }
+      }
+    }
+  }, [tab]);
   const [activeSubView, setActiveSubView] = useState<
     | 'overview'
     | 'summary'
@@ -4423,7 +4437,7 @@ const useStyles = () => {
         tabBtnHovered: { opacity: 0.8 },
         tabText: { fontSize: 13, fontWeight: '700' },
         tabTextActive: { fontWeight: '800' },
-        tabContent: { paddingHorizontal: 20, paddingTop: 20 },
+        tabContent: { paddingHorizontal: 16, paddingTop: 16 },
         sectionHeader: {
           fontSize: 15,
           fontWeight: '800',
