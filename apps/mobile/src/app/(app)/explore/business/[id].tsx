@@ -162,7 +162,7 @@ export default function BusinessDetailScreen() {
               style={styles.mainImage}
               resizeMode="cover"
             />
-            {/* Top Back & Report floating buttons */}
+            {/* Top Back, Compare & Report floating buttons */}
             <View
               style={[
                 styles.topBar,
@@ -175,12 +175,28 @@ export default function BusinessDetailScreen() {
               >
                 <AppIcon name="arrow-left" size={18} color="#000" />
               </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => setReportModalVisible(true)}
-                style={styles.circleBtn}
-              >
-                <AppIcon name="flag" size={16} color="#DC2626" />
-              </TouchableOpacity>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <TouchableOpacity
+                  onPress={() =>
+                    router.push(
+                      `/(app)/explore/compare?ids=${business.id}` as any,
+                    )
+                  }
+                  style={styles.circleBtn}
+                >
+                  <AppIcon
+                    name="columns"
+                    size={16}
+                    color={theme.colors.primary}
+                  />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setReportModalVisible(true)}
+                  style={styles.circleBtn}
+                >
+                  <AppIcon name="flag" size={16} color="#DC2626" />
+                </TouchableOpacity>
+              </View>
             </View>
           </View>
 

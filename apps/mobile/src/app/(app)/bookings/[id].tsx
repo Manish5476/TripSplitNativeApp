@@ -262,17 +262,42 @@ export default function BookingDetailScreen() {
             </Typography>
           </GlassCard>
 
-          {/* Cancel button if pending */}
-          {booking.status === 'REQUESTED' && (
-            <Button
-              title="Cancel Booking Request"
-              variant="danger"
-              size="lg"
-              loading={cancelMutation.isPending}
-              onPress={handleCancel}
-              style={{ marginTop: 8 }}
-            />
-          )}
+          {/* Actions depending on booking status */}
+          <View style={{ gap: 8, marginTop: 8 }}>
+            {booking.status === 'ACCEPTED' && (
+              <Button
+                title="View Check-in Voucher"
+                variant="primary"
+                size="lg"
+                onPress={() =>
+                  router.push(`/(app)/reservations/${booking.id}` as any)
+                }
+              />
+            )}
+
+            {booking.businessId && (
+              <Button
+                title="View Business Storefront & Directions"
+                variant="outline"
+                size="md"
+                onPress={() =>
+                  router.push(
+                    `/(app)/explore/business/${booking.businessId}` as any,
+                  )
+                }
+              />
+            )}
+
+            {booking.status === 'REQUESTED' && (
+              <Button
+                title="Cancel Booking Request"
+                variant="danger"
+                size="lg"
+                loading={cancelMutation.isPending}
+                onPress={handleCancel}
+              />
+            )}
+          </View>
         </ScrollView>
       </View>
     </GlobalBackground>
