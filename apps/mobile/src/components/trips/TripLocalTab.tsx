@@ -10,6 +10,8 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Image,
+  Linking,
+  Platform,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useTheme } from '../../providers/ThemeProvider';
@@ -195,6 +197,25 @@ export function TripLocalTab({
     if (!selectedMapBusinessId) return null;
     return businesses.find((b: any) => b.id === selectedMapBusinessId) || null;
   }, [businesses, selectedMapBusinessId]);
+
+  const handleOpenDirections = (biz: any) => {
+    const lat =
+      biz.location?.coordinates?.[1] ?? biz.latitude ?? biz.location?.lat;
+    const lng =
+      biz.location?.coordinates?.[0] ?? biz.longitude ?? biz.location?.lng;
+    if (!lat || !lng) return;
+    const label = encodeURIComponent(biz.businessName || 'Local Business');
+    const scheme = Platform.select({
+      ios: `maps:0,0?q=${label}@${lat},${lng}`,
+      android: `geo:0,0?q=${lat},${lng}(${label})`,
+      default: `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`,
+    });
+    Linking.openURL(scheme!).catch(() => {
+      Linking.openURL(
+        `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`,
+      );
+    });
+  };
 
   return (
     <View style={styles.container}>
@@ -725,28 +746,56 @@ export function TripLocalTab({
                                 : 'Rates on request'}
                             </Typography>
 
-                            <TouchableOpacity
-                              onPress={() =>
-                                router.push(
-                                  `/(app)/explore/business/${selectedMapBiz.id}` as any,
-                                )
-                              }
-                              style={[
-                                styles.mapBizBtn,
-                                { backgroundColor: theme.colors.primary },
-                              ]}
+                            <View
+                              style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 6,
+                              }}
                             >
-                              <Typography
-                                variant="caption"
-                                weight="bold"
-                                style={{
-                                  color: theme.colors.textInverse,
-                                  fontSize: 11,
-                                }}
+                              <TouchableOpacity
+                                onPress={() =>
+                                  handleOpenDirections(selectedMapBiz)
+                                }
+                                style={[
+                                  styles.mapBizIconBtn,
+                                  {
+                                    backgroundColor: theme.colors.card,
+                                    borderColor: theme.colors.borderLight,
+                                  },
+                                ]}
+                                accessibilityLabel="Get Directions"
                               >
-                                View Details
-                              </Typography>
-                            </TouchableOpacity>
+                                <AppIcon
+                                  name="navigation"
+                                  size={13}
+                                  color={theme.colors.primary}
+                                />
+                              </TouchableOpacity>
+
+                              <TouchableOpacity
+                                onPress={() =>
+                                  router.push(
+                                    `/(app)/explore/business/${selectedMapBiz.id}` as any,
+                                  )
+                                }
+                                style={[
+                                  styles.mapBizBtn,
+                                  { backgroundColor: theme.colors.primary },
+                                ]}
+                              >
+                                <Typography
+                                  variant="caption"
+                                  weight="bold"
+                                  style={{
+                                    color: theme.colors.textInverse,
+                                    fontSize: 11,
+                                  }}
+                                >
+                                  View Details
+                                </Typography>
+                              </TouchableOpacity>
+                            </View>
                           </View>
                         </View>
                       </View>
@@ -917,6 +966,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
+  },
+  mapBizIconBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   mapHintBanner: {
     position: 'absolute',

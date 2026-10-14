@@ -5,3 +5,4 @@ export * from './BookingRequestModal';
 export * from './CreateReviewModal';
 export * from './ReportBusinessModal';
 export * from './LocationVendorSuggestions';
+export * from './VoucherQRCode';

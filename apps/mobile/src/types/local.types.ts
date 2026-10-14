@@ -213,7 +213,31 @@ export interface Reservation {
   bookingReference?: string;
   businessId: string;
   businessName?: string;
+  business?: {
+    id: string;
+    name: string;
+    location?: {
+      address?: string;
+      city?: string;
+      state?: string;
+      country?: string;
+      coordinates?: [number, number];
+    };
+    contactInfo?: {
+      phone?: string;
+      email?: string;
+      website?: string;
+    };
+  };
+  service?: {
+    id: string;
+    serviceName: string;
+    serviceType?: string;
+  };
+  bookingType?: string;
   status: ReservationStatus;
+  startAt?: string;
+  endAt?: string;
   vendorConfirmedAt: string;
   completedAt?: string;
   priceSnapshotMinor: number;
