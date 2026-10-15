@@ -65,7 +65,7 @@ function HeroActionCard({
   return (
     <Animated.View
       entering={FadeInDown.delay(delay).duration(350).springify()}
-      style={[animatedStyle, { flex: 1 }]}
+      style={animatedStyle}
     >
       <Pressable
         onPress={onPress}
@@ -133,7 +133,7 @@ function QuickToolCard({
   return (
     <Animated.View
       entering={FadeInDown.delay(delay).duration(350).springify()}
-      style={[animatedStyle, { flex: 1 }]}
+      style={animatedStyle}
     >
       <Pressable
         onPress={onPress}
@@ -144,13 +144,13 @@ function QuickToolCard({
           {
             backgroundColor: theme.colors.surface,
             borderColor: theme.isDark
-              ? 'rgba(255,255,255,0.06)'
-              : 'rgba(15,23,42,0.05)',
+              ? 'rgba(255,255,255,0.08)'
+              : 'rgba(15,23,42,0.06)',
           },
         ]}
       >
         <View style={[toolStyles.iconAura, { backgroundColor: bg }]}>
-          <AppIcon name={icon as any} size={18} color={color} />
+          <AppIcon name={icon as any} size={19} color={color} />
         </View>
         <Text
           style={[toolStyles.label, { color: theme.colors.textPrimary }]}
@@ -174,6 +174,16 @@ export default function QuickActionsScreen() {
   const { user } = useAuthStore();
   const userName = user?.displayName?.split(' ')[0] || 'Traveler';
   const quickAddRef = useRef<BottomSheetModal>(null);
+
+  const contentWidth = isDesktop ? Math.min(width - 48, 1050) : width - 32;
+  const heroColWidth = isDesktop
+    ? Math.floor((contentWidth - 36) / 4)
+    : Math.floor((contentWidth - 12) / 2);
+  const toolColWidth = isDesktop
+    ? Math.floor((contentWidth - 60) / 6)
+    : isTablet
+      ? Math.floor((contentWidth - 36) / 4)
+      : Math.floor((contentWidth - 20) / 3);
 
   const closeMenu = () => {
     haptics.light();
@@ -322,7 +332,10 @@ export default function QuickActionsScreen() {
           >
             <ScrollView
               showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.scrollBody}
+              contentContainerStyle={[
+                styles.scrollBody,
+                { paddingBottom: insets.bottom + 60 },
+              ]}
             >
               {/* Header Greeting & Close Pill */}
               <View style={styles.headerRow}>
@@ -338,7 +351,7 @@ export default function QuickActionsScreen() {
                   <Text
                     style={[
                       styles.greetingSub,
-                      { color: theme.colors.textTertiary },
+                      { color: theme.colors.textPrimary, opacity: 0.9 },
                     ]}
                   >
                     What action would you like to take?
@@ -370,7 +383,7 @@ export default function QuickActionsScreen() {
               <Text
                 style={[
                   styles.sectionLabel,
-                  { color: theme.colors.textTertiary },
+                  { color: theme.colors.textPrimary, opacity: 0.8 },
                 ]}
               >
                 PRIMARY ACTIONS
@@ -378,14 +391,7 @@ export default function QuickActionsScreen() {
 
               <View style={styles.heroGrid}>
                 {heroActions.map((action, idx) => (
-                  <View
-                    key={action.title}
-                    style={[
-                      styles.heroGridCol,
-                      isDesktop && { minWidth: '23.5%' },
-                      isTablet && { minWidth: '48%' },
-                    ]}
-                  >
+                  <View key={action.title} style={{ width: heroColWidth }}>
                     <HeroActionCard {...action} delay={80 + idx * 40} />
                   </View>
                 ))}
@@ -395,7 +401,11 @@ export default function QuickActionsScreen() {
               <Text
                 style={[
                   styles.sectionLabel,
-                  { color: theme.colors.textTertiary, marginTop: 24 },
+                  {
+                    color: theme.colors.textPrimary,
+                    opacity: 0.8,
+                    marginTop: 28,
+                  },
                 ]}
               >
                 TOOLS & EXPLORATION
@@ -403,14 +413,7 @@ export default function QuickActionsScreen() {
 
               <View style={styles.toolsGrid}>
                 {tools.map((tool, idx) => (
-                  <View
-                    key={tool.label}
-                    style={[
-                      styles.toolGridCol,
-                      isDesktop && { minWidth: '15%' },
-                      isTablet && { minWidth: '31%' },
-                    ]}
-                  >
+                  <View key={tool.label} style={{ width: toolColWidth }}>
                     <QuickToolCard
                       {...tool}
                       delay={180 + idx * 30}
@@ -455,65 +458,77 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   greetingTitle: {
-    fontSize: 26,
+    fontSize: 28,
     fontWeight: '900',
     letterSpacing: -0.6,
+    textShadowColor: 'rgba(0,0,0,0.2)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
   },
   greetingSub: {
-    fontSize: 13,
-    fontWeight: '500',
-    marginTop: 2,
+    fontSize: 14,
+    fontWeight: '600',
+    marginTop: 4,
+    textShadowColor: 'rgba(0,0,0,0.2)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
   },
   closeBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 14,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
+    ...Platform.select({
+      web: {
+        boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
+      } as any,
+      default: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 6,
+        elevation: 3,
+      },
+    }),
   },
 
   sectionLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '800',
-    letterSpacing: 0.8,
-    marginBottom: 10,
+    letterSpacing: 1.2,
+    marginBottom: 12,
     paddingLeft: 2,
+    textShadowColor: 'rgba(0,0,0,0.18)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
   },
 
-  // Hero Grid
+  // Hero Grid (2 columns on mobile, 4 on desktop)
   heroGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
-  },
-  heroGridCol: {
-    flex: 1,
-    minWidth: '47%',
+    gap: 12,
   },
 
-  // Tools Grid
+  // Tools Grid (3 columns on mobile, 6 on desktop)
   toolsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 10,
-    alignItems: 'stretch',
-  },
-  toolGridCol: {
-    flex: 1,
-    minWidth: '29%',
-    maxWidth: '33%',
+    marginTop: 2,
   },
 });
 
 const heroStyles = StyleSheet.create({
   cardPressable: {
-    flex: 1,
+    width: '100%',
   },
   card: {
-    borderRadius: 20,
+    borderRadius: 22,
     padding: 16,
-    height: 125,
+    height: 128,
     justifyContent: 'space-between',
 
     ...Platform.select({
@@ -529,9 +544,9 @@ const heroStyles = StyleSheet.create({
           height: 4,
         },
 
-        shadowOpacity: 0.1,
+        shadowOpacity: 0.15,
         shadowRadius: 10,
-        elevation: 4,
+        elevation: 5,
       },
     }),
   },
@@ -544,7 +559,7 @@ const heroStyles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: 'rgba(255,255,255,0.22)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -552,7 +567,7 @@ const heroStyles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: 'rgba(255,255,255,0.22)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -567,24 +582,25 @@ const heroStyles = StyleSheet.create({
   },
   subText: {
     fontSize: 11,
-    color: 'rgba(255,255,255,0.85)',
+    color: 'rgba(255,255,255,0.9)',
     fontWeight: '600',
   },
 });
 
 const toolStyles = StyleSheet.create({
   card: {
-    borderRadius: 18,
-    padding: 14,
+    borderRadius: 20,
+    paddingVertical: 14,
+    paddingHorizontal: 6,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
     gap: 8,
-    minHeight: 90,
+    minHeight: 96,
 
     ...Platform.select({
       web: {
-        boxShadow: '0 4px 16px rgba(0,0,0,0.02)',
+        boxShadow: '0 4px 16px rgba(0,0,0,0.06)',
       } as any,
 
       default: {
@@ -592,19 +608,19 @@ const toolStyles = StyleSheet.create({
 
         shadowOffset: {
           width: 0,
-          height: 4,
+          height: 3,
         },
 
-        shadowOpacity: 0.1,
-        shadowRadius: 10,
-        elevation: 4,
+        shadowOpacity: 0.08,
+        shadowRadius: 8,
+        elevation: 3,
       },
     }),
   },
   iconAura: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
+    width: 40,
+    height: 40,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -612,5 +628,6 @@ const toolStyles = StyleSheet.create({
     fontSize: 11.5,
     fontWeight: '800',
     letterSpacing: -0.2,
+    textAlign: 'center',
   },
 });
