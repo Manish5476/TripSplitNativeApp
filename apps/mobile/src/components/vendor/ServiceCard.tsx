@@ -195,26 +195,26 @@ export function ServiceCard({
           </View>
         </View>
 
-        {/* Bottom Banner inside Image: Verified / Photos Tag */}
-        <View style={styles.bottomImageBar}>
-          <View
-            style={[
-              styles.photoCountPill,
-              attrs.isCustomPhoto
-                ? { backgroundColor: 'rgba(5, 150, 105, 0.9)' }
-                : undefined,
-            ]}
-          >
-            <AppIcon name="camera" size={12} color="#FFFFFF" />
-            <Text style={styles.photoCountText}>
-              {attrs.isCustomPhoto
-                ? '📸 Original Real Photo'
-                : 'Photo Verified'}
+        {/* Bottom Banner inside Image: Title on Left, Floating White Price Pill on Right (Image 4 Style) */}
+        <View style={styles.imageBottomHeroRow}>
+          <View style={{ flex: 1, paddingRight: 8 }}>
+            <Typography
+              variant="h3"
+              weight="bold"
+              style={styles.heroOverlayTitle}
+              numberOfLines={2}
+            >
+              {sName}
+            </Typography>
+            <Text style={styles.heroOverlaySubtitle}>
+              {attrs.roomType || attrs.cuisine || attrs.vehicleType || service.category || 'Premium Service'}
             </Text>
           </View>
-          <View style={styles.ratingPill}>
-            <Text style={styles.ratingPillText}>
-              {avgRating ? `⭐ ${avgRating} (${reviewCount})` : '⭐ New'}
+
+          {/* Floating White Price Pill */}
+          <View style={styles.imagePricePill}>
+            <Text style={styles.imagePricePillText}>
+              ₹{price.toLocaleString('en-IN')}
             </Text>
           </View>
         </View>
@@ -224,21 +224,11 @@ export function ServiceCard({
        * 2. TITLE & SUBTITLE
        * ───────────────────────────────────────────────────────────── */}
       <View style={styles.bodyContent}>
-        <View style={styles.titleRow}>
-          <Typography
-            variant="h3"
-            weight="bold"
-            style={{ color: cardTitleColor, flex: 1, fontSize: 18 }}
-            numberOfLines={2}
-          >
-            {sName}
-          </Typography>
-        </View>
-
+        {/* Subtle detail subtitle */}
         {isRoom && (
           <Typography
             variant="caption"
-            style={{ color: cardSubtitleColor, marginTop: 2, marginBottom: 8 }}
+            style={{ color: cardSubtitleColor, marginBottom: 8 }}
           >
             {attrs.roomType ? `${attrs.roomType} · ` : ''}
             {attrs.hasAc !== false ? 'Air Conditioned' : 'Non-AC'} · Attached
@@ -263,128 +253,105 @@ export function ServiceCard({
         )}
 
         {/* ─────────────────────────────────────────────────────────────
-         * 3. GOIBIBO SPECS STRIP (Bedding, Guests, Room Size, View)
+         * 3. IMAGE 4 LUXURY 4-COLUMN FACILITY SPEC GRID
+         * (Size/Type | Price | Capacity | Design/Class)
          * ───────────────────────────────────────────────────────────── */}
-        {isRoom && (
-          <View
-            style={[
-              styles.specStrip,
-              {
-                backgroundColor: specBoxBg,
-                borderColor: specBoxBorder,
-              },
-            ]}
-          >
-            <View style={styles.specItem}>
-              <Text style={styles.specIcon}>🛏️</Text>
-              <View>
-                <Text style={[styles.specLabel, { color: cardSpecLabelColor }]}>
-                  Bed
-                </Text>
-                <Text style={[styles.specValue, { color: cardSpecValueColor }]}>
-                  {attrs.bedType || 'King Bed'}
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.specDivider} />
-
-            <View style={styles.specItem}>
-              <Text style={styles.specIcon}>👥</Text>
-              <View>
-                <Text style={[styles.specLabel, { color: cardSpecLabelColor }]}>
-                  Occupancy
-                </Text>
-                <Text style={[styles.specValue, { color: cardSpecValueColor }]}>
-                  {attrs.maxGuests ? `${attrs.maxGuests} Guests` : '2 Adults'}
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.specDivider} />
-
-            <View style={styles.specItem}>
-              <Text style={styles.specIcon}>📐</Text>
-              <View>
-                <Text style={[styles.specLabel, { color: cardSpecLabelColor }]}>
-                  Size
-                </Text>
-                <Text style={[styles.specValue, { color: cardSpecValueColor }]}>
-                  {attrs.floorArea ||
-                    (attrs.roomType?.includes('Suite')
-                      ? '350 sq.ft'
-                      : '240 sq.ft')}
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.specDivider} />
-
-            <View style={styles.specItem}>
-              <Text style={styles.specIcon}>🌆</Text>
-              <View>
-                <Text style={[styles.specLabel, { color: cardSpecLabelColor }]}>
-                  View
-                </Text>
-                <Text style={[styles.specValue, { color: cardSpecValueColor }]}>
-                  {attrs.viewType || 'Balcony'}
-                </Text>
-              </View>
-            </View>
+        <View
+          style={[
+            styles.specStrip,
+            {
+              backgroundColor: specBoxBg,
+              borderColor: specBoxBorder,
+            },
+          ]}
+        >
+          {/* Col 1: Size / Type */}
+          <View style={styles.specColumn}>
+            <Text style={[styles.specColumnLabel, { color: cardSpecLabelColor }]}>
+              Size
+            </Text>
+            <Text
+              style={[styles.specColumnValue, { color: cardSpecValueColor }]}
+              numberOfLines={1}
+            >
+              {attrs.floorArea ||
+                attrs.roomType ||
+                (isDining ? 'Dine-In' : isRental ? attrs.vehicleType || 'Sedan' : 'Medium')}
+            </Text>
           </View>
-        )}
 
-        {isDining && (
-          <View
-            style={[
-              styles.specStrip,
-              {
-                backgroundColor: specBoxBg,
-                borderColor: specBoxBorder,
-              },
-            ]}
-          >
-            <View style={styles.specItem}>
-              <Text style={styles.specIcon}>{attrs.isVeg ? '🟢' : '🔴'}</Text>
-              <View>
-                <Text style={[styles.specLabel, { color: cardSpecLabelColor }]}>
-                  Type
-                </Text>
-                <Text style={[styles.specValue, { color: cardSpecValueColor }]}>
-                  {attrs.isVeg
-                    ? 'Pure Veg'
-                    : attrs.isVeg === false
-                      ? 'Non-Veg'
-                      : 'Standard'}
-                </Text>
-              </View>
-            </View>
-            <View style={styles.specDivider} />
-            <View style={styles.specItem}>
-              <Text style={styles.specIcon}>👥</Text>
-              <View>
-                <Text style={[styles.specLabel, { color: cardSpecLabelColor }]}>
-                  Serving
-                </Text>
-                <Text style={[styles.specValue, { color: cardSpecValueColor }]}>
-                  {attrs.servingSize || 'Serves 1-2'}
-                </Text>
-              </View>
-            </View>
-            <View style={styles.specDivider} />
-            <View style={styles.specItem}>
-              <Text style={styles.specIcon}>🍽️</Text>
-              <View>
-                <Text style={[styles.specLabel, { color: cardSpecLabelColor }]}>
-                  Meal
-                </Text>
-                <Text style={[styles.specValue, { color: cardSpecValueColor }]}>
-                  {attrs.mealPeriod || 'All Day'}
-                </Text>
-              </View>
-            </View>
+          <View style={styles.specDivider} />
+
+          {/* Col 2: Price */}
+          <View style={styles.specColumn}>
+            <Text style={[styles.specColumnLabel, { color: cardSpecLabelColor }]}>
+              Price
+            </Text>
+            <Text
+              style={[styles.specColumnValue, { color: cardSpecValueColor }]}
+              numberOfLines={1}
+            >
+              ₹{price >= 1000 ? `${(price / 1000).toFixed(1)}k` : price}
+            </Text>
           </View>
-        )}
+
+          <View style={styles.specDivider} />
+
+          {/* Col 3: Capacity / Apartment */}
+          <View style={styles.specColumn}>
+            <Text style={[styles.specColumnLabel, { color: cardSpecLabelColor }]}>
+              Capacity
+            </Text>
+            <Text
+              style={[styles.specColumnValue, { color: cardSpecValueColor }]}
+              numberOfLines={1}
+            >
+              {attrs.maxGuests
+                ? `${attrs.maxGuests} Guests`
+                : isDining
+                  ? attrs.servingSize || '2 Guests'
+                  : '2 Guests'}
+            </Text>
+          </View>
+
+          <View style={styles.specDivider} />
+
+          {/* Col 4: Design / Class */}
+          <View style={styles.specColumn}>
+            <Text style={[styles.specColumnLabel, { color: cardSpecLabelColor }]}>
+              Design
+            </Text>
+            <Text
+              style={[styles.specColumnValue, { color: cardSpecValueColor }]}
+              numberOfLines={1}
+            >
+              {attrs.design || attrs.tier || 'Luxury'}
+            </Text>
+          </View>
+        </View>
+
+        {/* Image 4 Metadata Key Details List */}
+        <View style={styles.metaDetailsList}>
+          <View style={styles.metaDetailItem}>
+            <AppIcon name="map-pin" size={13} color={cardSpecLabelColor} />
+            <Text style={[styles.metaDetailText, { color: cardSubtitleColor }]} numberOfLines={1}>
+              {service.location || 'Direct On-Site Venue & Neighborhood'}
+            </Text>
+          </View>
+          <View style={styles.metaDetailItem}>
+            <AppIcon name="home" size={13} color={cardSpecLabelColor} />
+            <Text style={[styles.metaDetailText, { color: cardSubtitleColor }]} numberOfLines={1}>
+              {attrs.bedType ? `${attrs.bedType} · ` : ''}
+              {attrs.roomType || (isDining ? 'Table Reservation' : service.category || 'Hospitality Experience')}
+            </Text>
+          </View>
+          <View style={styles.metaDetailItem}>
+            <AppIcon name="tag" size={13} color={cardSpecLabelColor} />
+            <Text style={[styles.metaDetailText, { color: cardSubtitleColor }]} numberOfLines={1}>
+              Standard Rate ({unit}) · Direct Confirmation
+            </Text>
+          </View>
+        </View>
 
         {/* ─────────────────────────────────────────────────────────────
          * 4. GOIBIBO SIGNATURE GREEN INCLUSIONS LIST
@@ -746,24 +713,24 @@ export function ServiceCard({
 
 const styles = StyleSheet.create({
   cardContainer: {
-    borderRadius: 18,
+    borderRadius: 24,
     borderWidth: 1,
     overflow: 'hidden',
-    marginBottom: 16,
+    marginBottom: 20,
     ...Platform.select({
       ios: {
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.1,
-        shadowRadius: 10,
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.12,
+        shadowRadius: 12,
       },
       android: {
-        elevation: 3,
+        elevation: 4,
       },
     }),
   },
   imageWrapper: {
     width: '100%',
-    height: 160,
+    height: 185,
     position: 'relative',
     backgroundColor: '#1E293B',
   },
@@ -813,80 +780,94 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: 0.4,
   },
-  bottomImageBar: {
+  imageBottomHeroRow: {
     position: 'absolute',
-    bottom: 10,
-    left: 12,
-    right: 12,
+    bottom: 12,
+    left: 14,
+    right: 14,
     flexDirection: 'row',
+    alignItems: 'flex-end',
     justifyContent: 'space-between',
-    alignItems: 'center',
     zIndex: 2,
   },
-  photoCountPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: 'rgba(0, 0, 0, 0.65)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  photoCountText: {
+  heroOverlayTitle: {
     color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  ratingPill: {
-    backgroundColor: 'rgba(0, 0, 0, 0.65)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  ratingPillText: {
-    color: '#FBBF24',
-    fontSize: 11,
+    fontSize: 20,
+    fontStyle: 'italic',
     fontWeight: '700',
+    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
+  },
+  heroOverlaySubtitle: {
+    color: 'rgba(255, 255, 255, 0.85)',
+    fontSize: 12,
+    fontWeight: '500',
+    marginTop: 2,
+  },
+  imagePricePill: {
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 20,
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 5,
+    elevation: 3,
+  },
+  imagePricePillText: {
+    color: '#0F172A',
+    fontSize: 14,
+    fontWeight: '800',
   },
   bodyContent: {
     padding: 16,
   },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-  },
   specStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-around',
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    borderRadius: 12,
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderRadius: 14,
     borderWidth: 1,
     marginVertical: 10,
   },
-  specItem: {
-    flexDirection: 'row',
+  specColumn: {
+    flex: 1,
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'center',
   },
-  specIcon: {
-    fontSize: 14,
-  },
-  specLabel: {
-    fontSize: 9,
+  specColumnLabel: {
+    fontSize: 10,
     textTransform: 'uppercase',
-    letterSpacing: 0.3,
+    fontWeight: '600',
+    letterSpacing: 0.4,
+    marginBottom: 3,
   },
-  specValue: {
-    fontSize: 11,
+  specColumnValue: {
+    fontSize: 12,
     fontWeight: '700',
   },
   specDivider: {
     width: 1,
-    height: 22,
+    height: 24,
     backgroundColor: 'rgba(150, 150, 150, 0.2)',
+  },
+  metaDetailsList: {
+    marginTop: 6,
+    marginBottom: 10,
+    gap: 7,
+  },
+  metaDetailItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  metaDetailText: {
+    fontSize: 12,
+    fontWeight: '500',
+    flex: 1,
   },
   inclusionsBox: {
     marginTop: 6,

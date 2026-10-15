@@ -183,23 +183,28 @@ export default function AppLayout() {
         : SIDEBAR_WIDTH_EXPANDED
       : 0;
 
+  const segmentsList = (segments as string[]) || [];
+  const joinedSegments = segmentsList.join('/');
+  const currentPath = `${pathname} / ${joinedSegments}`;
+
   const isInsideTabs =
-    (segments as string[])[1] === '(tabs)' ||
-    (!(segments as string[])[1] && pathname === '/');
+    segmentsList[1] === '(tabs)' ||
+    (!segmentsList[1] && pathname === '/');
   const isModalRoute =
-    pathname.includes('/edit') ||
-    pathname.includes('/create') ||
-    pathname.includes('/upload') ||
-    pathname.includes('/add-expense') ||
-    pathname.includes('/quick-actions') ||
-    pathname.includes('/join');
+    currentPath.includes('/edit') ||
+    currentPath.includes('/create') ||
+    currentPath.includes('/upload') ||
+    currentPath.includes('/add-expense') ||
+    currentPath.includes('/quick-actions') ||
+    currentPath.includes('/join');
   const isDedicatedScreen =
-    pathname.includes('/business/') ||
-    pathname.includes('/vendor') ||
-    pathname.includes('/admin') ||
-    pathname.includes('/reservations') ||
-    pathname.includes('/trips/') ||
-    pathname.includes('/bookings');
+    currentPath.includes('business') ||
+    currentPath.includes('vendor') ||
+    currentPath.includes('admin') ||
+    currentPath.includes('reservations') ||
+    currentPath.includes('trips') ||
+    currentPath.includes('bookings') ||
+    currentPath.includes('compare');
 
   const shouldShowGlobalBottomBar =
     !isDesktop && !isInsideTabs && !isModalRoute && !isDedicatedScreen;

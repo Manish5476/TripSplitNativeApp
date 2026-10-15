@@ -400,48 +400,45 @@ function BusinessCardComponent({
             {business.businessName}
           </Typography>
 
-          {/* Location & Distance Row */}
-          <View style={styles.locationRow}>
-            <AppIcon
-              name="map-pin"
-              size={12}
-              color={theme.colors.textSecondary}
-            />
-            <Typography
-              variant="caption"
-              numberOfLines={1}
-              style={{
-                color: theme.colors.textSecondary,
-                fontSize: 12,
-                marginLeft: 4,
-                flex: 1,
-              }}
-            >
-              {business.city}, {business.country}
-            </Typography>
-
-            {showDistance && business.distanceKm !== undefined && (
-              <View
-                style={[
-                  styles.distanceBadge,
-                  {
-                    backgroundColor: `${theme.colors.primary}14`,
-                    borderColor: `${theme.colors.primary}30`,
-                  },
-                ]}
+          {/* Image 3: TIDE / TRACK Trail Specs Meta Row (Distance, Time, Difficulty/Verified) */}
+          <View style={styles.trailMetaRow}>
+            <View style={styles.trailMetaItem}>
+              <AppIcon name="map-pin" size={12} color={theme.colors.textSecondary} />
+              <Typography
+                variant="caption"
+                style={{ color: theme.colors.textSecondary, fontSize: 11, marginLeft: 4 }}
               >
-                <Typography
-                  variant="caption"
-                  weight="bold"
-                  style={{
-                    color: theme.colors.primary,
-                    fontSize: 11,
-                  }}
-                >
-                  📍 {business.distanceKm.toFixed(1)} km away
-                </Typography>
-              </View>
-            )}
+                {business.distanceKm !== undefined ? `${business.distanceKm.toFixed(1)} km` : business.city || 'Nearby'}
+              </Typography>
+            </View>
+
+            <View style={styles.trailMetaDot} />
+
+            <View style={styles.trailMetaItem}>
+              <AppIcon name="clock" size={12} color={theme.colors.textSecondary} />
+              <Typography
+                variant="caption"
+                style={{ color: theme.colors.textSecondary, fontSize: 11, marginLeft: 4 }}
+              >
+                {business.priceMinor ? 'Instant' : 'Verified'}
+              </Typography>
+            </View>
+
+            <View style={styles.trailMetaDot} />
+
+            <View style={styles.trailMetaItem}>
+              <AppIcon name="shield" size={12} color="#10B981" />
+              <Typography
+                variant="caption"
+                weight="bold"
+                style={{ color: '#10B981', fontSize: 11, marginLeft: 4 }}
+              >
+                Easy Booking
+              </Typography>
+            </View>
+
+            <View style={{ flex: 1 }} />
+            <AppIcon name="chevron-right" size={14} color={theme.colors.textTertiary} />
           </View>
 
           {/* Amenities & Highlight Tags */}
@@ -643,6 +640,23 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
+  },
+  trailMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 8,
+    paddingVertical: 2,
+  },
+  trailMetaItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  trailMetaDot: {
+    width: 3,
+    height: 3,
+    borderRadius: 1.5,
+    backgroundColor: 'rgba(150,150,150,0.4)',
+    marginHorizontal: 8,
   },
   locationRow: {
     flexDirection: 'row',

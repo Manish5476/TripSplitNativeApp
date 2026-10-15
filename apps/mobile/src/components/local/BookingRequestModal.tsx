@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import {
   View,
+  Text,
   StyleSheet,
   Modal,
   TouchableOpacity,
@@ -123,7 +124,18 @@ export function BookingRequestModal({
       showToast.success('Booking request submitted to vendor!');
       onClose();
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to submit booking request.');
+      const detailedErr = Array.isArray(err.details)
+        ? err.details
+            .map((d: any) => `${d.path?.join('.') || 'field'}: ${d.message}`)
+            .join('\n')
+        : err.response?.data?.details
+          ? Array.isArray(err.response.data.details)
+            ? err.response.data.details
+                .map((d: any) => `${d.path?.join('.') || 'field'}: ${d.message}`)
+                .join('\n')
+            : JSON.stringify(err.response.data.details)
+          : err.message || 'Failed to submit booking request.';
+      Alert.alert('Booking Error', detailedErr);
     }
   };
 
@@ -144,25 +156,69 @@ export function BookingRequestModal({
             },
           ]}
         >
+          {/* Drag Handle Indicator */}
+          <View style={styles.dragHandleWrapper}>
+            <View style={[styles.dragHandle, { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.15)' }]} />
+          </View>
+
           <View style={styles.header}>
-            <View>
+            <View style={{ flex: 1, paddingRight: 10 }}>
               <Typography
                 variant="h3"
                 weight="bold"
-                style={{ color: theme.colors.textPrimary }}
+                style={{ color: theme.colors.textPrimary, fontSize: 18 }}
               >
-                Request Booking
+                {selectedService?.name || business.businessName}
               </Typography>
               <Typography
                 variant="caption"
                 style={{ color: theme.colors.textSecondary, marginTop: 2 }}
               >
-                {business.businessName}
+                📍 {business.address ? `${business.address}, ` : ''}{business.city || 'Local Area'}
               </Typography>
             </View>
+
+            {/* Floating White Price Pill */}
+            <View style={styles.modalPricePill}>
+              <Text style={styles.modalPricePillText}>
+                {formatAmount(basePriceMinor / 100, business.currency || 'INR')}
+              </Text>
+            </View>
+
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <AppIcon name="x" size={20} color={theme.colors.textSecondary} />
+              <AppIcon name="x" size={18} color={theme.colors.textSecondary} />
             </TouchableOpacity>
+          </View>
+
+          {/* Image 4 4-Column Facility Specs */}
+          <View style={[styles.modalSpecsRow, { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.04)' : '#F8FAFC', borderColor: theme.isDark ? 'rgba(255,255,255,0.08)' : '#E2E8F0' }]}>
+            <View style={styles.modalSpecCol}>
+              <Text style={[styles.modalSpecLabel, { color: theme.colors.textTertiary }]}>Size</Text>
+              <Text style={[styles.modalSpecValue, { color: theme.colors.textPrimary }]}>
+                {selectedService?.attributes?.floorArea || selectedService?.attributes?.roomType || (isStayCategory ? 'Suite' : 'Standard')}
+              </Text>
+            </View>
+            <View style={styles.modalSpecDivider} />
+            <View style={styles.modalSpecCol}>
+              <Text style={[styles.modalSpecLabel, { color: theme.colors.textTertiary }]}>Price</Text>
+              <Text style={[styles.modalSpecValue, { color: theme.colors.textPrimary }]}>
+                {formatAmount(basePriceMinor / 100, business.currency || 'INR')}
+              </Text>
+            </View>
+            <View style={styles.modalSpecDivider} />
+            <View style={styles.modalSpecCol}>
+              <Text style={[styles.modalSpecLabel, { color: theme.colors.textTertiary }]}>Capacity</Text>
+              <Text style={[styles.modalSpecValue, { color: theme.colors.textPrimary }]}>
+                {guestCount} Guests
+              </Text>
+            </View>
+            <View style={styles.modalSpecDivider} />
+            <View style={styles.modalSpecCol}>
+              <Text style={[styles.modalSpecLabel, { color: theme.colors.textTertiary }]}>Design</Text>
+              <Text style={[styles.modalSpecValue, { color: theme.colors.textPrimary }]}>
+                {selectedService?.attributes?.design || 'Luxury'}
+              </Text>
+            </View>
           </View>
 
           <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
@@ -465,28 +521,58 @@ export function BookingRequestModal({
               </View>
             )}
 
-            {/* Guests */}
+            {/* Guests Stepper (Image 4 Style) */}
             <View style={styles.section}>
               <Typography
                 variant="body"
                 weight="semibold"
-                style={{ color: theme.colors.textPrimary, marginBottom: 6 }}
+                style={{ color: theme.colors.textPrimary, marginBottom: 8 }}
               >
-                Guests / Quantity
+                Guests / Travelers
               </Typography>
-              <TextInput
-                value={guestCount}
-                onChangeText={setGuestCount}
-                keyboardType="numeric"
-                style={[
-                  styles.input,
-                  {
-                    color: theme.colors.textPrimary,
-                    borderColor: theme.colors.border,
-                    backgroundColor: theme.colors.surface,
-                  },
-                ]}
-              />
+              <View style={styles.stepperRow}>
+                <TouchableOpacity
+                  onPress={() => {
+                    const current = parseInt(guestCount, 10) || 1;
+                    if (current > 1) setGuestCount(String(current - 1));
+                  }}
+                  style={[
+                    styles.stepperBtn,
+                    {
+                      borderColor: theme.colors.border,
+                      backgroundColor: theme.colors.surface,
+                    },
+                  ]}
+                >
+                  <AppIcon name="minus" size={16} color={theme.colors.textPrimary} />
+                </TouchableOpacity>
+
+                <View style={styles.stepperValueContainer}>
+                  <Typography
+                    variant="body"
+                    weight="bold"
+                    style={{ color: theme.colors.textPrimary, fontSize: 16 }}
+                  >
+                    {guestCount} {parseInt(guestCount, 10) === 1 ? 'Guest' : 'Guests'}
+                  </Typography>
+                </View>
+
+                <TouchableOpacity
+                  onPress={() => {
+                    const current = parseInt(guestCount, 10) || 1;
+                    setGuestCount(String(current + 1));
+                  }}
+                  style={[
+                    styles.stepperBtn,
+                    {
+                      borderColor: theme.colors.border,
+                      backgroundColor: theme.colors.surface,
+                    },
+                  ]}
+                >
+                  <AppIcon name="plus" size={16} color={theme.colors.textPrimary} />
+                </TouchableOpacity>
+              </View>
             </View>
 
             {/* Notes */}
@@ -649,16 +735,29 @@ export function BookingRequestModal({
             </GlassCard>
           </ScrollView>
 
-          {/* Action buttons */}
-          <View style={styles.footer}>
+          {/* Action buttons (Image 4 Style) */}
+          <View style={styles.footerRow}>
             <Button
-              title="Submit Request"
+              title="Book now"
               variant="primary"
               size="lg"
               loading={createBookingMutation.isPending}
               onPress={handleSubmit}
-              style={{ width: '100%' }}
+              style={{ flex: 1 }}
             />
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => setShowDatePicker(true)}
+              style={[
+                styles.calendarIconBtn,
+                {
+                  borderColor: theme.colors.border,
+                  backgroundColor: theme.isDark ? 'rgba(255,255,255,0.06)' : '#FFFFFF',
+                },
+              ]}
+            >
+              <AppIcon name="calendar" size={18} color={theme.colors.textPrimary} />
+            </TouchableOpacity>
           </View>
         </View>
       </View>
@@ -673,19 +772,76 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   container: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
     borderWidth: 1,
     maxHeight: '90%',
-    paddingBottom: 20,
+    paddingBottom: 24,
+  },
+  dragHandleWrapper: {
+    alignItems: 'center',
+    paddingTop: 10,
+    paddingBottom: 4,
+  },
+  dragHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 18,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0,0,0,0.06)',
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+  },
+  modalPricePill: {
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    shadowColor: '#000',
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 2,
+    marginRight: 8,
+  },
+  modalPricePillText: {
+    color: '#0F172A',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  modalSpecsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginHorizontal: 18,
+    marginTop: 2,
+    marginBottom: 8,
+  },
+  modalSpecCol: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  modalSpecLabel: {
+    fontSize: 9,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+    fontWeight: '600',
+    marginBottom: 2,
+  },
+  modalSpecValue: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  modalSpecDivider: {
+    width: 1,
+    height: 20,
+    backgroundColor: 'rgba(150,150,150,0.2)',
   },
   closeBtn: {
     padding: 6,
@@ -706,6 +862,27 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 12,
     borderWidth: 1.5,
+  },
+  stepperRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(150,150,150,0.2)',
+    padding: 6,
+  },
+  stepperBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepperValueContainer: {
+    flex: 1,
+    alignItems: 'center',
   },
   input: {
     height: 48,
@@ -732,9 +909,20 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  footer: {
+  footerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
     paddingHorizontal: 18,
     paddingTop: 8,
+  },
+  calendarIconBtn: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   tripChip: {
     paddingHorizontal: 14,

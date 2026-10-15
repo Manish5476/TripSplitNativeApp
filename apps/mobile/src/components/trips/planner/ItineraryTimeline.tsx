@@ -1,6 +1,15 @@
 // src/components/trips/planner/ItineraryTimeline.tsx
 import React, { useState, useMemo } from 'react';
-import { View, Text, StyleSheet, Pressable, Platform } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Pressable,
+  Platform,
+  Image,
+  ScrollView,
+  TouchableOpacity,
+} from 'react-native';
 import Animated, {
   FadeInDown,
   FadeIn,
@@ -295,6 +304,7 @@ export function ItineraryTimeline({
 }) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const [selectedDayIndex, setSelectedDayIndex] = useState(0);
 
   if (!days || days.length === 0) {
     return (
@@ -322,18 +332,268 @@ export function ItineraryTimeline({
     );
   }
 
+  const activeIndex = Math.min(selectedDayIndex, days.length - 1);
+  const activeDay = days[activeIndex] || days[0];
+
   return (
-    <View style={styles.timelineFeedContainer}>
-      {days.map((day, idx) => (
-        <DayTimelineBlock
-          key={day._id || `day-${idx}`}
-          day={day}
-          index={idx}
-          isLast={idx === days.length - 1}
-          onEdit={onEdit}
-          onDelete={onDelete}
-        />
-      ))}
+    <View style={styles.travoContainer}>
+      {/* ── IMAGE 1: TRAVO HEADER ── */}
+      <View style={styles.travoHeader}>
+        <View>
+          <Text style={[styles.travoHeaderTitle, { color: theme.colors.textPrimary }]}>
+            Your Itinerary
+          </Text>
+          <Text style={[styles.travoHeaderSubtitle, { color: theme.colors.textSecondary }]}>
+            A perfect {days.length}-day curated escape
+          </Text>
+        </View>
+        <View
+          style={[
+            styles.travoCalendarCircle,
+            {
+              backgroundColor: theme.isDark ? '#1F242D' : '#F1F5F9',
+              borderColor: theme.isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
+            },
+          ]}
+        >
+          <AppIcon name="calendar" size={17} color={theme.colors.textPrimary} />
+        </View>
+      </View>
+
+      {/* ── IMAGE 1: HORIZONTAL DAY PILLS ROW ── */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.travoDayPillsList}
+      >
+        {days.map((d, idx) => {
+          const isSelected = activeIndex === idx;
+          const rawDay = String(d.day || idx + 1);
+          const dayNum = rawDay.replace(/[^0-9]/g, '') || String(idx + 1);
+
+          return (
+            <TouchableOpacity
+              key={d._id || `day-tab-${idx}`}
+              activeOpacity={0.8}
+              onPress={() => {
+                haptics.selection();
+                setSelectedDayIndex(idx);
+              }}
+              style={[
+                styles.travoDayPill,
+                isSelected
+                  ? styles.travoDayPillActive
+                  : [
+                      styles.travoDayPillInactive,
+                      {
+                        backgroundColor: theme.isDark ? '#1F242D' : '#F1F5F9',
+                        borderColor: theme.isDark
+                          ? 'rgba(255,255,255,0.08)'
+                          : 'rgba(0,0,0,0.06)',
+                      },
+                    ],
+              ]}
+            >
+              <Text
+                style={[
+                  styles.travoDayPillText,
+                  isSelected
+                    ? styles.travoDayPillTextActive
+                    : { color: theme.colors.textSecondary },
+                ]}
+              >
+                Day {dayNum}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+
+        {onAddDay && (
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => {
+              haptics.light();
+              onAddDay();
+            }}
+            style={[
+              styles.travoDayPill,
+              styles.travoDayPillInactive,
+              {
+                backgroundColor: theme.isDark ? 'rgba(255,255,255,0.04)' : '#F8FAFC',
+                borderColor: theme.colors.primary,
+                borderStyle: 'dashed',
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.travoDayPillText,
+                { color: theme.colors.primary, fontWeight: '700' },
+              ]}
+            >
+              + Day
+            </Text>
+          </TouchableOpacity>
+        )}
+      </ScrollView>
+
+      {/* ── IMAGE 1: VERTICAL TIMELINE FOR SELECTED DAY ── */}
+      <View
+        style={[
+          styles.travoTimelineSection,
+          {
+            backgroundColor: theme.isDark ? '#14181F' : '#FFFFFF',
+            borderColor: theme.isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
+          },
+        ]}
+      >
+        {/* Selected Day Header Bar */}
+        <View style={styles.travoSelectedDayInfo}>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.travoSelectedDayDest, { color: theme.colors.textPrimary }]}>
+              📍 {activeDay.destination || 'Destination to be planned'}
+            </Text>
+            {activeDay.date && (
+              <Text style={[styles.travoSelectedDayDate, { color: theme.colors.textTertiary }]}>
+                {String(activeDay.date)}
+              </Text>
+            )}
+          </View>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            <TouchableOpacity
+              onPress={() => onEdit(activeIndex)}
+              style={styles.travoMiniBtn}
+            >
+              <AppIcon name="edit-2" size={13} color={theme.colors.textSecondary} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => onDelete(activeIndex)}
+              style={[styles.travoMiniBtn, { backgroundColor: 'rgba(239, 68, 68, 0.1)' }]}
+            >
+              <AppIcon name="trash-2" size={13} color="#EF4444" />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Timeline Events Track */}
+        <View style={{ marginTop: 8 }}>
+          {/* Milestone 1: Arrive / Transit */}
+          <View style={styles.travoTimelineItem}>
+            <View style={styles.travoTimeCol}>
+              <Text style={[styles.travoTimeText, { color: theme.colors.textTertiary }]}>
+                08:00 AM
+              </Text>
+            </View>
+            <View style={styles.travoTrackCol}>
+              <View style={[styles.travoIconNode, { backgroundColor: theme.isDark ? '#222935' : '#EEF2F6' }]}>
+                <AppIcon name="navigation" size={13} color="#3B82F6" />
+              </View>
+              <View style={[styles.travoVerticalLine, { backgroundColor: theme.isDark ? '#262D38' : '#E2E8F0' }]} />
+            </View>
+            <View style={styles.travoEventContent}>
+              <Text style={[styles.travoEventTitle, { color: theme.colors.textPrimary }]}>
+                Arrive in {activeDay.destination || 'Destination'}
+              </Text>
+              <Text style={[styles.travoEventSubtitle, { color: theme.colors.textSecondary }]}>
+                {activeDay.transport || 'Scheduled transit & arrival route'}
+              </Text>
+            </View>
+          </View>
+
+          {/* Milestone 2: Check-in / Hotel */}
+          <View style={styles.travoTimelineItem}>
+            <View style={styles.travoTimeCol}>
+              <Text style={[styles.travoTimeText, { color: theme.colors.textTertiary }]}>
+                10:00 AM
+              </Text>
+            </View>
+            <View style={styles.travoTrackCol}>
+              <View style={[styles.travoIconNode, { backgroundColor: theme.isDark ? '#222935' : '#EEF2F6' }]}>
+                <AppIcon name="home" size={13} color="#10B981" />
+              </View>
+              <View style={[styles.travoVerticalLine, { backgroundColor: theme.isDark ? '#262D38' : '#E2E8F0' }]} />
+            </View>
+            <View style={styles.travoEventContent}>
+              <Text style={[styles.travoEventTitle, { color: theme.colors.textPrimary }]}>
+                Hotel Check-in
+              </Text>
+              <Text style={[styles.travoEventSubtitle, { color: theme.colors.textSecondary }]}>
+                {activeDay.accommodation || 'Check into accommodation & unpack'}
+              </Text>
+            </View>
+          </View>
+
+          {/* Milestone 3: Sightseeing / Activity with Photo Thumbnail */}
+          <View style={styles.travoTimelineItem}>
+            <View style={styles.travoTimeCol}>
+              <Text style={[styles.travoTimeText, { color: theme.colors.textTertiary }]}>
+                01:00 PM
+              </Text>
+            </View>
+            <View style={styles.travoTrackCol}>
+              <View style={styles.travoThumbnailNode}>
+                <Image
+                  source={{
+                    uri: 'https://images.unsplash.com/photo-1537996194471-e657df975ab4?w=200',
+                  }}
+                  style={styles.travoThumbnailImg}
+                  resizeMode="cover"
+                />
+              </View>
+              <View style={[styles.travoVerticalLine, { backgroundColor: theme.isDark ? '#262D38' : '#E2E8F0' }]} />
+            </View>
+            <View style={styles.travoEventContent}>
+              <Text style={[styles.travoEventTitle, { color: theme.colors.textPrimary }]}>
+                {activeDay.notes ? activeDay.notes.slice(0, 32) : 'Explore & Local Sights'}
+              </Text>
+              <Text style={[styles.travoEventSubtitle, { color: theme.colors.textSecondary }]}>
+                {activeDay.notes || 'Explore scenic nature viewpoints and authentic highlights'}
+              </Text>
+            </View>
+          </View>
+
+          {/* Milestone 4: Sunset / Evening Dining with Sunset Photo Thumbnail */}
+          <View style={styles.travoTimelineItem}>
+            <View style={styles.travoTimeCol}>
+              <Text style={[styles.travoTimeText, { color: theme.colors.textTertiary }]}>
+                06:00 PM
+              </Text>
+            </View>
+            <View style={styles.travoTrackCol}>
+              <View style={styles.travoThumbnailNode}>
+                <Image
+                  source={{
+                    uri: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=200',
+                  }}
+                  style={styles.travoThumbnailImg}
+                  resizeMode="cover"
+                />
+              </View>
+            </View>
+            <View style={styles.travoEventContent}>
+              <Text style={[styles.travoEventTitle, { color: theme.colors.textPrimary }]}>
+                Sunset & Dining
+              </Text>
+              <Text style={[styles.travoEventSubtitle, { color: theme.colors.textSecondary }]}>
+                {activeDay.meals && (activeDay.meals as any).dinner
+                  ? `Dinner at ${(activeDay.meals as any).dinner}`
+                  : 'A must-see evening experience and community dinner'}
+              </Text>
+            </View>
+          </View>
+        </View>
+      </View>
+
+      {/* ── IMAGE 1: WARM PEACH FULL-WIDTH CTA BUTTON ── */}
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={() => onEdit(activeIndex)}
+        style={styles.travoSaveBtn}
+      >
+        <Text style={styles.travoSaveBtnText}>
+          Save Itinerary
+        </Text>
+      </TouchableOpacity>
     </View>
   );
 }
@@ -345,6 +605,197 @@ const createStyles = (theme: Theme) =>
     timelineFeedContainer: {
       gap: 12,
       width: '100%',
+    },
+    // TRAVO Image 1 Itinerary Styling
+    travoContainer: {
+      gap: 16,
+      width: '100%',
+    },
+    travoHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 4,
+    },
+    travoHeaderTitle: {
+      fontSize: 24,
+      fontWeight: '800',
+      letterSpacing: -0.4,
+    },
+    travoHeaderSubtitle: {
+      fontSize: 13,
+      fontWeight: '500',
+      marginTop: 2,
+    },
+    travoCalendarCircle: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    travoDayPillsList: {
+      gap: 10,
+      paddingVertical: 4,
+      paddingHorizontal: 4,
+    },
+    travoDayPill: {
+      paddingHorizontal: 20,
+      paddingVertical: 10,
+      borderRadius: 24,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    travoDayPillActive: {
+      backgroundColor: '#F9A875',
+      borderColor: '#F9A875',
+      ...Platform.select({
+        ios: {
+          shadowColor: '#F9A875',
+          shadowOpacity: 0.35,
+          shadowRadius: 8,
+          shadowOffset: { width: 0, height: 4 },
+        },
+        android: {
+          elevation: 4,
+        },
+        default: {},
+      }),
+    },
+    travoDayPillInactive: {},
+    travoDayPillText: {
+      fontSize: 14,
+      fontWeight: '600',
+    },
+    travoDayPillTextActive: {
+      color: '#1A1D24',
+      fontWeight: '800',
+    },
+    travoTimelineSection: {
+      borderRadius: 24,
+      borderWidth: 1,
+      padding: 18,
+      gap: 16,
+      overflow: 'hidden',
+    },
+    travoSelectedDayInfo: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingBottom: 14,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.isDark
+        ? 'rgba(255, 255, 255, 0.06)'
+        : 'rgba(0, 0, 0, 0.05)',
+    },
+    travoSelectedDayDest: {
+      fontSize: 17,
+      fontWeight: '700',
+      letterSpacing: -0.2,
+    },
+    travoSelectedDayDate: {
+      fontSize: 12,
+      fontWeight: '500',
+      marginTop: 2,
+    },
+    travoMiniBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    travoTimelineItem: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      minHeight: 68,
+    },
+    travoTimeCol: {
+      width: 70,
+      paddingTop: 6,
+    },
+    travoTimeText: {
+      fontSize: 12,
+      fontWeight: '700',
+      letterSpacing: 0.2,
+    },
+    travoTrackCol: {
+      width: 44,
+      alignItems: 'center',
+      position: 'relative',
+    },
+    travoIconNode: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      zIndex: 2,
+    },
+    travoVerticalLine: {
+      position: 'absolute',
+      top: 32,
+      bottom: -12,
+      width: 2,
+      zIndex: 1,
+    },
+    travoThumbnailNode: {
+      width: 34,
+      height: 34,
+      borderRadius: 10,
+      overflow: 'hidden',
+      borderWidth: 1.5,
+      borderColor: '#F9A875',
+      zIndex: 2,
+    },
+    travoThumbnailImg: {
+      width: '100%',
+      height: '100%',
+    },
+    travoEventContent: {
+      flex: 1,
+      paddingLeft: 10,
+      paddingTop: 4,
+    },
+    travoEventTitle: {
+      fontSize: 14,
+      fontWeight: '700',
+      letterSpacing: -0.1,
+    },
+    travoEventSubtitle: {
+      fontSize: 12,
+      fontWeight: '500',
+      marginTop: 3,
+      lineHeight: 17,
+    },
+    travoSaveBtn: {
+      backgroundColor: '#F9A875',
+      borderRadius: 24,
+      paddingVertical: 16,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 4,
+      ...Platform.select({
+        ios: {
+          shadowColor: '#F9A875',
+          shadowOpacity: 0.35,
+          shadowRadius: 10,
+          shadowOffset: { width: 0, height: 5 },
+        },
+        android: {
+          elevation: 5,
+        },
+        default: {},
+      }),
+    },
+    travoSaveBtnText: {
+      color: '#1A1D24',
+      fontSize: 16,
+      fontWeight: '800',
+      letterSpacing: 0.3,
     },
     dayBlockWrapper: {
       backgroundColor: theme.colors.surface,

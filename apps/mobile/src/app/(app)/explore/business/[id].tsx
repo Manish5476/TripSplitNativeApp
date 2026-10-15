@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   View,
+  Text,
   StyleSheet,
   ScrollView,
   Image,
@@ -9,10 +10,32 @@ import {
   Platform,
   Alert,
 } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useTheme } from '../../../../providers/ThemeProvider';
 import { LinearGradient } from 'expo-linear-gradient';
+
+function TornPaperEdge({
+  color = '#FFFFFF',
+  height = 20,
+}: {
+  color?: string;
+  height?: number;
+}) {
+  return (
+    <Svg
+      viewBox="0 0 1200 40"
+      preserveAspectRatio="none"
+      style={{ width: '100%', height }}
+    >
+      <Path
+        d="M0,0 L1200,0 L1200,12 L1170,22 L1140,14 L1110,26 L1070,10 L1040,24 L1000,12 L960,28 L930,16 L900,24 L860,10 L820,25 L780,14 L750,26 L710,12 L670,22 L630,10 L590,26 L550,14 L520,28 L480,12 L440,24 L400,10 L360,26 L320,12 L280,24 L240,10 L200,26 L160,14 L120,28 L80,12 L40,24 L0,12 Z"
+        fill={color}
+      />
+    </Svg>
+  );
+}
 import { Typography } from '../../../../components/ui/Typography';
 import { Button } from '../../../../components/ui/Button';
 import { Badge } from '../../../../components/ui/Badge';
@@ -155,7 +178,158 @@ export default function BusinessDetailScreen() {
           ]}
           showsVerticalScrollIndicator={false}
         >
-          {/* Header Image Gallery */}
+          {/* Top Floating Controls Bar */}
+          <View
+            style={[
+              styles.topFloatingBar,
+              { top: insets.top + (Platform.OS === 'web' ? 12 : 8) },
+            ]}
+          >
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => {
+                haptics.light();
+                router.back();
+              }}
+              style={styles.circleBtn}
+            >
+              <AppIcon name="arrow-left" size={18} color="#FFFFFF" />
+            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => {
+                  haptics.light();
+                  router.push(
+                    `/(app)/explore/compare?ids=${business.id}` as any,
+                  );
+                }}
+                style={styles.circleBtn}
+              >
+                <AppIcon name="columns" size={16} color="#FFFFFF" />
+              </TouchableOpacity>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => {
+                  haptics.light();
+                  setReportModalVisible(true);
+                }}
+                style={styles.circleBtn}
+              >
+                <AppIcon name="flag" size={16} color="#F87171" />
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* ─────────────────────────────────────────────────────────────
+           * IMAGE 2: EDITORIAL SHOP HEADER & MONOGRAM OVERVIEW
+           * ───────────────────────────────────────────────────────────── */}
+          <View
+            style={[
+              styles.editorialCard,
+              {
+                paddingTop: insets.top + 54,
+                backgroundColor: theme.isDark ? '#141E18' : '#FAF8F5',
+              },
+            ]}
+          >
+            {/* Top Monogram and Business Name Row */}
+            <View style={styles.editorialHeaderRow}>
+              <View style={styles.monogramRow}>
+                <Text
+                  style={[
+                    styles.editorialInitialText,
+                    { color: theme.isDark ? '#E2E8F0' : '#0F172A' },
+                  ]}
+                >
+                  {business.businessName?.charAt(0).toUpperCase() || 'W'}
+                </Text>
+                <View style={styles.editorialTitleWrapper}>
+                  <Text
+                    style={[
+                      styles.editorialTitleText,
+                      { color: theme.isDark ? '#F8FAFC' : '#0F172A' },
+                    ]}
+                    numberOfLines={2}
+                  >
+                    {business.businessName?.slice(1) || 'akeru Spot'}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.editorialSubtitleText,
+                      { color: theme.isDark ? '#94A3B8' : '#64748B' },
+                    ]}
+                  >
+                    Verified Host & Partner · {business.city || 'Local Area'}
+                  </Text>
+                </View>
+              </View>
+
+              {/* CO2 100 PPM / Eco Cloud Badge (Image 2 Signature Element) */}
+              <View
+                style={[
+                  styles.ecoCloudPill,
+                  {
+                    backgroundColor: theme.isDark
+                      ? 'rgba(16, 185, 129, 0.15)'
+                      : 'rgba(5, 150, 105, 0.1)',
+                    borderColor: 'rgba(5, 150, 105, 0.25)',
+                  },
+                ]}
+              >
+                <AppIcon name="cloud" size={14} color="#059669" />
+                <Text style={styles.ecoCloudText}>CO2 100 PPM</Text>
+              </View>
+            </View>
+
+            {/* Badges and Editorial Chips */}
+            <View style={styles.editorialChipsRow}>
+              {business.isSponsored && (
+                <View style={[styles.editorialChip, { backgroundColor: 'rgba(245, 158, 11, 0.15)' }]}>
+                  <Text style={[styles.editorialChipText, { color: '#F59E0B' }]}>Featured Spot</Text>
+                </View>
+              )}
+              {business.verificationStatus?.toUpperCase() === 'VERIFIED' && (
+                <View style={[styles.editorialChip, { backgroundColor: 'rgba(16, 185, 129, 0.15)' }]}>
+                  <Text style={[styles.editorialChipText, { color: '#10B981' }]}>✓ Verified Venue</Text>
+                </View>
+              )}
+              <View style={styles.editorialChip}>
+                <Text style={[styles.editorialChipText, { color: theme.isDark ? '#CBD5E1' : '#334155' }]}>
+                  {business.category?.toUpperCase() || 'LOCAL'}
+                </Text>
+              </View>
+              {business.rating !== undefined && (
+                <View style={styles.editorialChip}>
+                  <Text style={[styles.editorialChipText, { color: '#F59E0B', fontWeight: '700' }]}>
+                    ★ {business.rating.toFixed(1)}
+                  </Text>
+                </View>
+              )}
+            </View>
+
+            {/* Poetic Tagline Quote */}
+            <Text
+              style={[
+                styles.editorialQuoteText,
+                { color: theme.isDark ? '#94A3B8' : '#64748B' },
+              ]}
+              numberOfLines={2}
+            >
+              {business.description ||
+                'What does not change is the playing heart, and what does not change is the hospitality and ingenuity.'}
+            </Text>
+
+            {/* Torn Paper Deckle Edge Transition */}
+            <View style={styles.tornPaperWrapper}>
+              <TornPaperEdge
+                color={theme.isDark ? '#141E18' : '#FAF8F5'}
+                height={22}
+              />
+            </View>
+          </View>
+
+          {/* Full-bleed Scenic Storefront Photo Banner */}
           <View style={styles.imageGallery}>
             <Image
               source={{
@@ -167,60 +341,11 @@ export default function BusinessDetailScreen() {
               resizeMode="cover"
             />
 
-            {/* Top Gradient for controls */}
-            <LinearGradient
-              colors={['rgba(0,0,0,0.7)', 'rgba(0,0,0,0.2)', 'transparent']}
-              style={styles.topGradient}
-            />
-
             {/* Bottom Gradient for smooth transition */}
             <LinearGradient
-              colors={['transparent', 'rgba(0,0,0,0.2)', 'rgba(0,0,0,0.75)']}
+              colors={['transparent', 'rgba(0,0,0,0.3)', 'rgba(0,0,0,0.75)']}
               style={styles.bottomGradient}
             />
-
-            {/* Top Back, Compare & Report floating buttons */}
-            <View
-              style={[
-                styles.topBar,
-                { top: insets.top + (Platform.OS === 'web' ? 12 : 6) },
-              ]}
-            >
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={() => {
-                  haptics.light();
-                  router.back();
-                }}
-                style={styles.circleBtn}
-              >
-                <AppIcon name="arrow-left" size={18} color="#FFFFFF" />
-              </TouchableOpacity>
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={() => {
-                    haptics.light();
-                    router.push(
-                      `/(app)/explore/compare?ids=${business.id}` as any,
-                    );
-                  }}
-                  style={styles.circleBtn}
-                >
-                  <AppIcon name="columns" size={16} color="#FFFFFF" />
-                </TouchableOpacity>
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={() => {
-                    haptics.light();
-                    setReportModalVisible(true);
-                  }}
-                  style={styles.circleBtn}
-                >
-                  <AppIcon name="flag" size={16} color="#F87171" />
-                </TouchableOpacity>
-              </View>
-            </View>
 
             {/* Bottom In-Image Badge */}
             <View style={styles.galleryBottomOverlay}>
@@ -231,32 +356,14 @@ export default function BusinessDetailScreen() {
                   weight="bold"
                   style={{ color: '#FFFFFF', fontSize: 11, marginLeft: 4 }}
                 >
-                  Verified Venue
+                  Authentic Storefront Verified
                 </Typography>
               </View>
             </View>
           </View>
 
-          {/* Business Core Info */}
+          {/* Core Business Info & Details */}
           <View style={styles.sectionPadding}>
-            <View style={styles.badgeRow}>
-              {business.isSponsored && (
-                <Badge label="Sponsored Visibility" variant="sponsored" />
-              )}
-              {business.verificationStatus?.toUpperCase() === 'VERIFIED' && (
-                <Badge label="✓ Verified Business" variant="verified" />
-              )}
-              <Badge label={business.category} variant="primary" />
-            </View>
-
-            <Typography
-              variant="h2"
-              weight="bold"
-              style={{ color: theme.colors.textPrimary, marginTop: 8 }}
-            >
-              {business.businessName}
-            </Typography>
-
             <Typography
               variant="caption"
               style={{ color: theme.colors.textSecondary, marginTop: 4 }}
@@ -650,41 +757,69 @@ export default function BusinessDetailScreen() {
           </View>
         </ScrollView>
 
-        {/* Sticky Mobile Bottom Bar: Call, WhatsApp, Directions, Request Booking */}
+        {/* Floating Luxury Bottom Bar (Image 4 Style) */}
         <View
           style={[
-            styles.bottomBar,
+            styles.floatingBottomBar,
             {
-              paddingBottom: insets.bottom + 8,
-              backgroundColor: theme.colors.surface,
-              borderColor: theme.colors.border,
+              bottom: insets.bottom + (Platform.OS === 'ios' ? 14 : 10),
+              backgroundColor: theme.isDark ? '#1C241E' : '#FFFFFF',
+              borderColor: theme.isDark
+                ? 'rgba(255, 255, 255, 0.12)'
+                : 'rgba(0, 0, 0, 0.08)',
             },
           ]}
         >
           <View style={styles.quickActions}>
             <TouchableOpacity
               onPress={handleCall}
-              style={[styles.actionBtn, { borderColor: theme.colors.border }]}
+              style={[
+                styles.actionBtn,
+                {
+                  borderColor: theme.isDark
+                    ? 'rgba(255, 255, 255, 0.12)'
+                    : theme.colors.border,
+                  backgroundColor: theme.isDark
+                    ? 'rgba(255, 255, 255, 0.06)'
+                    : '#F8FAFC',
+                },
+              ]}
             >
               <AppIcon
                 name="phone"
-                size={18}
+                size={17}
                 color={theme.colors.textPrimary}
               />
             </TouchableOpacity>
             <TouchableOpacity
               onPress={handleWhatsApp}
-              style={[styles.actionBtn, { borderColor: theme.colors.border }]}
+              style={[
+                styles.actionBtn,
+                {
+                  borderColor: 'rgba(16, 185, 129, 0.3)',
+                  backgroundColor: 'rgba(16, 185, 129, 0.08)',
+                },
+              ]}
             >
-              <AppIcon name="message-circle" size={18} color="#10B981" />
+              <AppIcon name="message-circle" size={17} color="#10B981" />
             </TouchableOpacity>
             <TouchableOpacity
               onPress={handleDirections}
-              style={[styles.actionBtn, { borderColor: theme.colors.border }]}
+              style={[
+                styles.actionBtn,
+                {
+                  borderColor: theme.isDark
+                    ? 'rgba(255, 255, 255, 0.12)'
+                    : theme.colors.border,
+                  backgroundColor: theme.isDark
+                    ? 'rgba(255, 255, 255, 0.06)'
+                    : '#F8FAFC',
+                },
+              ]}
             >
               <AppIcon
                 name="navigation"
-                size={18}
+                size={17}
                 color={theme.colors.textPrimary}
               />
             </TouchableOpacity>
@@ -695,7 +830,7 @@ export default function BusinessDetailScreen() {
             variant="primary"
             size="md"
             onPress={() => setBookingModalVisible(true)}
-            style={{ flex: 1 }}
+            style={{ flex: 1, borderRadius: 24, height: 46 }}
           />
         </View>
 
@@ -855,19 +990,123 @@ const styles = StyleSheet.create({
     padding: 8,
     borderRadius: 8,
   },
-  bottomBar: {
+  topFloatingBar: {
     position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
+    left: 16,
+    right: 16,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    zIndex: 10,
+  },
+  editorialCard: {
+    paddingHorizontal: 20,
+    paddingBottom: 26,
+    position: 'relative',
+  },
+  editorialHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  monogramRow: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  editorialInitialText: {
+    fontSize: 52,
+    fontWeight: '900',
+    lineHeight: 54,
+    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
+    letterSpacing: -1,
+  },
+  editorialTitleWrapper: {
+    flex: 1,
+    paddingTop: 4,
+  },
+  editorialTitleText: {
+    fontSize: 22,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+  },
+  editorialSubtitleText: {
+    fontSize: 12,
+    fontWeight: '500',
+    marginTop: 2,
+  },
+  ecoCloudPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingTop: 10,
-    paddingHorizontal: 16,
-    borderTopWidth: 1,
-    gap: 12,
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 16,
+    borderWidth: 1,
+    marginTop: 4,
+  },
+  ecoCloudText: {
+    color: '#059669',
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.3,
+  },
+  editorialChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 14,
+    marginBottom: 8,
+  },
+  editorialChip: {
+    backgroundColor: 'rgba(150,150,150,0.12)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  editorialChipText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  editorialQuoteText: {
+    fontSize: 12,
+    fontStyle: 'italic',
+    lineHeight: 18,
+    marginTop: 4,
+    marginBottom: 6,
+  },
+  tornPaperWrapper: {
+    position: 'absolute',
+    bottom: -1,
+    left: 0,
+    right: 0,
+    zIndex: 5,
+  },
+  floatingBottomBar: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 36,
+    borderWidth: 1,
     zIndex: 100,
-    elevation: 10,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.16,
+        shadowRadius: 16,
+      },
+      android: {
+        elevation: 8,
+      },
+    }),
   },
   quickActions: {
     flexDirection: 'row',
@@ -876,7 +1115,7 @@ const styles = StyleSheet.create({
   actionBtn: {
     width: 44,
     height: 44,
-    borderRadius: 12,
+    borderRadius: 22,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

@@ -98,19 +98,19 @@ export const localDiscoverApi = {
       guestCount?: number;
       notes?: string;
     },
-  ) =>
-    apiClient.post<{ success: boolean; data: BookingRequest }>(
+  ) => {
+    const cleanBody: Record<string, any> = {
+      bookingDate: payload.bookingDate,
+      guestCount: Number(payload.guestCount) || 1,
+    };
+    if (payload.serviceId) cleanBody.serviceId = payload.serviceId;
+    if (payload.notes) cleanBody.notes = payload.notes;
+
+    return apiClient.post<{ success: boolean; data: BookingRequest }>(
       `/discover/businesses/${businessId}/booking-requests`,
-      {
-        ...payload,
-        requestedDates: {
-          checkIn: payload.checkInDate || payload.bookingDate,
-          checkOut: payload.checkOutDate,
-          quantity: payload.guestCount || 1,
-        },
-        travelerNote: payload.notes,
-      },
-    ),
+      cleanBody,
+    );
+  },
 
   cancelBookingRequest: (requestId: string) =>
     apiClient.post<{ success: boolean }>(

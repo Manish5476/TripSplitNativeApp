@@ -13,6 +13,7 @@ import {
   Alert,
   Image,
   ListRenderItem,
+  Linking,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -938,48 +939,31 @@ export default function ExploreScreen() {
                 />
               </TouchableOpacity>
             )}
-            <View>
-              <View
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+            <View style={{ flex: 1 }}>
+              <Typography
+                variant="caption"
+                weight="bold"
+                style={{
+                  color: theme.colors.textSecondary,
+                  fontSize: 11,
+                  letterSpacing: 4,
+                  textTransform: 'uppercase',
+                  marginBottom: 2,
+                }}
               >
-                <Typography
-                  variant="h2"
-                  weight="bold"
-                  style={{ color: theme.colors.textPrimary, fontSize: 20 }}
-                >
-                  Explore Local
-                </Typography>
-                <View
-                  style={[
-                    styles.liveBadge,
-                    {
-                      backgroundColor: isLiveGPS
-                        ? 'rgba(16, 185, 129, 0.15)'
-                        : 'rgba(59, 130, 246, 0.12)',
-                      borderColor: isLiveGPS
-                        ? 'rgba(16, 185, 129, 0.35)'
-                        : 'rgba(59, 130, 246, 0.3)',
-                    },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.liveDot,
-                      { backgroundColor: isLiveGPS ? '#10B981' : '#3B82F6' },
-                    ]}
-                  />
-                  <Typography
-                    variant="caption"
-                    weight="bold"
-                    style={{
-                      color: isLiveGPS ? '#10B981' : '#3B82F6',
-                      fontSize: 10,
-                    }}
-                  >
-                    {isLiveGPS ? 'GPS Active' : 'Verified'}
-                  </Typography>
-                </View>
-              </View>
+                TIDE / TRACK · EXPLORE
+              </Typography>
+              <Typography
+                variant="h2"
+                weight="bold"
+                style={{
+                  color: theme.colors.textPrimary,
+                  fontSize: 22,
+                  letterSpacing: -0.3,
+                }}
+              >
+                Find your next quiet path.
+              </Typography>
               <Typography
                 variant="caption"
                 style={{
@@ -988,7 +972,7 @@ export default function ExploreScreen() {
                   fontSize: 12,
                 }}
               >
-                Handpicked stays, dining, rentals & adventures
+                Coastal trails, slower days, a clearer you.
               </Typography>
             </View>
           </View>
@@ -1198,6 +1182,55 @@ export default function ExploreScreen() {
             { paddingBottom: insets.bottom + 110 },
           ]}
         />
+
+        {/* Floating "View on map >" Pill (Image 3 Signature Element) */}
+        <View style={styles.floatingMapPillWrapper} pointerEvents="box-none">
+          <TouchableOpacity
+            activeOpacity={0.88}
+            onPress={() => {
+              haptics.medium();
+              if (displayBusinesses[0]?.latitude && displayBusinesses[0]?.longitude) {
+                Linking.openURL(
+                  `https://maps.google.com/?q=${displayBusinesses[0].latitude},${displayBusinesses[0].longitude}`,
+                );
+              } else {
+                Alert.alert(
+                  'Map Explorer',
+                  `Viewing ${displayBusinesses.length} verified spots in ${selectedCity}.`,
+                );
+              }
+            }}
+            style={[
+              styles.floatingMapPill,
+              {
+                backgroundColor: theme.isDark ? '#1C241E' : '#FFFFFF',
+                borderColor: theme.isDark
+                  ? 'rgba(255,255,255,0.15)'
+                  : 'rgba(0,0,0,0.1)',
+                bottom: insets.bottom + 82,
+              },
+            ]}
+          >
+            <AppIcon name="map" size={15} color={theme.colors.primary} />
+            <Typography
+              variant="caption"
+              weight="bold"
+              style={{
+                color: theme.colors.textPrimary,
+                fontSize: 13,
+                marginLeft: 6,
+                marginRight: 4,
+              }}
+            >
+              View on map
+            </Typography>
+            <AppIcon
+              name="chevron-right"
+              size={14}
+              color={theme.colors.textSecondary}
+            />
+          </TouchableOpacity>
+        </View>
       </View>
     </GlobalBackground>
   );
@@ -1206,6 +1239,33 @@ export default function ExploreScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  floatingMapPillWrapper: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: 'center',
+    zIndex: 90,
+  },
+  floatingMapPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 24,
+    borderWidth: 1,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.15,
+        shadowRadius: 10,
+      },
+      android: {
+        elevation: 6,
+      },
+    }),
   },
   header: {
     flexDirection: 'row',
