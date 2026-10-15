@@ -896,6 +896,25 @@ export function useAdminBusinesses(page: number = 1) {
   });
 }
 
+export function useAdminBusinessDetail(id?: string) {
+  return useQuery({
+    queryKey: queryKeys.local.adminBusiness(id || ''),
+    queryFn: async () => {
+      if (!id) return null;
+      try {
+        const res = await localAdminApi.getBusinessById(id);
+        if (res?.data) return res.data;
+      } catch {
+        // Fallback to discover endpoint if needed
+      }
+      const disc = await localDiscoverApi.getBusinessDetail(id);
+      return disc?.data || null;
+    },
+    enabled: !!id,
+    staleTime: 60 * 1000,
+  });
+}
+
 export function useAdminMediaQueue() {
   return useQuery({
     queryKey: queryKeys.local.adminMediaQueue,
