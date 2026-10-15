@@ -130,38 +130,50 @@ export default function TripMapScreen() {
   );
 
   // Bottom Sheet Gesture Logic (Mobile Only) - 3 snap points: Expanded, Middle, Collapsed (Peek)
-  const translateY = useSharedValue(0);
-  const contextY = useSharedValue(0);
-  const SNAP_EXPANDED = -height * 0.42;
-  const SNAP_MIDDLE = 0;
-  const SNAP_COLLAPSED = height * 0.36;
+  const SNAP_EXPANDED = Math.max(insets.top + 48, 88);
+  const SNAP_MIDDLE = height * 0.52;
+  const SNAP_COLLAPSED = height - insets.bottom - 110;
+
+  const translateY = useSharedValue(height * 0.52);
+  const contextY = useSharedValue(height * 0.52);
+
+  // Sync initial middle position if dimensions change
+  React.useEffect(() => {
+    translateY.value = withSpring(height * 0.52, {
+      damping: 24,
+      stiffness: 240,
+      mass: 0.7,
+    });
+  }, [height]);
 
   const panGesture = useMemo(
     () =>
       Gesture.Pan()
         .activeOffsetY([-6, 6])
-        .failOffsetX([-25, 25])
         .onStart(() => {
+          'worklet';
           contextY.value = translateY.value;
         })
         .onUpdate(event => {
+          'worklet';
           translateY.value = Math.max(
-            SNAP_EXPANDED - 30,
-            Math.min(SNAP_COLLAPSED + 30, contextY.value + event.translationY),
+            SNAP_EXPANDED - 20,
+            Math.min(SNAP_COLLAPSED + 20, contextY.value + event.translationY),
           );
         })
         .onEnd(event => {
-          const SPRING_CONFIG = { damping: 26, stiffness: 260, mass: 0.8 };
+          'worklet';
+          const SPRING_CONFIG = { damping: 24, stiffness: 240, mass: 0.7 };
           const current = translateY.value;
           const v = event.velocityY;
           let target = SNAP_MIDDLE;
 
-          if (v < -500) {
+          if (v < -350) {
             // Flick UP
-            target = current < SNAP_MIDDLE ? SNAP_EXPANDED : SNAP_MIDDLE;
-          } else if (v > 500) {
+            target = current <= SNAP_MIDDLE + 40 ? SNAP_EXPANDED : SNAP_MIDDLE;
+          } else if (v > 350) {
             // Flick DOWN
-            target = current > SNAP_MIDDLE ? SNAP_COLLAPSED : SNAP_COLLAPSED;
+            target = current >= SNAP_MIDDLE - 40 ? SNAP_COLLAPSED : SNAP_MIDDLE;
           } else {
             // Snap to closest position
             const distExp = Math.abs(current - SNAP_EXPANDED);
@@ -178,15 +190,48 @@ export default function TripMapScreen() {
           }
           translateY.value = withSpring(target, SPRING_CONFIG);
         }),
-    [height, SNAP_EXPANDED, SNAP_COLLAPSED],
+    [SNAP_EXPANDED, SNAP_MIDDLE, SNAP_COLLAPSED],
   );
+
+  const handleToggleExpand = () => {
+    haptics.light();
+    const current = translateY.value;
+    const SPRING_CONFIG = { damping: 24, stiffness: 240, mass: 0.7 };
+    if (current <= (SNAP_EXPANDED + SNAP_MIDDLE) / 2) {
+      // Expanded -> collapse to middle
+      translateY.value = withSpring(SNAP_MIDDLE, SPRING_CONFIG);
+    } else if (current >= (SNAP_MIDDLE + SNAP_COLLAPSED) / 2) {
+      // Collapsed -> expand to middle
+      translateY.value = withSpring(SNAP_MIDDLE, SPRING_CONFIG);
+    } else {
+      // Middle -> expand full
+      translateY.value = withSpring(SNAP_EXPANDED, SPRING_CONFIG);
+    }
+  };
+
+  const handleCollapseToPeek = () => {
+    haptics.light();
+    const current = translateY.value;
+    const SPRING_CONFIG = { damping: 24, stiffness: 240, mass: 0.7 };
+    if (current >= (SNAP_MIDDLE + SNAP_COLLAPSED) / 2) {
+      translateY.value = withSpring(SNAP_MIDDLE, SPRING_CONFIG);
+    } else {
+      translateY.value = withSpring(SNAP_COLLAPSED, SPRING_CONFIG);
+    }
+  };
 
   const animatedPanelStyle = useAnimatedStyle(() => {
     if (isWebDesktop || isWebTablet) return {};
     return {
       transform: [{ translateY: translateY.value }],
-      height: height * 0.9 + insets.bottom,
-      top: height * 0.55,
+    };
+  });
+
+  const chevronAnimatedStyle = useAnimatedStyle(() => {
+    const isNearExpanded =
+      translateY.value <= (SNAP_EXPANDED + SNAP_MIDDLE) / 2;
+    return {
+      transform: [{ rotate: isNearExpanded ? '180deg' : '0deg' }],
     };
   });
 
@@ -358,11 +403,27 @@ export default function TripMapScreen() {
       );
       mapRef.current.selectMarker(`exp-${exp._id}`);
     }
+    // Reveal map if sheet is currently covering it
+    if (!(isWebDesktop || isWebTablet) && translateY.value < SNAP_MIDDLE - 40) {
+      translateY.value = withSpring(SNAP_MIDDLE, {
+        damping: 24,
+        stiffness: 240,
+        mass: 0.7,
+      });
+    }
   };
 
   const handleRecenter = () => {
     haptics.selection();
     mapRef.current?.fitToMarkers(0.2);
+    // Reveal map if sheet is currently covering it
+    if (!(isWebDesktop || isWebTablet) && translateY.value < SNAP_MIDDLE - 40) {
+      translateY.value = withSpring(SNAP_MIDDLE, {
+        damping: 24,
+        stiffness: 240,
+        mass: 0.7,
+      });
+    }
   };
 
   const handleDelete = (expId: string) => {
@@ -643,46 +704,28 @@ export default function TripMapScreen() {
             {!(isWebDesktop || isWebTablet) ? (
               <GestureDetector gesture={panGesture}>
                 <View collapsable={false}>
-                  <View style={styles.dragHandleContainer}>
+                  <Pressable
+                    onPress={handleToggleExpand}
+                    style={styles.dragHandleContainer}
+                  >
                     <View
                       style={[
                         styles.dragHandle,
                         { backgroundColor: theme.colors.borderStrong },
                       ]}
                     />
-                  </View>
+                  </Pressable>
                   <View
                     style={[
                       styles.panelHeader,
                       { borderBottomColor: theme.colors.borderLight },
                     ]}
                   >
-                    <Pressable
-                      onPress={() => {
-                        haptics.light();
-                        if (translateY.value > 50) {
-                          translateY.value = withSpring(0, {
-                            damping: 26,
-                            stiffness: 260,
-                            mass: 0.8,
-                          });
-                        } else if (translateY.value < -100) {
-                          translateY.value = withSpring(0, {
-                            damping: 26,
-                            stiffness: 260,
-                            mass: 0.8,
-                          });
-                        } else {
-                          translateY.value = withSpring(SNAP_EXPANDED, {
-                            damping: 26,
-                            stiffness: 260,
-                            mass: 0.8,
-                          });
-                        }
-                      }}
-                      style={styles.panelTitleRow}
-                    >
-                      <View style={{ flex: 1 }}>
+                    <View style={styles.panelTitleRow}>
+                      <Pressable
+                        onPress={handleToggleExpand}
+                        style={{ flex: 1 }}
+                      >
                         <Typography
                           variant="h2"
                           weight="extrabold"
@@ -699,21 +742,54 @@ export default function TripMapScreen() {
                           {stops.length} stop{stops.length === 1 ? '' : 's'} •{' '}
                           {expenses.length} expenses
                         </Typography>
-                      </View>
+                      </Pressable>
+
+                      {/* Interactive Controls: Peek Map button & Animated Chevron toggle */}
                       <View
                         style={{
                           flexDirection: 'row',
                           alignItems: 'center',
-                          gap: 4,
+                          gap: 6,
                         }}
                       >
-                        <AppIcon
-                          name="chevron-up"
-                          size={16}
-                          color={theme.colors.textTertiary}
-                        />
+                        <Pressable
+                          onPress={handleCollapseToPeek}
+                          hitSlop={8}
+                          style={({ pressed }) => [
+                            styles.sheetActionBtn,
+                            pressed && { opacity: 0.6 },
+                          ]}
+                        >
+                          <Typography
+                            variant="caption"
+                            style={{
+                              fontSize: 10,
+                              fontWeight: '700',
+                              color: theme.colors.textSecondary,
+                            }}
+                          >
+                            Peek Map
+                          </Typography>
+                        </Pressable>
+
+                        <Pressable
+                          onPress={handleToggleExpand}
+                          hitSlop={8}
+                          style={({ pressed }) => [
+                            styles.sheetToggleBtn,
+                            pressed && { opacity: 0.7 },
+                          ]}
+                        >
+                          <Animated.View style={chevronAnimatedStyle}>
+                            <AppIcon
+                              name="chevron-up"
+                              size={18}
+                              color={theme.colors.textPrimary}
+                            />
+                          </Animated.View>
+                        </Pressable>
                       </View>
-                    </Pressable>
+                    </View>
 
                     {/* Stats Grid */}
                     <View style={styles.statsGrid}>
@@ -1513,11 +1589,15 @@ const useStyles = () => {
           position: 'absolute',
           left: 0,
           right: 0,
+          top: 0,
           bottom: 0,
         },
         panelGlass: {
           flex: 1,
-          borderRadius: 24,
+          borderTopLeftRadius: 28,
+          borderTopRightRadius: 28,
+          borderBottomLeftRadius: 0,
+          borderBottomRightRadius: 0,
           overflow: 'hidden',
           borderWidth: 1,
           borderColor: theme.colors.borderLight,
@@ -1544,14 +1624,36 @@ const useStyles = () => {
         dragHandleContainer: {
           alignItems: 'center',
           paddingTop: 12,
-          paddingBottom: 10,
+          paddingBottom: 8,
           cursor: 'grab',
           width: '100%',
         } as any,
         dragHandle: {
-          width: 48,
+          width: 52,
           height: 5,
-          borderRadius: 3,
+          borderRadius: 999,
+        },
+        sheetActionBtn: {
+          paddingHorizontal: 10,
+          paddingVertical: 5,
+          borderRadius: 999,
+          backgroundColor: theme.isDark
+            ? 'rgba(255, 255, 255, 0.08)'
+            : 'rgba(0, 0, 0, 0.05)',
+          borderWidth: 1,
+          borderColor: theme.colors.borderLight,
+        },
+        sheetToggleBtn: {
+          width: 34,
+          height: 34,
+          borderRadius: 17,
+          backgroundColor: theme.isDark
+            ? 'rgba(255, 255, 255, 0.08)'
+            : 'rgba(0, 0, 0, 0.05)',
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderWidth: 1,
+          borderColor: theme.colors.borderLight,
         },
         panelHeader: {
           paddingHorizontal: 16,

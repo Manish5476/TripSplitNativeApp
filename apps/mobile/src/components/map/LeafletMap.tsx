@@ -722,20 +722,34 @@ function buildHtml(
           markerZoomAnimation: true,
         }).setView([${initialRegion.latitude}, ${initialRegion.longitude}], 11);
 
-        // --- Tile Layers (100% Free, Zero API Keys, No Watermarks) ---
-        var streetLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
-          maxZoom: 19,
-          attribution: '&copy; Esri &copy; OpenStreetMap'
+        // --- Tile Layers (100% Free, Zero API Keys, No Watermarks, Ultra-High Resolution) ---
+        // CARTO Voyager: Crisp luxury travel map styling with global street & building coverage
+        var streetLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+          subdomains: 'abcd',
+          maxZoom: 20,
+          attribution: '&copy; CARTO &copy; OpenStreetMap'
         });
 
-        var darkLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-          maxZoom: 16,
-          attribution: '&copy; Esri &copy; OpenStreetMap'
+        // CARTO Dark Matter: Deep sleek dark mode styling
+        var darkLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+          subdomains: 'abcd',
+          maxZoom: 20,
+          attribution: '&copy; CARTO &copy; OpenStreetMap'
         });
 
         var satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
           maxZoom: 19,
           attribution: '&copy; Esri'
+        });
+
+        // Fallback to OpenStreetMap if any tile network issue
+        streetLayer.on('tileerror', function(error, tile) {
+          if (tile && tile.src && !tile.src.includes('openstreetmap.org')) {
+            var coords = error.coords;
+            if (coords) {
+              tile.src = 'https://tile.openstreetmap.org/' + coords.z + '/' + coords.x + '/' + coords.y + '.png';
+            }
+          }
         });
 
         // Set initial layer

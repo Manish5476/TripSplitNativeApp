@@ -435,7 +435,7 @@ export function ServiceFacilityForm({
           Room Category / Type
         </Typography>
         <View style={styles.chipRow}>
-          {ROOM_TYPE_PRESETS.map(type => {
+          {ROOM_TYPE_PRESETS.map((type: string) => {
             const isSel = attributes.roomType === type;
             return (
               <TouchableOpacity
@@ -486,7 +486,7 @@ export function ServiceFacilityForm({
           Bed Configuration
         </Typography>
         <View style={styles.chipRow}>
-          {BED_TYPE_OPTIONS.map(bed => {
+          {BED_TYPE_OPTIONS.map((bed: string) => {
             const isSel = attributes.bedType === bed;
             return (
               <TouchableOpacity
@@ -530,7 +530,7 @@ export function ServiceFacilityForm({
               Max Guests
             </Typography>
             <View style={styles.chipRow}>
-              {MAX_GUESTS_OPTIONS.map(g => {
+              {MAX_GUESTS_OPTIONS.map((g: any) => {
                 const isSel = attributes.maxGuests === g.value;
                 return (
                   <TouchableOpacity
@@ -630,7 +630,7 @@ export function ServiceFacilityForm({
           Room Size / Floor Area
         </Typography>
         <View style={styles.chipRow}>
-          {ROOM_SIZE_PRESETS.map(size => {
+          {ROOM_SIZE_PRESETS.map((size: string) => {
             const isSel = attributes.floorArea === size;
             return (
               <TouchableOpacity
@@ -676,7 +676,7 @@ export function ServiceFacilityForm({
           Room View & Balcony
         </Typography>
         <View style={styles.chipRow}>
-          {ROOM_VIEW_OPTIONS.map(view => {
+          {ROOM_VIEW_OPTIONS.map((view: string) => {
             const isSel = attributes.viewType === view;
             return (
               <TouchableOpacity
@@ -722,7 +722,7 @@ export function ServiceFacilityForm({
           Key Inclusions & Guest Perks (Tap to toggle)
         </Typography>
         <View style={styles.chipRow}>
-          {GOIBIBO_ROOM_INCLUSIONS.map(inc => {
+          {GOIBIBO_ROOM_INCLUSIONS.map((inc: string) => {
             const isSel = roomInclusions.includes(inc);
             return (
               <TouchableOpacity
@@ -765,7 +765,7 @@ export function ServiceFacilityForm({
           Room Facilities & Amenities (Tap to select)
         </Typography>
         <View style={styles.chipRow}>
-          {ROOM_AMENITIES_OPTIONS.map(am => {
+          {ROOM_AMENITIES_OPTIONS.map((am: string) => {
             const isSel = roomAmenities.includes(am);
             return (
               <TouchableOpacity
@@ -848,7 +848,7 @@ export function ServiceFacilityForm({
           Cuisine Type
         </Typography>
         <View style={styles.chipRow}>
-          {CUISINE_OPTIONS.map(c => {
+          {CUISINE_OPTIONS.map((c: string) => {
             const isSel = attributes.cuisine === c;
             return (
               <TouchableOpacity
@@ -893,7 +893,7 @@ export function ServiceFacilityForm({
           Dietary Preference
         </Typography>
         <View style={{ flexDirection: 'row', gap: 6 }}>
-          {DIETARY_OPTIONS.map(d => {
+          {DIETARY_OPTIONS.map((d: any) => {
             let isSel = false;
             if (d.key === 'veg')
               isSel = attributes.isVeg === true && !attributes.isVegan;
@@ -976,7 +976,7 @@ export function ServiceFacilityForm({
           Meal Period
         </Typography>
         <View style={styles.chipRow}>
-          {MEAL_PERIOD_OPTIONS.map(m => {
+          {MEAL_PERIOD_OPTIONS.map((m: string) => {
             const isSel = attributes.mealPeriod === m;
             return (
               <TouchableOpacity
@@ -1055,7 +1055,7 @@ export function ServiceFacilityForm({
           Vehicle Category / Type
         </Typography>
         <View style={styles.chipRow}>
-          {VEHICLE_TYPE_PRESETS.map(v => {
+          {VEHICLE_TYPE_PRESETS.map((v: string) => {
             const isSel = attributes.vehicleType === v;
             return (
               <TouchableOpacity
@@ -1104,7 +1104,7 @@ export function ServiceFacilityForm({
               Transmission
             </Typography>
             <View style={{ flexDirection: 'row', gap: 6 }}>
-              {TRANSMISSION_OPTIONS.map(tr => {
+              {TRANSMISSION_OPTIONS.map((tr: string) => {
                 const isSel = attributes.transmission === tr;
                 return (
                   <TouchableOpacity
@@ -1149,7 +1149,7 @@ export function ServiceFacilityForm({
               Fuel Type
             </Typography>
             <View style={{ flexDirection: 'row', gap: 6 }}>
-              {FUEL_TYPE_OPTIONS.map(fuel => {
+              {FUEL_TYPE_OPTIONS.map((fuel: string) => {
                 const isSel = attributes.fuelType === fuel;
                 return (
                   <TouchableOpacity
@@ -1199,7 +1199,7 @@ export function ServiceFacilityForm({
           Rental Inclusions & Highlights
         </Typography>
         <View style={styles.chipRow}>
-          {VEHICLE_INCLUSIONS_OPTIONS.map(inc => {
+          {VEHICLE_INCLUSIONS_OPTIONS.map((inc: string) => {
             const isSel = vehicleInclusions.includes(inc);
             return (
               <TouchableOpacity
@@ -1281,7 +1281,7 @@ export function ServiceFacilityForm({
           Duration
         </Typography>
         <View style={styles.chipRow}>
-          {TOUR_DURATION_OPTIONS.map(dur => {
+          {TOUR_DURATION_OPTIONS.map((dur: string) => {
             const isSel = attributes.duration === dur;
             return (
               <TouchableOpacity
@@ -1327,7 +1327,7 @@ export function ServiceFacilityForm({
           Tour Setup
         </Typography>
         <View style={{ flexDirection: 'row', gap: 6 }}>
-          {GROUP_TYPE_OPTIONS.map(gt => {
+          {GROUP_TYPE_OPTIONS.map((gt: string) => {
             const isSel = attributes.groupType === gt;
             return (
               <TouchableOpacity
@@ -1375,7 +1375,7 @@ export function ServiceFacilityForm({
           Inclusions & Amenities
         </Typography>
         <View style={styles.chipRow}>
-          {TOUR_INCLUSIONS_OPTIONS.map(inc => {
+          {TOUR_INCLUSIONS_OPTIONS.map((inc: string) => {
             const isSel = tourInclusions.includes(inc);
             return (
               <TouchableOpacity
