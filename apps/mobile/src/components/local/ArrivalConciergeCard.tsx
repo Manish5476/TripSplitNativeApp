@@ -240,7 +240,7 @@ export function ArrivalConciergeCard({
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.spotsScroll}
           >
-            {topSpots.map(spot => {
+            {topSpots.map((spot: any) => {
               const coverMedia =
                 spot.media?.find(
                   (m: any) =>

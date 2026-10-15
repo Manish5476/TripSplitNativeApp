@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   StyleSheet,
@@ -21,9 +21,12 @@ import { GlobalBackground } from '../../../components/ui/GlobalBackground';
 import GlobalLoader from '../../../components/common/GlobalLoader';
 import AppIcon from '../../../components/common/AppIcon';
 import { VoucherQRCode } from '../../../components/local/VoucherQRCode';
+import { VenueLocationMapCard } from '../../../components/local/VenueLocationMapCard';
 import { useTravelerReservationDetail } from '../../../hooks/useLocal';
 import { useMyTrips } from '../../../hooks';
 import { tripsApi } from '../../../services/api/trips.api';
+import { offlineVoucherVault } from '../../../services/local/offlineVoucherVault';
+import { networkStateService } from '../../../services/network/networkState';
 import { formatAmount } from '../../../utils/formatters';
 import { haptics } from '../../../utils/haptics';
 import { showToast } from '../../../utils/toast';
@@ -36,35 +39,140 @@ export default function ReservationDetailScreen() {
   const { data: reservation, isLoading } = useTravelerReservationDetail(id);
   const { data: myTripsData } = useMyTrips();
   const trips =
+    myTripsData?.pages?.flatMap((p: any) => p?.trips || []) ||
     (myTripsData as any)?.trips ||
     (Array.isArray(myTripsData) ? myTripsData : []);
 
   const [showPinModal, setShowPinModal] = useState(false);
   const [isPinning, setIsPinning] = useState(false);
+  const [isOnline, setIsOnline] = useState(
+    () => networkStateService.getStatus().isOnline,
+  );
+  const [isSavedOffline, setIsSavedOffline] = useState(() =>
+    offlineVoucherVault.isVoucherSaved(id),
+  );
 
-  if (isLoading || !reservation) {
-    return <GlobalLoader message="Loading reservation voucher..." />;
+  useEffect(() => {
+    const unsub = networkStateService.subscribe(s => {
+      setIsOnline(s.isOnline);
+    });
+    return unsub;
+  }, []);
+
+  useEffect(() => {
+    if (reservation) {
+      offlineVoucherVault.saveVoucher(reservation);
+      setIsSavedOffline(true);
+    }
+  }, [reservation]);
+
+  const handleManualSaveOffline = () => {
+    if (reservation) {
+      offlineVoucherVault.saveVoucher(reservation);
+      setIsSavedOffline(true);
+      haptics.success();
+      showToast.success(
+        'Saved to Offline Vault! 📱',
+        'Available anytime in remote areas with zero network.',
+      );
+    }
+  };
+
+  if (!reservation) {
+    if (isLoading) {
+      return <GlobalLoader message="Loading reservation voucher..." />;
+    }
+    return (
+      <GlobalBackground>
+        <View
+          style={[
+            styles.container,
+            { paddingTop: insets.top + 16, paddingHorizontal: 16 },
+          ]}
+        >
+          <TouchableOpacity
+            onPress={() => router.back()}
+            style={styles.backBtn}
+          >
+            <AppIcon
+              name="arrow-left"
+              size={20}
+              color={theme.colors.textPrimary}
+            />
+          </TouchableOpacity>
+          <View
+            style={{
+              flex: 1,
+              justifyContent: 'center',
+              alignItems: 'center',
+              padding: 24,
+            }}
+          >
+            <AppIcon
+              name="wifi-off"
+              size={48}
+              color={theme.colors.textSecondary}
+            />
+            <Typography
+              variant="h3"
+              weight="bold"
+              style={{
+                color: theme.colors.textPrimary,
+                marginTop: 16,
+                textAlign: 'center',
+              }}
+            >
+              Voucher Not Available Offline
+            </Typography>
+            <Typography
+              variant="body"
+              style={{
+                color: theme.colors.textSecondary,
+                marginTop: 8,
+                textAlign: 'center',
+                lineHeight: 20,
+              }}
+            >
+              This reservation has not yet been cached on this phone. Connect to
+              the internet once to store your digital check-in pass.
+            </Typography>
+            <Button
+              title="Go Back to Bookings"
+              variant="outline"
+              size="md"
+              style={{ marginTop: 24 }}
+              onPress={() => router.back()}
+            />
+          </View>
+        </View>
+      </GlobalBackground>
+    );
   }
 
+  const biz = reservation.business as any;
   const bookingRef =
     reservation.bookingReference || reservation.id?.slice(0, 8)?.toUpperCase();
   const phone =
-    reservation.business?.contactInfo?.phone ||
-    (reservation as any).businessPhone;
+    biz?.phone || biz?.contactInfo?.phone || (reservation as any).businessPhone;
   const address =
-    reservation.business?.location?.address ||
+    biz?.address ||
+    biz?.location?.address ||
     (reservation as any).businessAddress ||
     (reservation as any).businessLocation;
 
   // Directions handler
   const handleOpenDirections = () => {
     haptics.light();
-    const coords =
-      reservation.business?.location?.coordinates ||
-      (reservation as any).businessCoordinates;
-    const lat = coords?.[1] ?? (reservation as any).businessLatitude;
-    const lng = coords?.[0] ?? (reservation as any).businessLongitude;
-    const venueName = reservation.businessName || 'Venue';
+    const lat =
+      biz?.latitude ??
+      biz?.location?.coordinates?.[1] ??
+      (reservation as any).businessLatitude;
+    const lng =
+      biz?.longitude ??
+      biz?.location?.coordinates?.[0] ??
+      (reservation as any).businessLongitude;
+    const venueName =
+      biz?.businessName || biz?.name || reservation.businessName || 'Venue';
     const label = encodeURIComponent(venueName);
 
     let url: string | undefined;
@@ -159,6 +267,41 @@ export default function ReservationDetailScreen() {
         'villa',
       ].some(k => bookingType.includes(k));
 
+      // 1. Add as Itinerary Stop
+      try {
+        const emoji = isStay
+          ? '🏨'
+          : bookingType.includes('dine') || bookingType.includes('food')
+            ? '🍽️'
+            : bookingType.includes('rent')
+              ? '🚗'
+              : '🎒';
+        await tripsApi.addStop(targetTripId, {
+          name: `${reservation.businessName || 'Venue'} - ${reservation.serviceName || 'Booking'}`.substring(
+            0,
+            100,
+          ),
+          emoji,
+          country: (biz?.country || 'IND').substring(0, 3).toUpperCase(),
+          location: {
+            lat: biz?.latitude ?? (reservation as any).businessLatitude,
+            lng: biz?.longitude ?? (reservation as any).businessLongitude,
+            formattedAddress: address || '',
+          },
+          currency: reservation.currency || 'INR',
+          startDate: reservation.startAt || undefined,
+          endDate: reservation.endAt || undefined,
+          budget: reservation.priceSnapshotMinor
+            ? reservation.priceSnapshotMinor / 100
+            : undefined,
+          notes: `Confirmed Reservation #${bookingRef}`,
+          clientOperationId: `booking_${reservation.id || bookingRef}`,
+        });
+      } catch (stopErr: any) {
+        console.warn('Could not auto-add stop subdocument:', stopErr);
+      }
+
+      // 2. Also register in Accommodations or Itinerary
       if (isStay) {
         await tripsApi.addAccommodation(targetTripId, {
           hotelName: reservation.businessName || 'Booked Accommodation',
@@ -175,10 +318,6 @@ export default function ReservationDetailScreen() {
           status: 'confirmed',
           notes: `Wakeru Local reservation #${bookingRef}`,
         });
-        showToast.success(
-          'Pinned to Accommodations',
-          'Reservation added to trip travel plan!',
-        );
       } else {
         await tripsApi.addItineraryDay(targetTripId, {
           date:
@@ -190,11 +329,12 @@ export default function ReservationDetailScreen() {
           notes: `Reserved: ${reservation.serviceName || reservation.businessName} (Ref: #${bookingRef})`,
           location: address || '',
         });
-        showToast.success(
-          'Pinned to Itinerary',
-          'Activity scheduled in your trip itinerary!',
-        );
       }
+
+      showToast.success(
+        'Synced to Trip Itinerary! 📍',
+        'Reservation added to stops & itinerary plan.',
+      );
 
       setShowPinModal(false);
     } catch (err: any) {
@@ -285,6 +425,104 @@ export default function ReservationDetailScreen() {
               Present this digital voucher upon arrival for guaranteed check-in.
             </Typography>
           </GlassCard>
+
+          {/* Offline Status & Quick Vault Save Strip */}
+          <View style={styles.offlineStatusRow}>
+            <View style={styles.offlineStatusPill}>
+              <AppIcon
+                name={
+                  !isOnline
+                    ? 'wifi-off'
+                    : isSavedOffline
+                      ? 'check-circle'
+                      : 'cloud'
+                }
+                size={14}
+                color={!isOnline ? '#F59E0B' : '#10B981'}
+              />
+              <Typography
+                variant="caption"
+                weight="bold"
+                style={{
+                  color: !isOnline ? '#F59E0B' : '#10B981',
+                  marginLeft: 6,
+                  fontSize: 11,
+                }}
+              >
+                {!isOnline
+                  ? 'OFFLINE PASS ACTIVE'
+                  : isSavedOffline
+                    ? 'SAVED OFFLINE ON PHONE'
+                    : 'READY TO CACHE'}
+              </Typography>
+            </View>
+
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={handleManualSaveOffline}
+              style={[
+                styles.saveOfflineBtn,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.borderLight,
+                },
+              ]}
+            >
+              <AppIcon
+                name={isSavedOffline ? 'check' : 'download'}
+                size={13}
+                color={theme.colors.primary}
+              />
+              <Typography
+                variant="caption"
+                weight="bold"
+                style={{
+                  color: theme.colors.primary,
+                  marginLeft: 4,
+                  fontSize: 11,
+                }}
+              >
+                {isSavedOffline ? 'Saved Offline' : 'Save Offline'}
+              </Typography>
+            </TouchableOpacity>
+          </View>
+
+          {!isOnline && (
+            <GlassCard
+              variant="subtle"
+              padding="sm"
+              style={[
+                styles.offlineNoticeCard,
+                {
+                  backgroundColor: 'rgba(245, 158, 11, 0.08)',
+                  borderColor: 'rgba(245, 158, 11, 0.3)',
+                },
+              ]}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <AppIcon name="shield-check" size={16} color="#F59E0B" />
+                <Typography
+                  variant="caption"
+                  weight="bold"
+                  style={{ color: '#F59E0B', marginLeft: 6 }}
+                >
+                  Remote Check-in Pass Verified
+                </Typography>
+              </View>
+              <Typography
+                variant="caption"
+                style={{
+                  color: theme.colors.textSecondary,
+                  marginTop: 4,
+                  lineHeight: 16,
+                }}
+              >
+                You are offline. This official pass is secured on your device.
+                Show the QR code below or state Reference #{bookingRef} for
+                instant check-in.
+              </Typography>
+            </GlassCard>
+          )}
 
           {/* Interactive QR Check-in Pass */}
           <GlassCard variant="subtle" padding="md" style={styles.card}>
@@ -505,6 +743,39 @@ export default function ReservationDetailScreen() {
               </View>
             )}
           </GlassCard>
+
+          {/* Live Interactive Venue Arrival & Navigation Map */}
+          <VenueLocationMapCard
+            venueName={reservation.businessName || 'Booked Venue'}
+            category={
+              reservation.bookingType ||
+              (reservation as any).businessCategory ||
+              'stay'
+            }
+            address={address}
+            city={biz?.location?.city || (reservation as any).businessCity}
+            country={
+              biz?.location?.country ||
+              biz?.country ||
+              (reservation as any).businessCountry
+            }
+            latitude={
+              biz?.latitude ??
+              biz?.location?.coordinates?.[1] ??
+              (reservation as any).businessLatitude
+            }
+            longitude={
+              biz?.longitude ??
+              biz?.location?.coordinates?.[0] ??
+              (reservation as any).businessLongitude
+            }
+            googleMapsUrl={biz?.googleMapsUrl}
+            phone={phone}
+            rating={biz?.rating ?? (reservation as any)?.rating}
+            cardTitle="Arrival & Location Map"
+            isConfirmedBooking={true}
+            bookingRef={bookingRef}
+          />
 
           {/* Business Storefront & Review Actions */}
           <View style={{ gap: 8, marginTop: 4 }}>
@@ -736,5 +1007,34 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  offlineStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+    gap: 8,
+  },
+  offlineStatusPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(16, 185, 129, 0.08)',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+  },
+  saveOfflineBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  offlineNoticeCard: {
+    borderRadius: 14,
+    marginBottom: 12,
+    borderWidth: 1,
   },
 });

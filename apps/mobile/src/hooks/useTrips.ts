@@ -520,8 +520,30 @@ export function useAddStop() {
 
   return useMutation({
     mutationFn: async ({ tripId, data }: { tripId: string; data: any }) => {
-      const response = await tripsApi.addStop(tripId, data);
-      return response.data;
+      try {
+        const response = await tripsApi.addStop(tripId, data);
+        return response.data;
+      } catch (err: any) {
+        // Fallback: append stop to local trip in SQLite so offline travelers can add stops
+        const local = await tripRepository.getLocalTripById(tripId);
+        if (local && local.rawJson) {
+          try {
+            const parsed = JSON.parse(local.rawJson);
+            const stopId = `stop_${Date.now()}`;
+            const newStop = {
+              _id: stopId,
+              ...data,
+              createdAt: new Date().toISOString(),
+            };
+            parsed.stops = [...(parsed.stops || []), newStop];
+            await tripRepository.updateTripLocally(tripId, {
+              stops: parsed.stops,
+            } as any);
+            return { stop: newStop };
+          } catch {}
+        }
+        throw err;
+      }
     },
     meta: { skipGlobalToast: true },
     onSuccess: (_, { tripId }) => {
@@ -549,8 +571,27 @@ export function useUpdateStop() {
       stopId: string;
       data: any;
     }) => {
-      const response = await tripsApi.updateStop(tripId, stopId, data);
-      return response.data?.stop;
+      try {
+        const response = await tripsApi.updateStop(tripId, stopId, data);
+        return response.data?.stop;
+      } catch (err: any) {
+        const local = await tripRepository.getLocalTripById(tripId);
+        if (local && local.rawJson) {
+          try {
+            const parsed = JSON.parse(local.rawJson);
+            parsed.stops = (parsed.stops || []).map((s: any) =>
+              s._id === stopId || s.id === stopId ? { ...s, ...data } : s,
+            );
+            await tripRepository.updateTripLocally(tripId, {
+              stops: parsed.stops,
+            } as any);
+            return parsed.stops.find(
+              (s: any) => s._id === stopId || s.id === stopId,
+            );
+          } catch {}
+        }
+        throw err;
+      }
     },
     onSuccess: (_, { tripId }) => {
       queryClient.invalidateQueries({

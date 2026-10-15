@@ -7,3 +7,4 @@ export * from './ReportBusinessModal';
 export * from './LocationVendorSuggestions';
 export * from './VoucherQRCode';
 export * from './ArrivalConciergeCard';
+export * from './VenueLocationMapCard';

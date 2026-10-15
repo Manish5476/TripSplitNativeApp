@@ -122,6 +122,7 @@ export interface ILocalDatabase {
 
   // Expenses
   getExpenses(tripId: string): Promise<LocalExpense[]>;
+  getExpensesByStop?(stopId: string): Promise<LocalExpense[]>;
   getExpenseById(id: string): Promise<LocalExpense | null>;
   findExpenseByReceiptHash(
     tripId: string,

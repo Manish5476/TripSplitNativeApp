@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   StyleSheet,
@@ -21,8 +21,11 @@ import AppIcon from '../../../components/common/AppIcon';
 import {
   useTravelerBookingDetail,
   useCancelBookingRequest,
+  useBusinessDetail,
 } from '../../../hooks/useLocal';
+import { VenueLocationMapCard } from '../../../components/local';
 import { useMyTrips } from '../../../hooks';
+import { networkStateService } from '../../../services/network/networkState';
 import { formatAmount } from '../../../utils/formatters';
 import { haptics } from '../../../utils/haptics';
 
@@ -33,15 +36,89 @@ export default function BookingDetailScreen() {
   const cancelMutation = useCancelBookingRequest();
 
   const [showTripPicker, setShowTripPicker] = useState(false);
+  const [isOnline, setIsOnline] = useState(
+    () => networkStateService.getStatus().isOnline,
+  );
   const { data: myTripsData } = useMyTrips();
   const trips =
     (myTripsData as any)?.trips ||
     (Array.isArray(myTripsData) ? myTripsData : []);
 
-  const { data: booking, isLoading } = useTravelerBookingDetail(id);
+  useEffect(() => {
+    return networkStateService.subscribe(s => setIsOnline(s.isOnline));
+  }, []);
 
-  if (isLoading || !booking) {
-    return <GlobalLoader message="Loading booking details..." />;
+  const { data: booking, isLoading } = useTravelerBookingDetail(id);
+  const { data: business } = useBusinessDetail(booking?.businessId);
+
+  if (!booking) {
+    if (isLoading) {
+      return <GlobalLoader message="Loading booking details..." />;
+    }
+    return (
+      <GlobalBackground>
+        <View
+          style={[
+            styles.container,
+            { paddingTop: insets.top + 16, paddingHorizontal: 16 },
+          ]}
+        >
+          <TouchableOpacity
+            onPress={() => router.back()}
+            style={styles.backBtn}
+          >
+            <AppIcon
+              name="arrow-left"
+              size={20}
+              color={theme.colors.textPrimary}
+            />
+          </TouchableOpacity>
+          <View
+            style={{
+              flex: 1,
+              justifyContent: 'center',
+              alignItems: 'center',
+              padding: 24,
+            }}
+          >
+            <AppIcon
+              name="wifi-off"
+              size={48}
+              color={theme.colors.textSecondary}
+            />
+            <Typography
+              variant="h3"
+              weight="bold"
+              style={{
+                color: theme.colors.textPrimary,
+                marginTop: 16,
+                textAlign: 'center',
+              }}
+            >
+              Booking Not Cached Offline
+            </Typography>
+            <Typography
+              variant="body"
+              style={{
+                color: theme.colors.textSecondary,
+                marginTop: 8,
+                textAlign: 'center',
+                lineHeight: 20,
+              }}
+            >
+              Connect to the internet to load this booking request details.
+            </Typography>
+            <Button
+              title="Back to My Bookings"
+              variant="outline"
+              size="md"
+              style={{ marginTop: 24 }}
+              onPress={() => router.back()}
+            />
+          </View>
+        </View>
+      </GlobalBackground>
+    );
   }
 
   const handleCancel = () => {
@@ -120,6 +197,41 @@ export default function BookingDetailScreen() {
     } as any);
   };
 
+  const bizFromBooking =
+    (booking as any)?.business || (booking as any)?.reservation?.business;
+  const venueLatitude =
+    business?.latitude ??
+    bizFromBooking?.latitude ??
+    bizFromBooking?.location?.coordinates?.[1] ??
+    (booking as any)?.latitude;
+  const venueLongitude =
+    business?.longitude ??
+    bizFromBooking?.longitude ??
+    bizFromBooking?.location?.coordinates?.[0] ??
+    (booking as any)?.longitude;
+  const venueAddress =
+    business?.address ??
+    bizFromBooking?.address ??
+    bizFromBooking?.location?.address ??
+    (booking as any)?.address;
+  const venueCity =
+    business?.city ??
+    bizFromBooking?.city ??
+    bizFromBooking?.location?.city ??
+    (booking as any)?.city;
+  const venueCountry =
+    business?.country ??
+    bizFromBooking?.country ??
+    bizFromBooking?.location?.country ??
+    (booking as any)?.country;
+  const venuePhone =
+    business?.phone ??
+    bizFromBooking?.phone ??
+    bizFromBooking?.contactInfo?.phone ??
+    (booking as any)?.phone;
+  const venueGoogleMapsUrl =
+    business?.googleMapsUrl ?? bizFromBooking?.googleMapsUrl;
+
   return (
     <GlobalBackground>
       <View
@@ -164,6 +276,31 @@ export default function BookingDetailScreen() {
           ]}
           showsVerticalScrollIndicator={false}
         >
+          {!isOnline && (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                backgroundColor: 'rgba(245, 158, 11, 0.1)',
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+                borderRadius: 10,
+                marginBottom: 12,
+                borderWidth: 1,
+                borderColor: 'rgba(245, 158, 11, 0.3)',
+              }}
+            >
+              <AppIcon name="wifi-off" size={14} color="#F59E0B" />
+              <Typography
+                variant="caption"
+                weight="bold"
+                style={{ color: '#F59E0B', marginLeft: 6 }}
+              >
+                Offline Mode • Showing on-device cached booking
+              </Typography>
+            </View>
+          )}
+
           {/* Status Card */}
           <GlassCard variant="subtle" padding="md" style={styles.card}>
             <View style={styles.rowBetween}>
@@ -352,6 +489,26 @@ export default function BookingDetailScreen() {
               * Fixed rate confirmed during request generation.
             </Typography>
           </GlassCard>
+
+          {/* Live Interactive Venue Arrival & Navigation Map */}
+          <VenueLocationMapCard
+            venueName={
+              booking.businessName || business?.businessName || 'Booked Venue'
+            }
+            category={booking.businessCategory || business?.category || 'venue'}
+            address={venueAddress}
+            city={venueCity}
+            country={venueCountry}
+            latitude={venueLatitude}
+            longitude={venueLongitude}
+            googleMapsUrl={venueGoogleMapsUrl}
+            phone={venuePhone}
+            rating={business?.rating}
+            reviewCount={business?.reviewCount}
+            cardTitle="Arrival & Venue Location"
+            isConfirmedBooking={booking.status === 'ACCEPTED'}
+            bookingRef={booking.bookingReference}
+          />
 
           {/* Actions depending on booking status */}
           <View style={{ gap: 8, marginTop: 8 }}>

@@ -133,6 +133,26 @@ export class ExpenseRepository {
   }
 
   /**
+   * Retrieves expenses for a specific stop from local storage, sorted newest first.
+   */
+  async getExpensesByStop(stopId: string): Promise<IExpense[]> {
+    const localExpenses = this.db.getExpensesByStop
+      ? await this.db.getExpensesByStop(stopId)
+      : [];
+    const activeExpenses = localExpenses.filter(e => !e.isArchived);
+
+    const results: IExpense[] = [];
+    for (const exp of activeExpenses) {
+      const splits = await this.db.getExpenseSplits(exp.id);
+      results.push(this.mapToIExpense(exp, splits));
+    }
+
+    return results.sort(
+      (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
+    );
+  }
+
+  /**
    * Retrieves a single expense by ID from the local database.
    */
   async getExpenseById(expenseId: string): Promise<IExpense | null> {

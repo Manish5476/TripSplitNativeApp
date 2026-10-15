@@ -306,6 +306,17 @@ export class WebDatabaseAdapter implements ILocalDatabase {
       );
   }
 
+  async getExpensesByStop(stopId: string): Promise<LocalExpense[]> {
+    const map = await this.getMap<LocalExpense>(KEYS.EXPENSES);
+    return Array.from(map.values())
+      .filter(e => e.stopId === stopId && !e.isArchived)
+      .sort(
+        (a, b) =>
+          b.date.localeCompare(a.date) ||
+          (b.createdAt || '').localeCompare(a.createdAt || ''),
+      );
+  }
+
   async getExpenseById(id: string): Promise<LocalExpense | null> {
     const map = await this.getMap<LocalExpense>(KEYS.EXPENSES);
     return map.get(id) || null;

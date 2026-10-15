@@ -23,10 +23,13 @@ export function BookingCard({
 }: BookingCardProps) {
   const theme = useTheme();
 
-  const getStatusBadge = (status: BookingStatus) => {
-    switch (status) {
+  const normalizedStatus = (booking.status || '').toUpperCase();
+
+  const getStatusBadge = () => {
+    switch (normalizedStatus) {
+      case 'PENDING':
       case 'REQUESTED':
-        return <Badge label="Requested" variant="warning" />;
+        return <Badge label="Pending Approval" variant="warning" />;
       case 'ACCEPTED':
         return <Badge label="Accepted" variant="success" />;
       case 'DECLINED':
@@ -36,9 +39,28 @@ export function BookingCard({
       case 'EXPIRED':
         return <Badge label="Expired" variant="neutral" />;
       default:
-        return <Badge label={status} variant="info" />;
+        return <Badge label={booking.status || 'Pending'} variant="info" />;
     }
   };
+
+  const resolvedBizName =
+    booking.businessName ||
+    (booking as any).business?.businessName ||
+    (booking as any).business?.name ||
+    'Local Business';
+
+  const resolvedServiceName =
+    booking.serviceName ||
+    (booking as any).service?.serviceName ||
+    (booking as any).service?.name;
+
+  const resolvedDate =
+    (booking as any).requestedDates?.checkIn ||
+    booking.bookingDate ||
+    (booking as any).createdAt?.split('T')[0];
+
+  const resolvedPriceMinor =
+    booking.priceSnapshotMinor || (booking as any).priceMinor || 0;
 
   return (
     <TouchableOpacity
@@ -55,7 +77,7 @@ export function BookingCard({
               numberOfLines={1}
               style={{ color: theme.colors.textPrimary }}
             >
-              {booking.businessName || 'Local Business'}
+              {resolvedBizName}
             </Typography>
             <Typography
               variant="caption"
@@ -64,7 +86,7 @@ export function BookingCard({
               Ref: #{booking.bookingReference}
             </Typography>
           </View>
-          {getStatusBadge(booking.status)}
+          {getStatusBadge()}
         </View>
 
         <View
@@ -76,20 +98,22 @@ export function BookingCard({
             },
           ]}
         >
-          <View style={styles.detailRow}>
-            <AppIcon
-              name="calendar"
-              size={14}
-              color={theme.colors.textSecondary}
-            />
-            <Typography
-              variant="caption"
-              style={{ color: theme.colors.textSecondary, marginLeft: 6 }}
-            >
-              Date: {booking.bookingDate}
-            </Typography>
-          </View>
-          {booking.serviceName && (
+          {resolvedDate && (
+            <View style={styles.detailRow}>
+              <AppIcon
+                name="calendar"
+                size={14}
+                color={theme.colors.textSecondary}
+              />
+              <Typography
+                variant="caption"
+                style={{ color: theme.colors.textSecondary, marginLeft: 6 }}
+              >
+                Date: {resolvedDate}
+              </Typography>
+            </View>
+          )}
+          {resolvedServiceName && (
             <View style={[styles.detailRow, { marginTop: 4 }]}>
               <AppIcon
                 name="tag"
@@ -100,7 +124,7 @@ export function BookingCard({
                 variant="caption"
                 style={{ color: theme.colors.textSecondary, marginLeft: 6 }}
               >
-                Service: {booking.serviceName}
+                Service: {resolvedServiceName}
               </Typography>
             </View>
           )}
@@ -134,27 +158,33 @@ export function BookingCard({
               weight="bold"
               style={{ color: theme.colors.primary }}
             >
-              {formatAmount(booking.priceSnapshotMinor / 100, booking.currency)}
+              {formatAmount(
+                resolvedPriceMinor / 100,
+                booking.currency || 'INR',
+              )}
             </Typography>
           </View>
 
-          {!isVendor && booking.status === 'REQUESTED' && onCancel && (
-            <TouchableOpacity
-              onPress={e => {
-                e.stopPropagation();
-                onCancel();
-              }}
-              style={[styles.cancelBtn, { borderColor: theme.colors.danger }]}
-            >
-              <Typography
-                variant="caption"
-                weight="semibold"
-                style={{ color: theme.colors.danger }}
+          {!isVendor &&
+            (normalizedStatus === 'REQUESTED' ||
+              normalizedStatus === 'PENDING') &&
+            onCancel && (
+              <TouchableOpacity
+                onPress={e => {
+                  e.stopPropagation();
+                  onCancel();
+                }}
+                style={[styles.cancelBtn, { borderColor: theme.colors.danger }]}
               >
-                Cancel
-              </Typography>
-            </TouchableOpacity>
-          )}
+                <Typography
+                  variant="caption"
+                  weight="semibold"
+                  style={{ color: theme.colors.danger }}
+                >
+                  Cancel
+                </Typography>
+              </TouchableOpacity>
+            )}
         </View>
       </GlassCard>
     </TouchableOpacity>

@@ -11,10 +11,12 @@ import {
   Modal,
   TextInput,
   Image,
+  ActivityIndicator,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../../../providers/ThemeProvider';
 import { Typography } from '../../../../components/ui/Typography';
 import { GlassCard } from '../../../../components/ui/GlassCard';
@@ -44,10 +46,12 @@ import {
   useDeleteVendorMedia,
   useSetCoverMedia,
   useCreateVendorService,
+  useUpdateVendorService,
   useDeleteVendorService,
   useUpdateBookingRequestStatus,
   useCompleteReservation,
   useRequestBusinessVerification,
+  useUpdateVendorBusiness,
 } from '../../../../hooks/useLocal';
 import { ServiceFacilityForm } from '../../../../components/vendor/ServiceFacilityForm';
 import { ServiceBadges } from '../../../../components/vendor/ServiceBadges';
@@ -56,6 +60,55 @@ import type {
   BusinessOffer,
   BusinessReview,
 } from '../../../../types/local.types';
+
+function extractCoordsFromUrl(url?: string): { lat?: number; lng?: number } {
+  if (!url || typeof url !== 'string') return {};
+  const trimmed = url.trim();
+  const atMatch = trimmed.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+  if (atMatch) {
+    const lat = parseFloat(atMatch[1]);
+    const lng = parseFloat(atMatch[2]);
+    if (!isNaN(lat) && !isNaN(lng)) return { lat, lng };
+  }
+  const qMatch = trimmed.match(/[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/);
+  if (qMatch) {
+    const lat = parseFloat(qMatch[1]);
+    const lng = parseFloat(qMatch[2]);
+    if (!isNaN(lat) && !isNaN(lng)) return { lat, lng };
+  }
+  const llMatch = trimmed.match(/[?&]ll=(-?\d+\.\d+),(-?\d+\.\d+)/);
+  if (llMatch) {
+    const lat = parseFloat(llMatch[1]);
+    const lng = parseFloat(llMatch[2]);
+    if (!isNaN(lat) && !isNaN(lng)) return { lat, lng };
+  }
+  const embedMatch = trimmed.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
+  if (embedMatch) {
+    const lat = parseFloat(embedMatch[1]);
+    const lng = parseFloat(embedMatch[2]);
+    if (!isNaN(lat) && !isNaN(lng)) return { lat, lng };
+  }
+  return {};
+}
+
+const BUSINESS_CATEGORIES = [
+  { key: 'hotel', label: 'Hotel' },
+  { key: 'resort', label: 'Resort' },
+  { key: 'homestay', label: 'Homestay' },
+  { key: 'hostel', label: 'Hostel' },
+  { key: 'restaurant', label: 'Restaurant' },
+  { key: 'cafe', label: 'Cafe' },
+  { key: 'bakery', label: 'Bakery' },
+  { key: 'cab', label: 'Cab / Taxi' },
+  { key: 'bike_rental', label: 'Bike Rental' },
+  { key: 'car_rental', label: 'Car Rental' },
+  { key: 'tour_guide', label: 'Tour Guide' },
+  { key: 'tour_operator', label: 'Tour Operator' },
+  { key: 'activity_provider', label: 'Activity Provider' },
+  { key: 'shop', label: 'Shop / Store' },
+  { key: 'travel_agent', label: 'Travel Agent' },
+  { key: 'photographer', label: 'Photographer' },
+];
 
 export default function VendorBusinessManageScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -108,6 +161,7 @@ export default function VendorBusinessManageScreen() {
   const completeReservationMutation = useCompleteReservation();
   const requestVerificationMutation = useRequestBusinessVerification();
   const createServiceMutation = useCreateVendorService();
+  const updateServiceMutation = useUpdateVendorService();
   const deleteServiceMutation = useDeleteVendorService();
   const uploadMediaMutation = useUploadVendorMedia();
   const deleteMediaMutation = useDeleteVendorMedia();
@@ -116,6 +170,244 @@ export default function VendorBusinessManageScreen() {
   const updateOfferStatusMutation = useUpdateVendorOfferStatus();
   const deleteOfferMutation = useDeleteVendorOffer();
   const replyToReviewMutation = useReplyToReview();
+  const updateBusinessMutation = useUpdateVendorBusiness();
+
+  // Edit Main Business Profile State
+  const [isEditProfileModalOpen, setIsEditProfileModalOpen] = useState(false);
+  const [editBusinessName, setEditBusinessName] = useState('');
+  const [editCategory, setEditCategory] = useState<string>('hotel');
+  const [editSubcategory, setEditSubcategory] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [editWhatsApp, setEditWhatsApp] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editWebsite, setEditWebsite] = useState('');
+  const [editAddress, setEditAddress] = useState('');
+  const [editCity, setEditCity] = useState('');
+  const [editState, setEditState] = useState('');
+  const [editCountry, setEditCountry] = useState('India');
+  const [editPostalCode, setEditPostalCode] = useState('');
+  const [editGoogleMapsUrl, setEditGoogleMapsUrl] = useState('');
+  const [editLatitude, setEditLatitude] = useState('');
+  const [editLongitude, setEditLongitude] = useState('');
+  const [editCoverPhotoUrl, setEditCoverPhotoUrl] = useState('');
+  const [isUploadingEditCover, setIsUploadingEditCover] = useState(false);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+
+  // Quick Cover / Storefront Banner Upload State
+  const [isUploadingQuickCover, setIsUploadingQuickCover] = useState(false);
+
+  const handleQuickChangeCover = async (useCamera = false) => {
+    if (!id) return;
+    try {
+      const options: any = {
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        quality: 0.85,
+      };
+      const result = useCamera
+        ? await ImagePicker.launchCameraAsync(options)
+        : await ImagePicker.launchImageLibraryAsync(options);
+
+      if (!result.canceled && result.assets?.[0]?.uri) {
+        setIsUploadingQuickCover(true);
+        const res = await usersApi.uploadProfilePicture(result.assets[0].uri);
+        const uploadedUrl = res.data?.photoURL || res.data?.url;
+        if (uploadedUrl) {
+          await uploadMediaMutation.mutateAsync({
+            businessId: id,
+            data: {
+              url: uploadedUrl,
+              mediaType: 'cover',
+              isCover: true,
+              provider: 'url',
+            },
+          });
+          refetchMedia();
+          Alert.alert(
+            'Storefront Banner Updated',
+            'Your new storefront banner has been published and is live!',
+          );
+        }
+      }
+    } catch (err: any) {
+      Alert.alert(
+        'Upload Error',
+        err.message || 'Failed to update storefront banner.',
+      );
+    } finally {
+      setIsUploadingQuickCover(false);
+    }
+  };
+
+  const handlePickEditCover = async (useCamera = false) => {
+    try {
+      const options: any = {
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        quality: 0.85,
+      };
+      const result = useCamera
+        ? await ImagePicker.launchCameraAsync(options)
+        : await ImagePicker.launchImageLibraryAsync(options);
+
+      if (!result.canceled && result.assets?.[0]?.uri) {
+        setIsUploadingEditCover(true);
+        const res = await usersApi.uploadProfilePicture(result.assets[0].uri);
+        const uploadedUrl = res.data?.photoURL || res.data?.url;
+        if (uploadedUrl) {
+          setEditCoverPhotoUrl(uploadedUrl);
+        }
+      }
+    } catch (err: any) {
+      Alert.alert(
+        'Upload Error',
+        err.message || 'Could not process selected image.',
+      );
+    } finally {
+      setIsUploadingEditCover(false);
+    }
+  };
+
+  const handleOpenEditProfileModal = () => {
+    if (!business) return;
+    setEditBusinessName(business.businessName || '');
+    setEditCategory((business.category as string) || 'hotel');
+    setEditSubcategory(business.subcategory || '');
+    setEditDescription(business.description || '');
+    setEditPhone(business.phone || '');
+    setEditWhatsApp(business.whatsappNumber || business.whatsapp || '');
+    setEditEmail(business.email || '');
+    setEditWebsite(business.websiteUrl || business.website || '');
+    setEditAddress(business.address || '');
+    setEditCity(business.city || '');
+    setEditState(business.state || '');
+    setEditCountry(business.country || 'India');
+    setEditPostalCode(business.postalCode || '');
+    setEditGoogleMapsUrl(business.googleMapsUrl || '');
+    setEditLatitude(business.latitude ? String(business.latitude) : '');
+    setEditLongitude(business.longitude ? String(business.longitude) : '');
+    const currentCover =
+      media.find((m: any) => m.mediaType === 'cover') || media[0];
+    setEditCoverPhotoUrl(
+      currentCover?.url || (business as any).coverImageUrl || '',
+    );
+    setIsEditProfileModalOpen(true);
+  };
+
+  const handleAutoExtractCoords = () => {
+    if (!editGoogleMapsUrl.trim()) {
+      Alert.alert('Notice', 'Please paste a Google Maps link first.');
+      return;
+    }
+    const coords = extractCoordsFromUrl(editGoogleMapsUrl.trim());
+    if (coords.lat != null && coords.lng != null) {
+      setEditLatitude(String(coords.lat));
+      setEditLongitude(String(coords.lng));
+      Alert.alert(
+        'GPS Coordinates Found',
+        `Latitude: ${coords.lat}\nLongitude: ${coords.lng}\nCoordinates have been populated automatically!`,
+      );
+    } else {
+      Alert.alert(
+        'Notice',
+        'Could not automatically detect GPS numbers from this link. You can type Latitude and Longitude manually.',
+      );
+    }
+  };
+
+  const handleSaveProfile = async () => {
+    if (!editBusinessName.trim()) {
+      Alert.alert('Validation Error', 'Business name is required.');
+      return;
+    }
+    if (!editPhone.trim()) {
+      Alert.alert('Validation Error', 'Mobile / phone number is required.');
+      return;
+    }
+    if (editPhone.trim().replace(/\D/g, '').length < 8) {
+      Alert.alert(
+        'Validation Error',
+        'Please enter a valid mobile / phone number (at least 8 digits).',
+      );
+      return;
+    }
+    if (!editEmail.trim()) {
+      Alert.alert('Validation Error', 'Email address is required.');
+      return;
+    }
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(editEmail.trim())) {
+      Alert.alert('Validation Error', 'Please enter a valid email address.');
+      return;
+    }
+    if (!editCity.trim()) {
+      Alert.alert('Validation Error', 'City is required.');
+      return;
+    }
+    if (!id) return;
+
+    try {
+      setIsSavingProfile(true);
+      const latNum = parseFloat(editLatitude);
+      const lngNum = parseFloat(editLongitude);
+
+      await updateBusinessMutation.mutateAsync({
+        id,
+        data: {
+          businessName: editBusinessName.trim(),
+          category: editCategory,
+          subcategory: editSubcategory.trim() || undefined,
+          description: editDescription.trim() || undefined,
+          phone: editPhone.trim() || undefined,
+          whatsappNumber: editWhatsApp.trim() || undefined,
+          email: editEmail.trim() || undefined,
+          websiteUrl: editWebsite.trim() || undefined,
+          address: editAddress.trim() || editCity.trim(),
+          city: editCity.trim(),
+          state: editState.trim() || undefined,
+          country: editCountry.trim() || 'India',
+          postalCode: editPostalCode.trim() || undefined,
+          googleMapsUrl: editGoogleMapsUrl.trim() || undefined,
+          latitude: !isNaN(latNum) ? latNum : undefined,
+          longitude: !isNaN(lngNum) ? lngNum : undefined,
+        },
+      });
+
+      if (editCoverPhotoUrl.trim()) {
+        try {
+          const currentCover = media.find((m: any) => m.mediaType === 'cover');
+          if (currentCover?.url !== editCoverPhotoUrl.trim()) {
+            await uploadMediaMutation.mutateAsync({
+              businessId: id,
+              data: {
+                url: editCoverPhotoUrl.trim(),
+                mediaType: 'cover',
+                isCover: true,
+                provider: 'url',
+              },
+            });
+            refetchMedia();
+          }
+        } catch (mediaErr) {
+          console.warn(
+            'Could not auto-update cover photo during profile save:',
+            mediaErr,
+          );
+        }
+      }
+
+      setIsEditProfileModalOpen(false);
+      Alert.alert(
+        'Profile Updated',
+        'Your business details and store profile have been successfully saved!',
+      );
+    } catch (err: any) {
+      Alert.alert('Error', err.message || 'Failed to update business profile.');
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
 
   const [isAddServiceModalOpen, setIsAddServiceModalOpen] = useState(false);
   const [serviceName, setServiceName] = useState('');
@@ -127,6 +419,85 @@ export default function VendorBusinessManageScreen() {
   const [serviceUnit, setServiceUnit] = useState('per night');
   const [serviceDescription, setServiceDescription] = useState('');
   const [isSubmittingService, setIsSubmittingService] = useState(false);
+
+  // Edit Service State & Handlers
+  const [isEditServiceModalOpen, setIsEditServiceModalOpen] = useState(false);
+  const [editingServiceId, setEditingServiceId] = useState<string | null>(null);
+  const [editServiceName, setEditServiceName] = useState('');
+  const [editServiceType, setEditServiceType] = useState('room');
+  const [editServiceAttributes, setEditServiceAttributes] = useState<
+    Record<string, any>
+  >({});
+  const [editServicePrice, setEditServicePrice] = useState('');
+  const [editServiceUnit, setEditServiceUnit] = useState('per night');
+  const [editServiceDescription, setEditServiceDescription] = useState('');
+  const [isSubmittingEditService, setIsSubmittingEditService] = useState(false);
+
+  const handleOpenEditServiceModal = (svc: any) => {
+    setEditingServiceId(svc.id);
+    setEditServiceName(svc.serviceName || svc.name || '');
+    setEditServiceType(svc.serviceType || 'room');
+    const existingPrice = (svc.basePriceMinor ?? svc.priceMinor ?? 0) / 100;
+    setEditServicePrice(existingPrice > 0 ? String(existingPrice) : '');
+    setEditServiceUnit(
+      svc.priceUnit ||
+        (svc.serviceType === 'room' ? 'per night' : 'per person'),
+    );
+    setEditServiceDescription(svc.description || '');
+    const attrs = { ...(svc.attributes || {}) };
+    if (!attrs.imageUrl && svc.images?.[0]?.url) {
+      attrs.imageUrl = svc.images[0].url;
+    }
+    setEditServiceAttributes(attrs);
+    setIsEditServiceModalOpen(true);
+  };
+
+  const handleUpdateService = async () => {
+    if (!editServiceName.trim()) {
+      Alert.alert('Validation Error', 'Service name is required.');
+      return;
+    }
+    const priceNum = parseFloat(editServicePrice);
+    if (isNaN(priceNum) || priceNum < 0) {
+      Alert.alert('Validation Error', 'Please enter a valid price.');
+      return;
+    }
+    if (!id || !editingServiceId) return;
+
+    try {
+      setIsSubmittingEditService(true);
+      const photoUrl =
+        editServiceAttributes.imageUrl || editServiceAttributes.image;
+      await updateServiceMutation.mutateAsync({
+        businessId: id,
+        serviceId: editingServiceId,
+        data: {
+          serviceName: editServiceName.trim(),
+          serviceType: editServiceType || 'other',
+          basePriceMinor: Math.round(priceNum * 100),
+          priceUnit:
+            editServiceUnit.trim() ||
+            (editServiceType === 'room' ? 'per night' : 'per person'),
+          description: editServiceDescription.trim() || undefined,
+          images: photoUrl
+            ? [{ url: photoUrl, altText: editServiceName.trim() }]
+            : undefined,
+          attributes:
+            Object.keys(editServiceAttributes).length > 0
+              ? editServiceAttributes
+              : undefined,
+        },
+      });
+      setIsEditServiceModalOpen(false);
+      setEditingServiceId(null);
+      refetchServices();
+      Alert.alert('Success', 'Service updated successfully!');
+    } catch (err: any) {
+      Alert.alert('Error', err.message || 'Failed to update service.');
+    } finally {
+      setIsSubmittingEditService(false);
+    }
+  };
 
   // Offers State
   const [isAddOfferModalOpen, setIsAddOfferModalOpen] = useState(false);
@@ -574,6 +945,7 @@ export default function VendorBusinessManageScreen() {
               variant="h2"
               weight="bold"
               style={{ color: theme.colors.textPrimary }}
+              numberOfLines={1}
             >
               {business.businessName}
             </Typography>
@@ -584,6 +956,28 @@ export default function VendorBusinessManageScreen() {
               Vendor Operations & CRM Hub
             </Typography>
           </View>
+          <TouchableOpacity
+            onPress={handleOpenEditProfileModal}
+            activeOpacity={0.8}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              backgroundColor: theme.colors.primary,
+              paddingHorizontal: 12,
+              paddingVertical: 7,
+              borderRadius: 8,
+              gap: 5,
+            }}
+          >
+            <AppIcon name="edit" size={14} color={theme.colors.textInverse} />
+            <Typography
+              variant="caption"
+              weight="bold"
+              style={{ color: theme.colors.textInverse }}
+            >
+              Edit
+            </Typography>
+          </TouchableOpacity>
         </View>
 
         {/* Tab Selector */}
@@ -670,6 +1064,127 @@ export default function VendorBusinessManageScreen() {
         >
           {activeTab === 'OVERVIEW' && (
             <View style={{ gap: 12 }}>
+              {/* Storefront Hero & Shop Banner Card */}
+              {(() => {
+                const coverMedia =
+                  media.find((m: any) => m.mediaType === 'cover') || media[0];
+                const coverUri =
+                  coverMedia?.url || (business as any).coverImageUrl;
+
+                return (
+                  <GlassCard
+                    variant="prominent"
+                    padding="none"
+                    style={[styles.card, { overflow: 'hidden' }]}
+                  >
+                    <View
+                      style={{
+                        height: 160,
+                        width: '100%',
+                        position: 'relative',
+                      }}
+                    >
+                      {coverUri ? (
+                        <Image
+                          source={{ uri: coverUri }}
+                          style={{ width: '100%', height: '100%' }}
+                          resizeMode="cover"
+                        />
+                      ) : (
+                        <View
+                          style={{
+                            width: '100%',
+                            height: '100%',
+                            backgroundColor: theme.isDark
+                              ? '#1E293B'
+                              : '#E2E8F0',
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                          }}
+                        >
+                          <AppIcon
+                            name="image"
+                            size={36}
+                            color={theme.colors.textTertiary}
+                          />
+                          <Typography
+                            variant="caption"
+                            style={{
+                              color: theme.colors.textSecondary,
+                              marginTop: 6,
+                            }}
+                          >
+                            No storefront banner uploaded yet
+                          </Typography>
+                        </View>
+                      )}
+                      <LinearGradient
+                        colors={['transparent', 'rgba(0,0,0,0.7)']}
+                        style={StyleSheet.absoluteFill}
+                      />
+                      <View
+                        style={{
+                          position: 'absolute',
+                          top: 10,
+                          left: 12,
+                          flexDirection: 'row',
+                          gap: 6,
+                        }}
+                      >
+                        <Badge label="📸 STOREFRONT BANNER" variant="warning" />
+                        <Badge
+                          label={business.category?.toUpperCase() || 'BUSINESS'}
+                          variant="primary"
+                        />
+                      </View>
+
+                      {/* Quick change actions over banner */}
+                      <View
+                        style={{
+                          position: 'absolute',
+                          bottom: 10,
+                          right: 12,
+                          flexDirection: 'row',
+                          gap: 8,
+                        }}
+                      >
+                        <TouchableOpacity
+                          onPress={() => handleQuickChangeCover(false)}
+                          disabled={isUploadingQuickCover}
+                          activeOpacity={0.8}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            backgroundColor: 'rgba(0,0,0,0.7)',
+                            borderColor: '#fff',
+                            borderWidth: 1,
+                            paddingHorizontal: 10,
+                            paddingVertical: 6,
+                            borderRadius: 8,
+                            gap: 5,
+                          }}
+                        >
+                          {isUploadingQuickCover ? (
+                            <ActivityIndicator size="small" color="#fff" />
+                          ) : (
+                            <AppIcon name="camera" size={13} color="#fff" />
+                          )}
+                          <Typography
+                            variant="caption"
+                            weight="bold"
+                            style={{ color: '#fff', fontSize: 11 }}
+                          >
+                            {isUploadingQuickCover
+                              ? 'Uploading...'
+                              : 'Change Banner'}
+                          </Typography>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  </GlassCard>
+                );
+              })()}
+
               {/* Profile Completeness Card */}
               {completeness && (
                 <GlassCard variant="prominent" padding="md" style={styles.card}>
@@ -702,13 +1217,43 @@ export default function VendorBusinessManageScreen() {
 
               {/* Status & Category */}
               <GlassCard variant="subtle" padding="md" style={styles.card}>
-                <Typography
-                  variant="body"
-                  weight="bold"
-                  style={{ color: theme.colors.textPrimary, marginBottom: 8 }}
-                >
-                  Business Details
-                </Typography>
+                <View style={[styles.rowBetween, { marginBottom: 12 }]}>
+                  <Typography
+                    variant="body"
+                    weight="bold"
+                    style={{ color: theme.colors.textPrimary }}
+                  >
+                    Business Details
+                  </Typography>
+                  <TouchableOpacity
+                    onPress={handleOpenEditProfileModal}
+                    activeOpacity={0.8}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      backgroundColor: theme.colors.primary + '18',
+                      borderColor: theme.colors.primary + '60',
+                      borderWidth: 1,
+                      paddingHorizontal: 10,
+                      paddingVertical: 4,
+                      borderRadius: 6,
+                      gap: 4,
+                    }}
+                  >
+                    <AppIcon
+                      name="edit"
+                      size={13}
+                      color={theme.colors.primary}
+                    />
+                    <Typography
+                      variant="caption"
+                      weight="bold"
+                      style={{ color: theme.colors.primary, fontSize: 11 }}
+                    >
+                      Edit Store Info
+                    </Typography>
+                  </TouchableOpacity>
+                </View>
                 <View style={styles.infoRow}>
                   <Typography
                     variant="caption"
@@ -1220,6 +1765,9 @@ export default function VendorBusinessManageScreen() {
                       key={svc.id}
                       service={svc}
                       isVendor
+                      reviews={reviews}
+                      businessRating={business.rating}
+                      onEdit={() => handleOpenEditServiceModal(svc)}
                       onDelete={() => handleDeleteService(svc.id, sName)}
                     />
                   );
@@ -1631,8 +2179,9 @@ export default function VendorBusinessManageScreen() {
                     padding="md"
                     style={styles.card}
                   >
-                    <BookingCard booking={req} onPress={() => {}} isVendor />
-                    {req.status === 'REQUESTED' && (
+                    {(req.status === 'REQUESTED' ||
+                      req.status === 'pending' ||
+                      req.status === 'PENDING') && (
                       <View style={styles.actionRow}>
                         <Button
                           title="Decline"
@@ -2049,6 +2598,292 @@ export default function VendorBusinessManageScreen() {
                     size="md"
                     onPress={handleAddService}
                     loading={isSubmittingService}
+                    style={{ flex: 1 }}
+                  />
+                </View>
+              </ScrollView>
+            </View>
+          </View>
+        </Modal>
+
+        {/* Edit Service Modal */}
+        <Modal
+          visible={isEditServiceModalOpen}
+          animationType="slide"
+          transparent
+          onRequestClose={() => setIsEditServiceModalOpen(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <View
+              style={[
+                styles.modalCard,
+                {
+                  backgroundColor: theme.isDark ? theme.colors.card : '#FFFFFF',
+                },
+              ]}
+            >
+              <View style={styles.modalHeader}>
+                <Typography
+                  variant="h3"
+                  weight="bold"
+                  style={{ color: theme.colors.textPrimary }}
+                >
+                  Edit Service Details
+                </Typography>
+                <TouchableOpacity
+                  onPress={() => setIsEditServiceModalOpen(false)}
+                >
+                  <AppIcon
+                    name="x"
+                    size={22}
+                    color={theme.colors.textSecondary}
+                  />
+                </TouchableOpacity>
+              </View>
+
+              <ScrollView showsVerticalScrollIndicator={false}>
+                <Typography
+                  variant="caption"
+                  weight="bold"
+                  style={[
+                    styles.modalLabel,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  SERVICE NAME *
+                </Typography>
+                <TextInput
+                  style={[
+                    styles.modalInput,
+                    {
+                      color: theme.colors.textPrimary,
+                      borderColor: theme.colors.borderLight,
+                      backgroundColor: theme.isDark
+                        ? 'rgba(255,255,255,0.06)'
+                        : 'rgba(0,0,0,0.04)',
+                    },
+                  ]}
+                  placeholder="e.g. Deluxe Room, Sunset Tour, Bike Rental"
+                  placeholderTextColor={theme.colors.textTertiary}
+                  value={editServiceName}
+                  onChangeText={setEditServiceName}
+                />
+
+                <Typography
+                  variant="caption"
+                  weight="bold"
+                  style={[
+                    styles.modalLabel,
+                    { color: theme.colors.textSecondary, marginTop: 12 },
+                  ]}
+                >
+                  SERVICE CATEGORY
+                </Typography>
+                <View style={styles.chipGrid}>
+                  {[
+                    {
+                      label: 'Room / Stay',
+                      value: 'room',
+                      defaultUnit: 'per night',
+                    },
+                    {
+                      label: 'Dining / Meal Plan',
+                      value: 'table',
+                      defaultUnit: 'per person',
+                    },
+                    {
+                      label: 'Cuisine / Dish',
+                      value: 'menu_item',
+                      defaultUnit: 'per plate',
+                    },
+                    {
+                      label: 'Buffet / Package',
+                      value: 'package',
+                      defaultUnit: 'per person',
+                    },
+                    {
+                      label: 'Activity',
+                      value: 'activity',
+                      defaultUnit: 'per person',
+                    },
+                    { label: 'Tour', value: 'tour', defaultUnit: 'per person' },
+                    {
+                      label: 'Rental',
+                      value: 'rental_unit',
+                      defaultUnit: 'per day',
+                    },
+                    { label: 'Other', value: 'other', defaultUnit: 'per item' },
+                  ].map(type => {
+                    const isSelected = editServiceType === type.value;
+                    return (
+                      <TouchableOpacity
+                        key={type.value}
+                        onPress={() => {
+                          setEditServiceType(type.value);
+                          if (
+                            !editServiceUnit ||
+                            editServiceUnit === 'per night' ||
+                            editServiceUnit === 'per person'
+                          ) {
+                            setEditServiceUnit(type.defaultUnit);
+                          }
+                        }}
+                        style={[
+                          styles.modalChip,
+                          {
+                            backgroundColor: isSelected
+                              ? theme.colors.primary
+                              : theme.isDark
+                                ? 'rgba(255,255,255,0.06)'
+                                : 'rgba(0,0,0,0.04)',
+                            borderColor: isSelected
+                              ? theme.colors.primary
+                              : theme.colors.borderLight,
+                          },
+                        ]}
+                      >
+                        <Typography
+                          variant="caption"
+                          weight={isSelected ? 'bold' : 'normal'}
+                          style={{
+                            color: isSelected
+                              ? theme.colors.textInverse
+                              : theme.colors.textSecondary,
+                          }}
+                        >
+                          {type.label}
+                        </Typography>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                {/* Category-Specific Facilities & Configuration (Rooms, Dining, Rentals, Tours) */}
+                <ServiceFacilityForm
+                  serviceType={editServiceType}
+                  attributes={editServiceAttributes}
+                  onChangeAttributes={setEditServiceAttributes}
+                  onSelectPresetName={suggested => {
+                    if (!editServiceName.trim()) setEditServiceName(suggested);
+                  }}
+                  businessMedia={media}
+                />
+
+                <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>
+                  <View style={{ flex: 1 }}>
+                    <Typography
+                      variant="caption"
+                      weight="bold"
+                      style={[
+                        styles.modalLabel,
+                        { color: theme.colors.textSecondary },
+                      ]}
+                    >
+                      PRICE (₹ INR) *
+                    </Typography>
+                    <TextInput
+                      style={[
+                        styles.modalInput,
+                        {
+                          color: theme.colors.textPrimary,
+                          borderColor: theme.colors.borderLight,
+                          backgroundColor: theme.isDark
+                            ? 'rgba(255,255,255,0.06)'
+                            : 'rgba(0,0,0,0.04)',
+                        },
+                      ]}
+                      placeholder="e.g. 1500"
+                      placeholderTextColor={theme.colors.textTertiary}
+                      value={editServicePrice}
+                      onChangeText={setEditServicePrice}
+                      keyboardType="numeric"
+                    />
+                  </View>
+
+                  <View style={{ flex: 1 }}>
+                    <Typography
+                      variant="caption"
+                      weight="bold"
+                      style={[
+                        styles.modalLabel,
+                        { color: theme.colors.textSecondary },
+                      ]}
+                    >
+                      PRICE UNIT
+                    </Typography>
+                    <TextInput
+                      style={[
+                        styles.modalInput,
+                        {
+                          color: theme.colors.textPrimary,
+                          borderColor: theme.colors.borderLight,
+                          backgroundColor: theme.isDark
+                            ? 'rgba(255,255,255,0.06)'
+                            : 'rgba(0,0,0,0.04)',
+                        },
+                      ]}
+                      placeholder="e.g. per night, per day"
+                      placeholderTextColor={theme.colors.textTertiary}
+                      value={editServiceUnit}
+                      onChangeText={setEditServiceUnit}
+                    />
+                  </View>
+                </View>
+
+                <Typography
+                  variant="caption"
+                  weight="bold"
+                  style={[
+                    styles.modalLabel,
+                    { color: theme.colors.textSecondary, marginTop: 12 },
+                  ]}
+                >
+                  DESCRIPTION (OPTIONAL)
+                </Typography>
+                <TextInput
+                  style={[
+                    styles.modalInput,
+                    {
+                      height: 80,
+                      textAlignVertical: 'top',
+                      color: theme.colors.textPrimary,
+                      borderColor: theme.colors.borderLight,
+                      backgroundColor: theme.isDark
+                        ? 'rgba(255,255,255,0.06)'
+                        : 'rgba(0,0,0,0.04)',
+                    },
+                  ]}
+                  placeholder="Describe this room/activity/vehicle in detail..."
+                  placeholderTextColor={theme.colors.textTertiary}
+                  value={editServiceDescription}
+                  onChangeText={setEditServiceDescription}
+                  multiline
+                  numberOfLines={3}
+                />
+
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    gap: 12,
+                    marginTop: 18,
+                    marginBottom: 10,
+                  }}
+                >
+                  <Button
+                    title="Cancel"
+                    variant="secondary"
+                    size="md"
+                    onPress={() => setIsEditServiceModalOpen(false)}
+                    style={{ flex: 1 }}
+                  />
+                  <Button
+                    title={
+                      isSubmittingEditService ? 'Saving...' : 'Save Changes'
+                    }
+                    variant="primary"
+                    size="md"
+                    onPress={handleUpdateService}
+                    loading={isSubmittingEditService}
                     style={{ flex: 1 }}
                   />
                 </View>
@@ -2745,6 +3580,874 @@ export default function VendorBusinessManageScreen() {
                     size="md"
                     onPress={handleSubmitReply}
                     loading={isSubmittingReply}
+                    style={{ flex: 1 }}
+                  />
+                </View>
+              </ScrollView>
+            </View>
+          </View>
+        </Modal>
+
+        {/* Edit Main Business Listing / Store Profile Modal */}
+        <Modal
+          visible={isEditProfileModalOpen}
+          animationType="slide"
+          transparent
+          onRequestClose={() => setIsEditProfileModalOpen(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <View
+              style={[
+                styles.modalCard,
+                {
+                  backgroundColor: theme.colors.card,
+                  maxHeight: '90%',
+                },
+              ]}
+            >
+              <View style={styles.modalHeader}>
+                <View style={{ flex: 1 }}>
+                  <Typography
+                    variant="h3"
+                    weight="bold"
+                    style={{ color: theme.colors.textPrimary }}
+                  >
+                    Edit Business Profile
+                  </Typography>
+                  <Typography
+                    variant="caption"
+                    style={{ color: theme.colors.textSecondary, marginTop: 2 }}
+                  >
+                    Update store listing, contact channels & GPS location
+                  </Typography>
+                </View>
+                <TouchableOpacity
+                  onPress={() => setIsEditProfileModalOpen(false)}
+                  style={{ padding: 4 }}
+                >
+                  <AppIcon
+                    name="x"
+                    size={20}
+                    color={theme.colors.textSecondary}
+                  />
+                </TouchableOpacity>
+              </View>
+
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                contentContainerStyle={{ gap: 14, paddingBottom: 24 }}
+              >
+                {/* Storefront Banner / Cover Photo Section */}
+                <View>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginBottom: 6,
+                    }}
+                  >
+                    <Typography
+                      variant="caption"
+                      weight="bold"
+                      style={[
+                        styles.modalLabel,
+                        { color: theme.colors.textSecondary, marginBottom: 0 },
+                      ]}
+                    >
+                      STOREFRONT BANNER / COVER PHOTO
+                    </Typography>
+                    {editCoverPhotoUrl.trim().length > 0 && (
+                      <Typography
+                        variant="caption"
+                        weight="bold"
+                        style={{ color: '#10B981', fontSize: 11 }}
+                      >
+                        ✓ Photo Selected
+                      </Typography>
+                    )}
+                  </View>
+
+                  {/* Banner Preview */}
+                  <View
+                    style={{
+                      height: 140,
+                      width: '100%',
+                      borderRadius: 12,
+                      overflow: 'hidden',
+                      borderWidth: 1,
+                      borderColor: theme.colors.borderLight,
+                      marginBottom: 10,
+                      backgroundColor: theme.isDark ? '#1E293B' : '#E2E8F0',
+                      position: 'relative',
+                    }}
+                  >
+                    {editCoverPhotoUrl.trim().length > 0 ? (
+                      <Image
+                        source={{ uri: editCoverPhotoUrl.trim() }}
+                        style={{ width: '100%', height: '100%' }}
+                        resizeMode="cover"
+                      />
+                    ) : (
+                      <View
+                        style={{
+                          flex: 1,
+                          justifyContent: 'center',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <AppIcon
+                          name="image"
+                          size={32}
+                          color={theme.colors.textTertiary}
+                        />
+                        <Typography
+                          variant="caption"
+                          style={{
+                            color: theme.colors.textTertiary,
+                            marginTop: 4,
+                          }}
+                        >
+                          No storefront cover photo selected
+                        </Typography>
+                      </View>
+                    )}
+                    {isUploadingEditCover && (
+                      <View
+                        style={[
+                          StyleSheet.absoluteFill,
+                          {
+                            backgroundColor: 'rgba(0,0,0,0.6)',
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                          },
+                        ]}
+                      >
+                        <ActivityIndicator size="small" color="#fff" />
+                        <Typography
+                          variant="caption"
+                          style={{ color: '#fff', marginTop: 4 }}
+                        >
+                          Processing photo...
+                        </Typography>
+                      </View>
+                    )}
+                  </View>
+
+                  {/* Upload Actions */}
+                  <View
+                    style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}
+                  >
+                    <TouchableOpacity
+                      onPress={() => handlePickEditCover(false)}
+                      disabled={isUploadingEditCover}
+                      activeOpacity={0.8}
+                      style={{
+                        flex: 1,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        backgroundColor: theme.colors.primary,
+                        paddingVertical: 10,
+                        borderRadius: 10,
+                        gap: 6,
+                      }}
+                    >
+                      <AppIcon name="image" size={14} color="#fff" />
+                      <Typography
+                        variant="caption"
+                        weight="bold"
+                        style={{ color: '#fff' }}
+                      >
+                        Pick from Gallery
+                      </Typography>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      onPress={() => handlePickEditCover(true)}
+                      disabled={isUploadingEditCover}
+                      activeOpacity={0.8}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        backgroundColor: theme.isDark
+                          ? 'rgba(255,255,255,0.08)'
+                          : '#F1F5F9',
+                        borderColor: theme.colors.borderLight,
+                        borderWidth: 1,
+                        paddingHorizontal: 16,
+                        paddingVertical: 10,
+                        borderRadius: 10,
+                        gap: 6,
+                      }}
+                    >
+                      <AppIcon
+                        name="camera"
+                        size={14}
+                        color={theme.colors.textPrimary}
+                      />
+                      <Typography
+                        variant="caption"
+                        weight="bold"
+                        style={{ color: theme.colors.textPrimary }}
+                      >
+                        Camera
+                      </Typography>
+                    </TouchableOpacity>
+
+                    {editCoverPhotoUrl.trim().length > 0 && (
+                      <TouchableOpacity
+                        onPress={() => setEditCoverPhotoUrl('')}
+                        activeOpacity={0.8}
+                        style={{
+                          justifyContent: 'center',
+                          alignItems: 'center',
+                          paddingHorizontal: 12,
+                          borderRadius: 10,
+                          borderWidth: 1,
+                          borderColor: '#EF4444',
+                          backgroundColor: 'rgba(239,68,68,0.08)',
+                        }}
+                      >
+                        <AppIcon name="x" size={14} color="#EF4444" />
+                      </TouchableOpacity>
+                    )}
+                  </View>
+
+                  {/* Photo URL input fallback */}
+                  <TextInput
+                    style={[
+                      styles.modalInput,
+                      {
+                        color: theme.colors.textPrimary,
+                        borderColor: theme.colors.borderLight,
+                        backgroundColor: theme.isDark
+                          ? 'rgba(255,255,255,0.06)'
+                          : 'rgba(0,0,0,0.04)',
+                        fontSize: 12,
+                        height: 40,
+                      },
+                    ]}
+                    placeholder="Or paste photo link (https://...)"
+                    placeholderTextColor={theme.colors.textTertiary}
+                    value={
+                      editCoverPhotoUrl.startsWith('file://')
+                        ? ''
+                        : editCoverPhotoUrl
+                    }
+                    onChangeText={setEditCoverPhotoUrl}
+                    autoCapitalize="none"
+                  />
+                </View>
+
+                {/* Business Name */}
+                <View>
+                  <Typography
+                    variant="caption"
+                    weight="bold"
+                    style={[
+                      styles.modalLabel,
+                      { color: theme.colors.textSecondary },
+                    ]}
+                  >
+                    BUSINESS NAME *
+                  </Typography>
+                  <TextInput
+                    style={[
+                      styles.modalInput,
+                      {
+                        color: theme.colors.textPrimary,
+                        borderColor: theme.colors.borderLight,
+                        backgroundColor: theme.isDark
+                          ? 'rgba(255,255,255,0.06)'
+                          : 'rgba(0,0,0,0.04)',
+                      },
+                    ]}
+                    placeholder="e.g. Grand Himalayan Retreat & Spa"
+                    placeholderTextColor={theme.colors.textTertiary}
+                    value={editBusinessName}
+                    onChangeText={setEditBusinessName}
+                  />
+                </View>
+
+                {/* Category Selection */}
+                <View>
+                  <Typography
+                    variant="caption"
+                    weight="bold"
+                    style={[
+                      styles.modalLabel,
+                      { color: theme.colors.textSecondary },
+                    ]}
+                  >
+                    PRIMARY CATEGORY *
+                  </Typography>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
+                  >
+                    {BUSINESS_CATEGORIES.map(cat => {
+                      const isSelected = editCategory === cat.key;
+                      return (
+                        <TouchableOpacity
+                          key={cat.key}
+                          onPress={() => setEditCategory(cat.key)}
+                          activeOpacity={0.7}
+                          style={[
+                            styles.modalChip,
+                            {
+                              backgroundColor: isSelected
+                                ? theme.colors.primary
+                                : theme.isDark
+                                  ? 'rgba(255,255,255,0.05)'
+                                  : 'rgba(0,0,0,0.03)',
+                              borderColor: isSelected
+                                ? theme.colors.primary
+                                : theme.colors.borderLight,
+                            },
+                          ]}
+                        >
+                          <Typography
+                            variant="caption"
+                            weight={isSelected ? 'bold' : 'normal'}
+                            style={{
+                              color: isSelected
+                                ? theme.colors.textInverse
+                                : theme.colors.textSecondary,
+                            }}
+                          >
+                            {cat.label}
+                          </Typography>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+
+                {/* Subcategory / Specialty Tag */}
+                <View>
+                  <Typography
+                    variant="caption"
+                    weight="bold"
+                    style={[
+                      styles.modalLabel,
+                      { color: theme.colors.textSecondary },
+                    ]}
+                  >
+                    SPECIALTY / SUBCATEGORY
+                  </Typography>
+                  <TextInput
+                    style={[
+                      styles.modalInput,
+                      {
+                        color: theme.colors.textPrimary,
+                        borderColor: theme.colors.borderLight,
+                        backgroundColor: theme.isDark
+                          ? 'rgba(255,255,255,0.06)'
+                          : 'rgba(0,0,0,0.04)',
+                      },
+                    ]}
+                    placeholder="e.g. Boutique Riverside Resort, Woodfired Pizza"
+                    placeholderTextColor={theme.colors.textTertiary}
+                    value={editSubcategory}
+                    onChangeText={setEditSubcategory}
+                  />
+                </View>
+
+                {/* Description */}
+                <View>
+                  <Typography
+                    variant="caption"
+                    weight="bold"
+                    style={[
+                      styles.modalLabel,
+                      { color: theme.colors.textSecondary },
+                    ]}
+                  >
+                    DESCRIPTION & OVERVIEW
+                  </Typography>
+                  <TextInput
+                    style={[
+                      styles.modalInput,
+                      {
+                        color: theme.colors.textPrimary,
+                        borderColor: theme.colors.borderLight,
+                        backgroundColor: theme.isDark
+                          ? 'rgba(255,255,255,0.06)'
+                          : 'rgba(0,0,0,0.04)',
+                        height: 90,
+                        textAlignVertical: 'top',
+                      },
+                    ]}
+                    placeholder="Highlight your standout amenities, peaceful atmosphere, mountain views, special delicacies, or rental fleet..."
+                    placeholderTextColor={theme.colors.textTertiary}
+                    value={editDescription}
+                    onChangeText={setEditDescription}
+                    multiline
+                  />
+                </View>
+
+                {/* Direct Contact Channels */}
+                <View style={{ gap: 10 }}>
+                  <Typography
+                    variant="caption"
+                    weight="bold"
+                    style={{
+                      color: theme.colors.primary,
+                      fontSize: 12,
+                      letterSpacing: 0.5,
+                      marginTop: 4,
+                    }}
+                  >
+                    DIRECT CONTACT CHANNELS
+                  </Typography>
+
+                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                    <View style={{ flex: 1 }}>
+                      <Typography
+                        variant="caption"
+                        weight="bold"
+                        style={[
+                          styles.modalLabel,
+                          { color: theme.colors.textSecondary },
+                        ]}
+                      >
+                        MOBILE / PHONE NUMBER *
+                      </Typography>
+                      <TextInput
+                        style={[
+                          styles.modalInput,
+                          {
+                            color: theme.colors.textPrimary,
+                            borderColor: theme.colors.borderLight,
+                            backgroundColor: theme.isDark
+                              ? 'rgba(255,255,255,0.06)'
+                              : 'rgba(0,0,0,0.04)',
+                          },
+                        ]}
+                        placeholder="+91 9876543210"
+                        placeholderTextColor={theme.colors.textTertiary}
+                        value={editPhone}
+                        onChangeText={setEditPhone}
+                        keyboardType="phone-pad"
+                      />
+                    </View>
+
+                    <View style={{ flex: 1 }}>
+                      <Typography
+                        variant="caption"
+                        style={[
+                          styles.modalLabel,
+                          { color: theme.colors.textSecondary },
+                        ]}
+                      >
+                        WHATSAPP NUMBER
+                      </Typography>
+                      <TextInput
+                        style={[
+                          styles.modalInput,
+                          {
+                            color: theme.colors.textPrimary,
+                            borderColor: theme.colors.borderLight,
+                            backgroundColor: theme.isDark
+                              ? 'rgba(255,255,255,0.06)'
+                              : 'rgba(0,0,0,0.04)',
+                          },
+                        ]}
+                        placeholder="+91 9876543210"
+                        placeholderTextColor={theme.colors.textTertiary}
+                        value={editWhatsApp}
+                        onChangeText={setEditWhatsApp}
+                        keyboardType="phone-pad"
+                      />
+                    </View>
+                  </View>
+
+                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                    <View style={{ flex: 1 }}>
+                      <Typography
+                        variant="caption"
+                        weight="bold"
+                        style={[
+                          styles.modalLabel,
+                          { color: theme.colors.textSecondary },
+                        ]}
+                      >
+                        EMAIL ADDRESS *
+                      </Typography>
+                      <TextInput
+                        style={[
+                          styles.modalInput,
+                          {
+                            color: theme.colors.textPrimary,
+                            borderColor: theme.colors.borderLight,
+                            backgroundColor: theme.isDark
+                              ? 'rgba(255,255,255,0.06)'
+                              : 'rgba(0,0,0,0.04)',
+                          },
+                        ]}
+                        placeholder="contact@business.com"
+                        placeholderTextColor={theme.colors.textTertiary}
+                        value={editEmail}
+                        onChangeText={setEditEmail}
+                        keyboardType="email-address"
+                        autoCapitalize="none"
+                      />
+                    </View>
+
+                    <View style={{ flex: 1 }}>
+                      <Typography
+                        variant="caption"
+                        style={[
+                          styles.modalLabel,
+                          { color: theme.colors.textSecondary },
+                        ]}
+                      >
+                        WEBSITE
+                      </Typography>
+                      <TextInput
+                        style={[
+                          styles.modalInput,
+                          {
+                            color: theme.colors.textPrimary,
+                            borderColor: theme.colors.borderLight,
+                            backgroundColor: theme.isDark
+                              ? 'rgba(255,255,255,0.06)'
+                              : 'rgba(0,0,0,0.04)',
+                          },
+                        ]}
+                        placeholder="https://mybusiness.com"
+                        placeholderTextColor={theme.colors.textTertiary}
+                        value={editWebsite}
+                        onChangeText={setEditWebsite}
+                        keyboardType="url"
+                        autoCapitalize="none"
+                      />
+                    </View>
+                  </View>
+                </View>
+
+                {/* Location & Address */}
+                <View style={{ gap: 10 }}>
+                  <Typography
+                    variant="caption"
+                    weight="bold"
+                    style={{
+                      color: theme.colors.primary,
+                      fontSize: 12,
+                      letterSpacing: 0.5,
+                      marginTop: 6,
+                    }}
+                  >
+                    LOCATION & ADDRESS
+                  </Typography>
+
+                  <View>
+                    <Typography
+                      variant="caption"
+                      style={[
+                        styles.modalLabel,
+                        { color: theme.colors.textSecondary },
+                      ]}
+                    >
+                      STREET / LOCALITY ADDRESS
+                    </Typography>
+                    <TextInput
+                      style={[
+                        styles.modalInput,
+                        {
+                          color: theme.colors.textPrimary,
+                          borderColor: theme.colors.borderLight,
+                          backgroundColor: theme.isDark
+                            ? 'rgba(255,255,255,0.06)'
+                            : 'rgba(0,0,0,0.04)',
+                        },
+                      ]}
+                      placeholder="e.g. Near Hadimba Temple Road, Village Dhungri"
+                      placeholderTextColor={theme.colors.textTertiary}
+                      value={editAddress}
+                      onChangeText={setEditAddress}
+                    />
+                  </View>
+
+                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                    <View style={{ flex: 1 }}>
+                      <Typography
+                        variant="caption"
+                        style={[
+                          styles.modalLabel,
+                          { color: theme.colors.textSecondary },
+                        ]}
+                      >
+                        CITY *
+                      </Typography>
+                      <TextInput
+                        style={[
+                          styles.modalInput,
+                          {
+                            color: theme.colors.textPrimary,
+                            borderColor: theme.colors.borderLight,
+                            backgroundColor: theme.isDark
+                              ? 'rgba(255,255,255,0.06)'
+                              : 'rgba(0,0,0,0.04)',
+                          },
+                        ]}
+                        placeholder="e.g. Manali"
+                        placeholderTextColor={theme.colors.textTertiary}
+                        value={editCity}
+                        onChangeText={setEditCity}
+                      />
+                    </View>
+
+                    <View style={{ flex: 1 }}>
+                      <Typography
+                        variant="caption"
+                        style={[
+                          styles.modalLabel,
+                          { color: theme.colors.textSecondary },
+                        ]}
+                      >
+                        STATE
+                      </Typography>
+                      <TextInput
+                        style={[
+                          styles.modalInput,
+                          {
+                            color: theme.colors.textPrimary,
+                            borderColor: theme.colors.borderLight,
+                            backgroundColor: theme.isDark
+                              ? 'rgba(255,255,255,0.06)'
+                              : 'rgba(0,0,0,0.04)',
+                          },
+                        ]}
+                        placeholder="e.g. Himachal Pradesh"
+                        placeholderTextColor={theme.colors.textTertiary}
+                        value={editState}
+                        onChangeText={setEditState}
+                      />
+                    </View>
+                  </View>
+
+                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                    <View style={{ flex: 1 }}>
+                      <Typography
+                        variant="caption"
+                        style={[
+                          styles.modalLabel,
+                          { color: theme.colors.textSecondary },
+                        ]}
+                      >
+                        COUNTRY
+                      </Typography>
+                      <TextInput
+                        style={[
+                          styles.modalInput,
+                          {
+                            color: theme.colors.textPrimary,
+                            borderColor: theme.colors.borderLight,
+                            backgroundColor: theme.isDark
+                              ? 'rgba(255,255,255,0.06)'
+                              : 'rgba(0,0,0,0.04)',
+                          },
+                        ]}
+                        placeholder="India"
+                        placeholderTextColor={theme.colors.textTertiary}
+                        value={editCountry}
+                        onChangeText={setEditCountry}
+                      />
+                    </View>
+
+                    <View style={{ flex: 1 }}>
+                      <Typography
+                        variant="caption"
+                        style={[
+                          styles.modalLabel,
+                          { color: theme.colors.textSecondary },
+                        ]}
+                      >
+                        POSTAL CODE / PIN
+                      </Typography>
+                      <TextInput
+                        style={[
+                          styles.modalInput,
+                          {
+                            color: theme.colors.textPrimary,
+                            borderColor: theme.colors.borderLight,
+                            backgroundColor: theme.isDark
+                              ? 'rgba(255,255,255,0.06)'
+                              : 'rgba(0,0,0,0.04)',
+                          },
+                        ]}
+                        placeholder="175131"
+                        placeholderTextColor={theme.colors.textTertiary}
+                        value={editPostalCode}
+                        onChangeText={setEditPostalCode}
+                        keyboardType="numeric"
+                      />
+                    </View>
+                  </View>
+                </View>
+
+                {/* Google Maps & GPS Coords */}
+                <View style={{ gap: 10 }}>
+                  <View style={[styles.rowBetween, { marginTop: 6 }]}>
+                    <Typography
+                      variant="caption"
+                      weight="bold"
+                      style={{
+                        color: theme.colors.primary,
+                        fontSize: 12,
+                        letterSpacing: 0.5,
+                      }}
+                    >
+                      MAPS & GPS PINPOINT
+                    </Typography>
+                    {editGoogleMapsUrl.trim().length > 0 && (
+                      <TouchableOpacity
+                        onPress={handleAutoExtractCoords}
+                        activeOpacity={0.7}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          backgroundColor: theme.colors.primary + '20',
+                          paddingHorizontal: 8,
+                          paddingVertical: 3,
+                          borderRadius: 6,
+                          gap: 4,
+                        }}
+                      >
+                        <AppIcon
+                          name="map-pin"
+                          size={12}
+                          color={theme.colors.primary}
+                        />
+                        <Typography
+                          variant="caption"
+                          weight="bold"
+                          style={{ color: theme.colors.primary, fontSize: 10 }}
+                        >
+                          Auto Extract GPS
+                        </Typography>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+
+                  <View>
+                    <Typography
+                      variant="caption"
+                      style={[
+                        styles.modalLabel,
+                        { color: theme.colors.textSecondary },
+                      ]}
+                    >
+                      GOOGLE MAPS SHARE LINK
+                    </Typography>
+                    <TextInput
+                      style={[
+                        styles.modalInput,
+                        {
+                          color: theme.colors.textPrimary,
+                          borderColor: theme.colors.borderLight,
+                          backgroundColor: theme.isDark
+                            ? 'rgba(255,255,255,0.06)'
+                            : 'rgba(0,0,0,0.04)',
+                        },
+                      ]}
+                      placeholder="https://maps.google.com/?q=..."
+                      placeholderTextColor={theme.colors.textTertiary}
+                      value={editGoogleMapsUrl}
+                      onChangeText={setEditGoogleMapsUrl}
+                      keyboardType="url"
+                      autoCapitalize="none"
+                    />
+                  </View>
+
+                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                    <View style={{ flex: 1 }}>
+                      <Typography
+                        variant="caption"
+                        style={[
+                          styles.modalLabel,
+                          { color: theme.colors.textSecondary },
+                        ]}
+                      >
+                        LATITUDE
+                      </Typography>
+                      <TextInput
+                        style={[
+                          styles.modalInput,
+                          {
+                            color: theme.colors.textPrimary,
+                            borderColor: theme.colors.borderLight,
+                            backgroundColor: theme.isDark
+                              ? 'rgba(255,255,255,0.06)'
+                              : 'rgba(0,0,0,0.04)',
+                          },
+                        ]}
+                        placeholder="e.g. 32.2432"
+                        placeholderTextColor={theme.colors.textTertiary}
+                        value={editLatitude}
+                        onChangeText={setEditLatitude}
+                        keyboardType="numeric"
+                      />
+                    </View>
+
+                    <View style={{ flex: 1 }}>
+                      <Typography
+                        variant="caption"
+                        style={[
+                          styles.modalLabel,
+                          { color: theme.colors.textSecondary },
+                        ]}
+                      >
+                        LONGITUDE
+                      </Typography>
+                      <TextInput
+                        style={[
+                          styles.modalInput,
+                          {
+                            color: theme.colors.textPrimary,
+                            borderColor: theme.colors.borderLight,
+                            backgroundColor: theme.isDark
+                              ? 'rgba(255,255,255,0.06)'
+                              : 'rgba(0,0,0,0.04)',
+                          },
+                        ]}
+                        placeholder="e.g. 77.1892"
+                        placeholderTextColor={theme.colors.textTertiary}
+                        value={editLongitude}
+                        onChangeText={setEditLongitude}
+                        keyboardType="numeric"
+                      />
+                    </View>
+                  </View>
+                </View>
+
+                {/* Submit Actions */}
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    gap: 12,
+                    marginTop: 16,
+                    marginBottom: 10,
+                  }}
+                >
+                  <Button
+                    title="Cancel"
+                    variant="secondary"
+                    size="md"
+                    onPress={() => setIsEditProfileModalOpen(false)}
+                    style={{ flex: 1 }}
+                  />
+                  <Button
+                    title={isSavingProfile ? 'Saving...' : 'Save Changes'}
+                    variant="primary"
+                    size="md"
+                    onPress={handleSaveProfile}
+                    loading={isSavingProfile}
                     style={{ flex: 1 }}
                   />
                 </View>

@@ -18,8 +18,22 @@ export function useStopExpenses(stopId: string, filters?: Record<string, any>) {
   return useQuery({
     queryKey: queryKeys.expenses.byStop(stopId, filters),
     queryFn: async () => {
-      const response = await expensesApi.getStopExpenses(stopId, filters);
-      return response.data;
+      try {
+        const response = await expensesApi.getStopExpenses(stopId, filters);
+        return response.data;
+      } catch {
+        const localExpenses = await expenseRepository.getExpensesByStop(stopId);
+        return {
+          expenses: localExpenses,
+          pagination: {
+            total: localExpenses.length,
+            page: 1,
+            pages: 1,
+            limit: localExpenses.length,
+            hasMore: false,
+          },
+        };
+      }
     },
     enabled: !!stopId,
   });
@@ -36,12 +50,26 @@ export function useInfiniteStopExpenses(
   return useInfiniteQuery({
     queryKey: [...queryKeys.expenses.byStop(stopId, filters), 'infinite'],
     queryFn: async ({ pageParam = 1 }) => {
-      const response = await expensesApi.getStopExpenses(stopId, {
-        ...filters,
-        page: pageParam,
-        limit: 30,
-      });
-      return response.data;
+      try {
+        const response = await expensesApi.getStopExpenses(stopId, {
+          ...filters,
+          page: pageParam,
+          limit: 30,
+        });
+        return response.data;
+      } catch {
+        const localExpenses = await expenseRepository.getExpensesByStop(stopId);
+        return {
+          expenses: localExpenses,
+          pagination: {
+            total: localExpenses.length,
+            page: 1,
+            pages: 1,
+            limit: localExpenses.length,
+            hasMore: false,
+          },
+        };
+      }
     },
     getNextPageParam: (lastPage: any) => {
       if (lastPage?.pagination?.hasMore) {
@@ -62,8 +90,29 @@ export function useStopExpenseSummary(stopId: string) {
   return useQuery({
     queryKey: [...queryKeys.expenses.byStop(stopId), 'summary'],
     queryFn: async () => {
-      const response = await expensesApi.getStopExpenseSummary(stopId);
-      return response.data;
+      try {
+        const response = await expensesApi.getStopExpenseSummary(stopId);
+        return response.data;
+      } catch {
+        const localExpenses = await expenseRepository.getExpensesByStop(stopId);
+        const totalAmount = localExpenses.reduce(
+          (sum, e) => sum + (e.amountBase || e.amountLocal || 0),
+          0,
+        );
+        const categories: Record<string, number> = {};
+        for (const exp of localExpenses) {
+          const cat = exp.category || 'other';
+          categories[cat] =
+            (categories[cat] || 0) + (exp.amountBase || exp.amountLocal || 0);
+        }
+        return {
+          summary: {
+            totalAmount,
+            currency: localExpenses[0]?.baseCurrency || 'INR',
+            categoryBreakdown: categories,
+          },
+        };
+      }
     },
     enabled: !!stopId,
   });

@@ -14,10 +14,12 @@ import { format } from 'date-fns';
 import { useTheme } from '../../providers/ThemeProvider';
 import { Typography } from '../ui/Typography';
 import { Button } from '../ui/Button';
+import { Badge } from '../ui/Badge';
 import { GlassCard } from '../ui/GlassCard';
 import AppIcon from '../common/AppIcon';
 import { Business, BusinessService } from '../../types/local.types';
 import { useCreateBookingRequest } from '../../hooks/useLocal';
+import { useMyTrips } from '../../hooks/useTrips';
 import { formatAmount } from '../../utils/formatters';
 import { showToast } from '../../utils/toast';
 
@@ -26,6 +28,7 @@ interface BookingRequestModalProps {
   onClose: () => void;
   business: Business;
   services?: BusinessService[];
+  initialTripId?: string;
 }
 
 export function BookingRequestModal({
@@ -33,9 +36,23 @@ export function BookingRequestModal({
   onClose,
   business,
   services = [],
+  initialTripId,
 }: BookingRequestModalProps) {
   const theme = useTheme();
   const createBookingMutation = useCreateBookingRequest();
+  const { data: myTripsData } = useMyTrips();
+
+  const userTrips = useMemo(() => {
+    return (
+      myTripsData?.pages?.flatMap((p: any) => p?.trips || []) ||
+      (myTripsData as any)?.trips ||
+      []
+    );
+  }, [myTripsData]);
+
+  const [selectedTripId, setSelectedTripId] = useState<string | undefined>(
+    initialTripId,
+  );
 
   const isStayCategory = [
     'stay',
@@ -74,7 +91,9 @@ export function BookingRequestModal({
 
   const selectedService = services.find(s => s.id === selectedServiceId);
   const basePriceMinor = selectedService
-    ? selectedService.priceMinor
+    ? (selectedService.priceMinor ??
+      (selectedService as any).basePriceMinor ??
+      0)
     : business.priceMinor || 0;
   const estimatedPriceMinor = isStayCategory
     ? basePriceMinor * stayNights
@@ -90,7 +109,12 @@ export function BookingRequestModal({
         businessId: business.id,
         payload: {
           serviceId: selectedServiceId,
+          tripId: selectedTripId,
           bookingDate: format(selectedDate, 'yyyy-MM-dd'),
+          checkInDate: format(selectedDate, 'yyyy-MM-dd'),
+          checkOutDate: isStayCategory
+            ? format(selectedCheckOutDate, 'yyyy-MM-dd')
+            : undefined,
           guestCount: parseInt(guestCount, 10) || 1,
           notes: stayNotes || undefined,
         },
@@ -492,6 +516,105 @@ export function BookingRequestModal({
               />
             </View>
 
+            {/* Link to Trip Itinerary */}
+            {userTrips.length > 0 && (
+              <View style={styles.section}>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    marginBottom: 6,
+                  }}
+                >
+                  <Typography
+                    variant="body"
+                    weight="semibold"
+                    style={{ color: theme.colors.textPrimary }}
+                  >
+                    📍 Link to Trip Itinerary
+                  </Typography>
+                  <Badge label="Auto-Sync Stop" variant="success" />
+                </View>
+                <Typography
+                  variant="caption"
+                  style={{ color: theme.colors.textSecondary, marginBottom: 8 }}
+                >
+                  When vendor confirms your booking, this venue will be
+                  automatically pinned as a stop in your chosen trip!
+                </Typography>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
+                >
+                  <TouchableOpacity
+                    onPress={() => setSelectedTripId(undefined)}
+                    style={[
+                      styles.tripChip,
+                      {
+                        backgroundColor: !selectedTripId
+                          ? theme.colors.primary
+                          : theme.isDark
+                            ? 'rgba(255,255,255,0.06)'
+                            : '#F1F5F9',
+                        borderColor: !selectedTripId
+                          ? theme.colors.primary
+                          : theme.colors.border,
+                      },
+                    ]}
+                  >
+                    <Typography
+                      variant="caption"
+                      weight={!selectedTripId ? 'bold' : 'normal'}
+                      style={{
+                        color: !selectedTripId
+                          ? theme.colors.textInverse
+                          : theme.colors.textSecondary,
+                      }}
+                    >
+                      No Specific Trip
+                    </Typography>
+                  </TouchableOpacity>
+                  {userTrips.map((t: any) => {
+                    const tripId = t._id || t.id;
+                    const isSelected = selectedTripId === tripId;
+                    return (
+                      <TouchableOpacity
+                        key={tripId}
+                        onPress={() => setSelectedTripId(tripId)}
+                        style={[
+                          styles.tripChip,
+                          {
+                            backgroundColor: isSelected
+                              ? theme.colors.primary
+                              : theme.isDark
+                                ? 'rgba(255,255,255,0.06)'
+                                : '#F1F5F9',
+                            borderColor: isSelected
+                              ? theme.colors.primary
+                              : theme.colors.border,
+                          },
+                        ]}
+                      >
+                        <Typography
+                          variant="caption"
+                          weight={isSelected ? 'bold' : 'normal'}
+                          style={{
+                            color: isSelected
+                              ? theme.colors.textInverse
+                              : theme.colors.textSecondary,
+                          }}
+                        >
+                          ✈️ {t.title || 'Trip'}
+                        </Typography>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            )}
+
             {/* Estimate Disclaimer */}
             <GlassCard
               variant="prominent"
@@ -612,5 +735,11 @@ const styles = StyleSheet.create({
   footer: {
     paddingHorizontal: 18,
     paddingTop: 8,
+  },
+  tripChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
   },
 });

@@ -325,12 +325,12 @@ export default function CompareScreen() {
                     </Typography>
                     <Badge
                       label={
-                        b.verificationStatus === 'VERIFIED'
+                        b.verificationStatus?.toUpperCase() === 'VERIFIED'
                           ? '✓ Verified'
                           : 'Standard'
                       }
                       variant={
-                        b.verificationStatus === 'VERIFIED'
+                        b.verificationStatus?.toUpperCase() === 'VERIFIED'
                           ? 'verified'
                           : 'neutral'
                       }

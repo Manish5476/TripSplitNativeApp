@@ -300,6 +300,25 @@ export default function StopDetailScreen() {
       s.id === stopId ||
       s.stopId === stopId,
   );
+
+  const linkedBookingMatch = useMemo(() => {
+    if (!stop) return null;
+    if (
+      stop.clientOperationId &&
+      stop.clientOperationId.startsWith('booking_')
+    ) {
+      const rawId = stop.clientOperationId.replace('booking_', '');
+      return { id: rawId };
+    }
+    if (stop.notes) {
+      const match = stop.notes.match(/#(?:[A-Za-z0-9_-]+)/);
+      if (match) {
+        return { ref: match[0].replace('#', '') };
+      }
+    }
+    return null;
+  }, [stop]);
+
   const expenses = useMemo(
     () =>
       expensesData?.pages?.flatMap((page: any) => page?.expenses || []) ?? [],
@@ -565,6 +584,58 @@ export default function StopDetailScreen() {
             return (
               <Animated.View entering={FadeIn.duration(500)}>
                 <StopHero data={heroUI} />
+                {linkedBookingMatch && (
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={() => {
+                      haptics.light();
+                      router.push(
+                        `/(app)/reservations/${linkedBookingMatch.id || linkedBookingMatch.ref}` as any,
+                      );
+                    }}
+                    style={styles.linkedBookingCard}
+                  >
+                    <View style={styles.linkedBookingIconWrapper}>
+                      <AppIcon name="ticket" size={20} color="#10B981" />
+                    </View>
+                    <View style={{ flex: 1, marginLeft: 12 }}>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 6,
+                        }}
+                      >
+                        <Text style={styles.linkedBookingTag}>
+                          CONFIRMED RESERVATION
+                        </Text>
+                        <Badge label="OFFLINE PASS" variant="verified" />
+                      </View>
+                      <Text
+                        style={[
+                          styles.linkedBookingTitle,
+                          { color: theme.colors.textPrimary },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        View Digital Check-in Pass
+                      </Text>
+                      <Text
+                        style={[
+                          styles.linkedBookingSub,
+                          { color: theme.colors.textSecondary },
+                        ]}
+                      >
+                        Tap to open QR voucher & PIN (works 100% offline)
+                      </Text>
+                    </View>
+                    <AppIcon
+                      name="chevron-right"
+                      size={18}
+                      color={theme.colors.textTertiary}
+                    />
+                  </TouchableOpacity>
+                )}
                 <FinancialSummary data={summaryUI} />
                 {locationUI && (
                   <MiniMapCard
@@ -1323,6 +1394,42 @@ const useStyles = (isWebDesktop: boolean = false) => {
           color: '#FFFFFF',
           fontSize: 15,
           fontWeight: '700',
+        },
+
+        linkedBookingCard: {
+          flexDirection: 'row',
+          alignItems: 'center',
+          backgroundColor: 'rgba(16, 185, 129, 0.08)',
+          borderWidth: 1,
+          borderColor: 'rgba(16, 185, 129, 0.3)',
+          borderRadius: 16,
+          padding: 14,
+          marginHorizontal: 16,
+          marginTop: 12,
+          marginBottom: 4,
+        },
+        linkedBookingIconWrapper: {
+          width: 40,
+          height: 40,
+          borderRadius: 12,
+          backgroundColor: 'rgba(16, 185, 129, 0.15)',
+          justifyContent: 'center',
+          alignItems: 'center',
+        },
+        linkedBookingTag: {
+          fontSize: 11,
+          fontWeight: '800',
+          color: '#10B981',
+          letterSpacing: 0.5,
+        },
+        linkedBookingTitle: {
+          fontSize: 15,
+          fontWeight: '700',
+          marginTop: 2,
+        },
+        linkedBookingSub: {
+          fontSize: 12,
+          marginTop: 2,
         },
       }),
     [theme],

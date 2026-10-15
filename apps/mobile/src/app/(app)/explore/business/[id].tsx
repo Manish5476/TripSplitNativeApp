@@ -25,6 +25,7 @@ import {
   BookingRequestModal,
   CreateReviewModal,
   ReportBusinessModal,
+  VenueLocationMapCard,
 } from '../../../../components/local';
 import { ServiceBadges } from '../../../../components/vendor/ServiceBadges';
 import { ServiceCard } from '../../../../components/vendor/ServiceCard';
@@ -242,7 +243,7 @@ export default function BusinessDetailScreen() {
               {business.isSponsored && (
                 <Badge label="Sponsored Visibility" variant="sponsored" />
               )}
-              {business.verificationStatus === 'VERIFIED' && (
+              {business.verificationStatus?.toUpperCase() === 'VERIFIED' && (
                 <Badge label="✓ Verified Business" variant="verified" />
               )}
               <Badge label={business.category} variant="primary" />
@@ -487,7 +488,10 @@ export default function BusinessDetailScreen() {
                     key={svc.id}
                     service={svc}
                     isVendor={false}
+                    reviews={reviews}
+                    businessRating={business.rating}
                     onBook={() => setBookingModalVisible(true)}
+                    onWriteReview={() => setReviewModalVisible(true)}
                   />
                 ))
               ) : (
@@ -510,6 +514,22 @@ export default function BusinessDetailScreen() {
                 </GlassCard>
               )}
             </View>
+
+            {/* Venue Location & Neighborhood Map */}
+            <VenueLocationMapCard
+              venueName={business.businessName}
+              category={business.category}
+              address={business.address}
+              city={business.city}
+              country={business.country}
+              latitude={business.latitude}
+              longitude={business.longitude}
+              googleMapsUrl={business.googleMapsUrl}
+              phone={business.phone}
+              rating={business.rating}
+              reviewCount={business.reviewCount}
+              cardTitle="Location & Neighborhood"
+            />
 
             {/* Traveler Reviews Section */}
             <View style={styles.block}>
@@ -545,7 +565,7 @@ export default function BusinessDetailScreen() {
                   feedback!
                 </Typography>
               ) : (
-                reviews.map(rev => (
+                reviews.map((rev: any) => (
                   <View
                     key={rev.id}
                     style={[
@@ -690,6 +710,7 @@ export default function BusinessDetailScreen() {
           visible={reviewModalVisible}
           onClose={() => setReviewModalVisible(false)}
           businessId={business.id}
+          services={services}
         />
         <ReportBusinessModal
           visible={reportModalVisible}

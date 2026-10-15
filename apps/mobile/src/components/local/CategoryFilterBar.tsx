@@ -58,7 +58,7 @@ const DEFAULT_CATEGORIES: FilterCategory[] = [
   { label: 'Photos', value: 'photographer', emoji: '📸' },
 ];
 
-export function CategoryFilterBar({
+function CategoryFilterBarComponent({
   selectedCategory,
   onSelectCategory,
 }: CategoryFilterBarProps) {
@@ -170,6 +170,8 @@ export function CategoryFilterBar({
     </View>
   );
 }
+
+export const CategoryFilterBar = React.memo(CategoryFilterBarComponent);
 
 const styles = StyleSheet.create({
   container: {

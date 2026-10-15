@@ -567,6 +567,16 @@ export class SQLiteDatabaseAdapter implements ILocalDatabase {
     return rows.map(mapExpense);
   }
 
+  async getExpensesByStop(stopId: string): Promise<LocalExpense[]> {
+    const db = await this.getDb();
+    const rows = await db.getAllAsync<any>(
+      `SELECT ${EXPENSE_COLS} FROM expenses
+       WHERE stop_id = ? AND is_archived = 0 ORDER BY date DESC, created_at DESC`,
+      [stopId],
+    );
+    return rows.map(mapExpense);
+  }
+
   async getExpenseById(id: string): Promise<LocalExpense | null> {
     const db = await this.getDb();
     return this._getExpense(db, id);

@@ -372,15 +372,26 @@ export default function CreateBusinessScreen() {
       return;
     }
 
-    if (email.trim()) {
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailRegex.test(email.trim())) {
-        Alert.alert(
-          'Invalid Email',
-          'Please enter a valid email address or leave it blank.',
-        );
-        return;
-      }
+    if (!phone.trim()) {
+      Alert.alert('Missing Info', 'Mobile / phone number is required.');
+      return;
+    }
+    if (phone.trim().replace(/\D/g, '').length < 8) {
+      Alert.alert(
+        'Invalid Mobile Number',
+        'Please enter a valid mobile / phone number (at least 8 digits).',
+      );
+      return;
+    }
+
+    if (!email.trim()) {
+      Alert.alert('Missing Info', 'Business email address is required.');
+      return;
+    }
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email.trim())) {
+      Alert.alert('Invalid Email', 'Please enter a valid email address.');
+      return;
     }
 
     let latVal = 0;
@@ -899,14 +910,14 @@ export default function CreateBusinessScreen() {
                 weight="bold"
                 style={{ color: theme.colors.textPrimary, marginBottom: 12 }}
               >
-                Contact & Online Info (Optional)
+                Direct Contact Channels * (Required)
               </Typography>
 
               <Typography
                 variant="caption"
                 style={[styles.label, { color: theme.colors.textSecondary }]}
               >
-                PHONE
+                PHONE / MOBILE NUMBER *
               </Typography>
               <TextInput
                 style={inputStyle}
@@ -924,7 +935,7 @@ export default function CreateBusinessScreen() {
                   { color: theme.colors.textSecondary, marginTop: 12 },
                 ]}
               >
-                WHATSAPP NUMBER
+                WHATSAPP NUMBER (OPTIONAL)
               </Typography>
               <TextInput
                 style={inputStyle}
@@ -942,7 +953,7 @@ export default function CreateBusinessScreen() {
                   { color: theme.colors.textSecondary, marginTop: 12 },
                 ]}
               >
-                BUSINESS EMAIL
+                BUSINESS EMAIL *
               </Typography>
               <TextInput
                 style={inputStyle}

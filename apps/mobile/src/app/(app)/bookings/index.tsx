@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   StyleSheet,
@@ -21,6 +21,7 @@ import {
   useCancelBookingRequest,
 } from '../../../hooks/useLocal';
 import { BookingStatus } from '../../../types/local.types';
+import { networkStateService } from '../../../services/network/networkState';
 
 export default function TravelerBookingsScreen() {
   const theme = useTheme();
@@ -30,6 +31,13 @@ export default function TravelerBookingsScreen() {
   const [activeTab, setActiveTab] = useState<
     'ALL' | 'REQUESTED' | 'ACCEPTED' | 'CANCELLED'
   >('ALL');
+  const [isOnline, setIsOnline] = useState(
+    () => networkStateService.getStatus().isOnline,
+  );
+
+  useEffect(() => {
+    return networkStateService.subscribe(s => setIsOnline(s.isOnline));
+  }, []);
 
   const { data: bookings = [], isLoading, refetch } = useTravelerBookings();
 
@@ -95,6 +103,20 @@ export default function TravelerBookingsScreen() {
             </Typography>
           </View>
         </View>
+
+        {/* Offline Notice Banner */}
+        {!isOnline && (
+          <View style={styles.offlineNotice}>
+            <AppIcon name="wifi-off" size={13} color="#F59E0B" />
+            <Typography
+              variant="caption"
+              weight="bold"
+              style={{ color: '#F59E0B', marginLeft: 6, fontSize: 11 }}
+            >
+              Offline Mode • Showing reservations & vouchers saved to this phone
+            </Typography>
+          </View>
+        )}
 
         {/* Tab Filters */}
         <View style={styles.tabsRow}>
@@ -200,5 +222,17 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingHorizontal: 16,
+  },
+  offlineNotice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(245, 158, 11, 0.1)',
+    marginHorizontal: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(245, 158, 11, 0.3)',
   },
 });

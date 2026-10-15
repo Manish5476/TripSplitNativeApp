@@ -150,6 +150,12 @@ export const localVendorApi = {
       data,
     ),
 
+  updateService: (serviceId: string, data: Partial<BusinessService>) =>
+    apiClient.patch<{ success: boolean; data: BusinessService }>(
+      `/vendor/services/${serviceId}`,
+      data,
+    ),
+
   deleteService: (serviceId: string) =>
     apiClient.delete<{ success: boolean }>(`/vendor/services/${serviceId}`),
 
@@ -174,7 +180,10 @@ export const localVendorApi = {
   ) =>
     apiClient.patch<{ success: boolean; data: BookingRequest }>(
       `/vendor/booking-requests/${requestId}`,
-      { status },
+      {
+        action: status.toLowerCase() === 'accepted' ? 'accept' : 'decline',
+        status,
+      },
     ),
 
   getReservations: (businessId: string) =>

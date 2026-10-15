@@ -144,6 +144,7 @@ export interface Business {
   vendorId: string;
   businessName: string;
   category: BusinessCategory;
+  subcategory?: string;
   description?: string;
   location?: BusinessLocation;
   address: string;

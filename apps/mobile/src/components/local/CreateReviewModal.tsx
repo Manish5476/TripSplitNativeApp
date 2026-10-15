@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   TextInput,
   Alert,
+  ScrollView,
 } from 'react-native';
 import { useTheme } from '../../providers/ThemeProvider';
 import { Typography } from '../ui/Typography';
@@ -19,6 +20,8 @@ interface CreateReviewModalProps {
   onClose: () => void;
   businessId: string;
   reservationId?: string;
+  services?: any[];
+  preselectedServiceId?: string;
 }
 
 export function CreateReviewModal({
@@ -26,12 +29,17 @@ export function CreateReviewModal({
   onClose,
   businessId,
   reservationId,
+  services,
+  preselectedServiceId,
 }: CreateReviewModalProps) {
   const theme = useTheme();
   const createReviewMutation = useCreateReview();
 
   const [rating, setRating] = useState<number>(5);
   const [comment, setComment] = useState<string>('');
+  const [selectedServiceId, setSelectedServiceId] = useState<
+    string | undefined
+  >(preselectedServiceId);
 
   const handleSubmit = async () => {
     if (rating < 1 || rating > 5) {
@@ -45,6 +53,7 @@ export function CreateReviewModal({
         payload: {
           rating,
           comment: comment.trim() || undefined,
+          serviceId: selectedServiceId || undefined,
           provenance: reservationId ? 'VERIFIED_BOOKING' : 'DIRECT',
           reservationId,
         },
@@ -103,6 +112,93 @@ export function CreateReviewModal({
               </TouchableOpacity>
             ))}
           </View>
+
+          {/* Optional Service Selection */}
+          {services && services.length > 0 && (
+            <View style={{ marginBottom: 12 }}>
+              <Typography
+                variant="caption"
+                weight="bold"
+                style={{
+                  color: theme.colors.textSecondary,
+                  marginBottom: 6,
+                  fontSize: 11,
+                }}
+              >
+                SELECT SERVICE / PACKAGE
+              </Typography>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 6, paddingVertical: 2 }}
+              >
+                <TouchableOpacity
+                  onPress={() => setSelectedServiceId(undefined)}
+                  style={{
+                    paddingHorizontal: 10,
+                    paddingVertical: 5,
+                    borderRadius: 14,
+                    borderWidth: 1,
+                    borderColor: !selectedServiceId
+                      ? theme.colors.primary
+                      : theme.colors.border,
+                    backgroundColor: !selectedServiceId
+                      ? theme.colors.primary
+                      : 'transparent',
+                  }}
+                >
+                  <Typography
+                    variant="caption"
+                    weight={!selectedServiceId ? 'bold' : 'normal'}
+                    style={{
+                      color: !selectedServiceId
+                        ? theme.colors.textInverse
+                        : theme.colors.textSecondary,
+                      fontSize: 11,
+                    }}
+                  >
+                    Entire Store / General
+                  </Typography>
+                </TouchableOpacity>
+
+                {services.map((svc: any) => {
+                  const sName = svc.serviceName || svc.name || 'Service';
+                  const isSelected = selectedServiceId === svc.id;
+                  return (
+                    <TouchableOpacity
+                      key={svc.id}
+                      onPress={() => setSelectedServiceId(svc.id)}
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 5,
+                        borderRadius: 14,
+                        borderWidth: 1,
+                        borderColor: isSelected
+                          ? theme.colors.primary
+                          : theme.colors.border,
+                        backgroundColor: isSelected
+                          ? theme.colors.primary
+                          : 'transparent',
+                      }}
+                    >
+                      <Typography
+                        variant="caption"
+                        weight={isSelected ? 'bold' : 'normal'}
+                        style={{
+                          color: isSelected
+                            ? theme.colors.textInverse
+                            : theme.colors.textSecondary,
+                          fontSize: 11,
+                        }}
+                      >
+                        {sName}
+                      </Typography>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          )}
 
           {/* Comment */}
           <TextInput

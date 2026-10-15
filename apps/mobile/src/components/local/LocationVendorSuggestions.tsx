@@ -64,7 +64,7 @@ export function LocationVendorSuggestions({
 
   const filteredBusinesses = useMemo(() => {
     if (selectedCategory === 'ALL') return businesses;
-    return businesses.filter(b => {
+    return businesses.filter((b: any) => {
       const cat = (b.category || '').toUpperCase();
       if (selectedCategory === 'STAY') {
         return ['STAY', 'HOTEL', 'RESORT', 'HOMESTAY', 'HOSTEL'].includes(cat);
@@ -146,7 +146,7 @@ export function LocationVendorSuggestions({
             const count =
               chip.key === 'ALL'
                 ? businesses.length
-                : businesses.filter(b => {
+                : businesses.filter((b: any) => {
                     const cat = (b.category || '').toUpperCase();
                     if (chip.key === 'STAY') {
                       return [
@@ -293,10 +293,10 @@ export function LocationVendorSuggestions({
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.scrollList}
         >
-          {filteredBusinesses.map(business => {
+          {filteredBusinesses.map((business: any) => {
             const coverMedia =
               business.media?.find(
-                m =>
+                (m: any) =>
                   m.mediaType === 'cover' || m.moderationStatus === 'APPROVED',
               ) || business.media?.[0];
             const imageUrl =

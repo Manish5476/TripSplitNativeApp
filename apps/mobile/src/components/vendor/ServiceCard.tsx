@@ -19,20 +19,57 @@ import { getServiceFallbackImage } from '../../constants/serviceCatalog';
 export interface ServiceCardProps {
   service: any;
   isVendor?: boolean;
+  reviews?: any[];
+  businessRating?: number;
   onDelete?: () => void;
   onEdit?: () => void;
   onBook?: () => void;
+  onWriteReview?: () => void;
 }
 
 export function ServiceCard({
   service,
   isVendor = false,
+  reviews,
+  businessRating,
   onDelete,
   onEdit,
   onBook,
+  onWriteReview,
 }: ServiceCardProps) {
   const theme = useTheme();
   const [imageFailed, setImageFailed] = useState(false);
+  const [showAllReviews, setShowAllReviews] = useState(false);
+
+  // Compute matching reviews: specific to this service, or overall business reviews if none specific
+  const rawReviewsList: any[] =
+    Array.isArray(reviews) && reviews.length > 0
+      ? reviews
+      : Array.isArray(service.reviews)
+        ? service.reviews
+        : [];
+
+  const specificReviews = rawReviewsList.filter(
+    (r: any) =>
+      r.serviceId &&
+      (r.serviceId === service.id || r.serviceId === service.serviceId),
+  );
+
+  const serviceReviews =
+    specificReviews.length > 0 ? specificReviews : rawReviewsList;
+
+  const reviewCount = serviceReviews.length;
+  const avgRating =
+    reviewCount > 0
+      ? (
+          serviceReviews.reduce(
+            (sum: number, r: any) => sum + (Number(r.rating) || 0),
+            0,
+          ) / reviewCount
+        ).toFixed(1)
+      : businessRating
+        ? Number(businessRating).toFixed(1)
+        : null;
 
   const sName = service.serviceName || service.name || 'Standard Service';
   const price =
@@ -160,15 +197,26 @@ export function ServiceCard({
 
         {/* Bottom Banner inside Image: Verified / Photos Tag */}
         <View style={styles.bottomImageBar}>
-          <View style={styles.photoCountPill}>
+          <View
+            style={[
+              styles.photoCountPill,
+              attrs.isCustomPhoto
+                ? { backgroundColor: 'rgba(5, 150, 105, 0.9)' }
+                : undefined,
+            ]}
+          >
             <AppIcon name="camera" size={12} color="#FFFFFF" />
-            <Text style={styles.photoCountText}>Photo Verified</Text>
+            <Text style={styles.photoCountText}>
+              {attrs.isCustomPhoto
+                ? '📸 Original Real Photo'
+                : 'Photo Verified'}
+            </Text>
           </View>
-          {isRoom && (
-            <View style={styles.ratingPill}>
-              <Text style={styles.ratingPillText}>⭐ 4.8 / 5</Text>
-            </View>
-          )}
+          <View style={styles.ratingPill}>
+            <Text style={styles.ratingPillText}>
+              {avgRating ? `⭐ ${avgRating} (${reviewCount})` : '⭐ New'}
+            </Text>
+          </View>
         </View>
       </View>
 
@@ -411,6 +459,187 @@ export function ServiceCard({
             )}
           </View>
         )}
+        {/* ─────────────────────────────────────────────────────────────
+         * GUEST REVIEWS & RATINGS SECTION
+         * ───────────────────────────────────────────────────────────── */}
+        <View
+          style={[
+            styles.reviewCardSection,
+            {
+              backgroundColor: specBoxBg,
+              borderColor: specBoxBorder,
+            },
+          ]}
+        >
+          <View style={styles.reviewCardHeader}>
+            <View
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+            >
+              <AppIcon name="star" size={15} color="#F59E0B" />
+              <Typography
+                variant="caption"
+                weight="bold"
+                style={{ color: cardTitleColor, fontSize: 13 }}
+              >
+                {avgRating ? `${avgRating} / 5.0 Rating` : 'Customer Reviews'}
+              </Typography>
+              <Typography
+                variant="caption"
+                style={{ color: cardSpecLabelColor, fontSize: 11 }}
+              >
+                ({reviewCount} {reviewCount === 1 ? 'review' : 'reviews'})
+              </Typography>
+            </View>
+
+            {!isVendor && onWriteReview && (
+              <TouchableOpacity
+                onPress={onWriteReview}
+                style={{ paddingVertical: 2 }}
+              >
+                <Typography
+                  variant="caption"
+                  weight="bold"
+                  style={{ color: theme.colors.primary, fontSize: 11 }}
+                >
+                  + Review
+                </Typography>
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {serviceReviews.length > 0 ? (
+            <View style={{ marginTop: 8, gap: 8 }}>
+              {(showAllReviews
+                ? serviceReviews
+                : serviceReviews.slice(0, 1)
+              ).map((rev: any) => (
+                <View
+                  key={rev.id || Math.random().toString()}
+                  style={[
+                    styles.reviewCardItem,
+                    {
+                      backgroundColor: isCardDark
+                        ? 'rgba(255,255,255,0.03)'
+                        : '#FFFFFF',
+                      borderColor: specBoxBorder,
+                    },
+                  ]}
+                >
+                  <View style={styles.reviewItemRow}>
+                    <View
+                      style={{ flexDirection: 'row', alignItems: 'center' }}
+                    >
+                      <AppIcon name="star" size={13} color="#F59E0B" />
+                      <Typography
+                        variant="caption"
+                        weight="bold"
+                        style={{
+                          color: cardTitleColor,
+                          marginLeft: 4,
+                          fontSize: 12,
+                        }}
+                      >
+                        {rev.rating} / 5
+                      </Typography>
+                    </View>
+                    <Badge
+                      label={
+                        rev.provenance === 'VERIFIED_BOOKING' ||
+                        rev.provenance === 'verified_booking'
+                          ? '✓ Verified Stay'
+                          : 'Direct Review'
+                      }
+                      variant={
+                        rev.provenance === 'VERIFIED_BOOKING' ||
+                        rev.provenance === 'verified_booking'
+                          ? 'verified'
+                          : 'neutral'
+                      }
+                    />
+                  </View>
+
+                  {rev.comment ? (
+                    <Typography
+                      variant="caption"
+                      style={{
+                        color: cardSubtitleColor,
+                        marginTop: 4,
+                        fontSize: 12,
+                        lineHeight: 17,
+                        fontStyle: 'italic',
+                      }}
+                    >
+                      "{rev.comment}"
+                    </Typography>
+                  ) : null}
+
+                  {rev.vendorReply && (
+                    <View
+                      style={[
+                        styles.reviewVendorReply,
+                        {
+                          backgroundColor: isCardDark
+                            ? 'rgba(255,255,255,0.06)'
+                            : 'rgba(0,0,0,0.04)',
+                        },
+                      ]}
+                    >
+                      <Typography
+                        variant="caption"
+                        weight="bold"
+                        style={{ color: cardTitleColor, fontSize: 10 }}
+                      >
+                        Vendor Response:
+                      </Typography>
+                      <Typography
+                        variant="caption"
+                        style={{
+                          color: cardSubtitleColor,
+                          fontSize: 11,
+                          marginTop: 1,
+                        }}
+                      >
+                        {typeof rev.vendorReply === 'string'
+                          ? rev.vendorReply
+                          : rev.vendorReply.replyText || rev.vendorReply.reply}
+                      </Typography>
+                    </View>
+                  )}
+                </View>
+              ))}
+
+              {serviceReviews.length > 1 && (
+                <TouchableOpacity
+                  onPress={() => setShowAllReviews(!showAllReviews)}
+                  style={{ alignSelf: 'center', paddingTop: 2 }}
+                >
+                  <Typography
+                    variant="caption"
+                    weight="bold"
+                    style={{ color: theme.colors.primary, fontSize: 11 }}
+                  >
+                    {showAllReviews
+                      ? 'Show Less'
+                      : `View all ${serviceReviews.length} reviews`}
+                  </Typography>
+                </TouchableOpacity>
+              )}
+            </View>
+          ) : (
+            <Typography
+              variant="caption"
+              style={{
+                color: cardSpecLabelColor,
+                marginTop: 4,
+                fontSize: 11,
+                fontStyle: 'italic',
+              }}
+            >
+              No reviews given for this service yet. Be the first to share your
+              experience!
+            </Typography>
+          )}
+        </View>
 
         <View style={styles.separator} />
 
@@ -492,11 +721,19 @@ export function ServiceCard({
             ) : (
               onBook && (
                 <Button
-                  title="Select Room"
+                  title={
+                    isRoom
+                      ? 'Reserve Room'
+                      : isDining
+                        ? 'Book Table'
+                        : isRental
+                          ? 'Rent Vehicle'
+                          : 'Book Now'
+                  }
                   variant="primary"
                   size="sm"
                   onPress={onBook}
-                  style={{ minWidth: 110 }}
+                  style={{ minWidth: 120 }}
                 />
               )
             )}
@@ -743,5 +980,31 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  reviewCardSection: {
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+    marginTop: 10,
+  },
+  reviewCardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  reviewCardItem: {
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 8,
+  },
+  reviewItemRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  reviewVendorReply: {
+    marginTop: 6,
+    padding: 6,
+    borderRadius: 6,
   },
 });

@@ -1,5 +1,5 @@
 // src/components/vendor/ServiceFacilityForm.tsx
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -8,9 +8,14 @@ import {
   ScrollView,
   Text,
   TextInput,
+  ActivityIndicator,
+  Alert,
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../providers/ThemeProvider';
 import { Typography } from '../ui/Typography';
+import AppIcon from '../common/AppIcon';
+import { usersApi } from '../../services/api/users.api';
 import {
   ROOM_TYPE_PRESETS,
   BED_TYPE_OPTIONS,
@@ -79,6 +84,46 @@ export function ServiceFacilityForm({
     borderWidth: 1,
   };
 
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+
+  const handlePickPhoto = async (useCamera = false) => {
+    try {
+      const options: any = {
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        quality: 0.85,
+      };
+
+      const result = useCamera
+        ? await ImagePicker.launchCameraAsync(options)
+        : await ImagePicker.launchImageLibraryAsync(options);
+
+      if (!result.canceled && result.assets?.[0]?.uri) {
+        setIsUploadingPhoto(true);
+        const localUri = result.assets[0].uri;
+        updateAttr('imageUrl', localUri);
+        updateAttr('isCustomPhoto', true);
+
+        try {
+          const res = await usersApi.uploadProfilePicture(localUri);
+          const uploadedUrl = res.data?.photoURL || res.data?.url;
+          if (uploadedUrl) {
+            updateAttr('imageUrl', uploadedUrl);
+          }
+        } catch {
+          // Keep local preview if offline
+        }
+      }
+    } catch (err: any) {
+      Alert.alert(
+        'Upload Error',
+        err.message || 'Could not process selected image.',
+      );
+    } finally {
+      setIsUploadingPhoto(false);
+    }
+  };
+
   const renderPhotoPicker = () => {
     const photoCategory =
       serviceType === 'room' ||
@@ -108,13 +153,29 @@ export function ServiceFacilityForm({
 
     return (
       <View style={styles.photoSection}>
-        <Typography
-          variant="caption"
-          weight="bold"
-          style={{ color: theme.colors.primary, marginBottom: 8 }}
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: 8,
+          }}
         >
-          📷 SERVICE PHOTO & VISUAL PRESENTATION
-        </Typography>
+          <Typography
+            variant="caption"
+            weight="bold"
+            style={{ color: theme.colors.primary }}
+          >
+            📷 ORIGINAL SERVICE PHOTO & MEDIA
+          </Typography>
+          {attributes.isCustomPhoto ? (
+            <Text
+              style={{ fontSize: 10, color: '#10B981', fontWeight: 'bold' }}
+            >
+              ✓ Original Photo Attached
+            </Text>
+          ) : null}
+        </View>
 
         {/* Live Image Preview Banner */}
         <View style={styles.previewCard}>
@@ -125,11 +186,111 @@ export function ServiceFacilityForm({
           />
           <View style={styles.previewOverlay}>
             <Text style={styles.previewBadge}>
-              {currentPhoto
-                ? '✓ Selected Photo'
-                : '✨ Recommended Visual Preview'}
+              {attributes.isCustomPhoto
+                ? '🌟 Original Service Photo'
+                : currentPhoto
+                  ? '✓ Catalog Selected'
+                  : '✨ Recommended Visual Preview'}
             </Text>
           </View>
+          {isUploadingPhoto && (
+            <View style={styles.uploadingOverlay}>
+              <ActivityIndicator size="small" color="#FFFFFF" />
+              <Text style={styles.uploadingText}>Processing photo...</Text>
+            </View>
+          )}
+        </View>
+
+        {/* Upload Original Real Photo Buttons */}
+        <View style={styles.uploadActionsRow}>
+          <TouchableOpacity
+            style={[
+              styles.uploadBtn,
+              {
+                backgroundColor: theme.colors.primary,
+                borderColor: theme.colors.primary,
+              },
+            ]}
+            onPress={() => handlePickPhoto(false)}
+            disabled={isUploadingPhoto}
+            activeOpacity={0.8}
+          >
+            <AppIcon name="image" size={14} color="#FFFFFF" />
+            <Text style={styles.uploadBtnText}>Upload from Gallery</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[
+              styles.uploadBtn,
+              {
+                backgroundColor: theme.isDark
+                  ? 'rgba(255,255,255,0.08)'
+                  : '#F1F5F9',
+                borderColor: theme.colors.borderLight,
+              },
+            ]}
+            onPress={() => handlePickPhoto(true)}
+            disabled={isUploadingPhoto}
+            activeOpacity={0.8}
+          >
+            <AppIcon name="camera" size={14} color={theme.colors.textPrimary} />
+            <Text
+              style={[
+                styles.uploadBtnText,
+                { color: theme.colors.textPrimary },
+              ]}
+            >
+              Camera
+            </Text>
+          </TouchableOpacity>
+
+          {currentPhoto ? (
+            <TouchableOpacity
+              style={[
+                styles.clearBtn,
+                {
+                  borderColor: '#EF4444',
+                  backgroundColor: 'rgba(239, 68, 68, 0.08)',
+                },
+              ]}
+              onPress={() => {
+                updateAttr('imageUrl', '');
+                updateAttr('isCustomPhoto', false);
+              }}
+              activeOpacity={0.8}
+            >
+              <AppIcon name="x" size={13} color="#EF4444" />
+              <Text style={styles.clearBtnText}>Clear</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
+        {/* Custom URL Input */}
+        <View style={styles.urlInputRow}>
+          <TextInput
+            placeholder="Or paste image link (https://...)"
+            placeholderTextColor={theme.colors.textTertiary}
+            value={
+              attributes.imageUrl && !attributes.imageUrl.startsWith('file://')
+                ? attributes.imageUrl
+                : ''
+            }
+            onChangeText={txt => {
+              updateAttr('imageUrl', txt);
+              updateAttr('isCustomPhoto', Boolean(txt.trim()));
+            }}
+            style={[
+              styles.urlInput,
+              {
+                color: theme.colors.textPrimary,
+                borderColor: theme.colors.borderLight,
+                backgroundColor: theme.isDark
+                  ? 'rgba(255,255,255,0.04)'
+                  : '#F8FAFC',
+              },
+            ]}
+            autoCapitalize="none"
+          />
         </View>
 
         {/* Presets Horizontal Carousel */}
@@ -141,7 +302,7 @@ export function ServiceFacilityForm({
             marginBottom: 6,
           }}
         >
-          Tap to Select a High-Definition Photo:
+          Or Choose from Curated Stock Presets:
         </Typography>
         <ScrollView
           horizontal
@@ -1330,5 +1491,67 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingHorizontal: 2,
     paddingVertical: 2,
+  },
+  uploadingOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: 8,
+  },
+  uploadingText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  uploadActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 10,
+    marginBottom: 8,
+  },
+  uploadBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  uploadBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  clearBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  clearBtnText: {
+    color: '#EF4444',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  urlInputRow: {
+    marginBottom: 6,
+  },
+  urlInput: {
+    height: 38,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    fontSize: 12,
   },
 });

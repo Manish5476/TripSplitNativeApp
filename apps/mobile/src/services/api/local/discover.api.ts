@@ -79,7 +79,7 @@ export const localDiscoverApi = {
   ) =>
     apiClient.post<{ success: boolean }>(
       `/discover/businesses/${id}/interactions`,
-      { type },
+      { type, interactionType: type },
     ),
 
   reportBusiness: (id: string, reason: string, details?: string) =>
@@ -93,13 +93,23 @@ export const localDiscoverApi = {
     payload: {
       serviceId?: string;
       bookingDate: string;
+      checkInDate?: string;
+      checkOutDate?: string;
       guestCount?: number;
       notes?: string;
     },
   ) =>
     apiClient.post<{ success: boolean; data: BookingRequest }>(
       `/discover/businesses/${businessId}/booking-requests`,
-      payload,
+      {
+        ...payload,
+        requestedDates: {
+          checkIn: payload.checkInDate || payload.bookingDate,
+          checkOut: payload.checkOutDate,
+          quantity: payload.guestCount || 1,
+        },
+        travelerNote: payload.notes,
+      },
     ),
 
   cancelBookingRequest: (requestId: string) =>

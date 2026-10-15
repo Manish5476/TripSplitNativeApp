@@ -413,6 +413,29 @@ export class SQLiteDatabaseAdapter implements ILocalDatabase {
     }));
   }
 
+  async getExpensesByStop(stopId: string): Promise<LocalExpense[]> {
+    const db = await this.getDb();
+    const rows = await db.getAllAsync<any>(
+      `SELECT id, client_operation_id as clientOperationId, trip_id as tripId, stop_id as stopId,
+              title, category, amount_minor as amountMinor, currency,
+              amount_base_minor as amountBaseMinor, base_currency as baseCurrency,
+              exchange_rate as exchangeRateUsed, paid_by as paidBy, paid_by_name as paidByName,
+              split_method as splitMethod, date, notes, receipt_images_json as receiptImagesJson,
+              is_settled as isSettled, is_archived as isArchived, sync_status as syncStatus,
+              created_at as createdAt, updated_at as updatedAt, raw_json as rawJson,
+              receipt_hash as receiptHash, receipt_number as receiptNumber,
+              receipt_merchant as receiptMerchant, receipt_date as receiptDate,
+              ocr_parser_version as ocrParserVersion, receipt_image_uri as receiptImageUri
+       FROM expenses WHERE stop_id = ? AND is_archived = 0 ORDER BY date DESC, created_at DESC`,
+      [stopId],
+    );
+    return rows.map(r => ({
+      ...r,
+      isSettled: Boolean(r.isSettled),
+      isArchived: Boolean(r.isArchived),
+    }));
+  }
+
   async getExpenseById(id: string): Promise<LocalExpense | null> {
     const db = await this.getDb();
     const row = await db.getFirstAsync<any>(
