@@ -21,6 +21,7 @@ import Animated, {
   withSpring,
   useSharedValue,
   useAnimatedStyle,
+  runOnJS,
 } from 'react-native-reanimated';
 
 import {
@@ -150,6 +151,10 @@ export default function TripMapScreen() {
     () =>
       Gesture.Pan()
         .activeOffsetY([-6, 6])
+        .onBegin(() => {
+          'worklet';
+          contextY.value = translateY.value;
+        })
         .onStart(() => {
           'worklet';
           contextY.value = translateY.value;
@@ -157,32 +162,32 @@ export default function TripMapScreen() {
         .onUpdate(event => {
           'worklet';
           translateY.value = Math.max(
-            SNAP_EXPANDED - 20,
-            Math.min(SNAP_COLLAPSED + 20, contextY.value + event.translationY),
+            SNAP_EXPANDED - 15,
+            Math.min(SNAP_COLLAPSED + 15, contextY.value + event.translationY),
           );
         })
         .onEnd(event => {
           'worklet';
-          const SPRING_CONFIG = { damping: 24, stiffness: 240, mass: 0.7 };
+          const SPRING_CONFIG = { damping: 26, stiffness: 250, mass: 0.6 };
           const current = translateY.value;
           const v = event.velocityY;
           let target = SNAP_MIDDLE;
 
-          if (v < -350) {
-            // Flick UP
-            target = current <= SNAP_MIDDLE + 40 ? SNAP_EXPANDED : SNAP_MIDDLE;
-          } else if (v > 350) {
-            // Flick DOWN
-            target = current >= SNAP_MIDDLE - 40 ? SNAP_COLLAPSED : SNAP_MIDDLE;
+          // Responsive snapping with natural velocity weighting
+          if (v < -200) {
+            // Swiping UP
+            target = current <= SNAP_MIDDLE + 80 ? SNAP_EXPANDED : SNAP_MIDDLE;
+          } else if (v > 200) {
+            // Swiping DOWN
+            target = current >= SNAP_MIDDLE - 80 ? SNAP_COLLAPSED : SNAP_MIDDLE;
           } else {
-            // Snap to closest position
-            const distExp = Math.abs(current - SNAP_EXPANDED);
-            const distMid = Math.abs(current - SNAP_MIDDLE);
-            const distCol = Math.abs(current - SNAP_COLLAPSED);
+            // Position-based snapping
+            const midToExpandedThreshold = (SNAP_EXPANDED + SNAP_MIDDLE) / 2;
+            const midToCollapsedThreshold = (SNAP_MIDDLE + SNAP_COLLAPSED) / 2;
 
-            if (distExp <= distMid && distExp <= distCol) {
+            if (current < midToExpandedThreshold) {
               target = SNAP_EXPANDED;
-            } else if (distCol <= distMid && distCol <= distExp) {
+            } else if (current > midToCollapsedThreshold) {
               target = SNAP_COLLAPSED;
             } else {
               target = SNAP_MIDDLE;
@@ -196,7 +201,7 @@ export default function TripMapScreen() {
   const handleToggleExpand = () => {
     haptics.light();
     const current = translateY.value;
-    const SPRING_CONFIG = { damping: 24, stiffness: 240, mass: 0.7 };
+    const SPRING_CONFIG = { damping: 26, stiffness: 250, mass: 0.6 };
     if (current <= (SNAP_EXPANDED + SNAP_MIDDLE) / 2) {
       // Expanded -> collapse to middle
       translateY.value = withSpring(SNAP_MIDDLE, SPRING_CONFIG);
@@ -704,14 +709,20 @@ export default function TripMapScreen() {
             {!(isWebDesktop || isWebTablet) ? (
               <GestureDetector gesture={panGesture}>
                 <View collapsable={false}>
+                  {/* Dedicated Drag Handle: Tapping toggles expand/middle; Dragging moves the sheet */}
                   <Pressable
                     onPress={handleToggleExpand}
+                    hitSlop={{ top: 12, bottom: 12, left: 60, right: 60 }}
                     style={styles.dragHandleContainer}
                   >
                     <View
                       style={[
                         styles.dragHandle,
-                        { backgroundColor: theme.colors.borderStrong },
+                        {
+                          backgroundColor: theme.isDark
+                            ? 'rgba(255, 255, 255, 0.35)'
+                            : 'rgba(0, 0, 0, 0.22)',
+                        },
                       ]}
                     />
                   </Pressable>
@@ -722,10 +733,7 @@ export default function TripMapScreen() {
                     ]}
                   >
                     <View style={styles.panelTitleRow}>
-                      <Pressable
-                        onPress={handleToggleExpand}
-                        style={{ flex: 1 }}
-                      >
+                      <View style={{ flex: 1 }}>
                         <Typography
                           variant="h2"
                           weight="extrabold"
@@ -742,7 +750,7 @@ export default function TripMapScreen() {
                           {stops.length} stop{stops.length === 1 ? '' : 's'} •{' '}
                           {expenses.length} expenses
                         </Typography>
-                      </Pressable>
+                      </View>
 
                       {/* Interactive Controls: Peek Map button & Animated Chevron toggle */}
                       <View
@@ -1138,6 +1146,8 @@ export default function TripMapScreen() {
               style={styles.expensesList}
               contentContainerStyle={styles.expensesListContent}
               showsVerticalScrollIndicator={false}
+              nestedScrollEnabled={true}
+              keyboardShouldPersistTaps="handled"
             >
               {/* Contextual Travel Recommendations for Active Stop / Location */}
               <MapTravelSuggestions
@@ -1623,13 +1633,16 @@ const useStyles = () => {
         } as any,
         dragHandleContainer: {
           alignItems: 'center',
+          justifyContent: 'center',
           paddingTop: 12,
-          paddingBottom: 8,
+          paddingBottom: 10,
+          minHeight: 40,
           cursor: 'grab',
           width: '100%',
+          backgroundColor: 'transparent',
         } as any,
         dragHandle: {
-          width: 52,
+          width: 56,
           height: 5,
           borderRadius: 999,
         },
@@ -1661,6 +1674,7 @@ const useStyles = () => {
           paddingBottom: 12,
           borderBottomWidth: 1,
           gap: 12,
+          backgroundColor: 'transparent',
         },
         panelTitleRow: {
           flexDirection: 'row',

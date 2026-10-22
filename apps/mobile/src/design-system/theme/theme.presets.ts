@@ -361,6 +361,10 @@ export const themePresets: Record<ThemePreset, Theme> = {
   slate: presetSlate,
   minimal: presetMinimal,
   'luxury-black': presetLuxuryBlack,
+  obsidian: presetLuxuryBlack,
+  emerald: presetForest,
+  amethyst: presetMidnight,
+  titanium: presetDefaultLight,
 };
 
 export const getThemePreset = (preset: ThemePreset): Theme => {

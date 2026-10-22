@@ -1,15 +1,8 @@
-import React, {
-  createContext,
-  useContext,
-  useMemo,
-  useEffect,
-  type PropsWithChildren,
-} from 'react';
+import React, { createContext, useContext, useMemo, type PropsWithChildren } from 'react';
 import {
   useColorScheme,
   Platform,
   Pressable,
-  StyleSheet,
   Text,
   View,
   type StyleProp,
@@ -24,6 +17,24 @@ export type ThemeMode = 'light' | 'dark' | 'amoled' | 'system';
 
 // We export the exact Expo theme.
 const ThemeContext = createContext<Theme>(lightTheme);
+
+function getLuminance(hex: string): number {
+  if (!hex || typeof hex !== 'string') return 0;
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return 0;
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  const toLinear = (c: number) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+}
+
+function isSafeFontColor(fontHex: string, isDarkSurface: boolean): boolean {
+  const lum = getLuminance(fontHex);
+  // High contrast safety: in dark mode, font must have luminance >= 0.45.
+  // In light mode, font must have luminance <= 0.50.
+  return isDarkSurface ? lum >= 0.45 : lum <= 0.5;
+}
 
 export function ThemeProvider({
   children,
@@ -75,6 +86,9 @@ export function ThemeProvider({
         default: selectedFont.mono,
       })!;
 
+    const isDarkSurface = (base as any).isDark ?? isDark;
+    const isFontSafe = fontColor ? isSafeFontColor(fontColor, isDarkSurface) : false;
+
     return {
       ...base,
       typography: {
@@ -86,7 +100,7 @@ export function ThemeProvider({
           display: nativeSans,
         },
       },
-      ...(fontColor
+      ...(isFontSafe && fontColor
         ? {
             colors: {
               ...base.colors,

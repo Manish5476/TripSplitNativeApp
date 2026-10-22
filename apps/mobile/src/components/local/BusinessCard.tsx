@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { View, StyleSheet, TouchableOpacity, Image } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../providers/ThemeProvider';
 import { Typography } from '../ui/Typography';
@@ -222,15 +222,14 @@ function BusinessCardComponent({
       style={styles.touchable}
     >
       <GlassCard
-        variant="subtle"
+        variant="medium"
         padding="none"
         style={[
           styles.card,
           {
             borderColor: theme.isDark
-              ? 'rgba(255,255,255,0.1)'
-              : 'rgba(0,0,0,0.06)',
-            backgroundColor: theme.colors.card,
+              ? 'rgba(255,255,255,0.12)'
+              : 'rgba(0,0,0,0.08)',
           },
         ]}
       >
@@ -386,39 +385,58 @@ function BusinessCardComponent({
 
         {/* Content Body */}
         <View style={[styles.content, { padding: 14 }]}>
-          {/* Business Title */}
-          <Typography
-            variant="title"
-            weight="bold"
+          {/* Business Title - Crisp Guaranteed High-Contrast */}
+          <Text
             numberOfLines={1}
             style={{
-              color: theme.colors.textPrimary,
-              fontSize: 16,
-              letterSpacing: -0.2,
+              color:
+                (theme.colors as any).fontColor || theme.colors.textPrimary,
+              fontSize: 17,
+              fontWeight: '800',
+              letterSpacing: -0.3,
+              marginBottom: 4,
             }}
           >
             {business.businessName}
-          </Typography>
+          </Text>
 
           {/* Image 3: TIDE / TRACK Trail Specs Meta Row (Distance, Time, Difficulty/Verified) */}
           <View style={styles.trailMetaRow}>
             <View style={styles.trailMetaItem}>
-              <AppIcon name="map-pin" size={12} color={theme.colors.textSecondary} />
+              <AppIcon
+                name="map-pin"
+                size={12}
+                color={theme.colors.textSecondary}
+              />
               <Typography
                 variant="caption"
-                style={{ color: theme.colors.textSecondary, fontSize: 11, marginLeft: 4 }}
+                style={{
+                  color: theme.colors.textSecondary,
+                  fontSize: 11,
+                  marginLeft: 4,
+                }}
               >
-                {business.distanceKm !== undefined ? `${business.distanceKm.toFixed(1)} km` : business.city || 'Nearby'}
+                {business.distanceKm !== undefined
+                  ? `${business.distanceKm.toFixed(1)} km`
+                  : business.city || 'Nearby'}
               </Typography>
             </View>
 
             <View style={styles.trailMetaDot} />
 
             <View style={styles.trailMetaItem}>
-              <AppIcon name="clock" size={12} color={theme.colors.textSecondary} />
+              <AppIcon
+                name="clock"
+                size={12}
+                color={theme.colors.textSecondary}
+              />
               <Typography
                 variant="caption"
-                style={{ color: theme.colors.textSecondary, fontSize: 11, marginLeft: 4 }}
+                style={{
+                  color: theme.colors.textSecondary,
+                  fontSize: 11,
+                  marginLeft: 4,
+                }}
               >
                 {business.priceMinor ? 'Instant' : 'Verified'}
               </Typography>
@@ -427,18 +445,26 @@ function BusinessCardComponent({
             <View style={styles.trailMetaDot} />
 
             <View style={styles.trailMetaItem}>
-              <AppIcon name="shield" size={12} color="#10B981" />
+              <AppIcon name="shield" size={12} color={theme.colors.primary} />
               <Typography
                 variant="caption"
                 weight="bold"
-                style={{ color: '#10B981', fontSize: 11, marginLeft: 4 }}
+                style={{
+                  color: theme.colors.primary,
+                  fontSize: 11,
+                  marginLeft: 4,
+                }}
               >
                 Easy Booking
               </Typography>
             </View>
 
             <View style={{ flex: 1 }} />
-            <AppIcon name="chevron-right" size={14} color={theme.colors.textTertiary} />
+            <AppIcon
+              name="chevron-right"
+              size={14}
+              color={theme.colors.textTertiary}
+            />
           </View>
 
           {/* Amenities & Highlight Tags */}
@@ -496,21 +522,20 @@ function BusinessCardComponent({
               style={[
                 styles.detailsBtn,
                 {
-                  backgroundColor: `${theme.colors.primary}12`,
+                  backgroundColor: `${theme.colors.primary}15`,
                 },
               ]}
             >
-              <Typography
-                variant="caption"
-                weight="bold"
+              <Text
                 style={{
                   color: theme.colors.primary,
                   fontSize: 12,
-                  marginRight: 2,
+                  fontWeight: '700',
+                  marginRight: 4,
                 }}
               >
                 View Details
-              </Typography>
+              </Text>
               <AppIcon
                 name="arrow-right"
                 size={12}

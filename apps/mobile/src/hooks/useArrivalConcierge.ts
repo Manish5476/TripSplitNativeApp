@@ -172,9 +172,14 @@ export function useArrivalConcierge({
       .toLowerCase()
       .trim();
 
+    const isConfirmedBooking = (b: any) => {
+      const s = (b?.status || '').toUpperCase();
+      return s === 'ACCEPTED' || s === 'CONFIRMED';
+    };
+
     return (
       bookings.find((b: any) => {
-        if (b.status !== 'ACCEPTED') return false;
+        if (!isConfirmedBooking(b)) return false;
         const bName = (b.businessName || '').toLowerCase();
         const bAddress = (b.businessAddress || '').toLowerCase();
         return (
@@ -183,7 +188,7 @@ export function useArrivalConcierge({
           b.stopId === (arrivedStop._id || (arrivedStop as any).id)
         );
       }) ||
-      bookings.find((b: any) => b.status === 'ACCEPTED') ||
+      bookings.find((b: any) => isConfirmedBooking(b)) ||
       null
     );
   }, [arrivedStop, bookings]);

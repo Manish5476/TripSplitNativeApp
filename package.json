@@ -16,6 +16,9 @@
     "test": "pnpm --filter @tripsplit/mobile test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "report": "node scripts/telegram-report.mjs",
+    "telegram:apk": "node scripts/send-apk-to-telegram.mjs",
+    "build:apk": "cd apps/mobile/android && .\\gradlew assembleRelease",
     "prepare": "husky"
   },
   "devDependencies": {

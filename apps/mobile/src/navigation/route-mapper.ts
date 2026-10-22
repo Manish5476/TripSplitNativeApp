@@ -389,6 +389,8 @@ export function mapPathToRoute(
 
   if (cleanPath === 'vendor' || cleanPath === '(app)/vendor')
     return { name: 'VendorHub', params: queryParams };
+  if (cleanPath === 'vendor/bookings' || cleanPath === '(app)/vendor/bookings')
+    return { name: 'VendorBookings', params: queryParams };
   if (
     cleanPath === 'vendor/business/create' ||
     cleanPath === '(app)/vendor/business/create'

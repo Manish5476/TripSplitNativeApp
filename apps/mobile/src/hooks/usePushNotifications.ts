@@ -15,6 +15,7 @@ export function usePushNotifications() {
 
     async function setupNotifications() {
       try {
+        await notifee.requestPermission().catch(() => {});
         const authStatus = await messaging().requestPermission();
         const enabled =
           authStatus === messaging.AuthorizationStatus.AUTHORIZED ||

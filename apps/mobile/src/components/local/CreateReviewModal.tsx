@@ -41,6 +41,18 @@ export function CreateReviewModal({
     string | undefined
   >(preselectedServiceId);
 
+  React.useEffect(() => {
+    if (preselectedServiceId) {
+      setSelectedServiceId(preselectedServiceId);
+    }
+  }, [preselectedServiceId, visible]);
+
+  const selectedService = services?.find(
+    (s: any) => s.id === selectedServiceId,
+  );
+  const selectedServiceName =
+    selectedService?.serviceName || selectedService?.name;
+
   const handleSubmit = async () => {
     if (rating < 1 || rating > 5) {
       Alert.alert('Required', 'Please select a star rating.');
@@ -54,7 +66,12 @@ export function CreateReviewModal({
           rating,
           comment: comment.trim() || undefined,
           serviceId: selectedServiceId || undefined,
-          provenance: reservationId ? 'VERIFIED_BOOKING' : 'DIRECT',
+          serviceName: selectedServiceName || undefined,
+          provenance: reservationId
+            ? 'VERIFIED_BOOKING'
+            : selectedServiceId
+              ? 'VERIFIED_SERVICE'
+              : 'DIRECT',
           reservationId,
         },
       });

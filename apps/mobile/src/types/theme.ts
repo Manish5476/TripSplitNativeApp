@@ -14,7 +14,11 @@ export type ThemePreset =
   | 'forest'
   | 'slate'
   | 'minimal'
-  | 'luxury-black';
+  | 'luxury-black'
+  | 'obsidian'
+  | 'emerald'
+  | 'amethyst'
+  | 'titanium';
 
 export interface ColorTokens {
   // Primary

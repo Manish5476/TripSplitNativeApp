@@ -1,17 +1,10 @@
 // app/(app)/settings/appearance.tsx
-import React, {
-  useState,
-  useEffect,
-  useRef,
-  useMemo,
-  useCallback,
-} from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
   Image,
   ImageBackground,
   Platform,
@@ -25,7 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Slider from '@react-native-community/slider';
 import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Animated, { FadeInDown, Layout } from 'react-native-reanimated';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { useThemeStore } from '../../stores/theme.store';
 import { useTheme } from '../../providers/ThemeProvider';
@@ -38,7 +31,7 @@ import { fontFamilies, FontPreset, type Theme } from '../../theme';
 import { ThemePreset } from '../../theme/presets';
 import { TripTabs } from '../../components/ui/TripTabs';
 
-// ─── Image & Video Repositories ──────────────────────────────
+// ─── Image Repositories ──────────────────────────────────────────
 const imageMap: Record<string, string> = {
   cover_1:
     'https://i.pinimg.com/1200x/9e/f5/5f/9ef55f04aeae4fedfb720cc428659782.jpg',
@@ -104,31 +97,6 @@ const imageMap: Record<string, string> = {
 
 const imageKeys = Object.keys(imageMap);
 
-const videoMap: Record<string, { uri: string; thumbnail: string }> = {
-  video_1: {
-    uri: 'https://assets.mixkit.co/videos/preview/mixkit-daytime-city-traffic-on-a-bridge-4349-large.mp4',
-    thumbnail:
-      'https://images.unsplash.com/photo-1514565131-fce0801e5785?auto=format&fit=crop&w=800&q=80',
-  },
-  video_2: {
-    uri: 'https://assets.mixkit.co/videos/preview/mixkit-a-hill-covered-with-trees-and-a-path-4258-large.mp4',
-    thumbnail:
-      'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=800&q=80',
-  },
-  video_3: {
-    uri: 'https://assets.mixkit.co/videos/preview/mixkit-clouds-and-blue-sky-2408-large.mp4',
-    thumbnail:
-      'https://images.unsplash.com/photo-1534088568595-a066f410bcda?auto=format&fit=crop&w=800&q=80',
-  },
-  video_4: {
-    uri: 'https://assets.mixkit.co/videos/preview/mixkit-flying-over-the-sea-at-sunset-4826-large.mp4',
-    thumbnail:
-      'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80',
-  },
-};
-
-const videoKeys = Object.keys(videoMap);
-
 const isLightColor = (hex: string): boolean => {
   if (!hex || !hex.startsWith('#')) return false;
   const c = hex.replace('#', '');
@@ -139,109 +107,162 @@ const isLightColor = (hex: string): boolean => {
   return 0.299 * r + 0.587 * g + 0.114 * b > 175;
 };
 
-const THEME_PALETTES: {
+// ─── Curated Global Standard Palettes ────────────────────────────
+interface PaletteItem {
   id: ThemePreset;
   label: string;
   sub: string;
   accentColor: string;
-  tag: string;
-}[] = [
+  surfaceColor: string;
+  bgColor: string;
+  isDark: boolean;
+}
+
+const THEME_PALETTES: PaletteItem[] = [
+  // ── Dark Themes (OLED & Low Fatigue) ──────────────────────────
+  {
+    id: 'obsidian',
+    label: 'Obsidian Gold',
+    sub: 'Stealth OLED black with champagne gold',
+    accentColor: '#F59E0B',
+    surfaceColor: '#111115',
+    bgColor: '#050507',
+    isDark: true,
+  },
   {
     id: 'midnight',
     label: 'Midnight Indigo',
-    sub: 'Electric indigo on deep onyx (Modern Fintech)',
+    sub: 'Modern fintech indigo on deep slate onyx',
     accentColor: '#6366F1',
-    tag: 'RECOMMENDED',
+    surfaceColor: '#1E293B',
+    bgColor: '#0F172A',
+    isDark: true,
   },
   {
-    id: 'aurora',
-    label: 'Northern Aurora',
-    sub: 'Electric teal & mint glow',
-    accentColor: '#0D9488',
-    tag: 'POPULAR',
+    id: 'emerald',
+    label: 'Cyber Emerald',
+    sub: 'Alpine shadow with luminous mint glow',
+    accentColor: '#10B981',
+    surfaceColor: '#0A1F17',
+    bgColor: '#04120D',
+    isDark: true,
+  },
+  {
+    id: 'amethyst',
+    label: 'Royal Amethyst',
+    sub: 'Imperial velvet with electric violet glow',
+    accentColor: '#A855F7',
+    surfaceColor: '#120E22',
+    bgColor: '#080612',
+    isDark: true,
+  },
+  {
+    id: 'dark',
+    label: 'Classic Dark',
+    sub: 'Balanced carbon dark interface',
+    accentColor: '#F59E0B',
+    surfaceColor: '#18181B',
+    bgColor: '#121214',
+    isDark: true,
+  },
+
+  // ── Light Themes (Crisp & High Contrast) ──────────────────────
+  {
+    id: 'titanium',
+    label: 'Studio Titanium',
+    sub: 'Crisp studio paper with cobalt royal accent',
+    accentColor: '#2563EB',
+    surfaceColor: '#FFFFFF',
+    bgColor: '#F8FAFC',
+    isDark: false,
+  },
+  {
+    id: 'monochrome',
+    label: 'Nordic Minimal',
+    sub: 'Pure Swiss grayscale and sharp ink contrast',
+    accentColor: '#18181B',
+    surfaceColor: '#FFFFFF',
+    bgColor: '#FAFAFA',
+    isDark: false,
   },
   {
     id: 'ocean',
     label: 'Pacific Ocean',
-    sub: 'Marine cyan & deep navy',
+    sub: 'Breezy marine cyan & cool porcelain',
     accentColor: '#0284C7',
-    tag: 'FRESH',
-  },
-  {
-    id: 'monochrome',
-    label: 'Studio Minimal',
-    sub: 'Pure Swiss grayscale & sharp contrast',
-    accentColor: '#18181B',
-    tag: 'MINIMAL',
-  },
-  {
-    id: 'forest',
-    label: 'Alpine Forest',
-    sub: 'Rich pine sage & earthy moss',
-    accentColor: '#059669',
-    tag: 'NATURE',
+    surfaceColor: '#FFFFFF',
+    bgColor: '#F0F9FF',
+    isDark: false,
   },
   {
     id: 'sunset',
     label: 'Sunset Horizon',
-    sub: 'Warm terracotta & Tuscan coral',
+    sub: 'Warm terracotta coral & sunlit linen',
     accentColor: '#EA580C',
-    tag: 'WARM',
+    surfaceColor: '#FFFFFF',
+    bgColor: '#FFF7ED',
+    isDark: false,
+  },
+  {
+    id: 'forest',
+    label: 'Morning Sage',
+    sub: 'Botanical pine sage & fresh earthy moss',
+    accentColor: '#059669',
+    surfaceColor: '#FFFFFF',
+    bgColor: '#F0FDF4',
+    isDark: false,
   },
   {
     id: 'gold',
     label: 'Royal Champagne',
-    sub: 'Luxury gold & warm bronze',
+    sub: 'Luxury warm amber & ivory linen',
     accentColor: '#D97706',
-    tag: 'LUXURY',
+    surfaceColor: '#FFFFFF',
+    bgColor: '#FEFCE8',
+    isDark: false,
   },
   {
     id: 'rose',
     label: 'Velvet Rose',
-    sub: 'Subtle blush coral & warm berry',
+    sub: 'Subtle blush coral & berry warmth',
     accentColor: '#E11D48',
-    tag: 'ELEGANT',
+    surfaceColor: '#FFFFFF',
+    bgColor: '#FFF1F2',
+    isDark: false,
+  },
+  {
+    id: 'aurora',
+    label: 'Northern Aurora',
+    sub: 'Glacier mint & luminous teal breeze',
+    accentColor: '#0D9488',
+    surfaceColor: '#FFFFFF',
+    bgColor: '#F0FDFA',
+    isDark: false,
   },
   {
     id: 'light',
     label: 'Classic Light',
     sub: 'Standard clean daylight interface',
-    accentColor: '#4F46E5',
-    tag: 'DEFAULT',
-  },
-  {
-    id: 'dark',
-    label: 'Classic Dark',
-    sub: 'Standard dark theme interface',
-    accentColor: '#818CF8',
-    tag: 'DARK',
+    accentColor: '#6366F1',
+    surfaceColor: '#FFFFFF',
+    bgColor: '#F8FAFC',
+    isDark: false,
   },
 ];
 
-const PRESET_COLORS = [
-  // OLED & Deep Modern Dark (Fintech / Linear / Apple style)
-  '#000000', // AMOLED Pitch Black
+const PRESET_SOLID_COLORS = [
+  '#050507', // OLED Pitch Black
   '#09090B', // Zinc 950 Onyx
   '#0F172A', // Slate 950 Deep Midnight
   '#18181B', // Modern Carbon Graphite
-
-  // Atmospheric Jewel Depths (Subtle, luxurious, non-fatiguing)
   '#0B132B', // Deep Abyss Navy
   '#0A1C16', // Alpine Forest Shadow
   '#181124', // Velvet Twilight Plum
-  '#1D1412', // Espresso Noir
-
-  // Crisp Studio Minimal (Light backgrounds)
   '#FFFFFF', // Studio Pure White
   '#F8FAFC', // Slate 50 Crisp Paper
   '#F1F5F9', // Slate 100 Cool Porcelain
   '#FAF5EE', // Warm Alabaster Linen
-
-  // Soft Architectural Mists (2-3% ambient glass tints)
-  '#EEF2FF', // Glacier Indigo Mist
-  '#F0FDFA', // Mint Sage Whisper
-  '#FDF2F8', // Rose Silk
-  '#FEFCE8', // Warm Champagne Light
+  '#F0FDFA', // Mint Whisper
 ];
 
 const CUSTOM_COLORS_STORAGE_KEY = '@app_custom_colors';
@@ -262,7 +283,11 @@ function BentoSegmentControl({
     <View
       style={[
         styles.segmentContainer,
-        { backgroundColor: theme.colors.background },
+        {
+          backgroundColor: theme.isDark
+            ? 'rgba(255,255,255,0.06)'
+            : 'rgba(15,23,42,0.05)',
+        },
       ]}
     >
       {options.map(opt => {
@@ -278,7 +303,10 @@ function BentoSegmentControl({
               styles.segmentItem,
               isActive && [
                 styles.segmentItemActive,
-                { backgroundColor: theme.colors.surface },
+                {
+                  backgroundColor: theme.colors.surface,
+                  shadowColor: '#000',
+                },
               ],
             ]}
           >
@@ -330,20 +358,17 @@ export default function AppearanceScreen() {
     mode,
     preset,
     setPreset,
-    backgroundVideo,
     setBackgroundType,
     setBackgroundImage,
     setBackgroundBlur,
     setBackgroundColor,
     setBackgroundImagePosition,
     setMode,
-    fontColor,
-    setFontColor,
-    setBackgroundVideo,
     fontPreset,
     setFontPreset,
     cardStyle,
     setCardStyle,
+    resetToDefaults,
   } = useThemeStore();
 
   const [activeCategory, setActiveCategory] = useState<
@@ -354,10 +379,6 @@ export default function AppearanceScreen() {
   const [customHex, setCustomHex] = useState(backgroundColor || '#0F172A');
   const [customColors, setCustomColors] = useState<string[]>([]);
   const [imageUrl, setImageUrl] = useState('');
-  const [customFontHex, setCustomFontHex] = useState(fontColor || '#FFFFFF');
-  useEffect(() => {
-    if (fontColor) setCustomFontHex(fontColor);
-  }, [fontColor]);
 
   useEffect(() => {
     loadCustomColors();
@@ -415,8 +436,8 @@ export default function AppearanceScreen() {
         JSON.stringify(updated),
       );
       if (backgroundColor === color) {
-        setBackgroundColor(PRESET_COLORS[0]);
-        setCustomHex(PRESET_COLORS[0]);
+        setBackgroundColor(PRESET_SOLID_COLORS[0]);
+        setCustomHex(PRESET_SOLID_COLORS[0]);
       }
     } catch {
       /* noop */
@@ -424,16 +445,9 @@ export default function AppearanceScreen() {
   };
 
   const isImageMode = backgroundType === 'image';
-  const isVideoMode = backgroundType === 'video';
-  const isColorMode = backgroundType === 'color';
-
   const previewUri =
     isImageMode && backgroundImage
       ? imageMap[backgroundImage] || backgroundImage
-      : null;
-  const videoPreviewUri =
-    isVideoMode && backgroundVideo
-      ? videoMap[backgroundVideo]?.thumbnail
       : null;
 
   const handleCustomImageSubmit = () => {
@@ -443,68 +457,129 @@ export default function AppearanceScreen() {
     }
   };
 
+  const handleResetToDefaults = () => {
+    haptics.medium();
+    Alert.alert(
+      'Reset Appearance',
+      'Restore interface theme, fonts, card style, and wallpaper back to default settings?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Reset Defaults',
+          style: 'destructive',
+          onPress: () => {
+            resetToDefaults();
+            haptics.success();
+          },
+        },
+      ],
+    );
+  };
+
   // ─── Live Frame Mockup ──────────────────────────────────────
   const renderPreviewFrame = () => (
-    <View style={styles.phoneFrame}>
-      {isImageMode || isVideoMode ? (
+    <View
+      style={[
+        styles.phoneFrame,
+        {
+          borderColor: theme.isDark
+            ? 'rgba(255,255,255,0.12)'
+            : 'rgba(15,23,42,0.1)',
+        },
+      ]}
+    >
+      {isImageMode && previewUri ? (
         <ImageBackground
-          source={{
-            uri: (isImageMode ? previewUri : videoPreviewUri) || undefined,
-          }}
+          source={{ uri: previewUri }}
           style={styles.mockBackground}
-          blurRadius={isImageMode ? Math.round((backgroundBlur / 100) * 20) : 0}
+          blurRadius={Math.round((backgroundBlur / 100) * 20)}
           resizeMode="cover"
         >
           <LinearGradient
-            colors={['rgba(0,0,0,0.4)', 'transparent', 'rgba(0,0,0,0.8)']}
+            colors={
+              theme.isDark
+                ? ['rgba(0,0,0,0.4)', 'rgba(0,0,0,0.2)', 'rgba(0,0,0,0.75)']
+                : ['rgba(255,255,255,0.3)', 'transparent', 'rgba(0,0,0,0.4)']
+            }
             style={StyleSheet.absoluteFill}
           />
 
-          {/* Top Live Badge */}
           <View style={styles.mockTopRow}>
             <View style={styles.mockLivePill}>
               <AppIcon name="sparkles" size={12} color="#FFFFFF" />
-              <Text style={styles.mockLiveText}>Live Mockup</Text>
+              <Text style={styles.mockLiveText}>Live Preview</Text>
             </View>
 
-            {isImageMode && previewUri && (
-              <Pressable
-                onPress={() => setIsRepositionVisible(true)}
-                style={styles.mockRepositionBtn}
-              >
-                <AppIcon name="crop" size={12} color="#FFFFFF" />
-                <Text style={styles.mockRepositionText}>Adjust</Text>
-              </Pressable>
-            )}
+            <Pressable
+              onPress={() => setIsRepositionVisible(true)}
+              style={styles.mockRepositionBtn}
+            >
+              <AppIcon name="crop" size={12} color="#FFFFFF" />
+              <Text style={styles.mockRepositionText}>Adjust</Text>
+            </Pressable>
           </View>
 
-          {/* Sample Glass Card Content */}
+          {/* Sample Card */}
           <View style={styles.mockContent}>
-            <View style={styles.mockCard}>
+            <GlassCard
+              intensity={cardStyle === 'glass' ? 30 : 0}
+              style={[
+                styles.mockCard,
+                {
+                  backgroundColor:
+                    cardStyle === 'solid'
+                      ? theme.colors.card
+                      : theme.isDark
+                        ? 'rgba(255,255,255,0.12)'
+                        : 'rgba(255,255,255,0.85)',
+                  borderColor: theme.colors.borderLight,
+                },
+              ]}
+            >
               <View style={styles.mockCardHeader}>
                 <Text
                   style={[
                     styles.mockCardTitle,
-                    fontColor ? { color: fontColor } : null,
+                    {
+                      color:
+                        cardStyle === 'solid'
+                          ? theme.colors.textPrimary
+                          : theme.isDark
+                            ? '#FFFFFF'
+                            : '#0F172A',
+                    },
                   ]}
                 >
-                  🌴 Goa Expedition
+                  🌴 Tokyo & Kyoto Expedition
                 </Text>
                 <Text
                   style={[
                     styles.mockCardAmount,
-                    fontColor ? { color: fontColor } : null,
+                    { color: theme.colors.primary },
                   ]}
                 >
-                  ₹24,500
+                  $2,450.00
                 </Text>
               </View>
               <View style={styles.mockTagRow}>
-                <View style={styles.mockTag}>
+                <View
+                  style={[
+                    styles.mockTag,
+                    {
+                      backgroundColor: theme.isDark
+                        ? 'rgba(255,255,255,0.18)'
+                        : 'rgba(0,0,0,0.06)',
+                    },
+                  ]}
+                >
                   <Text
                     style={[
                       styles.mockTagText,
-                      fontColor ? { color: fontColor } : null,
+                      {
+                        color: theme.isDark
+                          ? '#FFFFFF'
+                          : theme.colors.textPrimary,
+                      },
                     ]}
                   >
                     4 Travelers
@@ -513,61 +588,80 @@ export default function AppearanceScreen() {
                 <View
                   style={[
                     styles.mockTag,
-                    { backgroundColor: 'rgba(16,185,129,0.3)' },
+                    { backgroundColor: `${theme.colors.success}25` },
                   ]}
                 >
-                  <Text style={[styles.mockTagText, { color: '#34D399' }]}>
-                    Settled
+                  <Text
+                    style={[
+                      styles.mockTagText,
+                      { color: theme.colors.success },
+                    ]}
+                  >
+                    Confirmed
                   </Text>
                 </View>
               </View>
-            </View>
+            </GlassCard>
           </View>
         </ImageBackground>
       ) : (
         <View
           style={[
             styles.mockBackground,
-            { backgroundColor: backgroundColor || '#0F172A' },
+            { backgroundColor: backgroundColor || theme.colors.background },
           ]}
         >
-          <LinearGradient
-            colors={['rgba(0,0,0,0.2)', 'transparent', 'rgba(0,0,0,0.6)']}
-            style={StyleSheet.absoluteFill}
-          />
           <View style={styles.mockTopRow}>
             <View style={styles.mockLivePill}>
               <AppIcon name="palette" size={12} color="#FFFFFF" />
-              <Text style={styles.mockLiveText}>Solid Color</Text>
+              <Text style={styles.mockLiveText}>Solid Canvas</Text>
             </View>
           </View>
 
           <View style={styles.mockContent}>
-            <View style={styles.mockCard}>
+            <GlassCard
+              intensity={cardStyle === 'glass' ? 30 : 0}
+              style={[
+                styles.mockCard,
+                {
+                  backgroundColor: theme.colors.card,
+                  borderColor: theme.colors.borderLight,
+                },
+              ]}
+            >
               <View style={styles.mockCardHeader}>
                 <Text
                   style={[
                     styles.mockCardTitle,
-                    fontColor ? { color: fontColor } : null,
+                    { color: theme.colors.textPrimary },
                   ]}
                 >
-                  🌴 Goa Expedition
+                  🌴 Tokyo & Kyoto Expedition
                 </Text>
                 <Text
                   style={[
                     styles.mockCardAmount,
-                    fontColor ? { color: fontColor } : null,
+                    { color: theme.colors.primary },
                   ]}
                 >
-                  ₹24,500
+                  $2,450.00
                 </Text>
               </View>
               <View style={styles.mockTagRow}>
-                <View style={styles.mockTag}>
+                <View
+                  style={[
+                    styles.mockTag,
+                    {
+                      backgroundColor: theme.isDark
+                        ? 'rgba(255,255,255,0.12)'
+                        : 'rgba(0,0,0,0.06)',
+                    },
+                  ]}
+                >
                   <Text
                     style={[
                       styles.mockTagText,
-                      fontColor ? { color: fontColor } : null,
+                      { color: theme.colors.textPrimary },
                     ]}
                   >
                     4 Travelers
@@ -576,22 +670,27 @@ export default function AppearanceScreen() {
                 <View
                   style={[
                     styles.mockTag,
-                    { backgroundColor: 'rgba(16,185,129,0.3)' },
+                    { backgroundColor: `${theme.colors.success}25` },
                   ]}
                 >
-                  <Text style={[styles.mockTagText, { color: '#34D399' }]}>
-                    Settled
+                  <Text
+                    style={[
+                      styles.mockTagText,
+                      { color: theme.colors.success },
+                    ]}
+                  >
+                    Confirmed
                   </Text>
                 </View>
               </View>
-            </View>
+            </GlassCard>
           </View>
         </View>
       )}
     </View>
   );
 
-  // ─── Reusable Glass Panel Card ─────────────────────────────
+  // ─── Reusable Card Panel ───────────────────────────────────
   const AppearancePanel = ({
     children,
     style,
@@ -600,8 +699,17 @@ export default function AppearanceScreen() {
     style?: any;
   }) => (
     <GlassCard
-      intensity={theme.isDark ? 20 : 32}
-      style={[styles.panelCard, style]}
+      intensity={theme.isDark ? 16 : 24}
+      style={[
+        styles.panelCard,
+        {
+          backgroundColor: theme.isDark
+            ? 'rgba(20, 20, 26, 0.75)'
+            : 'rgba(255, 255, 255, 0.85)',
+          borderColor: theme.colors.borderLight,
+        },
+        style,
+      ]}
     >
       {children}
     </GlassCard>
@@ -615,8 +723,8 @@ export default function AppearanceScreen() {
         <TripTabs<'theme' | 'canvas' | 'typography'>
           tabs={[
             { id: 'theme', label: 'Theme & Accents', icon: 'sparkles' },
-            { id: 'canvas', label: 'Canvas Wallpaper', icon: 'image' },
             { id: 'typography', label: 'Typography & Cards', icon: 'type' },
+            { id: 'canvas', label: 'Canvas Wallpaper', icon: 'image' },
           ]}
           activeTab={activeCategory}
           onChange={tab => {
@@ -628,19 +736,19 @@ export default function AppearanceScreen() {
         />
       </View>
 
-      {/* ── TAB 1: THEME & ACCENTS ── */}
+      {/* ── TAB 1: THEME & PALETTES ── */}
       {activeCategory === 'theme' && (
         <Animated.View
           entering={FadeInDown.duration(200)}
           style={styles.categoryStack}
         >
-          {/* App Theme Mode Panel */}
+          {/* Surface Mode Switcher */}
           <AppearancePanel>
             <View style={styles.panelHeader}>
               <View
                 style={[
                   styles.panelIconAura,
-                  { backgroundColor: `${theme.colors.primary}15` },
+                  { backgroundColor: `${theme.colors.primary}18` },
                 ]}
               >
                 <AppIcon name="sun" size={16} color={theme.colors.primary} />
@@ -652,7 +760,7 @@ export default function AppearanceScreen() {
                     { color: theme.colors.textPrimary },
                   ]}
                 >
-                  Interface Theme
+                  Interface Mode
                 </Text>
                 <Text
                   style={[
@@ -660,7 +768,7 @@ export default function AppearanceScreen() {
                     { color: theme.colors.textTertiary },
                   ]}
                 >
-                  Select default surface mode
+                  Choose daylight, OLED dark, or system matching
                 </Text>
               </View>
             </View>
@@ -669,24 +777,24 @@ export default function AppearanceScreen() {
               activeValue={mode}
               onChange={setMode}
               options={[
+                { label: 'Light', value: 'light', icon: 'sun' },
+                { label: 'Dark', value: 'dark', icon: 'moon' },
                 {
-                  label: 'System Default',
+                  label: 'System',
                   value: 'system',
                   icon: 'smartphone',
                 },
-                { label: 'Light', value: 'light', icon: 'sun' },
-                { label: 'Dark', value: 'dark', icon: 'moon' },
               ]}
             />
           </AppearancePanel>
 
-          {/* Theme Color Scheme / Accent Palette */}
+          {/* Curated Theme Palettes */}
           <AppearancePanel>
             <View style={styles.panelHeader}>
               <View
                 style={[
                   styles.panelIconAura,
-                  { backgroundColor: `${theme.colors.primary}15` },
+                  { backgroundColor: `${theme.colors.primary}18` },
                 ]}
               >
                 <AppIcon
@@ -702,7 +810,7 @@ export default function AppearanceScreen() {
                     { color: theme.colors.textPrimary },
                   ]}
                 >
-                  Color Theme & Accents
+                  Curated Theme Palettes
                 </Text>
                 <Text
                   style={[
@@ -710,161 +818,263 @@ export default function AppearanceScreen() {
                     { color: theme.colors.textTertiary },
                   ]}
                 >
-                  Signature palette for buttons, tabs & highlights
+                  Signature palettes designed for beauty and contrast
                 </Text>
               </View>
             </View>
 
-            <View style={{ gap: 8, marginTop: 4 }}>
-              {THEME_PALETTES.map(pal => {
-                const isSelected = (preset || 'midnight') === pal.id;
-                return (
-                  <Pressable
-                    key={pal.id}
-                    onPress={() => {
-                      haptics.selection();
-                      setPreset(pal.id);
-                    }}
-                    style={[
-                      {
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        paddingHorizontal: 14,
-                        paddingVertical: 12,
-                        borderRadius: 14,
-                        borderWidth: 1.5,
-                        backgroundColor: isSelected
-                          ? theme.isDark
-                            ? 'rgba(255,255,255,0.08)'
-                            : 'rgba(15,23,42,0.04)'
-                          : theme.isDark
-                            ? 'rgba(255,255,255,0.03)'
-                            : 'rgba(0,0,0,0.02)',
-                        borderColor: isSelected
-                          ? theme.colors.primary
-                          : theme.isDark
-                            ? 'rgba(255,255,255,0.06)'
-                            : 'rgba(0,0,0,0.04)',
-                      },
-                    ]}
-                  >
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 12,
-                        flex: 1,
-                        marginRight: 8,
+            {/* Dark Palettes Section */}
+            <View style={styles.paletteSection}>
+              <View style={styles.sectionHeaderRow}>
+                <AppIcon name="moon" size={13} color={theme.colors.primary} />
+                <Text
+                  style={[
+                    styles.sectionHeaderText,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  DARK PALETTES (OLED & Low Fatigue)
+                </Text>
+              </View>
+
+              <View style={{ gap: 8 }}>
+                {THEME_PALETTES.filter(p => p.isDark).map(pal => {
+                  const isSelected = preset === pal.id;
+                  return (
+                    <Pressable
+                      key={pal.id}
+                      onPress={() => {
+                        haptics.selection();
+                        setPreset(pal.id);
                       }}
+                      style={[
+                        styles.paletteCard,
+                        {
+                          backgroundColor: isSelected
+                            ? theme.isDark
+                              ? 'rgba(255,255,255,0.08)'
+                              : 'rgba(15,23,42,0.05)'
+                            : theme.isDark
+                              ? 'rgba(255,255,255,0.03)'
+                              : 'rgba(0,0,0,0.02)',
+                          borderColor: isSelected
+                            ? pal.accentColor
+                            : theme.colors.borderLight,
+                          borderWidth: isSelected ? 2 : 1,
+                        },
+                      ]}
                     >
-                      <View
-                        style={{
-                          width: 24,
-                          height: 24,
-                          borderRadius: 12,
-                          backgroundColor: pal.accentColor,
-                          borderWidth: 2,
-                          borderColor: 'rgba(255,255,255,0.3)',
-                        }}
-                      />
-                      <View style={{ flex: 1 }}>
-                        <View
-                          style={{
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            gap: 8,
-                          }}
-                        >
+                      <View style={styles.paletteCardLeft}>
+                        {/* 3-Dot Palette Swatch */}
+                        <View style={styles.swatchStack}>
+                          <View
+                            style={[
+                              styles.microSwatch,
+                              {
+                                backgroundColor: pal.accentColor,
+                                zIndex: 3,
+                              },
+                            ]}
+                          />
+                          <View
+                            style={[
+                              styles.microSwatch,
+                              {
+                                backgroundColor: pal.surfaceColor,
+                                zIndex: 2,
+                                marginLeft: -6,
+                              },
+                            ]}
+                          />
+                          <View
+                            style={[
+                              styles.microSwatch,
+                              {
+                                backgroundColor: pal.bgColor,
+                                zIndex: 1,
+                                marginLeft: -6,
+                              },
+                            ]}
+                          />
+                        </View>
+
+                        <View style={{ flex: 1, marginLeft: 12 }}>
                           <Text
-                            style={{
-                              fontSize: 14,
-                              fontWeight: isSelected ? '800' : '600',
-                              color: theme.colors.textPrimary,
-                            }}
+                            style={[
+                              styles.paletteTitle,
+                              { color: theme.colors.textPrimary },
+                            ]}
                           >
                             {pal.label}
                           </Text>
-                          {pal.tag && (
-                            <View
-                              style={{
-                                paddingHorizontal: 6,
-                                paddingVertical: 2,
-                                borderRadius: 6,
-                                backgroundColor: `${pal.accentColor}18`,
-                              }}
-                            >
-                              <Text
-                                style={{
-                                  fontSize: 10,
-                                  fontWeight: '700',
-                                  color: pal.accentColor,
-                                }}
-                              >
-                                {pal.tag}
-                              </Text>
-                            </View>
-                          )}
+                          <Text
+                            style={[
+                              styles.paletteSub,
+                              { color: theme.colors.textSecondary },
+                            ]}
+                          >
+                            {pal.sub}
+                          </Text>
                         </View>
-                        <Text
-                          style={{
-                            fontSize: 12,
-                            marginTop: 2,
-                            color: isSelected
-                              ? theme.colors.textPrimary
-                              : theme.colors.textSecondary,
-                          }}
-                        >
-                          {pal.sub}
-                        </Text>
                       </View>
-                    </View>
 
-                    <View
-                      style={{
-                        width: 22,
-                        height: 22,
-                        borderRadius: 11,
-                        borderWidth: 1.5,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        borderColor: isSelected
-                          ? theme.colors.primary
-                          : theme.colors.borderLight,
-                        backgroundColor: isSelected
-                          ? theme.colors.primary
-                          : 'transparent',
+                      <View
+                        style={[
+                          styles.checkCircle,
+                          {
+                            borderColor: isSelected
+                              ? pal.accentColor
+                              : theme.colors.borderLight,
+                            backgroundColor: isSelected
+                              ? pal.accentColor
+                              : 'transparent',
+                          },
+                        ]}
+                      >
+                        {isSelected && (
+                          <AppIcon name="check" size={12} color="#FFFFFF" />
+                        )}
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            {/* Light Palettes Section */}
+            <View style={[styles.paletteSection, { marginTop: 14 }]}>
+              <View style={styles.sectionHeaderRow}>
+                <AppIcon name="sun" size={13} color={theme.colors.primary} />
+                <Text
+                  style={[
+                    styles.sectionHeaderText,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  LIGHT PALETTES (Crisp Paper & Sunlight)
+                </Text>
+              </View>
+
+              <View style={{ gap: 8 }}>
+                {THEME_PALETTES.filter(p => !p.isDark).map(pal => {
+                  const isSelected = preset === pal.id;
+                  return (
+                    <Pressable
+                      key={pal.id}
+                      onPress={() => {
+                        haptics.selection();
+                        setPreset(pal.id);
                       }}
+                      style={[
+                        styles.paletteCard,
+                        {
+                          backgroundColor: isSelected
+                            ? theme.isDark
+                              ? 'rgba(255,255,255,0.08)'
+                              : 'rgba(15,23,42,0.05)'
+                            : theme.isDark
+                              ? 'rgba(255,255,255,0.03)'
+                              : 'rgba(0,0,0,0.02)',
+                          borderColor: isSelected
+                            ? pal.accentColor
+                            : theme.colors.borderLight,
+                          borderWidth: isSelected ? 2 : 1,
+                        },
+                      ]}
                     >
-                      {isSelected && (
-                        <AppIcon
-                          name="check"
-                          size={13}
-                          color={theme.colors.textInverse}
-                        />
-                      )}
-                    </View>
-                  </Pressable>
-                );
-              })}
+                      <View style={styles.paletteCardLeft}>
+                        {/* 3-Dot Palette Swatch */}
+                        <View style={styles.swatchStack}>
+                          <View
+                            style={[
+                              styles.microSwatch,
+                              {
+                                backgroundColor: pal.accentColor,
+                                zIndex: 3,
+                              },
+                            ]}
+                          />
+                          <View
+                            style={[
+                              styles.microSwatch,
+                              {
+                                backgroundColor: pal.surfaceColor,
+                                zIndex: 2,
+                                marginLeft: -6,
+                              },
+                            ]}
+                          />
+                          <View
+                            style={[
+                              styles.microSwatch,
+                              {
+                                backgroundColor: pal.bgColor,
+                                zIndex: 1,
+                                marginLeft: -6,
+                              },
+                            ]}
+                          />
+                        </View>
+
+                        <View style={{ flex: 1, marginLeft: 12 }}>
+                          <Text
+                            style={[
+                              styles.paletteTitle,
+                              { color: theme.colors.textPrimary },
+                            ]}
+                          >
+                            {pal.label}
+                          </Text>
+                          <Text
+                            style={[
+                              styles.paletteSub,
+                              { color: theme.colors.textSecondary },
+                            ]}
+                          >
+                            {pal.sub}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View
+                        style={[
+                          styles.checkCircle,
+                          {
+                            borderColor: isSelected
+                              ? pal.accentColor
+                              : theme.colors.borderLight,
+                            backgroundColor: isSelected
+                              ? pal.accentColor
+                              : 'transparent',
+                          },
+                        ]}
+                      >
+                        {isSelected && (
+                          <AppIcon name="check" size={12} color="#FFFFFF" />
+                        )}
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
             </View>
           </AppearancePanel>
         </Animated.View>
       )}
 
-      {/* ── TAB 3: TYPOGRAPHY & CARDS ── */}
+      {/* ── TAB 2: TYPOGRAPHY & CARDS ── */}
       {activeCategory === 'typography' && (
         <Animated.View
           entering={FadeInDown.duration(200)}
           style={styles.categoryStack}
         >
-          {/* Card Surface Style Panel */}
+          {/* Card Material Style Panel */}
           <AppearancePanel>
             <View style={styles.panelHeader}>
               <View
                 style={[
                   styles.panelIconAura,
-                  { backgroundColor: `${theme.colors.primary}15` },
+                  { backgroundColor: `${theme.colors.primary}18` },
                 ]}
               >
                 <AppIcon name="layers" size={16} color={theme.colors.primary} />
@@ -876,7 +1086,7 @@ export default function AppearanceScreen() {
                     { color: theme.colors.textPrimary },
                   ]}
                 >
-                  Card Surface Style
+                  Card Surface Materials
                 </Text>
                 <Text
                   style={[
@@ -884,7 +1094,7 @@ export default function AppearanceScreen() {
                     { color: theme.colors.textTertiary },
                   ]}
                 >
-                  Select frosted glass or solid color
+                  Select frosted glass or opaque cards
                 </Text>
               </View>
             </View>
@@ -896,19 +1106,121 @@ export default function AppearanceScreen() {
                 setCardStyle(val);
               }}
               options={[
-                { label: 'Frosted Glass', value: 'glass', icon: 'sparkles' },
-                { label: 'Solid Minimal', value: 'solid', icon: 'square' },
+                { label: 'Frosted Glass', value: 'glass', icon: 'droplet' },
+                { label: 'Solid Card', value: 'solid', icon: 'square' },
+                { label: 'Soft Minimal', value: 'soft', icon: 'feather' },
               ]}
             />
+
+            {/* Glass Blur Intensity Slider */}
+            <View style={{ marginTop: 10 }}>
+              <View style={styles.sliderHeaderRow}>
+                <Text
+                  style={[
+                    styles.sliderHeaderLabel,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  Glass Refraction & Blur
+                </Text>
+                <View
+                  style={[
+                    styles.percentBadge,
+                    { backgroundColor: `${theme.colors.primary}18` },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.percentBadgeText,
+                      { color: theme.colors.primary },
+                    ]}
+                  >
+                    {Math.round(backgroundBlur)}%
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.sliderRow}>
+                <AppIcon
+                  name="eye"
+                  size={15}
+                  color={theme.colors.textTertiary}
+                />
+                <Slider
+                  style={{ flex: 1 }}
+                  minimumValue={0}
+                  maximumValue={100}
+                  step={1}
+                  value={backgroundBlur}
+                  onValueChange={setBackgroundBlur}
+                  minimumTrackTintColor={theme.colors.primary}
+                  maximumTrackTintColor={
+                    theme.isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'
+                  }
+                  thumbTintColor={theme.colors.primary}
+                />
+                <AppIcon
+                  name="eye-off"
+                  size={15}
+                  color={theme.colors.textTertiary}
+                />
+              </View>
+
+              {/* Step Chips */}
+              <View style={styles.blurChipsRow}>
+                {[0, 25, 50, 75, 100].map(val => {
+                  const isSelected = Math.abs(backgroundBlur - val) < 4;
+                  return (
+                    <Pressable
+                      key={val}
+                      onPress={() => {
+                        haptics.light();
+                        setBackgroundBlur(val);
+                      }}
+                      style={[
+                        styles.blurChip,
+                        {
+                          backgroundColor: isSelected
+                            ? `${theme.colors.primary}20`
+                            : theme.isDark
+                              ? 'rgba(255,255,255,0.04)'
+                              : 'rgba(0,0,0,0.03)',
+                          borderColor: isSelected
+                            ? theme.colors.primary
+                            : 'transparent',
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.blurChipText,
+                          {
+                            color: isSelected
+                              ? theme.colors.primary
+                              : theme.colors.textSecondary,
+                            fontWeight: isSelected ? '800' : '600',
+                          },
+                        ]}
+                      >
+                        {val}%
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
           </AppearancePanel>
 
-          {/* Typography & Font Design Panel */}
+          {/* Typography Studio Panel */}
           <AppearancePanel>
             <View style={styles.panelHeader}>
               <View
-                style={[styles.panelIconAura, { backgroundColor: '#EFF6FF' }]}
+                style={[
+                  styles.panelIconAura,
+                  { backgroundColor: `${theme.colors.primary}18` },
+                ]}
               >
-                <AppIcon name="type" size={16} color="#2563EB" />
+                <AppIcon name="type" size={16} color={theme.colors.primary} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text
@@ -917,7 +1229,7 @@ export default function AppearanceScreen() {
                     { color: theme.colors.textPrimary },
                   ]}
                 >
-                  Typography & Font Design
+                  Typography & Font Family
                 </Text>
                 <Text
                   style={[
@@ -925,7 +1237,7 @@ export default function AppearanceScreen() {
                     { color: theme.colors.textTertiary },
                   ]}
                 >
-                  Select global typeface and styling
+                  Select the primary typeface for headers and content
                 </Text>
               </View>
             </View>
@@ -942,26 +1254,19 @@ export default function AppearanceScreen() {
                       setFontPreset(key);
                     }}
                     style={[
+                      styles.paletteCard,
                       {
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        paddingHorizontal: 14,
-                        paddingVertical: 12,
-                        borderRadius: 14,
-                        borderWidth: 1.5,
                         backgroundColor: isSelected
                           ? theme.isDark
                             ? 'rgba(255,255,255,0.08)'
-                            : 'rgba(15,23,42,0.04)'
+                            : 'rgba(15,23,42,0.05)'
                           : theme.isDark
                             ? 'rgba(255,255,255,0.03)'
                             : 'rgba(0,0,0,0.02)',
                         borderColor: isSelected
                           ? theme.colors.primary
-                          : theme.isDark
-                            ? 'rgba(255,255,255,0.06)'
-                            : 'rgba(0,0,0,0.04)',
+                          : theme.colors.borderLight,
+                        borderWidth: isSelected ? 2 : 1,
                       },
                     ]}
                   >
@@ -975,9 +1280,8 @@ export default function AppearanceScreen() {
                       >
                         <Text
                           style={[
+                            styles.paletteTitle,
                             {
-                              fontSize: 14,
-                              fontWeight: isSelected ? '800' : '600',
                               color: theme.colors.textPrimary,
                               fontFamily:
                                 Platform.OS === 'web'
@@ -994,14 +1298,14 @@ export default function AppearanceScreen() {
                               paddingHorizontal: 6,
                               paddingVertical: 2,
                               borderRadius: 6,
-                              backgroundColor: 'rgba(37,99,235,0.1)',
+                              backgroundColor: `${theme.colors.primary}18`,
                             }}
                           >
                             <Text
                               style={{
-                                fontSize: 10,
-                                fontWeight: '700',
-                                color: '#2563EB',
+                                fontSize: 9.5,
+                                fontWeight: '800',
+                                color: theme.colors.primary,
                               }}
                             >
                               DEFAULT
@@ -1010,44 +1314,36 @@ export default function AppearanceScreen() {
                         )}
                       </View>
                       <Text
-                        style={{
-                          fontSize: 12,
-                          marginTop: 3,
-                          color: isSelected
-                            ? theme.colors.textPrimary
-                            : theme.colors.textSecondary,
-                          fontFamily:
-                            Platform.OS === 'web'
-                              ? font.sans
-                              : font.nativeSans || undefined,
-                        }}
+                        style={[
+                          styles.paletteSub,
+                          {
+                            color: theme.colors.textSecondary,
+                            fontFamily:
+                              Platform.OS === 'web'
+                                ? font.sans
+                                : font.nativeSans || undefined,
+                          },
+                        ]}
                       >
                         {font.preview}
                       </Text>
                     </View>
 
                     <View
-                      style={{
-                        width: 22,
-                        height: 22,
-                        borderRadius: 11,
-                        borderWidth: 1.5,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        borderColor: isSelected
-                          ? theme.colors.primary
-                          : theme.colors.borderLight,
-                        backgroundColor: isSelected
-                          ? theme.colors.primary
-                          : 'transparent',
-                      }}
+                      style={[
+                        styles.checkCircle,
+                        {
+                          borderColor: isSelected
+                            ? theme.colors.primary
+                            : theme.colors.borderLight,
+                          backgroundColor: isSelected
+                            ? theme.colors.primary
+                            : 'transparent',
+                        },
+                      ]}
                     >
                       {isSelected && (
-                        <AppIcon
-                          name="check"
-                          size={13}
-                          color={theme.colors.textInverse}
-                        />
+                        <AppIcon name="check" size={12} color="#FFFFFF" />
                       )}
                     </View>
                   </Pressable>
@@ -1055,168 +1351,25 @@ export default function AppearanceScreen() {
               })}
             </View>
           </AppearancePanel>
-
-          {/* Font & Header Color Control Panel */}
-          <AppearancePanel>
-            <View style={styles.panelHeader}>
-              <View
-                style={[styles.panelIconAura, { backgroundColor: '#FEF3C7' }]}
-              >
-                <AppIcon name="type" size={16} color="#D97706" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text
-                  style={[
-                    styles.panelTitle,
-                    { color: theme.colors.textPrimary },
-                  ]}
-                >
-                  Font & Header Color
-                </Text>
-                <Text
-                  style={[
-                    styles.panelSub,
-                    { color: theme.colors.textTertiary },
-                  ]}
-                >
-                  Ensure text contrast on dark/light wallpapers
-                </Text>
-              </View>
-              {fontColor && (
-                <Pressable
-                  onPress={() => {
-                    haptics.light();
-                    setFontColor(null);
-                  }}
-                  style={styles.resetFontBtn}
-                >
-                  <Text
-                    style={[
-                      styles.resetFontText,
-                      { color: theme.colors.primary },
-                    ]}
-                  >
-                    Reset
-                  </Text>
-                </Pressable>
-              )}
-            </View>
-
-            {/* Curated Font Swatches */}
-            <View style={styles.swatchGrid}>
-              {[
-                { label: 'White', hex: '#FFFFFF' },
-                { label: 'Snow', hex: '#F4F4F5' },
-                { label: 'Platinum', hex: '#E4E4E7' },
-                { label: 'Black', hex: '#09090B' },
-                { label: 'Charcoal', hex: '#18181B' },
-                { label: 'Amber', hex: '#F59E0B' },
-                { label: 'Cyan', hex: '#06B6D4' },
-                { label: 'Emerald', hex: '#10B981' },
-                { label: 'Coral', hex: '#F43F5E' },
-                { label: 'Indigo', hex: '#818CF8' },
-                { label: 'Gold', hex: '#D4A03C' },
-                { label: 'Purple', hex: '#A855F7' },
-              ].map(item => {
-                const activeColor =
-                  fontColor ||
-                  (theme.colors as any).fontColor ||
-                  theme.colors.textPrimary;
-                const isSelected =
-                  activeColor &&
-                  activeColor.toLowerCase() === item.hex.toLowerCase();
-                return (
-                  <Pressable
-                    key={item.hex}
-                    onPress={() => {
-                      haptics.light();
-                      setFontColor(item.hex);
-                      setCustomFontHex(item.hex);
-                    }}
-                    style={[
-                      styles.swatchCircle,
-                      { backgroundColor: item.hex },
-                      isSelected && {
-                        borderColor: theme.colors.primary,
-                        borderWidth: 3,
-                      },
-                    ]}
-                  >
-                    {isSelected && (
-                      <AppIcon
-                        name="check"
-                        size={16}
-                        color={isLightColor(item.hex) ? '#09090B' : '#FFFFFF'}
-                      />
-                    )}
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            {/* Custom Font Hex Input */}
-            <View style={styles.urlInputRow}>
-              <View
-                style={[
-                  styles.hexColorIndicator,
-                  { backgroundColor: customFontHex || '#FFFFFF' },
-                ]}
-              />
-              <TextInput
-                style={[
-                  styles.textInput,
-                  {
-                    color: theme.colors.textPrimary,
-                    backgroundColor: theme.colors.background,
-                    borderColor: theme.isDark
-                      ? 'rgba(255,255,255,0.08)'
-                      : 'rgba(0,0,0,0.06)',
-                  },
-                ]}
-                value={customFontHex}
-                onChangeText={t => {
-                  setCustomFontHex(t);
-                  if (/^#[0-9A-F]{6}$/i.test(t)) {
-                    setFontColor(t);
-                  }
-                }}
-                maxLength={7}
-                placeholder="#FFFFFF"
-                placeholderTextColor={theme.colors.textTertiary}
-                autoCapitalize="characters"
-              />
-              <Pressable
-                onPress={() => {
-                  if (/^#[0-9A-F]{6}$/i.test(customFontHex)) {
-                    haptics.light();
-                    setFontColor(customFontHex);
-                  }
-                }}
-                style={[
-                  styles.applyBtn,
-                  { backgroundColor: theme.colors.primary },
-                ]}
-              >
-                <AppIcon name="check" size={16} color="#FFFFFF" />
-              </Pressable>
-            </View>
-          </AppearancePanel>
         </Animated.View>
       )}
 
-      {/* ── TAB 2: CANVAS & WALLPAPER ── */}
+      {/* ── TAB 3: CANVAS & WALLPAPER ── */}
       {activeCategory === 'canvas' && (
         <Animated.View
           entering={FadeInDown.duration(200)}
           style={styles.categoryStack}
         >
-          {/* Background Style Switcher */}
+          {/* Background Canvas Mode */}
           <AppearancePanel>
             <View style={styles.panelHeader}>
               <View
-                style={[styles.panelIconAura, { backgroundColor: '#EDE9FE' }]}
+                style={[
+                  styles.panelIconAura,
+                  { backgroundColor: `${theme.colors.primary}18` },
+                ]}
               >
-                <AppIcon name="layers" size={16} color="#8B5CF6" />
+                <AppIcon name="image" size={16} color={theme.colors.primary} />
               </View>
               <View>
                 <Text
@@ -1225,7 +1378,7 @@ export default function AppearanceScreen() {
                     { color: theme.colors.textPrimary },
                   ]}
                 >
-                  Background Canvas
+                  Wallpaper Type
                 </Text>
                 <Text
                   style={[
@@ -1233,7 +1386,7 @@ export default function AppearanceScreen() {
                     { color: theme.colors.textTertiary },
                   ]}
                 >
-                  Choose wallpaper architecture
+                  Choose scenic photography or a clean solid color fill
                 </Text>
               </View>
             </View>
@@ -1242,16 +1395,91 @@ export default function AppearanceScreen() {
               activeValue={backgroundType}
               onChange={setBackgroundType}
               options={[
-                { label: 'Photo Cover', value: 'image', icon: 'image' },
+                { label: 'Photo Wallpaper', value: 'image', icon: 'image' },
                 { label: 'Solid Color', value: 'color', icon: 'palette' },
               ]}
             />
           </AppearancePanel>
 
-          {/* ── PHOTO COVER CONTROLS ── */}
+          {/* Photo Wallpaper Controls */}
           {isImageMode && (
             <>
-              {/* Custom URL Input */}
+              {/* Curated Wallpapers Carousel */}
+              <AppearancePanel>
+                <View style={styles.panelHeader}>
+                  <View
+                    style={[
+                      styles.panelIconAura,
+                      { backgroundColor: '#ECFDF5' },
+                    ]}
+                  >
+                    <AppIcon name="image" size={16} color="#10B981" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={[
+                        styles.panelTitle,
+                        { color: theme.colors.textPrimary },
+                      ]}
+                    >
+                      Curated Scenic Wallpapers
+                    </Text>
+                    <Text
+                      style={[
+                        styles.panelSub,
+                        { color: theme.colors.textTertiary },
+                      ]}
+                    >
+                      {imageKeys.length} high-resolution travel destinations
+                    </Text>
+                  </View>
+                </View>
+
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.galleryScroll}
+                >
+                  {imageKeys.map(key => {
+                    const isSelected = backgroundImage === key;
+                    return (
+                      <Pressable
+                        key={key}
+                        onPress={() => {
+                          haptics.light();
+                          setBackgroundImage(key);
+                          setImageUrl('');
+                        }}
+                        style={[
+                          styles.galleryThumb,
+                          isSelected && {
+                            borderColor: theme.colors.primary,
+                            borderWidth: 2.5,
+                          },
+                        ]}
+                      >
+                        <Image
+                          source={{ uri: imageMap[key] }}
+                          style={styles.thumbImage}
+                          resizeMode="cover"
+                        />
+                        {isSelected && (
+                          <View
+                            style={[
+                              styles.selectedPill,
+                              { backgroundColor: theme.colors.primary },
+                            ]}
+                          >
+                            <AppIcon name="check" size={12} color="#FFFFFF" />
+                          </View>
+                        )}
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </AppearancePanel>
+
+              {/* Custom Image URL */}
               <AppearancePanel>
                 <View style={styles.panelHeader}>
                   <View
@@ -1277,7 +1505,7 @@ export default function AppearanceScreen() {
                         { color: theme.colors.textTertiary },
                       ]}
                     >
-                      Load direct Unsplash/Pinterest link
+                      Load direct image link from Unsplash, Pinterest, etc.
                     </Text>
                   </View>
                 </View>
@@ -1291,9 +1519,7 @@ export default function AppearanceScreen() {
                         backgroundColor: theme.isDark
                           ? 'rgba(255,255,255,0.04)'
                           : 'rgba(0,0,0,0.03)',
-                        borderColor: theme.isDark
-                          ? 'rgba(255,255,255,0.08)'
-                          : 'rgba(0,0,0,0.06)',
+                        borderColor: theme.colors.borderLight,
                       },
                     ]}
                     value={imageUrl}
@@ -1315,204 +1541,13 @@ export default function AppearanceScreen() {
                   </Pressable>
                 </View>
               </AppearancePanel>
-
-              {/* Curated Gallery Carousel */}
-              <AppearancePanel>
-                <View style={styles.panelHeader}>
-                  <View
-                    style={[
-                      styles.panelIconAura,
-                      { backgroundColor: '#ECFDF5' },
-                    ]}
-                  >
-                    <AppIcon name="image" size={16} color="#10B981" />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text
-                      style={[
-                        styles.panelTitle,
-                        { color: theme.colors.textPrimary },
-                      ]}
-                    >
-                      Curated Wallpapers
-                    </Text>
-                    <Text
-                      style={[
-                        styles.panelSub,
-                        { color: theme.colors.textTertiary },
-                      ]}
-                    >
-                      {imageKeys.length} high-res wallpapers
-                    </Text>
-                  </View>
-                </View>
-
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.galleryScroll}
-                >
-                  {imageKeys.map(key => {
-                    const isSelected = backgroundImage === key;
-                    return (
-                      <Pressable
-                        key={key}
-                        onPress={() => {
-                          haptics.light();
-                          setBackgroundImage(key);
-                          setImageUrl('');
-                        }}
-                        style={[
-                          styles.galleryThumb,
-                          isSelected && {
-                            borderColor: theme.colors.primary,
-                            borderWidth: 2,
-                          },
-                        ]}
-                      >
-                        <Image
-                          source={{ uri: imageMap[key] }}
-                          style={styles.thumbImage}
-                          resizeMode="cover"
-                        />
-                        {isSelected && (
-                          <View
-                            style={[
-                              styles.selectedPill,
-                              { backgroundColor: theme.colors.primary },
-                            ]}
-                          >
-                            <AppIcon name="check" size={12} color="#FFFFFF" />
-                          </View>
-                        )}
-                      </Pressable>
-                    );
-                  })}
-                </ScrollView>
-              </AppearancePanel>
-
-              {/* Blur Intensity Slider */}
-              <AppearancePanel>
-                <View style={styles.panelHeader}>
-                  <View
-                    style={[
-                      styles.panelIconAura,
-                      { backgroundColor: '#FEF3C7' },
-                    ]}
-                  >
-                    <AppIcon name="droplet" size={16} color="#D97706" />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text
-                      style={[
-                        styles.panelTitle,
-                        { color: theme.colors.textPrimary },
-                      ]}
-                    >
-                      Blur Intensity
-                    </Text>
-                    <Text
-                      style={[
-                        styles.panelSub,
-                        { color: theme.colors.textTertiary },
-                      ]}
-                    >
-                      Frosted glass overlay strength
-                    </Text>
-                  </View>
-                  <View
-                    style={[
-                      styles.percentBadge,
-                      { backgroundColor: `${theme.colors.primary}15` },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.percentBadgeText,
-                        { color: theme.colors.primary },
-                      ]}
-                    >
-                      {Math.round(backgroundBlur)}%
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={styles.sliderRow}>
-                  <AppIcon
-                    name="eye"
-                    size={16}
-                    color={theme.colors.textTertiary}
-                  />
-                  <Slider
-                    style={{ flex: 1 }}
-                    minimumValue={0}
-                    maximumValue={100}
-                    step={1}
-                    value={backgroundBlur}
-                    onValueChange={setBackgroundBlur}
-                    minimumTrackTintColor={theme.colors.primary}
-                    maximumTrackTintColor={
-                      theme.isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'
-                    }
-                    thumbTintColor={theme.colors.primary}
-                  />
-                  <AppIcon
-                    name="eye-off"
-                    size={16}
-                    color={theme.colors.textTertiary}
-                  />
-                </View>
-
-                {/* Quick Blur Step Chips */}
-                <View style={styles.blurChipsRow}>
-                  {[0, 25, 50, 75, 100].map(val => {
-                    const isSelected = Math.abs(backgroundBlur - val) < 4;
-                    return (
-                      <Pressable
-                        key={val}
-                        onPress={() => {
-                          haptics.light();
-                          setBackgroundBlur(val);
-                        }}
-                        style={[
-                          styles.blurChip,
-                          {
-                            backgroundColor: isSelected
-                              ? `${theme.colors.primary}18`
-                              : theme.isDark
-                                ? 'rgba(255,255,255,0.04)'
-                                : 'rgba(0,0,0,0.03)',
-                            borderColor: isSelected
-                              ? theme.colors.primary
-                              : 'transparent',
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.blurChipText,
-                            {
-                              color: isSelected
-                                ? theme.colors.primary
-                                : theme.colors.textSecondary,
-                              fontWeight: isSelected ? '800' : '600',
-                            },
-                          ]}
-                        >
-                          {val}%
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </AppearancePanel>
             </>
           )}
 
-          {/* ── SOLID COLOR CONTROLS ── */}
-          {isColorMode && (
+          {/* Solid Color Controls */}
+          {!isImageMode && (
             <>
-              {/* Preset Swatches */}
+              {/* Presets */}
               <AppearancePanel>
                 <View style={styles.panelHeader}>
                   <View
@@ -1530,7 +1565,7 @@ export default function AppearanceScreen() {
                         { color: theme.colors.textPrimary },
                       ]}
                     >
-                      Solid Color Presets
+                      Solid Color Fills
                     </Text>
                     <Text
                       style={[
@@ -1538,13 +1573,13 @@ export default function AppearanceScreen() {
                         { color: theme.colors.textTertiary },
                       ]}
                     >
-                      Curated low-contrast dark & light fills
+                      Curated OLED black, deep midnight and daylight fills
                     </Text>
                   </View>
                 </View>
 
                 <View style={styles.swatchGrid}>
-                  {PRESET_COLORS.map(c => {
+                  {PRESET_SOLID_COLORS.map(c => {
                     const isSelected = backgroundColor === c;
                     return (
                       <Pressable
@@ -1594,7 +1629,7 @@ export default function AppearanceScreen() {
                         { color: theme.colors.textPrimary },
                       ]}
                     >
-                      Custom Hex Color
+                      Custom Hex Fill
                     </Text>
                     <Text
                       style={[
@@ -1602,7 +1637,7 @@ export default function AppearanceScreen() {
                         { color: theme.colors.textTertiary },
                       ]}
                     >
-                      Enter a 6-digit hex code
+                      Enter a 6-digit hex color code
                     </Text>
                   </View>
                 </View>
@@ -1622,9 +1657,7 @@ export default function AppearanceScreen() {
                         backgroundColor: theme.isDark
                           ? 'rgba(255,255,255,0.04)'
                           : 'rgba(0,0,0,0.03)',
-                        borderColor: theme.isDark
-                          ? 'rgba(255,255,255,0.08)'
-                          : 'rgba(0,0,0,0.06)',
+                        borderColor: theme.colors.borderLight,
                       },
                     ]}
                     value={customHex}
@@ -1648,70 +1681,6 @@ export default function AppearanceScreen() {
                   </Pressable>
                 </View>
               </AppearancePanel>
-
-              {/* Recent Colors List */}
-              {customColors.length > 0 && (
-                <AppearancePanel>
-                  <View style={styles.panelHeader}>
-                    <View
-                      style={[
-                        styles.panelIconAura,
-                        { backgroundColor: '#ECFDF5' },
-                      ]}
-                    >
-                      <AppIcon name="clock" size={16} color="#10B981" />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text
-                        style={[
-                          styles.panelTitle,
-                          { color: theme.colors.textPrimary },
-                        ]}
-                      >
-                        Recent Colors
-                      </Text>
-                      <Text
-                        style={[
-                          styles.panelSub,
-                          { color: theme.colors.textTertiary },
-                        ]}
-                      >
-                        Long-press to delete
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.swatchGrid}>
-                    {customColors.map(color => (
-                      <Pressable
-                        key={color}
-                        onPress={() => {
-                          haptics.light();
-                          setBackgroundColor(color);
-                          setCustomHex(color);
-                        }}
-                        onLongPress={() => deleteCustomColor(color)}
-                        style={[
-                          styles.swatchCircle,
-                          { backgroundColor: color },
-                          backgroundColor === color && {
-                            borderColor: theme.colors.primary,
-                            borderWidth: 3,
-                          },
-                        ]}
-                      >
-                        {backgroundColor === color && (
-                          <AppIcon
-                            name="check"
-                            size={16}
-                            color={isLightColor(color) ? '#09090B' : '#FFFFFF'}
-                          />
-                        )}
-                      </Pressable>
-                    ))}
-                  </View>
-                </AppearancePanel>
-              )}
             </>
           )}
         </Animated.View>
@@ -1726,11 +1695,14 @@ export default function AppearanceScreen() {
         <GlobalBackground />
       </View>
 
-      {/* Sticky Header */}
+      {/* Navigation Header */}
       <View
         style={[
           styles.headerBar,
-          { paddingTop: Platform.OS === 'web' ? 20 : insets.top + 10 },
+          {
+            paddingTop: Platform.OS === 'web' ? 20 : insets.top + 10,
+            borderBottomColor: theme.colors.borderLight,
+          },
         ]}
       >
         <View style={styles.headerInner}>
@@ -1742,7 +1714,10 @@ export default function AppearanceScreen() {
               }}
               style={({ pressed }) => [
                 styles.iconBtn,
-                { backgroundColor: theme.colors.surface },
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.borderLight,
+                },
                 pressed && { opacity: 0.7 },
               ]}
               hitSlop={8}
@@ -1761,19 +1736,47 @@ export default function AppearanceScreen() {
                   { color: theme.colors.textPrimary },
                 ]}
               >
-                Appearance & Canvas
+                Appearance
               </Text>
               <Text
                 style={[styles.headerSub, { color: theme.colors.textTertiary }]}
               >
-                Customize wallpapers, frosted glass & theme palettes
+                Interface theme & aesthetics
               </Text>
             </View>
           </View>
+
+          {/* Reset Defaults Action Button */}
+          <Pressable
+            onPress={handleResetToDefaults}
+            style={({ pressed }) => [
+              styles.resetHeaderBtn,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.borderLight,
+              },
+              pressed && { opacity: 0.7 },
+            ]}
+            hitSlop={8}
+          >
+            <AppIcon
+              name="rotate-ccw"
+              size={13}
+              color={theme.colors.textSecondary}
+            />
+            <Text
+              style={[
+                styles.resetHeaderBtnText,
+                { color: theme.colors.textPrimary },
+              ]}
+            >
+              Reset
+            </Text>
+          </Pressable>
         </View>
       </View>
 
-      {/* Responsive Layout */}
+      {/* Responsive Content */}
       {isDesktop ? (
         <View style={stylesDynamic.desktopSplitWrapper}>
           <ScrollView
@@ -1810,6 +1813,7 @@ export default function AppearanceScreen() {
           ]}
           showsVerticalScrollIndicator={false}
         >
+          {/* Mobile Preview Frame */}
           <View style={styles.mobilePreviewWrapper}>
             <View style={styles.mobilePreviewHeader}>
               <View style={styles.mobilePreviewTitleWrap}>
@@ -1824,7 +1828,7 @@ export default function AppearanceScreen() {
                     { color: theme.colors.textPrimary, marginBottom: 0 },
                   ]}
                 >
-                  Live Canvas Mockup
+                  Live Visual Preview
                 </Text>
               </View>
               <Pressable
@@ -1844,21 +1848,11 @@ export default function AppearanceScreen() {
                   size={14}
                   color={theme.colors.textSecondary}
                 />
-                <Text
-                  style={[
-                    styles.togglePreviewText,
-                    { color: theme.colors.textSecondary },
-                  ]}
-                >
-                  {showMobilePreview ? 'Collapse' : 'Expand'}
-                </Text>
               </Pressable>
             </View>
 
             {showMobilePreview ? (
-              <Animated.View entering={FadeInDown.duration(200)}>
-                {renderPreviewFrame()}
-              </Animated.View>
+              renderPreviewFrame()
             ) : (
               <Pressable
                 onPress={() => {
@@ -1868,12 +1862,8 @@ export default function AppearanceScreen() {
                 style={[
                   styles.miniPreviewBar,
                   {
-                    backgroundColor: theme.isDark
-                      ? 'rgba(30, 41, 59, 0.7)'
-                      : 'rgba(241, 245, 249, 0.9)',
-                    borderColor: theme.isDark
-                      ? 'rgba(255,255,255,0.08)'
-                      : 'rgba(0,0,0,0.06)',
+                    backgroundColor: theme.colors.card,
+                    borderColor: theme.colors.borderLight,
                   },
                 ]}
               >
@@ -1889,25 +1879,26 @@ export default function AppearanceScreen() {
                     { color: theme.colors.textSecondary },
                   ]}
                 >
-                  Preset:{' '}
+                  Active:{' '}
                   <Text
                     style={{
-                      fontWeight: '700',
+                      fontWeight: '800',
                       color: theme.colors.textPrimary,
                     }}
                   >
-                    {preset || 'midnight'}
+                    {preset || 'obsidian'}
                   </Text>{' '}
-                  • Tap to expand live mockup
+                  • Tap to show preview
                 </Text>
               </Pressable>
             )}
           </View>
+
           {renderControlPanels()}
         </ScrollView>
       )}
 
-      {/* Reposition Modal */}
+      {/* Wallpaper Reposition Modal */}
       <ImageRepositionModal
         visible={isRepositionVisible}
         imageUri={previewUri}
@@ -1933,7 +1924,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(15,23,42,0.06)',
     zIndex: 10,
   },
   headerInner: {
@@ -1950,13 +1940,12 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   iconBtn: {
-    width: 36,
-    height: 36,
+    width: 38,
+    height: 38,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(15,23,42,0.06)',
   },
   headerTitle: {
     fontSize: 18,
@@ -1968,14 +1957,17 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     marginTop: 1,
   },
-  resetFontBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-    backgroundColor: 'rgba(0,0,0,0.05)',
+  resetHeaderBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 1,
   },
-  resetFontText: {
-    fontSize: 11,
+  resetHeaderBtnText: {
+    fontSize: 12,
     fontWeight: '700',
   },
 
@@ -1998,20 +1990,13 @@ const styles = StyleSheet.create({
   segmentItemActive: {
     ...Platform.select({
       web: {
-        boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
+        boxShadow: '0 2px 8px rgba(0,0,0,0.06)',
       } as any,
-
       default: {
-        shadowColor: '#000',
-
-        shadowOffset: {
-          width: 0,
-          height: 4,
-        },
-
-        shadowOpacity: 0.1,
-        shadowRadius: 10,
-        elevation: 4,
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.12,
+        shadowRadius: 6,
+        elevation: 3,
       },
     }),
   },
@@ -2028,27 +2013,6 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 18,
     borderWidth: 1,
-    borderColor: 'rgba(15,23,42,0.05)',
-
-    ...Platform.select({
-      web: {
-        boxShadow: '0 4px 16px rgba(0,0,0,0.02)',
-      } as any,
-
-      default: {
-        shadowColor: '#000',
-
-        shadowOffset: {
-          width: 0,
-          height: 4,
-        },
-
-        shadowOpacity: 0.1,
-        shadowRadius: 10,
-        elevation: 4,
-      },
-    }),
-
     gap: 14,
   },
   panelHeader: {
@@ -2074,34 +2038,105 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
 
-  // Custom Input
-  urlInputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  // Palette List
+  paletteSection: {
     gap: 8,
   },
-  hexColorIndicator: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.1)',
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 4,
   },
-  textInput: {
+  sectionHeaderText: {
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+  paletteCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 14,
+  },
+  paletteCardLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
     flex: 1,
-    height: 44,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    fontSize: 13,
-    fontWeight: '600',
+    marginRight: 8,
   },
-  applyBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
+  swatchStack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  microSwatch: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.4)',
+  },
+  paletteTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+  },
+  paletteSub: {
+    fontSize: 11.5,
+    marginTop: 2,
+    lineHeight: 15,
+  },
+  checkCircle: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+
+  // Sliders & Chips
+  sliderHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  sliderHeaderLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  sliderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  percentBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  percentBadgeText: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  blurChipsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 8,
+  },
+  blurChip: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  blurChipText: {
+    fontSize: 11.5,
   },
 
   // Gallery
@@ -2132,35 +2167,34 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 
-  // Sliders & Chips
-  sliderRow: {
+  // Custom Input
+  urlInputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-  },
-  percentBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  percentBadgeText: {
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  blurChipsRow: {
-    flexDirection: 'row',
     gap: 8,
   },
-  blurChip: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 8,
+  hexColorIndicator: {
+    width: 38,
+    height: 38,
     borderRadius: 10,
     borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.1)',
   },
-  blurChipText: {
-    fontSize: 11.5,
+  textInput: {
+    flex: 1,
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  applyBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   // Swatches
@@ -2184,28 +2218,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(15,23,42,0.1)',
-
-    ...Platform.select({
-      web: {
-        boxShadow: '0 12px 36px rgba(0,0,0,0.12)',
-      } as any,
-
-      default: {
-        shadowColor: '#000',
-
-        shadowOffset: {
-          width: 0,
-          height: 4,
-        },
-
-        shadowOpacity: 0.1,
-        shadowRadius: 10,
-        elevation: 4,
-      },
-    }),
-
-    height: 320,
+    height: 300,
   },
   mockBackground: {
     width: '100%',
@@ -2250,9 +2263,9 @@ const styles = StyleSheet.create({
     padding: 14,
   },
   mockCard: {
-    backgroundColor: 'rgba(255,255,255,0.2)',
     borderRadius: 16,
     padding: 12,
+    borderWidth: 1,
     gap: 8,
   },
   mockCardHeader: {
@@ -2261,12 +2274,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   mockCardTitle: {
-    color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '800',
   },
   mockCardAmount: {
-    color: '#34D399',
     fontSize: 13,
     fontWeight: '900',
   },
@@ -2275,18 +2286,15 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   mockTag: {
-    backgroundColor: 'rgba(255,255,255,0.25)',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
   },
   mockTagText: {
-    color: '#FFFFFF',
     fontSize: 9.5,
     fontWeight: '700',
   },
 
-  // Titles
   previewSectionTitle: {
     fontSize: 13,
     fontWeight: '800',
@@ -2322,10 +2330,6 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: 'rgba(0,0,0,0.04)',
   },
-  togglePreviewText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
   miniPreviewBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2359,7 +2363,7 @@ const styles = StyleSheet.create({
   },
 });
 
-function createDynamicStyles(theme: Theme, isDesktop: boolean) {
+function createDynamicStyles(_theme: Theme, _isDesktop: boolean) {
   return StyleSheet.create({
     desktopSplitWrapper: {
       flex: 1,

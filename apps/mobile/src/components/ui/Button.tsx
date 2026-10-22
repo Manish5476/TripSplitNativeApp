@@ -100,7 +100,7 @@ export function Button({
         return {
           backgroundColor: theme.colors.danger,
           borderColor: theme.colors.danger,
-          textColor: theme.colors.white,
+          textColor: '#FFFFFF',
         };
       default:
         return {
@@ -119,6 +119,7 @@ export function Button({
           paddingHorizontal: theme.spacing['3'],
           borderRadius: theme.borderRadius.md,
           fontSize: theme.typography.fontSize.sm,
+          minHeight: 36,
         };
       case 'lg':
         return {
@@ -126,6 +127,7 @@ export function Button({
           paddingHorizontal: theme.spacing['6'],
           borderRadius: theme.borderRadius.xl,
           fontSize: theme.typography.fontSize.lg,
+          minHeight: 52,
         };
       case 'md':
       default:
@@ -134,12 +136,14 @@ export function Button({
           paddingHorizontal: theme.spacing['4'],
           borderRadius: theme.borderRadius.lg,
           fontSize: theme.typography.fontSize.base,
+          minHeight: 46,
         };
     }
   };
 
   const variantStyles = getVariantStyles();
   const sizeStyles = getSizeStyles();
+  const flattenedStyle = StyleSheet.flatten(style) || {};
 
   const buttonStyles = [
     styles.button,
@@ -150,6 +154,7 @@ export function Button({
       paddingVertical: sizeStyles.paddingVertical,
       paddingHorizontal: sizeStyles.paddingHorizontal,
       borderRadius: sizeStyles.borderRadius,
+      minHeight: sizeStyles.minHeight,
       opacity: disabled ? 0.6 : 1,
       alignSelf: fullWidth ? 'stretch' : 'auto',
     },
@@ -163,7 +168,13 @@ export function Button({
       onPress={onPress}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
-      style={[animatedStyle, { alignSelf: fullWidth ? 'stretch' : 'auto' }]}
+      style={[
+        animatedStyle,
+        { alignSelf: fullWidth ? 'stretch' : 'auto' },
+        flattenedStyle.flex !== undefined
+          ? { flex: flattenedStyle.flex }
+          : null,
+      ]}
       {...props}
     >
       <View style={buttonStyles}>

@@ -171,14 +171,17 @@ class ApiClient {
 
         // Routes where a 401 means "no account/role" rather than "session expired"
         // — logging out here would incorrectly kick the user to the login screen
-        const requestUrl = (originalRequest?.url ?? '').toLowerCase();
+        const requestUrl =
+          `${originalRequest?.baseURL ?? ''}${originalRequest?.url ?? ''}`.toLowerCase();
         const isRoleScoped =
-          requestUrl.includes('vendor') || requestUrl.includes('admin');
+          requestUrl.includes('vendor') ||
+          requestUrl.includes('admin') ||
+          requestUrl.includes('business');
 
         // Handle 401 Unauthorized — attempt token refresh
         if (error.response?.status === 401 && originalRequest) {
           // For vendor/admin scoped endpoints, don't try to refresh or logout —
-          // the user simply doesn't have that role on the backend yet.
+          // the user simply doesn't have that role or business account on the backend yet.
           if (isRoleScoped) {
             return Promise.reject(this.normalizeError(error));
           }
@@ -196,7 +199,8 @@ class ApiClient {
               return Promise.reject(refreshError);
             }
           } else {
-            getAuthStore().getState().logout();
+            // Already retried with fresh token; reject without killing global session
+            return Promise.reject(this.normalizeError(error));
           }
         }
 

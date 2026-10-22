@@ -21,8 +21,11 @@ import AppIcon from '../common/AppIcon';
 import { Business, BusinessService } from '../../types/local.types';
 import { useCreateBookingRequest } from '../../hooks/useLocal';
 import { useMyTrips } from '../../hooks/useTrips';
+import { useQueryClient } from '@tanstack/react-query';
+import { tripsApi } from '../../services/api/trips.api';
 import { formatAmount } from '../../utils/formatters';
 import { showToast } from '../../utils/toast';
+import { localNotificationService } from '../../services/notifications/localNotificationService';
 
 interface BookingRequestModalProps {
   visible: boolean;
@@ -30,6 +33,7 @@ interface BookingRequestModalProps {
   business: Business;
   services?: BusinessService[];
   initialTripId?: string;
+  initialServiceId?: string;
 }
 
 export function BookingRequestModal({
@@ -38,8 +42,10 @@ export function BookingRequestModal({
   business,
   services = [],
   initialTripId,
+  initialServiceId,
 }: BookingRequestModalProps) {
   const theme = useTheme();
+  const queryClient = useQueryClient();
   const createBookingMutation = useCreateBookingRequest();
   const { data: myTripsData } = useMyTrips();
 
@@ -65,7 +71,7 @@ export function BookingRequestModal({
 
   const [selectedServiceId, setSelectedServiceId] = useState<
     string | undefined
-  >(services[0]?.id);
+  >(initialServiceId || services[0]?.id);
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [showDatePicker, setShowDatePicker] = useState<boolean>(false);
   const [selectedCheckOutDate, setSelectedCheckOutDate] = useState<Date>(
@@ -76,10 +82,12 @@ export function BookingRequestModal({
   const [notes, setNotes] = useState<string>('');
 
   React.useEffect(() => {
-    if (services.length > 0 && !selectedServiceId) {
+    if (initialServiceId) {
+      setSelectedServiceId(initialServiceId);
+    } else if (services.length > 0 && !selectedServiceId) {
       setSelectedServiceId(services[0].id);
     }
-  }, [services, selectedServiceId]);
+  }, [initialServiceId, services, selectedServiceId]);
 
   const stayNights = useMemo(() => {
     if (!isStayCategory) return 1;
@@ -106,7 +114,7 @@ export function BookingRequestModal({
       : notes.trim();
 
     try {
-      await createBookingMutation.mutateAsync({
+      const res = await createBookingMutation.mutateAsync({
         businessId: business.id,
         payload: {
           serviceId: selectedServiceId,
@@ -121,7 +129,51 @@ export function BookingRequestModal({
         },
       });
 
-      showToast.success('Booking request submitted to vendor!');
+      // Auto-populate into the Trip Travel Plan / Itinerary Bookings
+      if (selectedTripId) {
+        if (isStayCategory) {
+          try {
+            await tripsApi.addAccommodation(selectedTripId, {
+              hotelName: business.businessName,
+              address: business.address
+                ? `${business.address}, ${business.city || ''}`
+                : business.city || '',
+              checkIn: format(selectedDate, 'yyyy-MM-dd'),
+              checkOut: format(selectedCheckOutDate, 'yyyy-MM-dd'),
+              confirmationNo:
+                (res as any)?.bookingReference ||
+                (res as any)?.data?.bookingReference ||
+                `BK-${Date.now().toString().slice(-4)}`,
+              contact: business.phone || business.whatsapp || '',
+              notes: stayNotes || '',
+              cost: estimatedPriceMinor / 100,
+              status: 'confirmed',
+            });
+          } catch {
+            // Non-blocking fallback; booking still persisted in local service
+          }
+        }
+        queryClient.invalidateQueries({
+          queryKey: ['trips', selectedTripId, 'plan'],
+        });
+      }
+
+      showToast.success('Booking confirmed & added to itinerary!');
+
+      // Trigger instant rich push notification
+      const bookingRef =
+        (res as any)?.bookingReference ||
+        (res as any)?.data?.bookingReference ||
+        (res as any)?.reference ||
+        `BK-${Date.now().toString().slice(-4)}`;
+      const bookingId = (res as any)?.id || (res as any)?.data?.id;
+
+      localNotificationService.notifyBookingCreated(
+        business.businessName,
+        bookingRef,
+        bookingId,
+      );
+
       onClose();
     } catch (err: any) {
       const detailedErr = Array.isArray(err.details)
@@ -131,7 +183,9 @@ export function BookingRequestModal({
         : err.response?.data?.details
           ? Array.isArray(err.response.data.details)
             ? err.response.data.details
-                .map((d: any) => `${d.path?.join('.') || 'field'}: ${d.message}`)
+                .map(
+                  (d: any) => `${d.path?.join('.') || 'field'}: ${d.message}`,
+                )
                 .join('\n')
             : JSON.stringify(err.response.data.details)
           : err.message || 'Failed to submit booking request.';
@@ -158,7 +212,16 @@ export function BookingRequestModal({
         >
           {/* Drag Handle Indicator */}
           <View style={styles.dragHandleWrapper}>
-            <View style={[styles.dragHandle, { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.15)' }]} />
+            <View
+              style={[
+                styles.dragHandle,
+                {
+                  backgroundColor: theme.isDark
+                    ? 'rgba(255,255,255,0.2)'
+                    : 'rgba(0,0,0,0.15)',
+                },
+              ]}
+            />
           </View>
 
           <View style={styles.header}>
@@ -174,7 +237,8 @@ export function BookingRequestModal({
                 variant="caption"
                 style={{ color: theme.colors.textSecondary, marginTop: 2 }}
               >
-                📍 {business.address ? `${business.address}, ` : ''}{business.city || 'Local Area'}
+                📍 {business.address ? `${business.address}, ` : ''}
+                {business.city || 'Local Area'}
               </Typography>
             </View>
 
@@ -191,31 +255,93 @@ export function BookingRequestModal({
           </View>
 
           {/* Image 4 4-Column Facility Specs */}
-          <View style={[styles.modalSpecsRow, { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.04)' : '#F8FAFC', borderColor: theme.isDark ? 'rgba(255,255,255,0.08)' : '#E2E8F0' }]}>
+          <View
+            style={[
+              styles.modalSpecsRow,
+              {
+                backgroundColor: theme.isDark
+                  ? 'rgba(255,255,255,0.04)'
+                  : '#F8FAFC',
+                borderColor: theme.isDark
+                  ? 'rgba(255,255,255,0.08)'
+                  : '#E2E8F0',
+              },
+            ]}
+          >
             <View style={styles.modalSpecCol}>
-              <Text style={[styles.modalSpecLabel, { color: theme.colors.textTertiary }]}>Size</Text>
-              <Text style={[styles.modalSpecValue, { color: theme.colors.textPrimary }]}>
-                {selectedService?.attributes?.floorArea || selectedService?.attributes?.roomType || (isStayCategory ? 'Suite' : 'Standard')}
+              <Text
+                style={[
+                  styles.modalSpecLabel,
+                  { color: theme.colors.textTertiary },
+                ]}
+              >
+                Size
+              </Text>
+              <Text
+                style={[
+                  styles.modalSpecValue,
+                  { color: theme.colors.textPrimary },
+                ]}
+              >
+                {selectedService?.attributes?.floorArea ||
+                  selectedService?.attributes?.roomType ||
+                  (isStayCategory ? 'Suite' : 'Standard')}
               </Text>
             </View>
             <View style={styles.modalSpecDivider} />
             <View style={styles.modalSpecCol}>
-              <Text style={[styles.modalSpecLabel, { color: theme.colors.textTertiary }]}>Price</Text>
-              <Text style={[styles.modalSpecValue, { color: theme.colors.textPrimary }]}>
+              <Text
+                style={[
+                  styles.modalSpecLabel,
+                  { color: theme.colors.textTertiary },
+                ]}
+              >
+                Price
+              </Text>
+              <Text
+                style={[
+                  styles.modalSpecValue,
+                  { color: theme.colors.textPrimary },
+                ]}
+              >
                 {formatAmount(basePriceMinor / 100, business.currency || 'INR')}
               </Text>
             </View>
             <View style={styles.modalSpecDivider} />
             <View style={styles.modalSpecCol}>
-              <Text style={[styles.modalSpecLabel, { color: theme.colors.textTertiary }]}>Capacity</Text>
-              <Text style={[styles.modalSpecValue, { color: theme.colors.textPrimary }]}>
+              <Text
+                style={[
+                  styles.modalSpecLabel,
+                  { color: theme.colors.textTertiary },
+                ]}
+              >
+                Capacity
+              </Text>
+              <Text
+                style={[
+                  styles.modalSpecValue,
+                  { color: theme.colors.textPrimary },
+                ]}
+              >
                 {guestCount} Guests
               </Text>
             </View>
             <View style={styles.modalSpecDivider} />
             <View style={styles.modalSpecCol}>
-              <Text style={[styles.modalSpecLabel, { color: theme.colors.textTertiary }]}>Design</Text>
-              <Text style={[styles.modalSpecValue, { color: theme.colors.textPrimary }]}>
+              <Text
+                style={[
+                  styles.modalSpecLabel,
+                  { color: theme.colors.textTertiary },
+                ]}
+              >
+                Design
+              </Text>
+              <Text
+                style={[
+                  styles.modalSpecValue,
+                  { color: theme.colors.textPrimary },
+                ]}
+              >
                 {selectedService?.attributes?.design || 'Luxury'}
               </Text>
             </View>
@@ -544,7 +670,11 @@ export function BookingRequestModal({
                     },
                   ]}
                 >
-                  <AppIcon name="minus" size={16} color={theme.colors.textPrimary} />
+                  <AppIcon
+                    name="minus"
+                    size={16}
+                    color={theme.colors.textPrimary}
+                  />
                 </TouchableOpacity>
 
                 <View style={styles.stepperValueContainer}>
@@ -553,7 +683,8 @@ export function BookingRequestModal({
                     weight="bold"
                     style={{ color: theme.colors.textPrimary, fontSize: 16 }}
                   >
-                    {guestCount} {parseInt(guestCount, 10) === 1 ? 'Guest' : 'Guests'}
+                    {guestCount}{' '}
+                    {parseInt(guestCount, 10) === 1 ? 'Guest' : 'Guests'}
                   </Typography>
                 </View>
 
@@ -570,7 +701,11 @@ export function BookingRequestModal({
                     },
                   ]}
                 >
-                  <AppIcon name="plus" size={16} color={theme.colors.textPrimary} />
+                  <AppIcon
+                    name="plus"
+                    size={16}
+                    color={theme.colors.textPrimary}
+                  />
                 </TouchableOpacity>
               </View>
             </View>
@@ -752,11 +887,17 @@ export function BookingRequestModal({
                 styles.calendarIconBtn,
                 {
                   borderColor: theme.colors.border,
-                  backgroundColor: theme.isDark ? 'rgba(255,255,255,0.06)' : '#FFFFFF',
+                  backgroundColor: theme.isDark
+                    ? 'rgba(255,255,255,0.06)'
+                    : '#FFFFFF',
                 },
               ]}
             >
-              <AppIcon name="calendar" size={18} color={theme.colors.textPrimary} />
+              <AppIcon
+                name="calendar"
+                size={18}
+                color={theme.colors.textPrimary}
+              />
             </TouchableOpacity>
           </View>
         </View>

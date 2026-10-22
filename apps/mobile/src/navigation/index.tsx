@@ -63,6 +63,12 @@ const linking: LinkingOptions<any> = {
       AdminBusinesses: 'admin/businesses',
       AdminPlans: 'admin/plans',
       AdminPlanDetail: 'admin/plans/:id',
+      Bookings: 'bookings',
+      BookingDetail: 'bookings/:id',
+      ReservationDetail: 'reservations/:id',
+      Explore: 'explore',
+      BusinessDetail: 'explore/business/:id',
+      CompareBusinesses: 'explore/compare',
     },
   },
 };

@@ -122,6 +122,7 @@ class OfflineVoucherVault {
       const match = allSaved.find(
         v =>
           v.id === idOrRef ||
+          (v as any)._id === idOrRef ||
           v.bookingReference?.toUpperCase() === idOrRef.toUpperCase() ||
           v.bookingRequestId === idOrRef,
       );
@@ -209,7 +210,7 @@ class OfflineVoucherVault {
 
       // Fallback search in bookings list
       const bookings = this.getBookings();
-      return bookings.find(b => b.id === id) || null;
+      return bookings.find(b => b.id === id || (b as any)._id === id) || null;
     } catch {
       return null;
     }

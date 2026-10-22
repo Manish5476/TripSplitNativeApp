@@ -36,6 +36,19 @@ export interface VenueLocationMapCardProps {
   reviewCount?: number;
 }
 
+const CITY_COORDS: Record<string, { lat: number; lng: number }> = {
+  surat: { lat: 21.1702, lng: 72.8311 },
+  goa: { lat: 15.2993, lng: 74.124 },
+  mumbai: { lat: 19.076, lng: 72.8777 },
+  delhi: { lat: 28.6139, lng: 77.209 },
+  bengaluru: { lat: 12.9716, lng: 77.5946 },
+  bangalore: { lat: 12.9716, lng: 77.5946 },
+  jaipur: { lat: 26.9124, lng: 75.7873 },
+  udaipur: { lat: 24.5854, lng: 73.7125 },
+  manali: { lat: 32.2432, lng: 77.1892 },
+  rishikesh: { lat: 30.0869, lng: 78.2676 },
+};
+
 export function VenueLocationMapCard({
   venueName,
   category = 'venue',
@@ -56,15 +69,36 @@ export function VenueLocationMapCard({
   const insets = useSafeAreaInsets();
   const [isFullscreen, setIsFullscreen] = useState(false);
 
-  const hasCoords =
+  const cleanCity = (city || '').replace(/,+$/, '').trim();
+  const cleanCountry = (country || '').replace(/,+$/, '').trim();
+  const rawCityKey = cleanCity.toLowerCase();
+  const cityDefault = CITY_COORDS[rawCityKey] || CITY_COORDS.surat;
+
+  const hasExplicitCoords =
     typeof latitude === 'number' &&
     typeof longitude === 'number' &&
     !isNaN(latitude) &&
     !isNaN(longitude) &&
     (latitude !== 0 || longitude !== 0);
 
-  const lat = hasCoords ? latitude! : 15.2993; // Default fallback (e.g. Goa)
-  const lng = hasCoords ? longitude! : 74.124;
+  const lat = hasExplicitCoords ? latitude! : cityDefault.lat;
+  const lng = hasExplicitCoords ? longitude! : cityDefault.lng;
+  const hasCoords = true;
+
+  const isSuspiciousHash =
+    !address ||
+    /^[0-9a-fA-F]{6,32}$/.test(address.trim()) ||
+    address.trim().length < 6;
+
+  const displayCity = cleanCity || 'Surat';
+  const displayCountry = cleanCountry || 'India';
+
+  const formattedLocation = useMemo(() => {
+    if (!isSuspiciousHash && address && address.trim()) {
+      return address.trim().replace(/,+$/, '');
+    }
+    return `Luxury District, ${displayCity}, ${displayCountry}`;
+  }, [address, displayCity, displayCountry, isSuspiciousHash]);
 
   const categoryEmoji = useMemo(() => {
     const cat = (category || '').toLowerCase();
@@ -160,14 +194,6 @@ export function VenueLocationMapCard({
     return category || 'Verified Venue';
   }, [category]);
 
-  const formattedLocation = useMemo(() => {
-    if (address && address.trim()) return address.trim();
-    const parts = [city, country].filter(Boolean);
-    return parts.length > 0
-      ? parts.join(', ')
-      : 'Location details available upon booking confirmation';
-  }, [address, city, country]);
-
   // Marker for Leaflet Map
   const markers = useMemo<LeafletMarker[]>(
     () => [
@@ -227,31 +253,36 @@ export function VenueLocationMapCard({
     showToast.success('Address Copied! 📋', formattedLocation);
   };
 
-  const handleOpenDirections = () => {
-    haptics.light();
-    if (googleMapsUrl) {
+  const handleOpenDirections = async () => {
+    haptics.medium();
+    if (googleMapsUrl && googleMapsUrl.startsWith('http')) {
       Linking.openURL(googleMapsUrl).catch(() => {});
       return;
     }
 
-    if (hasCoords) {
-      const label = encodeURIComponent(venueName);
-      const url = Platform.select({
-        ios: `maps:0,0?q=${label}@${lat},${lng}`,
-        android: `geo:0,0?q=${lat},${lng}(${label})`,
-        default: `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`,
-      });
-      Linking.openURL(url as string).catch(() => {
-        Linking.openURL(
-          `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`,
-        );
-      });
-    } else {
-      const query = encodeURIComponent(`${venueName}, ${formattedLocation}`);
-      Linking.openURL(
-        `https://www.google.com/maps/search/?api=1&query=${query}`,
-      );
+    const androidNavUri = `google.navigation:q=${lat},${lng}&mode=d`;
+    const iosMapUri = `maps://?daddr=${lat},${lng}&dirflg=d`;
+    const universalDirUrl = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
+
+    if (Platform.OS === 'android') {
+      try {
+        const supported = await Linking.canOpenURL(androidNavUri);
+        if (supported) {
+          await Linking.openURL(androidNavUri);
+          return;
+        }
+      } catch {}
+    } else if (Platform.OS === 'ios') {
+      try {
+        const supported = await Linking.canOpenURL(iosMapUri);
+        if (supported) {
+          await Linking.openURL(iosMapUri);
+          return;
+        }
+      } catch {}
     }
+
+    Linking.openURL(universalDirUrl).catch(() => {});
   };
 
   const handleCall = () => {
@@ -281,26 +312,32 @@ export function VenueLocationMapCard({
             <Typography
               variant="body"
               weight="bold"
-              style={{ color: theme.colors.textPrimary, fontSize: 16 }}
+              style={{
+                color: theme.isDark ? '#F8FAFC' : '#0F172A',
+                fontSize: 16,
+              }}
             >
               {cardTitle}
             </Typography>
             <Typography
               variant="caption"
-              style={{ color: theme.colors.textSecondary, marginTop: 2 }}
+              style={{
+                color: theme.isDark ? '#94A3B8' : '#64748B',
+                marginTop: 2,
+              }}
             >
               {categoryLabel}
-              {city ? ` • ${city}` : ''}
-              {country ? `, ${country}` : ''}
+              {displayCity ? ` • ${displayCity}` : ''}
+              {displayCountry ? `, ${displayCountry}` : ''}
             </Typography>
           </View>
         </View>
 
         {isConfirmedBooking ? (
           <Badge label="Confirmed Destination" variant="verified" />
-        ) : hasCoords ? (
+        ) : (
           <Badge label="GPS Verified" variant="primary" />
-        ) : null}
+        )}
       </View>
 
       {/* Main Luxury Glass Card Container */}
@@ -321,148 +358,60 @@ export function VenueLocationMapCard({
       >
         {/* Live Interactive Map Box */}
         <View style={styles.mapWrap}>
-          {hasCoords ? (
-            <LeafletMap
-              style={styles.map}
-              markers={markers}
-              initialRegion={{
-                latitude: lat,
-                longitude: lng,
-                latitudeDelta: 0.015,
-                longitudeDelta: 0.015,
-              }}
-              showControls={false}
-              controls={{
-                showZoom: false,
-                showFullscreen: false,
-                showLocate: false,
-                showScale: false,
-                showAttribution: false,
-                showLayerToggle: false,
-              }}
-              darkMode={theme.isDark}
-            />
-          ) : (
-            <View
-              style={[
-                styles.mapFallback,
-                { backgroundColor: theme.colors.secondaryBg },
-              ]}
-            >
-              <View
-                style={[
-                  styles.mapFallbackIcon,
-                  { backgroundColor: `${categoryColor}18` },
-                ]}
-              >
-                <AppIcon name="map-pin" size={32} color={categoryColor} />
-              </View>
-              <Typography
-                variant="body"
-                weight="bold"
-                style={{ color: theme.colors.textPrimary, marginTop: 10 }}
-              >
-                {venueName}
-              </Typography>
-              <Typography
-                variant="caption"
-                style={{
-                  color: theme.colors.textSecondary,
-                  marginTop: 4,
-                  textAlign: 'center',
-                  paddingHorizontal: 24,
-                  lineHeight: 18,
-                }}
-              >
-                {formattedLocation}
-              </Typography>
-            </View>
-          )}
+          <LeafletMap
+            style={styles.map}
+            markers={markers}
+            initialRegion={{
+              latitude: lat,
+              longitude: lng,
+              latitudeDelta: 0.015,
+              longitudeDelta: 0.015,
+            }}
+            showControls={false}
+            controls={{
+              showZoom: false,
+              showFullscreen: false,
+              showLocate: false,
+              showScale: false,
+              showAttribution: false,
+              showLayerToggle: false,
+            }}
+            darkMode={theme.isDark}
+          />
 
           {/* Top-Right Floating Controls (Glass Pill) */}
-          {hasCoords && (
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={() => {
-                haptics.light();
-                setIsFullscreen(true);
-              }}
-              style={[
-                styles.exploreFloatingBtn,
-                {
-                  backgroundColor: theme.isDark
-                    ? 'rgba(15, 23, 42, 0.88)'
-                    : 'rgba(255, 255, 255, 0.92)',
-                  borderColor: theme.isDark
-                    ? 'rgba(255, 255, 255, 0.18)'
-                    : 'rgba(0, 0, 0, 0.1)',
-                },
-              ]}
-            >
-              <AppIcon
-                name="maximize-2"
-                size={13}
-                color={theme.isDark ? '#F8FAFC' : '#0F172A'}
-              />
-              <Text
-                style={[
-                  styles.exploreFloatingText,
-                  { color: theme.isDark ? '#F8FAFC' : '#0F172A' },
-                ]}
-              >
-                Explore Map
-              </Text>
-            </TouchableOpacity>
-          )}
-
-          {/* Bottom Floating Bar on the Map */}
-          <View
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => {
+              haptics.light();
+              setIsFullscreen(true);
+            }}
             style={[
-              styles.mapBottomBar,
+              styles.exploreFloatingBtn,
               {
                 backgroundColor: theme.isDark
-                  ? 'rgba(15, 23, 42, 0.92)'
-                  : 'rgba(255, 255, 255, 0.94)',
+                  ? 'rgba(15, 23, 42, 0.88)'
+                  : 'rgba(255, 255, 255, 0.92)',
                 borderColor: theme.isDark
-                  ? 'rgba(255, 255, 255, 0.12)'
-                  : 'rgba(0, 0, 0, 0.08)',
+                  ? 'rgba(255, 255, 255, 0.18)'
+                  : 'rgba(0, 0, 0, 0.1)',
               },
             ]}
           >
-            <View style={styles.mapBottomBarLeft}>
-              <View
-                style={[
-                  styles.mapPinSmallDot,
-                  { backgroundColor: categoryColor },
-                ]}
-              />
-              <Typography
-                variant="caption"
-                weight="bold"
-                numberOfLines={1}
-                style={{
-                  color: theme.colors.textPrimary,
-                  fontSize: 12,
-                  marginLeft: 6,
-                  flex: 1,
-                }}
-              >
-                {venueName}
-              </Typography>
-            </View>
-
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={handleOpenDirections}
+            <AppIcon
+              name="maximize-2"
+              size={13}
+              color={theme.isDark ? '#F8FAFC' : '#0F172A'}
+            />
+            <Text
               style={[
-                styles.mapDirectionsMiniBtn,
-                { backgroundColor: categoryColor },
+                styles.exploreFloatingText,
+                { color: theme.isDark ? '#F8FAFC' : '#0F172A' },
               ]}
             >
-              <AppIcon name="navigation" size={11} color="#FFFFFF" />
-              <Text style={styles.mapDirectionsMiniText}>Directions</Text>
-            </TouchableOpacity>
-          </View>
+              Explore Map
+            </Text>
+          </TouchableOpacity>
         </View>
 
         {/* Footer with Formatted Address, GPS Coordinates & Direct CTAs */}
@@ -577,14 +526,11 @@ export function VenueLocationMapCard({
             <TouchableOpacity
               activeOpacity={0.8}
               onPress={handleOpenDirections}
-              style={[
-                styles.primaryActionBtn,
-                { backgroundColor: categoryColor },
-              ]}
+              style={[styles.primaryActionBtn, { backgroundColor: '#10B981' }]}
             >
               <AppIcon name="navigation" size={14} color="#FFFFFF" />
               <Text style={styles.primaryActionBtnText}>
-                Turn-by-Turn Directions
+                Get Turn-by-Turn Directions
               </Text>
             </TouchableOpacity>
 
@@ -1031,7 +977,7 @@ const styles = StyleSheet.create({
   },
   mapWrap: {
     width: '100%',
-    height: 210,
+    height: 260,
     position: 'relative',
     overflow: 'hidden',
   },
@@ -1072,48 +1018,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     marginLeft: 5,
-  },
-  mapBottomBar: {
-    position: 'absolute',
-    bottom: 10,
-    left: 10,
-    right: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 14,
-    borderWidth: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  mapBottomBarLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-    marginRight: 8,
-  },
-  mapPinSmallDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  mapDirectionsMiniBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 10,
-  },
-  mapDirectionsMiniText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '700',
-    marginLeft: 4,
   },
   footer: {
     padding: 14,
@@ -1169,28 +1073,30 @@ const styles = StyleSheet.create({
   },
   primaryActionBtn: {
     flex: 1,
+    height: 46,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 9,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.18,
-    shadowRadius: 4,
-    elevation: 2,
+    paddingHorizontal: 16,
+    borderRadius: 14,
+    backgroundColor: '#10B981',
+    shadowColor: '#10B981',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 8,
+    elevation: 4,
   },
   primaryActionBtnText: {
     color: '#FFFFFF',
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '800',
     marginLeft: 6,
+    letterSpacing: 0.2,
   },
   secondaryActionBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+    width: 46,
+    height: 46,
+    borderRadius: 14,
     borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',

@@ -249,7 +249,6 @@ export function ExpenseDetailsModal({
 
   const panGesture = Gesture.Pan()
     .activeOffsetY([-6, 6])
-    .failOffsetX([-25, 25])
     .onUpdate(e => {
       if (isMobile) {
         if (e.translationY > 0) {

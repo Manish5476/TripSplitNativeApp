@@ -80,7 +80,6 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
 
   const panGesture = Gesture.Pan()
     .activeOffsetY([-6, 6])
-    .failOffsetX([-25, 25])
     .onUpdate(e => {
       if (e.translationY > 0) {
         translateY.value = e.translationY;

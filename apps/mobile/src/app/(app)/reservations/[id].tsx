@@ -22,6 +22,7 @@ import GlobalLoader from '../../../components/common/GlobalLoader';
 import AppIcon from '../../../components/common/AppIcon';
 import { VoucherQRCode } from '../../../components/local/VoucherQRCode';
 import { VenueLocationMapCard } from '../../../components/local/VenueLocationMapCard';
+import { TripSplitPickerModal } from '../bookings/components/TripSplitPickerModal';
 import { useTravelerReservationDetail } from '../../../hooks/useLocal';
 import { useMyTrips } from '../../../hooks';
 import { tripsApi } from '../../../services/api/trips.api';
@@ -160,6 +161,126 @@ export default function ReservationDetailScreen() {
     (reservation as any).businessAddress ||
     (reservation as any).businessLocation;
 
+  const [showSplitModal, setShowSplitModal] = useState(false);
+
+  // Status & Presentation Resolution
+  const normalizedStatus = (reservation.status || 'CONFIRMED').toUpperCase();
+  const isCompleted = normalizedStatus === 'COMPLETED';
+  const isCancelled = normalizedStatus === 'CANCELLED';
+  const isDeclined =
+    normalizedStatus === 'DECLINED' || normalizedStatus === 'REJECTED';
+  const isConfirmed = !isCompleted && !isCancelled && !isDeclined;
+
+  const headerTitle = isCompleted
+    ? 'Completed Stay'
+    : isCancelled
+      ? 'Cancelled Reservation'
+      : isDeclined
+        ? 'Reservation Declined'
+        : 'Confirmed Reservation';
+
+  const headerSubtitle = isCompleted
+    ? 'Archived Check-in Voucher'
+    : isCancelled
+      ? 'Deactivated Check-in Pass'
+      : isDeclined
+        ? 'Host Notice & Pass Void'
+        : 'Digital Check-in Voucher';
+
+  const bannerBadgeLabel = isCompleted
+    ? '✓ COMPLETED & VERIFIED'
+    : isCancelled
+      ? '✕ CANCELLED'
+      : isDeclined
+        ? '✕ DECLINED BY HOST'
+        : '✓ CONFIRMED & GUARANTEED';
+
+  const bannerBadgeVariant = isCompleted
+    ? 'verified'
+    : isCancelled || isDeclined
+      ? 'danger'
+      : 'verified';
+
+  const bannerSubtitle = isCompleted
+    ? 'This stay & itinerary concluded successfully. Voucher archived for your records.'
+    : isCancelled
+      ? 'This reservation was cancelled. The room hold and voucher code have been deactivated.'
+      : isDeclined
+        ? 'The host was unable to accommodate this reservation inquiry for the selected dates.'
+        : 'Present this digital voucher upon arrival for guaranteed check-in.';
+
+  const rejectionReason =
+    reservation.rejectionReason ||
+    reservation.reason ||
+    (reservation as any).cancellationReason;
+
+  // Split Expense Handler
+  const handleSplitPress = () => {
+    haptics.light();
+    if (!trips || trips.length === 0) {
+      Alert.alert(
+        'No Trips Available',
+        'Create a trip first to split this reservation cost with your travel group.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Create Trip',
+            onPress: () => router.push('/(app)/create-trip' as any),
+          },
+        ],
+      );
+      return;
+    }
+
+    if (trips.length === 1) {
+      executeSplit(trips[0]._id || trips[0].id);
+      return;
+    }
+
+    setShowSplitModal(true);
+  };
+
+  const executeSplit = (targetTripId: string) => {
+    setShowSplitModal(false);
+    haptics.medium();
+
+    let category = 'stay';
+    const cat = (
+      reservation.bookingType ||
+      (reservation as any).businessCategory ||
+      ''
+    ).toLowerCase();
+    if (
+      ['stay', 'hotel', 'resort', 'homestay', 'hostel'].some(k =>
+        cat.includes(k),
+      )
+    ) {
+      category = 'stay';
+    } else if (
+      ['dining', 'restaurant', 'cafe', 'food', 'bakery'].some(k =>
+        cat.includes(k),
+      )
+    ) {
+      category = 'food';
+    } else if (
+      ['rental', 'cab', 'taxi', 'bike', 'car'].some(k => cat.includes(k))
+    ) {
+      category = 'transport';
+    } else if (['activity', 'tour', 'adventure'].some(k => cat.includes(k))) {
+      category = 'activity';
+    }
+
+    router.push({
+      pathname: `/(app)/trips/${targetTripId}/add-expense`,
+      params: {
+        presetTitle: `${reservation.businessName || 'Sanctuary Booking'} (#${bookingRef})`,
+        presetAmount: (reservation.priceSnapshotMinor / 100).toString(),
+        presetCategory: category,
+        presetNotes: `Reservation Ref: #${bookingRef}. Service: ${reservation.serviceName || 'Stay'}.`,
+      },
+    } as any);
+  };
+
   // Directions handler
   const handleOpenDirections = () => {
     haptics.light();
@@ -267,6 +388,25 @@ export default function ReservationDetailScreen() {
         'villa',
       ].some(k => bookingType.includes(k));
 
+      const rawLat = biz?.latitude ?? (reservation as any).businessLatitude;
+      const rawLng = biz?.longitude ?? (reservation as any).businessLongitude;
+      const numLat = typeof rawLat === 'number' ? rawLat : Number(rawLat);
+      const numLng = typeof rawLng === 'number' ? rawLng : Number(rawLng);
+      const hasValidCoords =
+        !isNaN(numLat) &&
+        !isNaN(numLng) &&
+        numLat >= -90 &&
+        numLat <= 90 &&
+        numLng >= -180 &&
+        numLng <= 180;
+      const validLocationCoords = hasValidCoords
+        ? { lat: numLat, lng: numLng }
+        : undefined;
+
+      const rawCountry = (biz?.country || 'IN').trim().toUpperCase();
+      const twoLetterCountry =
+        rawCountry === 'IND' ? 'IN' : rawCountry.substring(0, 2) || 'IN';
+
       // 1. Add as Itinerary Stop
       try {
         const emoji = isStay
@@ -282,12 +422,14 @@ export default function ReservationDetailScreen() {
             100,
           ),
           emoji,
-          country: (biz?.country || 'IND').substring(0, 3).toUpperCase(),
-          location: {
-            lat: biz?.latitude ?? (reservation as any).businessLatitude,
-            lng: biz?.longitude ?? (reservation as any).businessLongitude,
-            formattedAddress: address || '',
-          },
+          country: twoLetterCountry,
+          location: hasValidCoords
+            ? {
+                lat: numLat,
+                lng: numLng,
+                formattedAddress: (address || '').substring(0, 300),
+              }
+            : undefined,
           currency: reservation.currency || 'INR',
           startDate: reservation.startAt || undefined,
           endDate: reservation.endAt || undefined,
@@ -319,15 +461,27 @@ export default function ReservationDetailScreen() {
           notes: `Wakeru Local reservation #${bookingRef}`,
         });
       } else {
+        const detailNotes = [
+          `Reserved: ${reservation.serviceName || reservation.businessName} (Ref: #${bookingRef})`,
+          address ? `📍 ${address}` : null,
+          phone ? `📞 ${phone}` : null,
+        ]
+          .filter(Boolean)
+          .join('\n');
+
         await tripsApi.addItineraryDay(targetTripId, {
           date:
-            reservation.bookingDate || new Date().toISOString().split('T')[0],
+            reservation.bookingDate ||
+            (reservation.startAt
+              ? new Date(reservation.startAt).toISOString().split('T')[0]
+              : '') ||
+            new Date().toISOString().split('T')[0],
           day: 'Scheduled Reservation',
           destination: reservation.businessName || 'Local Activity',
           transport: '',
           accommodation: '',
-          notes: `Reserved: ${reservation.serviceName || reservation.businessName} (Ref: #${bookingRef})`,
-          location: address || '',
+          notes: detailNotes,
+          location: validLocationCoords,
         });
       }
 
@@ -372,13 +526,13 @@ export default function ReservationDetailScreen() {
               weight="bold"
               style={{ color: theme.colors.textPrimary }}
             >
-              Confirmed Reservation
+              {headerTitle}
             </Typography>
             <Typography
               variant="caption"
               style={{ color: theme.colors.textSecondary }}
             >
-              Digital Check-in Voucher
+              {headerSubtitle}
             </Typography>
           </View>
 
@@ -399,14 +553,22 @@ export default function ReservationDetailScreen() {
           ]}
           showsVerticalScrollIndicator={false}
         >
-          {/* Confirmed Banner */}
+          {/* Status Banner */}
           <GlassCard variant="prominent" padding="md" style={styles.bannerCard}>
             <View style={styles.badgeRow}>
-              <Badge label="✓ CONFIRMED & GUARANTEED" variant="verified" />
+              <Badge
+                label={bannerBadgeLabel}
+                variant={bannerBadgeVariant as any}
+              />
               <Typography
                 variant="caption"
                 weight="bold"
-                style={{ color: theme.colors.primary }}
+                style={{
+                  color:
+                    isCancelled || isDeclined
+                      ? theme.colors.danger
+                      : theme.colors.primary,
+                }}
               >
                 Ref #{bookingRef}
               </Typography>
@@ -422,9 +584,133 @@ export default function ReservationDetailScreen() {
               variant="caption"
               style={{ color: theme.colors.textSecondary, marginTop: 2 }}
             >
-              Present this digital voucher upon arrival for guaranteed check-in.
+              {bannerSubtitle}
             </Typography>
           </GlassCard>
+
+          {/* Rejection / Cancellation Reason Notice */}
+          {(isCancelled || isDeclined) && (
+            <GlassCard
+              variant="subtle"
+              padding="md"
+              style={[
+                styles.card,
+                {
+                  backgroundColor: theme.colors.dangerBg,
+                  borderColor: theme.colors.dangerLight,
+                  borderWidth: 1,
+                  marginTop: -4,
+                },
+              ]}
+            >
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  marginBottom: 4,
+                }}
+              >
+                <AppIcon
+                  name="alert-circle"
+                  size={16}
+                  color={theme.colors.danger}
+                />
+                <Typography
+                  variant="caption"
+                  weight="bold"
+                  style={{
+                    color: theme.colors.danger,
+                    marginLeft: 6,
+                    fontSize: 12,
+                  }}
+                >
+                  {isDeclined
+                    ? 'Host Reservation Notice'
+                    : 'Cancellation Notice'}
+                </Typography>
+              </View>
+              <Typography
+                variant="body"
+                weight="medium"
+                style={{
+                  color: theme.colors.danger,
+                  fontSize: 13,
+                  lineHeight: 18,
+                  marginTop: 2,
+                }}
+              >
+                "
+                {rejectionReason ||
+                  (isDeclined
+                    ? 'The host was unable to accommodate this reservation request for the requested dates.'
+                    : 'This reservation was cancelled by the guest or host.')}
+                "
+              </Typography>
+              <Typography
+                variant="caption"
+                style={{
+                  color: theme.colors.textSecondary,
+                  fontSize: 11,
+                  marginTop: 6,
+                }}
+              >
+                {isDeclined
+                  ? 'No payment was debited. You can browse other available stays nearby.'
+                  : 'The room hold has been released. The voucher code is inactive.'}
+              </Typography>
+            </GlassCard>
+          )}
+
+          {/* Completed Stay Banner */}
+          {isCompleted && (
+            <GlassCard
+              variant="subtle"
+              padding="md"
+              style={[
+                styles.card,
+                {
+                  backgroundColor: theme.colors.primaryBg,
+                  borderColor: theme.colors.borderLight,
+                  borderWidth: 1,
+                  marginTop: -4,
+                },
+              ]}
+            >
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  marginBottom: 4,
+                }}
+              >
+                <AppIcon name="award" size={16} color={theme.colors.primary} />
+                <Typography
+                  variant="caption"
+                  weight="bold"
+                  style={{
+                    color: theme.colors.primary,
+                    marginLeft: 6,
+                    fontSize: 12,
+                  }}
+                >
+                  Stay Fulfilled & Completed
+                </Typography>
+              </View>
+              <Typography
+                variant="caption"
+                style={{
+                  color: theme.colors.textSecondary,
+                  fontSize: 12,
+                  lineHeight: 17,
+                  marginTop: 2,
+                }}
+              >
+                {reservation.completedAt
+                  ? `Completed on ${new Date(reservation.completedAt).toLocaleDateString()}. Thank you for traveling with TripSplit!`
+                  : 'This reservation concluded successfully. You can split this expense with your group or leave a verified review.'}
+              </Typography>
+            </GlassCard>
+          )}
 
           {/* Offline Status & Quick Vault Save Strip */}
           <View style={styles.offlineStatusRow}>
@@ -525,8 +811,71 @@ export default function ReservationDetailScreen() {
           )}
 
           {/* Interactive QR Check-in Pass */}
-          <GlassCard variant="subtle" padding="md" style={styles.card}>
-            <VoucherQRCode code={bookingRef} size={170} />
+          <GlassCard
+            variant="subtle"
+            padding="md"
+            style={[
+              styles.card,
+              (isCancelled || isDeclined) && { opacity: 0.65 },
+            ]}
+          >
+            <View style={{ alignItems: 'center' }}>
+              <VoucherQRCode code={bookingRef} size={170} />
+              {(isCancelled || isDeclined) && (
+                <View
+                  style={[
+                    styles.voidOverlayBadge,
+                    {
+                      backgroundColor: theme.colors.dangerBg,
+                      borderColor: theme.colors.danger,
+                      borderWidth: 1,
+                    },
+                  ]}
+                >
+                  <AppIcon name="slash" size={12} color={theme.colors.danger} />
+                  <Typography
+                    variant="caption"
+                    weight="bold"
+                    style={{
+                      color: theme.colors.danger,
+                      marginLeft: 4,
+                      fontSize: 11,
+                    }}
+                  >
+                    VOUCHER VOID / INACTIVE
+                  </Typography>
+                </View>
+              )}
+              {isCompleted && (
+                <View
+                  style={[
+                    styles.voidOverlayBadge,
+                    {
+                      backgroundColor: theme.colors.primaryBg,
+                      borderColor: theme.colors.primary,
+                      borderWidth: 1,
+                    },
+                  ]}
+                >
+                  <AppIcon
+                    name="check-circle"
+                    size={12}
+                    color={theme.colors.primary}
+                  />
+                  <Typography
+                    variant="caption"
+                    weight="bold"
+                    style={{
+                      color: theme.colors.primary,
+                      marginLeft: 4,
+                      fontSize: 11,
+                    }}
+                  >
+                    CHECKED IN / FULFILLED
+                  </Typography>
+                </View>
+              )}
+            </View>
           </GlassCard>
 
           {/* Quick Actions Row */}
@@ -588,6 +937,32 @@ export default function ReservationDetailScreen() {
                 </Typography>
               </TouchableOpacity>
             )}
+
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={handleSplitPress}
+              style={[
+                styles.actionPill,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.borderLight,
+                },
+              ]}
+            >
+              <AppIcon name="users" size={15} color={theme.colors.primary} />
+              <Typography
+                variant="caption"
+                weight="bold"
+                numberOfLines={1}
+                style={{
+                  color: theme.colors.textPrimary,
+                  marginLeft: 5,
+                  fontSize: 12,
+                }}
+              >
+                Split Cost
+              </Typography>
+            </TouchableOpacity>
 
             <TouchableOpacity
               activeOpacity={0.7}
@@ -792,21 +1167,46 @@ export default function ReservationDetailScreen() {
               />
             )}
 
-            {reservation.status === 'COMPLETED' && (
+            {isCompleted && (
+              <>
+                <Button
+                  title="Leave Verified Review"
+                  variant="primary"
+                  size="lg"
+                  onPress={() =>
+                    router.push(
+                      `/(app)/explore/business/${reservation.businessId}` as any,
+                    )
+                  }
+                />
+                <Button
+                  title="Split Reservation Expense with Group"
+                  variant="secondary"
+                  size="md"
+                  onPress={handleSplitPress}
+                />
+              </>
+            )}
+
+            {(isCancelled || isDeclined) && (
               <Button
-                title="Leave Verified Review"
+                title="Explore Other Sanctuaries & Stays"
                 variant="primary"
-                size="lg"
-                onPress={() =>
-                  router.push(
-                    `/(app)/explore/business/${reservation.businessId}` as any,
-                  )
-                }
+                size="md"
+                onPress={() => router.push('/(app)/explore' as any)}
               />
             )}
           </View>
         </ScrollView>
       </View>
+
+      {/* Split Expense Trip Picker Modal */}
+      <TripSplitPickerModal
+        visible={showSplitModal}
+        trips={trips}
+        onClose={() => setShowSplitModal(false)}
+        onSelectTrip={executeSplit}
+      />
 
       {/* Pin to Trip Modal */}
       <Modal
@@ -950,6 +1350,14 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: 16,
     marginBottom: 12,
+  },
+  voidOverlayBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    marginTop: 12,
   },
   actionRow: {
     flexDirection: 'row',

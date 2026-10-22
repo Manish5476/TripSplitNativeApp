@@ -4,6 +4,7 @@ import { storage } from '../utils/storage';
 import {
   ThemePreset,
   themePresets,
+  themeMeta,
   darkForestTheme,
   darkAuroraTheme,
 } from '../theme/presets';
@@ -45,27 +46,54 @@ interface ThemeStore {
   setBackgroundVideo: (video: string | null) => void;
   setBackgroundBlur: (blur: number) => void;
   setBackgroundImagePosition: (position: ImagePosition) => void;
+  resetToDefaults: () => void;
   rehydrateFromStorage: () => void;
   hydrateFromBackend: (appearance?: any, themeMode?: ThemeMode) => void;
 }
 
 const PRESETS: ThemePreset[] = [
-  'light',
-  'dark',
+  'obsidian',
+  'emerald',
+  'amethyst',
+  'titanium',
   'midnight',
+  'aurora',
   'ocean',
   'sunset',
   'forest',
-  'monochrome',
-  'rose',
   'gold',
-  'aurora',
+  'rose',
+  'monochrome',
+  'light',
+  'dark',
 ];
 
 function resolveIsDark(mode: ThemeMode): boolean {
   if (mode === 'dark') return true;
   if (mode === 'light') return false;
   return Appearance.getColorScheme() === 'dark';
+}
+
+function getLuminance(hex: string): number {
+  if (!hex || typeof hex !== 'string') return 0;
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return 0;
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  const toLinear = (c: number) =>
+    c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+}
+
+export function isSafeFontColor(
+  fontHex: string,
+  isDarkSurface: boolean,
+): boolean {
+  const lum = getLuminance(fontHex);
+  // High contrast safety: in dark mode, font must have luminance >= 0.45.
+  // In light mode, font must have luminance <= 0.50.
+  return isDarkSurface ? lum >= 0.45 : lum <= 0.5;
 }
 
 function resolveTheme(
@@ -115,7 +143,8 @@ function resolveTheme(
     },
   };
 
-  if (fontColor) {
+  const isDarkSurface = (base as any).isDark ?? isDark;
+  if (fontColor && isSafeFontColor(fontColor, isDarkSurface)) {
     return {
       ...base,
       colors: {
@@ -129,17 +158,26 @@ function resolveTheme(
 }
 
 // Load initial values from storage or set defaults
-const storedMode = (storage.getString('themeMode') as ThemeMode) || 'light';
+const storedMode = (storage.getString('themeMode') as ThemeMode) || 'dark';
 const storedPreset =
-  (storage.getString('themePreset') as ThemePreset) || 'light';
+  (storage.getString('themePreset') as ThemePreset) || 'obsidian';
 const storedFontPreset =
   (storage.getString('fontPreset') as FontPreset) || 'system';
 const storedCardStyle =
-  (storage.getString('cardStyle') as CardStyle) || 'solid';
+  (storage.getString('cardStyle') as CardStyle) || 'glass';
 const storedBackgroundType =
   (storage.getString('backgroundType') as BackgroundType) || 'image';
 const storedBackgroundColor = storage.getString('backgroundColor') || null;
-const storedFontColor = storage.getString('fontColor') || null;
+let storedFontColor = storage.getString('fontColor') || null;
+
+// Self-heal clashing stored font colors (e.g. #000000 on dark theme)
+if (
+  storedFontColor &&
+  !isSafeFontColor(storedFontColor, resolveIsDark(storedMode))
+) {
+  storage.delete('fontColor');
+  storedFontColor = null;
+}
 const storedBackgroundImage = storage.getString('backgroundImage') || 'cover_1';
 const storedBackgroundVideo = storage.getString('backgroundVideo') || null;
 const storedBackgroundBlur = storage.getNumber('backgroundBlur') ?? 50; // Default blur (50%)
@@ -204,11 +242,20 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
 
   setMode: (mode: ThemeMode) => {
     storage.setString('themeMode', mode);
-    const { preset, fontColor, fontPreset } = get();
+    const isDark = resolveIsDark(mode);
+    let newPreset = get().preset;
+    const currentMeta = themeMeta[newPreset];
+    if (currentMeta && currentMeta.isDark !== isDark) {
+      newPreset = isDark ? 'obsidian' : 'light';
+      storage.setString('themePreset', newPreset);
+    }
+    storage.delete('fontColor');
     set({
       mode,
-      isDark: resolveIsDark(mode),
-      theme: resolveTheme(mode, preset, fontColor, fontPreset),
+      preset: newPreset,
+      isDark,
+      fontColor: null,
+      theme: resolveTheme(mode, newPreset, null, get().fontPreset),
     });
     syncWithBackend(get());
   },
@@ -222,21 +269,17 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
 
   setPreset: (preset: ThemePreset) => {
     storage.setString('themePreset', preset);
-    let newMode: ThemeMode = get().mode;
-    if (preset === 'light') {
-      newMode = 'light';
-    } else if (preset === 'dark') {
-      newMode = 'dark';
-    } else {
-      newMode = 'dark';
-    }
+    const meta = themeMeta[preset];
+    const isDarkPreset = meta ? meta.isDark : true;
+    const newMode: ThemeMode = isDarkPreset ? 'dark' : 'light';
     storage.setString('themeMode', newMode);
-    const { fontColor, fontPreset } = get();
+    storage.delete('fontColor');
     set({
       preset,
       mode: newMode,
-      isDark: resolveIsDark(newMode),
-      theme: resolveTheme(newMode, preset, fontColor, fontPreset),
+      isDark: isDarkPreset,
+      fontColor: null,
+      theme: resolveTheme(newMode, preset, null, get().fontPreset),
     });
     syncWithBackend(get());
   },
@@ -357,19 +400,68 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
     syncWithBackend(get());
   },
 
+  resetToDefaults: () => {
+    cancelThemePreferenceSync();
+    storage.delete('themePreset');
+    storage.delete('themeMode');
+    storage.delete('fontColor');
+    storage.delete('fontPreset');
+    storage.delete('cardStyle');
+    storage.delete('cardSurfaceStyle');
+    storage.delete('backgroundColor');
+    storage.delete('backgroundImage');
+    storage.delete('backgroundVideo');
+    storage.delete('backgroundBlur');
+    storage.delete('backgroundImagePosition');
+
+    const defaultMode: ThemeMode = 'dark';
+    const defaultPreset: ThemePreset = 'obsidian';
+    const defaultFont: FontPreset = 'system';
+    const defaultCard: CardStyle = 'glass';
+
+    storage.setString('themeMode', defaultMode);
+    storage.setString('themePreset', defaultPreset);
+    storage.setString('fontPreset', defaultFont);
+    storage.setString('cardStyle', defaultCard);
+
+    set({
+      mode: defaultMode,
+      preset: defaultPreset,
+      fontPreset: defaultFont,
+      cardStyle: defaultCard,
+      fontColor: null,
+      backgroundColor: null,
+      backgroundImage: 'cover_1',
+      backgroundVideo: null,
+      backgroundBlur: 50,
+      backgroundType: 'image',
+      backgroundImagePosition: { x: 0, y: 0, scale: 1 },
+      isDark: true,
+      theme: resolveTheme(defaultMode, defaultPreset, null, defaultFont),
+    });
+    syncWithBackend(get());
+  },
+
   rehydrateFromStorage: () => {
-    const storedMode = (storage.getString('themeMode') as ThemeMode) || 'light';
+    const storedMode = (storage.getString('themeMode') as ThemeMode) || 'dark';
     const storedPreset =
-      (storage.getString('themePreset') as ThemePreset) || 'light';
+      (storage.getString('themePreset') as ThemePreset) || 'obsidian';
     const storedFontPreset =
       (storage.getString('fontPreset') as FontPreset) || 'system';
     const storedCardStyle =
       ((storage.getString('cardSurfaceStyle') ||
-        storage.getString('cardStyle')) as CardStyle) || 'solid';
+        storage.getString('cardStyle')) as CardStyle) || 'glass';
     const storedBackgroundType =
       (storage.getString('backgroundType') as BackgroundType) || 'image';
     const storedBackgroundColor = storage.getString('backgroundColor') || null;
-    const storedFontColor = storage.getString('fontColor') || null;
+    let storedFontColor = storage.getString('fontColor') || null;
+    const isDark = resolveIsDark(storedMode);
+
+    if (storedFontColor && !isSafeFontColor(storedFontColor, isDark)) {
+      storage.delete('fontColor');
+      storedFontColor = null;
+    }
+
     const storedBackgroundImage =
       storage.getString('backgroundImage') || 'cover_1';
     const storedBackgroundVideo = storage.getString('backgroundVideo') || null;
@@ -384,7 +476,6 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
       if (parsed) storedBackgroundImagePosition = JSON.parse(parsed);
     } catch (e) {}
 
-    const isDark = resolveIsDark(storedMode);
     const theme = resolveTheme(
       storedMode,
       storedPreset,
@@ -459,9 +550,15 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
         hasUpdates = true;
       }
       if (appearance.fontColor !== undefined) {
-        updates.fontColor = appearance.fontColor;
-        if (appearance.fontColor)
-          storage.setString('fontColor', appearance.fontColor);
+        let safeFont = appearance.fontColor;
+        if (
+          safeFont &&
+          !isSafeFontColor(safeFont, resolveIsDark(currentMode))
+        ) {
+          safeFont = null;
+        }
+        updates.fontColor = safeFont;
+        if (safeFont) storage.setString('fontColor', safeFont);
         else storage.delete('fontColor');
         hasUpdates = true;
       }

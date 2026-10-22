@@ -48,15 +48,7 @@ function resolveApiUrl(): string {
     return 'https://wakeru.onrender.com/api/v1';
   }
 
-  // 3. In local development:
-  if (__DEV__) {
-    const devApi =
-      process.env.EXPO_PUBLIC_API_URL || process.env.EXPO_PUBLIC_API_URL_DEV;
-    return devApi && !devApi.includes('onrender')
-      ? devApi
-      : 'http://localhost:8000/api/v1';
-  }
-
+  // 3. In local development / fallback:
   return (
     process.env.EXPO_PUBLIC_API_URL ||
     process.env.EXPO_PUBLIC_API_URL_DEV ||

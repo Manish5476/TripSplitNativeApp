@@ -12,6 +12,7 @@ import type {
   BusinessMedia,
   BusinessOffer,
   BusinessReview,
+  BookingRequest,
 } from '../types/local.types';
 import { offlineVoucherVault } from '../services/local/offlineVoucherVault';
 
@@ -161,20 +162,34 @@ export function useTravelerBookings() {
     queryFn: async () => {
       try {
         const res = await localDiscoverApi.getTravelerBookings();
-        const bookings = res.data || [];
+        const raw = res as any;
+        let bookings: BookingRequest[] = [];
+        if (Array.isArray(raw)) {
+          bookings = raw;
+        } else if (Array.isArray(raw?.data)) {
+          bookings = raw.data;
+        } else if (Array.isArray(raw?.data?.bookings)) {
+          bookings = raw.data.bookings;
+        } else if (Array.isArray(raw?.data?.requests)) {
+          bookings = raw.data.requests;
+        } else if (Array.isArray(raw?.bookings)) {
+          bookings = raw.bookings;
+        } else if (Array.isArray(raw?.requests)) {
+          bookings = raw.requests;
+        }
         offlineVoucherVault.saveBookings(bookings);
         return bookings;
       } catch (err: any) {
         const cached = offlineVoucherVault.getBookings();
-        if (cached && cached.length > 0) {
+        if (Array.isArray(cached) && cached.length > 0) {
           return cached;
         }
-        throw err;
+        return [];
       }
     },
     initialData: () => {
       const cached = offlineVoucherVault.getBookings();
-      return cached.length > 0 ? cached : undefined;
+      return Array.isArray(cached) && cached.length > 0 ? cached : [];
     },
   });
 }
@@ -186,10 +201,13 @@ export function useTravelerBookingDetail(id?: string) {
       if (!id) return null;
       try {
         const res = await localDiscoverApi.getTravelerBookingDetail(id);
-        if (res.data) {
-          offlineVoucherVault.saveBookings([res.data]);
+        const raw = res as any;
+        const data = raw?.data || raw?.booking || (raw?.id ? raw : null);
+        if (data && typeof data === 'object') {
+          offlineVoucherVault.saveBookings([data]);
+          return data;
         }
-        return res.data;
+        return null;
       } catch (err: any) {
         const cached = offlineVoucherVault.getBookingDetail(id);
         if (cached) return cached;
@@ -209,10 +227,13 @@ export function useTravelerReservationDetail(id?: string) {
       if (!id) return null;
       try {
         const res = await localDiscoverApi.getTravelerReservationDetail(id);
-        if (res.data) {
-          offlineVoucherVault.saveVoucher(res.data);
+        const raw = res as any;
+        const data = raw?.data || raw?.reservation || (raw?.id ? raw : null);
+        if (data && typeof data === 'object') {
+          offlineVoucherVault.saveVoucher(data);
+          return data;
         }
-        return res.data;
+        return null;
       } catch (err: any) {
         const cached = offlineVoucherVault.getVoucher(id);
         if (cached) return cached;
@@ -404,8 +425,16 @@ export function useVendorBusinesses(enabled: boolean = true) {
   return useQuery({
     queryKey: queryKeys.local.vendorBusinesses,
     queryFn: async () => {
-      const res = await localVendorApi.getBusinesses();
-      return res.data || [];
+      try {
+        const res = await localVendorApi.getBusinesses();
+        const raw = res as any;
+        if (Array.isArray(raw)) return raw;
+        if (Array.isArray(raw?.data)) return raw.data;
+        if (Array.isArray(raw?.businesses)) return raw.businesses;
+        return [];
+      } catch {
+        return [];
+      }
     },
     enabled,
     retry: 0,
@@ -453,13 +482,17 @@ export function useVendorMedia(businessId?: string) {
     queryKey: queryKeys.local.vendorMedia(businessId || ''),
     queryFn: async () => {
       if (!businessId) return [];
-      const res = await localVendorApi.getMedia(businessId);
-      const raw = res as any;
-      if (Array.isArray(raw)) return raw;
-      if (Array.isArray(raw?.media)) return raw.media;
-      if (Array.isArray(raw?.data)) return raw.data;
-      if (Array.isArray(raw?.data?.media)) return raw.data.media;
-      return [];
+      try {
+        const res = await localVendorApi.getMedia(businessId);
+        const raw = res as any;
+        if (Array.isArray(raw)) return raw;
+        if (Array.isArray(raw?.media)) return raw.media;
+        if (Array.isArray(raw?.data)) return raw.data;
+        if (Array.isArray(raw?.data?.media)) return raw.data.media;
+        return [];
+      } catch {
+        return [];
+      }
     },
     enabled: !!businessId,
   });
@@ -470,13 +503,17 @@ export function useVendorOffers(businessId?: string) {
     queryKey: queryKeys.local.vendorOffers(businessId || ''),
     queryFn: async () => {
       if (!businessId) return [];
-      const res = await localVendorApi.getOffers(businessId);
-      const raw = res as any;
-      if (Array.isArray(raw)) return raw;
-      if (Array.isArray(raw?.offers)) return raw.offers;
-      if (Array.isArray(raw?.data)) return raw.data;
-      if (Array.isArray(raw?.data?.offers)) return raw.data.offers;
-      return [];
+      try {
+        const res = await localVendorApi.getOffers(businessId);
+        const raw = res as any;
+        if (Array.isArray(raw)) return raw;
+        if (Array.isArray(raw?.offers)) return raw.offers;
+        if (Array.isArray(raw?.data)) return raw.data;
+        if (Array.isArray(raw?.data?.offers)) return raw.data.offers;
+        return [];
+      } catch {
+        return [];
+      }
     },
     enabled: !!businessId,
   });
@@ -487,13 +524,17 @@ export function useVendorServices(businessId?: string) {
     queryKey: queryKeys.local.vendorServices(businessId || ''),
     queryFn: async () => {
       if (!businessId) return [];
-      const res = await localVendorApi.getServices(businessId);
-      const raw = res as any;
-      if (Array.isArray(raw)) return raw;
-      if (Array.isArray(raw?.services)) return raw.services;
-      if (Array.isArray(raw?.data)) return raw.data;
-      if (Array.isArray(raw?.data?.services)) return raw.data.services;
-      return [];
+      try {
+        const res = await localVendorApi.getServices(businessId);
+        const raw = res as any;
+        if (Array.isArray(raw)) return raw;
+        if (Array.isArray(raw?.services)) return raw.services;
+        if (Array.isArray(raw?.data)) return raw.data;
+        if (Array.isArray(raw?.data?.services)) return raw.data.services;
+        return [];
+      } catch {
+        return [];
+      }
     },
     enabled: !!businessId,
   });
@@ -504,13 +545,17 @@ export function useVendorLeads(businessId?: string) {
     queryKey: queryKeys.local.vendorLeads(businessId || ''),
     queryFn: async () => {
       if (!businessId) return [];
-      const res = await localVendorApi.getLeads(businessId);
-      const raw = res as any;
-      if (Array.isArray(raw)) return raw;
-      if (Array.isArray(raw?.leads)) return raw.leads;
-      if (Array.isArray(raw?.data)) return raw.data;
-      if (Array.isArray(raw?.data?.leads)) return raw.data.leads;
-      return [];
+      try {
+        const res = await localVendorApi.getLeads(businessId);
+        const raw = res as any;
+        if (Array.isArray(raw)) return raw;
+        if (Array.isArray(raw?.leads)) return raw.leads;
+        if (Array.isArray(raw?.data)) return raw.data;
+        if (Array.isArray(raw?.data?.leads)) return raw.data.leads;
+        return [];
+      } catch {
+        return [];
+      }
     },
     enabled: !!businessId,
   });
@@ -521,13 +566,19 @@ export function useVendorBookingRequests(businessId?: string) {
     queryKey: queryKeys.local.vendorBookings(businessId || ''),
     queryFn: async () => {
       if (!businessId) return [];
-      const res = await localVendorApi.getBookingRequests(businessId);
-      const raw = res as any;
-      if (Array.isArray(raw)) return raw;
-      if (Array.isArray(raw?.requests)) return raw.requests;
-      if (Array.isArray(raw?.data)) return raw.data;
-      if (Array.isArray(raw?.data?.requests)) return raw.data.requests;
-      return [];
+      try {
+        const res = await localVendorApi.getBookingRequests(businessId);
+        const raw = res as any;
+        if (Array.isArray(raw)) return raw;
+        if (Array.isArray(raw?.data)) return raw.data;
+        if (Array.isArray(raw?.requests)) return raw.requests;
+        if (Array.isArray(raw?.bookings)) return raw.bookings;
+        if (Array.isArray(raw?.data?.requests)) return raw.data.requests;
+        if (Array.isArray(raw?.data?.bookings)) return raw.data.bookings;
+        return [];
+      } catch {
+        return [];
+      }
     },
     enabled: !!businessId,
   });
@@ -538,13 +589,18 @@ export function useVendorReservations(businessId?: string) {
     queryKey: queryKeys.local.vendorReservations(businessId || ''),
     queryFn: async () => {
       if (!businessId) return [];
-      const res = await localVendorApi.getReservations(businessId);
-      const raw = res as any;
-      if (Array.isArray(raw)) return raw;
-      if (Array.isArray(raw?.reservations)) return raw.reservations;
-      if (Array.isArray(raw?.data)) return raw.data;
-      if (Array.isArray(raw?.data?.reservations)) return raw.data.reservations;
-      return [];
+      try {
+        const res = await localVendorApi.getReservations(businessId);
+        const raw = res as any;
+        if (Array.isArray(raw)) return raw;
+        if (Array.isArray(raw?.data)) return raw.data;
+        if (Array.isArray(raw?.reservations)) return raw.reservations;
+        if (Array.isArray(raw?.data?.reservations))
+          return raw.data.reservations;
+        return [];
+      } catch {
+        return [];
+      }
     },
     enabled: !!businessId,
   });
@@ -555,13 +611,17 @@ export function useVendorReviews(businessId?: string) {
     queryKey: queryKeys.local.vendorReviews(businessId || ''),
     queryFn: async () => {
       if (!businessId) return [];
-      const res = await localVendorApi.getReviews(businessId);
-      const raw = res as any;
-      if (Array.isArray(raw)) return raw;
-      if (Array.isArray(raw?.reviews)) return raw.reviews;
-      if (Array.isArray(raw?.data)) return raw.data;
-      if (Array.isArray(raw?.data?.reviews)) return raw.data.reviews;
-      return [];
+      try {
+        const res = await localVendorApi.getReviews(businessId);
+        const raw = res as any;
+        if (Array.isArray(raw)) return raw;
+        if (Array.isArray(raw?.reviews)) return raw.reviews;
+        if (Array.isArray(raw?.data)) return raw.data;
+        if (Array.isArray(raw?.data?.reviews)) return raw.data.reviews;
+        return [];
+      } catch {
+        return [];
+      }
     },
     enabled: !!businessId,
   });
@@ -572,13 +632,17 @@ export function useVendorCampaigns(businessId?: string) {
     queryKey: queryKeys.local.vendorCampaigns(businessId || ''),
     queryFn: async () => {
       if (!businessId) return [];
-      const res = await localVendorApi.getCampaigns(businessId);
-      const raw = res as any;
-      if (Array.isArray(raw)) return raw;
-      if (Array.isArray(raw?.campaigns)) return raw.campaigns;
-      if (Array.isArray(raw?.data)) return raw.data;
-      if (Array.isArray(raw?.data?.campaigns)) return raw.data.campaigns;
-      return [];
+      try {
+        const res = await localVendorApi.getCampaigns(businessId);
+        const raw = res as any;
+        if (Array.isArray(raw)) return raw;
+        if (Array.isArray(raw?.campaigns)) return raw.campaigns;
+        if (Array.isArray(raw?.data)) return raw.data;
+        if (Array.isArray(raw?.data?.campaigns)) return raw.data.campaigns;
+        return [];
+      } catch {
+        return [];
+      }
     },
     enabled: !!businessId,
   });
@@ -640,12 +704,31 @@ export function useUpdateBookingRequestStatus() {
     mutationFn: ({
       requestId,
       status,
+      rejectionReason,
     }: {
       requestId: string;
-      status: 'ACCEPTED' | 'DECLINED';
-    }) => localVendorApi.updateBookingRequestStatus(requestId, status),
+      status: 'ACCEPTED' | 'DECLINED' | 'REJECTED' | 'COMPLETED';
+      rejectionReason?: string;
+    }) =>
+      localVendorApi.updateBookingRequestStatus(
+        requestId,
+        status,
+        rejectionReason,
+      ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['local', 'vendor'] });
+      queryClient.invalidateQueries({
+        queryKey: ['vendor', 'all-inbound-bookings'],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['local', 'travelerBookings'],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['local', 'travelerBookingDetail'],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['local', 'travelerReservationDetail'],
+      });
     },
   });
 }
@@ -657,6 +740,18 @@ export function useCompleteReservation() {
       localVendorApi.completeReservation(reservationId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['local', 'vendor'] });
+      queryClient.invalidateQueries({
+        queryKey: ['vendor', 'all-inbound-bookings'],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['local', 'travelerBookings'],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['local', 'travelerBookingDetail'],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['local', 'travelerReservationDetail'],
+      });
     },
   });
 }
@@ -708,6 +803,12 @@ export function useCreateVendorService() {
         queryKey: queryKeys.local.vendorServices(variables.businessId),
       });
       queryClient.invalidateQueries({
+        queryKey: queryKeys.local.services(variables.businessId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorOverview(variables.businessId),
+      });
+      queryClient.invalidateQueries({
         queryKey: queryKeys.local.vendorBusiness(variables.businessId),
       });
     },
@@ -730,6 +831,12 @@ export function useUpdateVendorService() {
         queryKey: queryKeys.local.vendorServices(variables.businessId),
       });
       queryClient.invalidateQueries({
+        queryKey: queryKeys.local.services(variables.businessId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorOverview(variables.businessId),
+      });
+      queryClient.invalidateQueries({
         queryKey: queryKeys.local.vendorBusiness(variables.businessId),
       });
     },
@@ -749,6 +856,12 @@ export function useDeleteVendorService() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({
         queryKey: queryKeys.local.vendorServices(variables.businessId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.services(variables.businessId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorOverview(variables.businessId),
       });
     },
   });

@@ -35,6 +35,11 @@ export interface IItineraryDay {
   stopId?: string;
   location?: string;
   meals?: Record<string, any>;
+  morningActivity?: string;
+  afternoonActivity?: string;
+  sunsetActivity?: string;
+  eveningActivity?: string;
+  transitNotes?: string;
 }
 
 export interface IFlightDetail {

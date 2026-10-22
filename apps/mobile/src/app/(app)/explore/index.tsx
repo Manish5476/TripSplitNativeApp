@@ -3,17 +3,15 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   StyleSheet,
-  ScrollView,
   FlatList,
   RefreshControl,
   TouchableOpacity,
-  TextInput,
   Platform,
-  ActivityIndicator,
   Alert,
   Image,
   ListRenderItem,
   Linking,
+  ScrollView,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -24,34 +22,37 @@ import { Typography } from '../../../components/ui/Typography';
 import { GlobalBackground } from '../../../components/ui/GlobalBackground';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import AppIcon from '../../../components/common/AppIcon';
-import { BusinessCard, CategoryFilterBar } from '../../../components/local';
+import { BusinessCard } from '../../../components/local';
 import {
   useNearbyBusinesses,
   useDestinationBusinesses,
   useMasterDestinations,
 } from '../../../hooks/useLocal';
-import { BusinessCategory, Business } from '../../../types/local.types';
+import { Business } from '../../../types/local.types';
 import { haptics } from '../../../utils/haptics';
 import { formatAmount } from '../../../utils/formatters';
+import {
+  ExploreHeader,
+  ExploreSearchBar,
+  ExploreCityPicker,
+  ExploreFilterModal,
+  FilterState,
+  matchesCategory,
+  getBusinessDistanceKm,
+  getBusinessPriceMinor,
+} from './components';
 
 // Default fallback coordinates: Goa (15.2993, 74.1240)
 const DEFAULT_COORDS = { lat: 15.2993, lng: 74.124 };
-const RADIUS_OPTIONS = [5, 15, 25, 50];
 
-type SortOption = 'recommended' | 'rating' | 'distance' | 'price';
-
-const DESTINATION_IMAGES: Record<string, string> = {
-  Goa: 'https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?w=400&auto=format&fit=crop&q=80',
-  Manali:
-    'https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?w=400&auto=format&fit=crop&q=80',
-  Jaipur:
-    'https://images.unsplash.com/photo-1603262110263-fb010d6e59d4?w=400&auto=format&fit=crop&q=80',
-  Munnar:
-    'https://images.unsplash.com/photo-1596176530529-78163a4f7af2?w=400&auto=format&fit=crop&q=80',
-  Udaipur:
-    'https://images.unsplash.com/photo-1599661046289-e31897846e41?w=400&auto=format&fit=crop&q=80',
-  Rishikesh:
-    'https://images.unsplash.com/photo-1596706972412-f04c63ee005b?w=400&auto=format&fit=crop&q=80',
+const DEFAULT_FILTERS: FilterState = {
+  category: 'all',
+  radiusKm: 25,
+  sortBy: 'recommended',
+  rating: 'all',
+  priceRange: 'all',
+  verifiedOnly: false,
+  instantOnly: false,
 };
 
 /** Cross-platform location fetcher (Native Expo Location + Web Geolocation) */
@@ -107,17 +108,16 @@ export default function ExploreScreen() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<
-    BusinessCategory | undefined
-  >();
   const [activeMode, setActiveMode] = useState<'nearby' | 'destination'>(
     'nearby',
   );
   const [selectedCity, setSelectedCity] = useState<string>('Goa');
-  const [radiusKm, setRadiusKm] = useState<number>(25);
-  const [sortBy, setSortBy] = useState<SortOption>('recommended');
-  const [verifiedOnly, setVerifiedOnly] = useState<boolean>(false);
 
+  // Filter State
+  const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
+  const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
+
+  // User Location State
   const [userCoords, setUserCoords] = useState<{
     lat: number;
     lng: number;
@@ -125,7 +125,7 @@ export default function ExploreScreen() {
   const [isLiveGPS, setIsLiveGPS] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
 
-  // Debounce search query by 180ms to avoid UI stutter on every keystroke
+  // Debounce search input
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedQuery(searchQuery);
@@ -133,7 +133,7 @@ export default function ExploreScreen() {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  // Auto-detect location on initial mount
+  // Auto-detect GPS location on mount
   useEffect(() => {
     let isMounted = true;
     setIsLocating(true);
@@ -172,7 +172,6 @@ export default function ExploreScreen() {
     }
   }, [userCoords]);
 
-  // Coordinates to query: user's live coordinates, or fallback coordinates
   const effectiveCoords = userCoords || DEFAULT_COORDS;
 
   // --- Nearby businesses (GPS mode) ---
@@ -183,8 +182,7 @@ export default function ExploreScreen() {
   } = useNearbyBusinesses(
     activeMode === 'nearby' ? effectiveCoords.lat : undefined,
     activeMode === 'nearby' ? effectiveCoords.lng : undefined,
-    radiusKm,
-    selectedCategory,
+    filters.radiusKm,
   );
 
   // --- Destination businesses (City mode) ---
@@ -195,22 +193,20 @@ export default function ExploreScreen() {
   } = useDestinationBusinesses(
     activeMode === 'destination' ? selectedCity : undefined,
     'India',
-    selectedCategory,
   );
 
   const { data: destinations = [] } = useMasterDestinations();
 
-  // Partition active lists according to user's selected mode
   const activeList: Business[] = useMemo(() => {
     const list = activeMode === 'nearby' ? nearbyBusinesses : destBusinesses;
     return Array.isArray(list) ? list : [];
   }, [activeMode, nearbyBusinesses, destBusinesses]);
 
-  // Filtered & Sorted Businesses
+  // Filter & Sort Logic
   const displayBusinesses = useMemo(() => {
     let items = [...activeList];
 
-    // Search filter (debounced)
+    // 1. Text Search Filter (name, city, address, category, description)
     const query = debouncedQuery.trim().toLowerCase();
     if (query.length > 0) {
       items = items.filter(
@@ -218,473 +214,171 @@ export default function ExploreScreen() {
           b.businessName?.toLowerCase().includes(query) ||
           b.city?.toLowerCase().includes(query) ||
           b.category?.toLowerCase().includes(query) ||
-          b.address?.toLowerCase().includes(query),
+          b.address?.toLowerCase().includes(query) ||
+          b.description?.toLowerCase().includes(query),
       );
     }
 
-    // Verified only filter
-    if (verifiedOnly) {
+    // 2. Category Filter (Family & Synonym Aware)
+    if (filters.category && filters.category !== 'all') {
+      items = items.filter(b => matchesCategory(b.category, filters.category));
+    }
+
+    // 3. Distance Radius Filter (in Nearby mode)
+    if (activeMode === 'nearby') {
+      items = items.filter(b => {
+        const dist = getBusinessDistanceKm(b, effectiveCoords);
+        if (dist === null) return true;
+        return dist <= filters.radiusKm;
+      });
+    }
+
+    // 4. Verified Only Filter
+    if (filters.verifiedOnly) {
       items = items.filter(
         b => (b.verificationStatus || '').toUpperCase() === 'VERIFIED',
       );
     }
 
-    // Sorting
-    if (sortBy === 'rating') {
+    // 5. Instant Confirmation Filter
+    if (filters.instantOnly) {
+      items = items.filter(
+        b =>
+          (b.priceMinor && b.priceMinor > 0) ||
+          (b.services && b.services.length > 0),
+      );
+    }
+
+    // 6. Minimum Rating Filter
+    if (filters.rating === '4.0') {
+      items = items.filter(b => (b.rating || 0) >= 4.0);
+    } else if (filters.rating === '4.5') {
+      items = items.filter(b => (b.rating || 0) >= 4.5);
+    }
+
+    // 7. Price Budget Filter
+    if (filters.priceRange !== 'all') {
+      items = items.filter(b => {
+        const priceMinor = getBusinessPriceMinor(b);
+        if (priceMinor === null) return true;
+        const price = priceMinor / 100;
+        if (filters.priceRange === 'budget') return price <= 2000;
+        if (filters.priceRange === 'mid') return price > 2000 && price <= 5000;
+        if (filters.priceRange === 'luxury') return price > 5000;
+        return true;
+      });
+    }
+
+    // 8. Sorting Pipeline
+    if (filters.sortBy === 'rating') {
       items.sort((a, b) => (b.rating || 0) - (a.rating || 0));
-    } else if (sortBy === 'distance' && activeMode === 'nearby') {
-      items.sort((a, b) => (a.distanceKm ?? 9999) - (b.distanceKm ?? 9999));
-    } else if (sortBy === 'price') {
-      const getBizPrice = (b: Business) => {
-        if (b.priceMinor && b.priceMinor > 0) return b.priceMinor;
-        if (b.services && b.services.length > 0) {
-          const prices = b.services
-            .map(s => s.basePriceMinor ?? s.priceMinor)
-            .filter((p): p is number => typeof p === 'number' && p > 0);
-          if (prices.length > 0) return Math.min(...prices);
-        }
-        return 99999999;
-      };
-      items.sort((a, b) => getBizPrice(a) - getBizPrice(b));
+    } else if (filters.sortBy === 'distance' && activeMode === 'nearby') {
+      items.sort((a, b) => {
+        const distA = getBusinessDistanceKm(a, effectiveCoords) ?? 9999;
+        const distB = getBusinessDistanceKm(b, effectiveCoords) ?? 9999;
+        return distA - distB;
+      });
+    } else if (filters.sortBy === 'price_asc') {
+      items.sort((a, b) => {
+        const pA = getBusinessPriceMinor(a) ?? 9999999;
+        const pB = getBusinessPriceMinor(b) ?? 9999999;
+        return pA - pB;
+      });
+    } else if (filters.sortBy === 'price_desc') {
+      items.sort((a, b) => {
+        const pA = getBusinessPriceMinor(a) ?? 0;
+        const pB = getBusinessPriceMinor(b) ?? 0;
+        return pB - pA;
+      });
+    } else {
+      // 'recommended' - sponsored first, then rating
+      items.sort((a, b) => {
+        if (a.isSponsored && !b.isSponsored) return -1;
+        if (!a.isSponsored && b.isSponsored) return 1;
+        return (b.rating || 0) - (a.rating || 0);
+      });
     }
 
     return items;
-  }, [activeList, debouncedQuery, verifiedOnly, sortBy, activeMode]);
+  }, [activeList, debouncedQuery, filters, activeMode, effectiveCoords]);
 
-  // Curated spotlight picks (top 5 rated / sponsored places)
-  const spotlightPicks = useMemo(() => {
-    if (activeList.length < 2) return [];
-    return [...activeList]
-      .sort((a, b) => {
-        if (a.isSponsored && !b.isSponsored) return -1;
-        if (!a.isSponsored && b.isSponsored) return 1;
-        return (b.rating || 4.8) - (a.rating || 4.8);
-      })
-      .slice(0, 5);
-  }, [activeList]);
+  // Active filter count calculation
+  const activeFilterCount = useMemo(() => {
+    let count = 0;
+    if (filters.category !== 'all') count++;
+    if (filters.radiusKm !== 25) count++;
+    if (filters.sortBy !== 'recommended') count++;
+    if (filters.rating !== 'all') count++;
+    if (filters.priceRange !== 'all') count++;
+    if (filters.verifiedOnly) count++;
+    if (filters.instantOnly) count++;
+    return count;
+  }, [filters]);
+
+  const handleResetFilters = useCallback(() => {
+    haptics.success();
+    setFilters(DEFAULT_FILTERS);
+    setSearchQuery('');
+  }, []);
 
   const isLoading = activeMode === 'nearby' ? isLoadingNearby : isLoadingDest;
 
-  const onRefresh = useCallback(() => {
+  const onRefresh = useCallback(async () => {
     if (activeMode === 'nearby') {
-      refetchNearby();
+      await refetchNearby();
     } else {
-      refetchDest();
+      await refetchDest();
     }
   }, [activeMode, refetchNearby, refetchDest]);
 
-  const keyExtractor = useCallback((item: Business) => item.id, []);
+  // Spotlight Picks (Curated > 4.5 rating)
+  const spotlightPicks = useMemo(() => {
+    return activeList
+      .filter(
+        b => (b.rating || 0) >= 4.5 && b.verificationStatus === 'VERIFIED',
+      )
+      .slice(0, 5);
+  }, [activeList]);
 
+  // Key extractor
+  const keyExtractor = useCallback((item: Business, index: number) => {
+    return item?.id || `biz-${index}`;
+  }, []);
+
+  // Card render item
   const renderBusinessItem: ListRenderItem<Business> = useCallback(
-    ({ item }) => (
-      <BusinessCard
-        business={item}
-        showDistance={activeMode === 'nearby'}
-        onPress={() => router.push(`/(app)/explore/business/${item.id}` as any)}
-      />
-    ),
+    ({ item }) => {
+      if (!item) return null;
+      return (
+        <View style={styles.cardWrapper}>
+          <BusinessCard
+            business={item}
+            onPress={() => {
+              haptics.light();
+              router.push(`/(app)/explore/business/${item.id}` as any);
+            }}
+            showDistance={activeMode === 'nearby'}
+          />
+        </View>
+      );
+    },
     [activeMode],
   );
 
-  // ── HEADER COMPONENT FOR FLATLIST (Virtualization optimized) ───────
+  // List Header Component
   const renderListHeader = useMemo(() => {
     return (
-      <View>
-        {/* ── DESTINATIONS CAROUSEL (IN DESTINATION MODE) ─────────────── */}
+      <View style={styles.listHeaderContainer}>
+        {/* Destination City Carousel (in Destination Mode) */}
         {activeMode === 'destination' && (
-          <View style={styles.destCarouselSection}>
-            <View style={styles.sectionHeaderRow}>
-              <Typography
-                variant="caption"
-                weight="bold"
-                style={{
-                  color: theme.colors.textPrimary,
-                  fontSize: 12,
-                  letterSpacing: 0.4,
-                  textTransform: 'uppercase',
-                }}
-              >
-                Featured Destinations
-              </Typography>
-              <Typography
-                variant="caption"
-                style={{ color: theme.colors.textTertiary, fontSize: 11 }}
-              >
-                India
-              </Typography>
-            </View>
-
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.destCardsList}
-            >
-              {destinations.map((d: any) => {
-                const isSelected =
-                  selectedCity.toLowerCase() === d.city.toLowerCase();
-                const cityImg =
-                  DESTINATION_IMAGES[d.city] ||
-                  'https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?w=400';
-
-                return (
-                  <TouchableOpacity
-                    key={d.city}
-                    activeOpacity={0.88}
-                    onPress={() => {
-                      haptics.selection();
-                      setSelectedCity(d.city);
-                    }}
-                    style={[
-                      styles.destCard,
-                      isSelected && [
-                        styles.destCardActive,
-                        { borderColor: theme.colors.primary },
-                      ],
-                    ]}
-                  >
-                    <Image
-                      source={{ uri: cityImg }}
-                      style={styles.destCardImage}
-                      resizeMode="cover"
-                    />
-                    <LinearGradient
-                      colors={['transparent', 'rgba(0,0,0,0.85)']}
-                      style={StyleSheet.absoluteFill}
-                    />
-                    <View style={styles.destCardOverlay}>
-                      <Typography
-                        variant="caption"
-                        weight="bold"
-                        style={styles.destCardTitle}
-                      >
-                        {d.city}
-                      </Typography>
-                      {d.businessCount !== undefined && (
-                        <Typography
-                          variant="caption"
-                          style={styles.destCardCount}
-                        >
-                          {d.businessCount} places
-                        </Typography>
-                      )}
-                    </View>
-                    {isSelected && (
-                      <View
-                        style={[
-                          styles.destCardCheck,
-                          { backgroundColor: theme.colors.primary },
-                        ]}
-                      >
-                        <AppIcon name="check" size={10} color="#FFFFFF" />
-                      </View>
-                    )}
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </View>
+          <ExploreCityPicker
+            selectedCity={selectedCity}
+            onSelectCity={setSelectedCity}
+            destinations={destinations as any[]}
+          />
         )}
 
-        {/* ── NEARBY RADIUS BAR (IN NEARBY MODE) ──────────────────────── */}
-        {activeMode === 'nearby' && (
-          <View style={styles.nearbyContextBar}>
-            <View style={styles.nearbyTextRow}>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 6,
-                  flex: 1,
-                }}
-              >
-                {isLocating ? (
-                  <ActivityIndicator
-                    size="small"
-                    color={theme.colors.primary}
-                  />
-                ) : (
-                  <AppIcon
-                    name="navigation"
-                    size={13}
-                    color={isLiveGPS ? '#10B981' : theme.colors.primary}
-                  />
-                )}
-                <Typography
-                  variant="caption"
-                  weight="medium"
-                  numberOfLines={1}
-                  style={{
-                    color: theme.colors.textSecondary,
-                    fontSize: 12,
-                    flex: 1,
-                  }}
-                >
-                  {isLiveGPS
-                    ? `Within ${radiusKm} km of your device location`
-                    : `Within ${radiusKm} km of default location (Goa)`}
-                </Typography>
-              </View>
-
-              <TouchableOpacity
-                onPress={handleRequestGPS}
-                style={[
-                  styles.refreshLocBtn,
-                  {
-                    backgroundColor: `${theme.colors.primary}12`,
-                    borderColor: `${theme.colors.primary}25`,
-                  },
-                ]}
-                accessibilityLabel="Calibrate GPS location"
-              >
-                <AppIcon
-                  name="refresh-cw"
-                  size={11}
-                  color={theme.colors.primary}
-                  style={{ marginRight: 4 }}
-                />
-                <Typography
-                  variant="caption"
-                  weight="bold"
-                  style={{ color: theme.colors.primary, fontSize: 11 }}
-                >
-                  Calibrate
-                </Typography>
-              </TouchableOpacity>
-            </View>
-
-            {/* Radius Chips */}
-            <View style={styles.radiusRow}>
-              <Typography
-                variant="caption"
-                style={{
-                  color: theme.colors.textTertiary,
-                  fontSize: 11,
-                  marginRight: 6,
-                }}
-              >
-                Distance:
-              </Typography>
-              {RADIUS_OPTIONS.map(r => {
-                const isSelected = radiusKm === r;
-                return (
-                  <TouchableOpacity
-                    key={r}
-                    onPress={() => {
-                      haptics.selection();
-                      setRadiusKm(r);
-                    }}
-                    style={[
-                      styles.radiusChip,
-                      {
-                        backgroundColor: isSelected
-                          ? theme.colors.primary
-                          : theme.colors.surface,
-                        borderColor: isSelected
-                          ? theme.colors.primary
-                          : theme.colors.borderLight,
-                      },
-                    ]}
-                  >
-                    <Typography
-                      variant="caption"
-                      weight={isSelected ? 'bold' : 'normal'}
-                      style={{
-                        color: isSelected
-                          ? theme.colors.textInverse
-                          : theme.colors.textSecondary,
-                        fontSize: 11,
-                      }}
-                    >
-                      {r} km
-                    </Typography>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-        )}
-
-        {/* ── CATEGORY FILTER CAROUSEL ────────────────────────────────── */}
-        <CategoryFilterBar
-          selectedCategory={selectedCategory}
-          onSelectCategory={cat => setSelectedCategory(cat as any)}
-        />
-
-        {/* ── QUICK SORT & VERIFIED FILTER PILLS ──────────────────────── */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.sortChipsRow}
-        >
-          <TouchableOpacity
-            onPress={() => {
-              haptics.selection();
-              setSortBy('recommended');
-            }}
-            style={[
-              styles.sortChip,
-              {
-                backgroundColor:
-                  sortBy === 'recommended'
-                    ? `${theme.colors.primary}20`
-                    : theme.colors.surface,
-                borderColor:
-                  sortBy === 'recommended'
-                    ? theme.colors.primary
-                    : theme.colors.borderLight,
-              },
-            ]}
-          >
-            <Typography
-              variant="caption"
-              weight={sortBy === 'recommended' ? 'bold' : 'normal'}
-              style={{
-                color:
-                  sortBy === 'recommended'
-                    ? theme.colors.primary
-                    : theme.colors.textSecondary,
-                fontSize: 11,
-              }}
-            >
-              ✨ Recommended
-            </Typography>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() => {
-              haptics.selection();
-              setSortBy(sortBy === 'rating' ? 'recommended' : 'rating');
-            }}
-            style={[
-              styles.sortChip,
-              {
-                backgroundColor:
-                  sortBy === 'rating'
-                    ? `${theme.colors.primary}20`
-                    : theme.colors.surface,
-                borderColor:
-                  sortBy === 'rating'
-                    ? theme.colors.primary
-                    : theme.colors.borderLight,
-              },
-            ]}
-          >
-            <Typography
-              variant="caption"
-              weight={sortBy === 'rating' ? 'bold' : 'normal'}
-              style={{
-                color:
-                  sortBy === 'rating'
-                    ? theme.colors.primary
-                    : theme.colors.textSecondary,
-                fontSize: 11,
-              }}
-            >
-              ⭐ Top Rated
-            </Typography>
-          </TouchableOpacity>
-
-          {activeMode === 'nearby' && (
-            <TouchableOpacity
-              onPress={() => {
-                haptics.selection();
-                setSortBy(sortBy === 'distance' ? 'recommended' : 'distance');
-              }}
-              style={[
-                styles.sortChip,
-                {
-                  backgroundColor:
-                    sortBy === 'distance'
-                      ? `${theme.colors.primary}20`
-                      : theme.colors.surface,
-                  borderColor:
-                    sortBy === 'distance'
-                      ? theme.colors.primary
-                      : theme.colors.borderLight,
-                },
-              ]}
-            >
-              <Typography
-                variant="caption"
-                weight={sortBy === 'distance' ? 'bold' : 'normal'}
-                style={{
-                  color:
-                    sortBy === 'distance'
-                      ? theme.colors.primary
-                      : theme.colors.textSecondary,
-                  fontSize: 11,
-                }}
-              >
-                📍 Nearest
-              </Typography>
-            </TouchableOpacity>
-          )}
-
-          <TouchableOpacity
-            onPress={() => {
-              haptics.selection();
-              setSortBy(sortBy === 'price' ? 'recommended' : 'price');
-            }}
-            style={[
-              styles.sortChip,
-              {
-                backgroundColor:
-                  sortBy === 'price'
-                    ? `${theme.colors.primary}20`
-                    : theme.colors.surface,
-                borderColor:
-                  sortBy === 'price'
-                    ? theme.colors.primary
-                    : theme.colors.borderLight,
-              },
-            ]}
-          >
-            <Typography
-              variant="caption"
-              weight={sortBy === 'price' ? 'bold' : 'normal'}
-              style={{
-                color:
-                  sortBy === 'price'
-                    ? theme.colors.primary
-                    : theme.colors.textSecondary,
-                fontSize: 11,
-              }}
-            >
-              💰 Best Rates
-            </Typography>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() => {
-              haptics.selection();
-              setVerifiedOnly(!verifiedOnly);
-            }}
-            style={[
-              styles.sortChip,
-              {
-                backgroundColor: verifiedOnly
-                  ? 'rgba(16, 185, 129, 0.18)'
-                  : theme.colors.surface,
-                borderColor: verifiedOnly
-                  ? '#10B981'
-                  : theme.colors.borderLight,
-              },
-            ]}
-          >
-            <Typography
-              variant="caption"
-              weight={verifiedOnly ? 'bold' : 'normal'}
-              style={{
-                color: verifiedOnly ? '#10B981' : theme.colors.textSecondary,
-                fontSize: 11,
-              }}
-            >
-              🛡️ Verified Only
-            </Typography>
-          </TouchableOpacity>
-        </ScrollView>
-
-        {/* ── CURATED SPOTLIGHT CAROUSEL (IF > 1 SPOTS & NOT SEARCHING) ── */}
+        {/* Curated Spotlight Carousel (when not actively searching) */}
         {!debouncedQuery.trim() && spotlightPicks.length >= 2 && (
           <View style={styles.spotlightSection}>
             <View style={styles.spotlightHeader}>
@@ -696,20 +390,20 @@ export default function ExploreScreen() {
                   variant="caption"
                   weight="bold"
                   style={{
-                    color: theme.colors.textPrimary,
+                    color: theme.isDark ? '#F8FAFC' : '#0F172A',
                     fontSize: 12,
                     letterSpacing: 0.3,
                     textTransform: 'uppercase',
                   }}
                 >
-                  Curated Spotlight
+                  Curated Sanctuaries
                 </Typography>
               </View>
               <Typography
                 variant="caption"
                 style={{ color: theme.colors.textTertiary, fontSize: 11 }}
               >
-                Handpicked
+                Top Rated Picks
               </Typography>
             </View>
 
@@ -763,7 +457,6 @@ export default function ExploreScreen() {
                       style={StyleSheet.absoluteFill}
                     />
 
-                    {/* Top Spotlight Tag */}
                     <View style={styles.spotlightTopPill}>
                       <AppIcon name="star" size={10} color="#FBBF24" />
                       <Typography
@@ -779,7 +472,6 @@ export default function ExploreScreen() {
                       </Typography>
                     </View>
 
-                    {/* Bottom Details */}
                     <View style={styles.spotlightBottom}>
                       <Typography
                         variant="caption"
@@ -812,13 +504,13 @@ export default function ExploreScreen() {
           </View>
         )}
 
-        {/* ── ALL BUSINESSES SECTION HEADER ──────────────────────────── */}
+        {/* Section Header */}
         <View style={styles.feedSectionHeader}>
           <Typography
             variant="caption"
             weight="bold"
             style={{
-              color: theme.colors.textPrimary,
+              color: theme.isDark ? '#F8FAFC' : '#0F172A',
               fontSize: 13,
               letterSpacing: 0.3,
               textTransform: 'uppercase',
@@ -834,13 +526,15 @@ export default function ExploreScreen() {
               variant="caption"
               style={{ color: theme.colors.textTertiary, fontSize: 11 }}
             >
-              {sortBy === 'rating'
-                ? 'Sorted by Rating'
-                : sortBy === 'price'
+              {filters.sortBy === 'rating'
+                ? 'Highest Rated First'
+                : filters.sortBy === 'price_asc'
                   ? 'Lowest Price First'
-                  : sortBy === 'distance'
-                    ? 'Nearest First'
-                    : 'Recommended'}
+                  : filters.sortBy === 'price_desc'
+                    ? 'Highest Price First'
+                    : filters.sortBy === 'distance'
+                      ? 'Nearest First'
+                      : 'Recommended'}
             </Typography>
           )}
         </View>
@@ -848,22 +542,16 @@ export default function ExploreScreen() {
     );
   }, [
     activeMode,
-    destinations,
     selectedCity,
-    theme,
-    isLocating,
-    isLiveGPS,
-    radiusKm,
-    handleRequestGPS,
-    selectedCategory,
-    sortBy,
-    verifiedOnly,
+    destinations,
     debouncedQuery,
     spotlightPicks,
+    theme,
     displayBusinesses.length,
+    filters.sortBy,
   ]);
 
-  // ── EMPTY STATE COMPONENT FOR FLATLIST ─────────────────────────────
+  // Empty state component
   const renderEmptyState = useMemo(() => {
     if (isLoading) return null;
     return (
@@ -871,298 +559,60 @@ export default function ExploreScreen() {
         icon="search"
         title={`No verified places found${
           activeMode === 'nearby'
-            ? ` within ${radiusKm} km`
+            ? ` within ${filters.radiusKm} km`
             : ` in ${selectedCity}`
         }`}
-        description={
-          activeMode === 'nearby' && radiusKm < 50
-            ? `Try expanding the search radius to 50 km or switch to popular destinations like Goa or Manali.`
-            : 'Try clearing your search query or choosing another destination or category.'
-        }
-        actionLabel={
-          activeMode === 'nearby' && radiusKm < 50
-            ? 'Expand Radius to 50 km'
-            : activeMode === 'destination' && selectedCity !== 'Goa'
-              ? 'Explore Goa (42 places)'
-              : 'Reset All Filters'
-        }
-        onAction={() => {
-          haptics.selection();
-          if (activeMode === 'nearby' && radiusKm < 50) {
-            setRadiusKm(50);
-          } else if (activeMode === 'destination' && selectedCity !== 'Goa') {
-            setSelectedCity('Goa');
-            setSelectedCategory(undefined);
-            setSearchQuery('');
-          } else {
-            setSelectedCategory(undefined);
-            setSearchQuery('');
-            setSortBy('recommended');
-            setVerifiedOnly(false);
-            if (activeMode === 'nearby') setRadiusKm(25);
-          }
-        }}
+        description="Try adjusting your filter criteria or expanding the distance radius to discover more places."
+        actionLabel="Reset All Filters"
+        onAction={handleResetFilters}
       />
     );
-  }, [isLoading, activeMode, radiusKm, selectedCity]);
+  }, [
+    isLoading,
+    activeMode,
+    filters.radiusKm,
+    selectedCity,
+    handleResetFilters,
+  ]);
 
   return (
-    <GlobalBackground>
+    <View style={styles.container}>
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        <GlobalBackground />
+      </View>
       <View
         style={[
-          styles.container,
-          { paddingTop: insets.top + (Platform.OS === 'web' ? 16 : 6) },
+          styles.contentWrapper,
+          {
+            paddingTop: insets.top + (Platform.OS === 'web' ? 16 : 6),
+          },
         ]}
       >
-        {/* ── TOP HEADER ──────────────────────────────────────────────── */}
-        <View style={styles.header}>
-          <View style={styles.headerLeft}>
-            {router.canGoBack() && (
-              <TouchableOpacity
-                onPress={() => {
-                  haptics.light();
-                  router.back();
-                }}
-                style={[
-                  styles.backBtn,
-                  {
-                    backgroundColor: theme.colors.surface,
-                    borderColor: theme.colors.border,
-                  },
-                ]}
-                accessibilityLabel="Go back"
-              >
-                <AppIcon
-                  name="arrow-left"
-                  size={18}
-                  color={theme.colors.textPrimary}
-                />
-              </TouchableOpacity>
-            )}
-            <View style={{ flex: 1 }}>
-              <Typography
-                variant="caption"
-                weight="bold"
-                style={{
-                  color: theme.colors.textSecondary,
-                  fontSize: 11,
-                  letterSpacing: 4,
-                  textTransform: 'uppercase',
-                  marginBottom: 2,
-                }}
-              >
-                TIDE / TRACK · EXPLORE
-              </Typography>
-              <Typography
-                variant="h2"
-                weight="bold"
-                style={{
-                  color: theme.colors.textPrimary,
-                  fontSize: 22,
-                  letterSpacing: -0.3,
-                }}
-              >
-                Find your next quiet path.
-              </Typography>
-              <Typography
-                variant="caption"
-                style={{
-                  color: theme.colors.textSecondary,
-                  marginTop: 2,
-                  fontSize: 12,
-                }}
-              >
-                Coastal trails, slower days, a clearer you.
-              </Typography>
-            </View>
-          </View>
+        {/* ── 1. Top Executive Navigation & Headline ── */}
+        <ExploreHeader
+          activeMode={activeMode}
+          onSelectMode={setActiveMode}
+          isLiveGPS={isLiveGPS}
+          onRefreshGPS={handleRequestGPS}
+          isLocating={isLocating}
+        />
 
-          <View style={styles.headerActions}>
-            <TouchableOpacity
-              onPress={() => {
-                haptics.light();
-                router.push('/(app)/bookings' as any);
-              }}
-              style={[
-                styles.iconButton,
-                {
-                  backgroundColor: theme.colors.surface,
-                  borderColor: theme.colors.border,
-                },
-              ]}
-              accessibilityLabel="View bookings"
-            >
-              <AppIcon
-                name="calendar"
-                size={17}
-                color={theme.colors.textPrimary}
-              />
-            </TouchableOpacity>
+        {/* ── 2. Search Bar + Filter Modal Trigger + Category Strip ── */}
+        <ExploreSearchBar
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          activeMode={activeMode}
+          selectedCity={selectedCity}
+          filters={filters}
+          onUpdateFilters={setFilters}
+          onOpenFilterModal={() => setIsFilterModalOpen(true)}
+          activeFilterCount={activeFilterCount}
+          onResetFilters={handleResetFilters}
+          onCalibrateLocation={handleRequestGPS}
+          isLocating={isLocating}
+        />
 
-            <TouchableOpacity
-              onPress={() => {
-                haptics.light();
-                router.push('/(app)/explore/compare' as any);
-              }}
-              style={[
-                styles.iconButton,
-                {
-                  backgroundColor: theme.colors.surface,
-                  borderColor: theme.colors.border,
-                },
-              ]}
-              accessibilityLabel="Compare options"
-            >
-              <AppIcon
-                name="columns"
-                size={17}
-                color={theme.colors.textPrimary}
-              />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* ── MODE SWITCHER (HERO CONTROLLER) ─────────────────────────── */}
-        <View style={styles.modeSwitcherContainer}>
-          <View
-            style={[
-              styles.segmentedBar,
-              {
-                backgroundColor: theme.isDark
-                  ? 'rgba(255,255,255,0.06)'
-                  : 'rgba(0,0,0,0.04)',
-                borderColor: theme.colors.borderLight,
-              },
-            ]}
-          >
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={() => {
-                haptics.selection();
-                setActiveMode('nearby');
-              }}
-              style={[
-                styles.segmentTab,
-                activeMode === 'nearby' && [
-                  styles.segmentTabActive,
-                  {
-                    backgroundColor: theme.colors.primary,
-                    shadowColor: theme.colors.primary,
-                  },
-                ],
-              ]}
-            >
-              <AppIcon
-                name="navigation"
-                size={13}
-                color={
-                  activeMode === 'nearby'
-                    ? theme.colors.textInverse
-                    : theme.colors.textSecondary
-                }
-                style={{ marginRight: 6 }}
-              />
-              <Typography
-                variant="caption"
-                weight="bold"
-                style={{
-                  color:
-                    activeMode === 'nearby'
-                      ? theme.colors.textInverse
-                      : theme.colors.textSecondary,
-                  fontSize: 12,
-                }}
-              >
-                Near Me (GPS)
-              </Typography>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={() => {
-                haptics.selection();
-                setActiveMode('destination');
-              }}
-              style={[
-                styles.segmentTab,
-                activeMode === 'destination' && [
-                  styles.segmentTabActive,
-                  {
-                    backgroundColor: theme.colors.primary,
-                    shadowColor: theme.colors.primary,
-                  },
-                ],
-              ]}
-            >
-              <AppIcon
-                name="map-pin"
-                size={13}
-                color={
-                  activeMode === 'destination'
-                    ? theme.colors.textInverse
-                    : theme.colors.textSecondary
-                }
-                style={{ marginRight: 6 }}
-              />
-              <Typography
-                variant="caption"
-                weight="bold"
-                style={{
-                  color:
-                    activeMode === 'destination'
-                      ? theme.colors.textInverse
-                      : theme.colors.textSecondary,
-                  fontSize: 12,
-                }}
-              >
-                Top Destinations
-              </Typography>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* ── LUXURY SEARCH BAR ───────────────────────────────────────── */}
-        <View style={styles.searchContainer}>
-          <View
-            style={[
-              styles.searchBar,
-              {
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.border,
-              },
-            ]}
-          >
-            <AppIcon
-              name="search"
-              size={17}
-              color={theme.colors.textTertiary}
-            />
-            <TextInput
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              placeholder={
-                activeMode === 'nearby'
-                  ? 'Search hotels, cafes, bikes, or activities nearby...'
-                  : `Search stays, dining, or spots in ${selectedCity}...`
-              }
-              placeholderTextColor={theme.colors.textTertiary}
-              style={[styles.searchInput, { color: theme.colors.textPrimary }]}
-            />
-            {searchQuery.trim().length > 0 && (
-              <TouchableOpacity
-                onPress={() => {
-                  haptics.light();
-                  setSearchQuery('');
-                }}
-                style={styles.clearBtn}
-              >
-                <AppIcon name="x" size={15} color={theme.colors.textTertiary} />
-              </TouchableOpacity>
-            )}
-          </View>
-        </View>
-
-        {/* ── VIRTUALIZED FEED (FLATLIST FOR 60FPS SMOOTH RENDERING) ──── */}
+        {/* ── 3. Virtualized Feed (60 FPS FlatList) ── */}
         <FlatList<Business>
           data={displayBusinesses}
           keyExtractor={keyExtractor}
@@ -1174,71 +624,172 @@ export default function ExploreScreen() {
           ListHeaderComponent={renderListHeader}
           ListEmptyComponent={renderEmptyState}
           refreshControl={
-            <RefreshControl refreshing={isLoading} onRefresh={onRefresh} />
+            <RefreshControl
+              refreshing={isLoading}
+              onRefresh={onRefresh}
+              tintColor={theme.colors.primary}
+              colors={[theme.colors.primary]}
+            />
           }
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[
             styles.feedContent,
-            { paddingBottom: insets.bottom + 110 },
+            { paddingBottom: insets.bottom + 90 },
           ]}
         />
 
-        {/* Floating "View on map >" Pill (Image 3 Signature Element) */}
-        <View style={styles.floatingMapPillWrapper} pointerEvents="box-none">
-          <TouchableOpacity
-            activeOpacity={0.88}
-            onPress={() => {
-              haptics.medium();
-              if (displayBusinesses[0]?.latitude && displayBusinesses[0]?.longitude) {
-                Linking.openURL(
-                  `https://maps.google.com/?q=${displayBusinesses[0].latitude},${displayBusinesses[0].longitude}`,
-                );
-              } else {
-                Alert.alert(
-                  'Map Explorer',
-                  `Viewing ${displayBusinesses.length} verified spots in ${selectedCity}.`,
-                );
-              }
-            }}
-            style={[
-              styles.floatingMapPill,
-              {
-                backgroundColor: theme.isDark ? '#1C241E' : '#FFFFFF',
-                borderColor: theme.isDark
-                  ? 'rgba(255,255,255,0.15)'
-                  : 'rgba(0,0,0,0.1)',
-                bottom: insets.bottom + 82,
-              },
-            ]}
-          >
-            <AppIcon name="map" size={15} color={theme.colors.primary} />
-            <Typography
-              variant="caption"
-              weight="bold"
-              style={{
-                color: theme.colors.textPrimary,
-                fontSize: 13,
-                marginLeft: 6,
-                marginRight: 4,
+        {/* ── 4. Clean Floating "View on Map" Pill ── */}
+        {displayBusinesses.length > 0 && (
+          <View style={styles.floatingMapPillWrapper} pointerEvents="box-none">
+            <TouchableOpacity
+              activeOpacity={0.88}
+              onPress={() => {
+                haptics.medium();
+                const first = displayBusinesses[0];
+                const lat =
+                  first?.latitude ?? (first?.location as any)?.latitude;
+                const lng =
+                  first?.longitude ?? (first?.location as any)?.longitude;
+                if (lat && lng) {
+                  Linking.openURL(`https://maps.google.com/?q=${lat},${lng}`);
+                } else {
+                  Alert.alert(
+                    'Map Explorer',
+                    `Viewing ${displayBusinesses.length} verified spots in ${selectedCity}.`,
+                  );
+                }
               }}
+              style={[
+                styles.floatingMapPill,
+                {
+                  backgroundColor: theme.colors.card,
+                  borderColor: theme.colors.borderLight,
+                  bottom: insets.bottom + 16,
+                },
+              ]}
             >
-              View on map
-            </Typography>
-            <AppIcon
-              name="chevron-right"
-              size={14}
-              color={theme.colors.textSecondary}
-            />
-          </TouchableOpacity>
-        </View>
+              <AppIcon name="map" size={15} color={theme.colors.primary} />
+              <Typography
+                variant="caption"
+                weight="bold"
+                style={{
+                  color: theme.colors.textPrimary,
+                  fontSize: 13,
+                  marginLeft: 6,
+                  marginRight: 4,
+                }}
+              >
+                View on map
+              </Typography>
+              <AppIcon
+                name="chevron-right"
+                size={14}
+                color={theme.colors.textSecondary}
+              />
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* ── 5. Comprehensive Filter Modal ── */}
+        <ExploreFilterModal
+          visible={isFilterModalOpen}
+          onClose={() => setIsFilterModalOpen(false)}
+          filters={filters}
+          onUpdateFilters={setFilters}
+          onResetFilters={handleResetFilters}
+          isNearbyMode={activeMode === 'nearby'}
+          resultsCount={displayBusinesses.length}
+        />
       </View>
-    </GlobalBackground>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: 'transparent',
+  },
+  contentWrapper: {
+    flex: 1,
+    backgroundColor: 'transparent',
+  },
+  feedContent: {
+    paddingHorizontal: 16,
+    paddingTop: 4,
+  },
+  listHeaderContainer: {
+    paddingBottom: 6,
+  },
+  cardWrapper: {
+    marginBottom: 14,
+  },
+  spotlightSection: {
+    marginVertical: 10,
+  },
+  spotlightHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  spotlightList: {
+    gap: 12,
+    paddingVertical: 2,
+  },
+  spotlightCard: {
+    width: 220,
+    height: 140,
+    borderRadius: 16,
+    overflow: 'hidden',
+    position: 'relative',
+    borderWidth: 1,
+  },
+  spotlightImage: {
+    width: '100%',
+    height: '100%',
+  },
+  spotlightTopPill: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 12,
+  },
+  spotlightBottom: {
+    position: 'absolute',
+    bottom: 8,
+    left: 10,
+    right: 10,
+  },
+  spotlightTitle: {
+    color: '#FFFFFF',
+    fontSize: 13,
+  },
+  spotlightMetaRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 2,
+  },
+  spotlightCity: {
+    color: 'rgba(255,255,255,0.85)',
+    fontSize: 11,
+  },
+  spotlightPrice: {
+    color: '#34D399',
+    fontSize: 11,
+  },
+  feedSectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 10,
+    marginBottom: 8,
   },
   floatingMapPillWrapper: {
     position: 'absolute',
@@ -1266,263 +817,5 @@ const styles = StyleSheet.create({
         elevation: 6,
       },
     }),
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    marginBottom: 8,
-  },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-    gap: 10,
-  },
-  backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  liveBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 10,
-    borderWidth: 1,
-    gap: 4,
-  },
-  liveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  headerActions: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  iconButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modeSwitcherContainer: {
-    paddingHorizontal: 16,
-    marginBottom: 8,
-  },
-  segmentedBar: {
-    flexDirection: 'row',
-    borderRadius: 16,
-    padding: 3,
-    borderWidth: 1,
-  },
-  segmentTab: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 8,
-    borderRadius: 13,
-  },
-  segmentTabActive: {
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  searchContainer: {
-    paddingHorizontal: 16,
-    marginBottom: 6,
-  },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    height: 44,
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    gap: 8,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 13,
-    height: '100%',
-  },
-  clearBtn: {
-    padding: 4,
-  },
-  destCarouselSection: {
-    marginTop: 4,
-    marginBottom: 10,
-  },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  destCardsList: {
-    gap: 10,
-  },
-  destCard: {
-    width: 110,
-    height: 74,
-    borderRadius: 14,
-    overflow: 'hidden',
-    position: 'relative',
-    borderWidth: 1.5,
-    borderColor: 'transparent',
-  },
-  destCardActive: {
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 5,
-    elevation: 4,
-  },
-  destCardImage: {
-    width: '100%',
-    height: '100%',
-  },
-  destCardOverlay: {
-    position: 'absolute',
-    bottom: 6,
-    left: 8,
-    right: 8,
-  },
-  destCardTitle: {
-    color: '#FFFFFF',
-    fontSize: 12,
-  },
-  destCardCount: {
-    color: 'rgba(255,255,255,0.75)',
-    fontSize: 10,
-  },
-  destCardCheck: {
-    position: 'absolute',
-    top: 5,
-    right: 5,
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  nearbyContextBar: {
-    marginBottom: 8,
-    paddingVertical: 2,
-  },
-  nearbyTextRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  refreshLocBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  radiusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 6,
-  },
-  radiusChip: {
-    paddingHorizontal: 9,
-    paddingVertical: 3.5,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginRight: 6,
-  },
-  sortChipsRow: {
-    gap: 6,
-    paddingVertical: 4,
-    marginBottom: 10,
-  },
-  sortChip: {
-    paddingHorizontal: 11,
-    paddingVertical: 5,
-    borderRadius: 14,
-    borderWidth: 1,
-  },
-  spotlightSection: {
-    marginBottom: 14,
-  },
-  spotlightHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  spotlightList: {
-    gap: 12,
-  },
-  spotlightCard: {
-    width: 240,
-    height: 140,
-    borderRadius: 18,
-    overflow: 'hidden',
-    position: 'relative',
-    borderWidth: 1,
-  },
-  spotlightImage: {
-    width: '100%',
-    height: '100%',
-  },
-  spotlightTopPill: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.65)',
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: 10,
-  },
-  spotlightBottom: {
-    position: 'absolute',
-    bottom: 8,
-    left: 10,
-    right: 10,
-  },
-  spotlightTitle: {
-    color: '#FFFFFF',
-    fontSize: 14,
-  },
-  spotlightMetaRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 2,
-  },
-  spotlightCity: {
-    color: 'rgba(255,255,255,0.85)',
-    fontSize: 11,
-  },
-  spotlightPrice: {
-    color: '#FBBF24',
-    fontSize: 11,
-  },
-  feedSectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 4,
-    marginBottom: 10,
-  },
-  feedContent: {
-    paddingHorizontal: 16,
-    paddingTop: 4,
   },
 });

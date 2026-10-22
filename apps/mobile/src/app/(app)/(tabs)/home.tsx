@@ -7,6 +7,8 @@ import {
   ScrollView,
   Platform,
   Pressable,
+  Image,
+  TouchableOpacity,
   useWindowDimensions,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -61,6 +63,13 @@ const FILTERS = [
 
 const QUICK_ACTIONS = [
   {
+    icon: 'camera',
+    label: 'Split Bill',
+    sub: 'Face-tap OCR',
+    route: '/(app)/receipts/upload',
+    gradient: ['#EC4899', '#BE185D'],
+  },
+  {
     icon: 'plus',
     label: 'New Trip',
     sub: 'Plan adventure',
@@ -68,11 +77,11 @@ const QUICK_ACTIONS = [
     gradient: ['#38BDF8', '#2563EB'],
   },
   {
-    icon: 'user-plus',
-    label: 'Join Trip',
-    sub: 'With invite code',
-    route: '/(app)/trips/join',
-    gradient: ['#A78BFA', '#7C3AED'],
+    icon: 'ticket',
+    label: '3D Passes',
+    sub: 'Offline keycards',
+    route: '/(app)/bookings',
+    gradient: ['#8B5CF6', '#6D28D9'],
   },
   {
     icon: 'credit-card',
@@ -81,12 +90,62 @@ const QUICK_ACTIONS = [
     route: '/(app)/settlements',
     gradient: ['#34D399', '#059669'],
   },
+];
+
+const TRAVEL_VIBES = [
   {
-    icon: 'search',
-    label: 'Search',
-    sub: 'Find anywhere',
-    action: 'openSearch',
-    gradient: ['#FBBF24', '#D97706'],
+    id: 'beach',
+    label: 'Beach & Sunsets',
+    sub: 'Goa · Bali · Gokarna',
+    emoji: '🌴',
+    image:
+      'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=400&auto=format&fit=crop&q=80',
+    query: 'Goa',
+  },
+  {
+    id: 'mountain',
+    label: 'Alpine Treks',
+    sub: 'Manali · Spiti · Leh',
+    emoji: '🏔️',
+    image:
+      'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=400&auto=format&fit=crop&q=80',
+    query: 'Manali',
+  },
+  {
+    id: 'cafe',
+    label: 'Cozy Cafes',
+    sub: 'Artisan brew & brunch',
+    emoji: '☕',
+    image:
+      'https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?w=400&auto=format&fit=crop&q=80',
+    query: 'Cafe',
+  },
+  {
+    id: 'adventure',
+    label: 'Wild Waves',
+    sub: 'Surfing & rapids',
+    emoji: '🏄',
+    image:
+      'https://images.unsplash.com/photo-1502680390469-be75c86b636f?w=400&auto=format&fit=crop&q=80',
+    query: 'Adventure',
+  },
+  {
+    id: 'nightlife',
+    label: 'Rooftop Beats',
+    sub: 'Sunset cocktails & gigs',
+    emoji: '🍸',
+    image:
+      'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=400&auto=format&fit=crop&q=80',
+    query: 'Nightlife',
+  },
+  {
+    id: 'backpacking',
+    label: 'Backpacking',
+    sub: 'Hostels & budget splits',
+    emoji: '🎒',
+    image:
+      'https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=400&auto=format&fit=crop&q=80',
+    query: 'Backpacking',
   },
 ];
 
@@ -138,6 +197,131 @@ function NotifButton({
         </View>
       )}
     </Pressable>
+  );
+}
+
+// ─── Travel Vibe & Mood Stories Rail ─────────────────────────
+function TravelVibeStories({
+  onSelectVibe,
+}: {
+  onSelectVibe: (query: string) => void;
+}) {
+  const theme = useTheme();
+
+  return (
+    <View style={{ marginBottom: 18 }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          marginBottom: 10,
+        }}
+      >
+        <Text
+          style={{
+            fontSize: 12,
+            fontWeight: '800',
+            letterSpacing: 0.6,
+            color: theme.colors.textSecondary,
+            textTransform: 'uppercase',
+          }}
+        >
+          Travel Vibes & Moods
+        </Text>
+        <Text
+          style={{
+            fontSize: 11,
+            fontWeight: '600',
+            color: theme.colors.primary,
+          }}
+        >
+          Swipe Moods ✨
+        </Text>
+      </View>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ marginHorizontal: -16 }}
+        contentContainerStyle={{ paddingHorizontal: 16, gap: 14 }}
+      >
+        {TRAVEL_VIBES.map(vibe => (
+          <TouchableOpacity
+            key={vibe.id}
+            activeOpacity={0.85}
+            onPress={() => {
+              haptics.light();
+              onSelectVibe(vibe.query);
+            }}
+            style={{ alignItems: 'center', width: 72 }}
+          >
+            {/* Story Circle with Gradient Ring */}
+            <LinearGradient
+              colors={['#8B5CF6', '#EC4899', '#F59E0B']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={{
+                width: 66,
+                height: 66,
+                borderRadius: 33,
+                padding: 2.5,
+                justifyContent: 'center',
+                alignItems: 'center',
+              }}
+            >
+              <View
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  borderRadius: 31,
+                  overflow: 'hidden',
+                  backgroundColor: theme.colors.surface,
+                }}
+              >
+                <Image
+                  source={{ uri: vibe.image }}
+                  style={{ width: '100%', height: '100%' }}
+                  resizeMode="cover"
+                />
+              </View>
+            </LinearGradient>
+
+            {/* Emoji Pill */}
+            <View
+              style={{
+                position: 'absolute',
+                top: 48,
+                backgroundColor: theme.colors.surface,
+                borderRadius: 10,
+                paddingHorizontal: 4,
+                paddingVertical: 1,
+                borderWidth: 1,
+                borderColor: theme.isDark
+                  ? 'rgba(255,255,255,0.1)'
+                  : 'rgba(0,0,0,0.08)',
+              }}
+            >
+              <Text style={{ fontSize: 10 }}>{vibe.emoji}</Text>
+            </View>
+
+            {/* Label */}
+            <Text
+              style={{
+                fontSize: 11,
+                fontWeight: '700',
+                color: theme.colors.textPrimary,
+                textAlign: 'center',
+                marginTop: 8,
+              }}
+              numberOfLines={1}
+            >
+              {vibe.label}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -343,6 +527,13 @@ function FeaturedRow({
   const theme = useTheme();
   const { isDesktop } = useResponsive();
 
+  const destination =
+    featuredTrip.destination || featuredTrip.title || 'Adventure';
+  const coverUrl =
+    featuredTrip.coverPhoto ||
+    featuredTrip.imageUrl ||
+    'https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?w=800&auto=format&fit=crop&q=80';
+
   return (
     <View
       style={[
@@ -350,7 +541,7 @@ function FeaturedRow({
         isDesktop && featuredStyles(theme).desktopContainer,
       ]}
     >
-      {/* Featured Trip Card */}
+      {/* Featured Living Expedition Card */}
       <View style={[featuredStyles(theme).column, isDesktop && { flex: 1.4 }]}>
         <View style={featuredStyles(theme).sectionHeader}>
           <View>
@@ -360,7 +551,7 @@ function FeaturedRow({
                 { color: theme.colors.textPrimary },
               ]}
             >
-              Featured Adventure
+              Living Expedition
             </Text>
             <Text
               style={[
@@ -368,11 +559,236 @@ function FeaturedRow({
                 { color: theme.colors.textTertiary },
               ]}
             >
-              Your most recent & active expedition
+              Your active group voyage & instant tools
             </Text>
           </View>
         </View>
-        <TripCard trip={featuredTrip} onPress={onTripPress} />
+
+        {/* Living Boarding Pass Ticket Card */}
+        <TouchableOpacity
+          activeOpacity={0.92}
+          onPress={onTripPress}
+          style={{
+            borderRadius: 22,
+            overflow: 'hidden',
+            borderWidth: 1,
+            borderColor: theme.isDark
+              ? 'rgba(255,255,255,0.1)'
+              : 'rgba(0,0,0,0.06)',
+            backgroundColor: theme.colors.surface,
+          }}
+        >
+          {/* Card Top Cover with Ambient Gradient */}
+          <View style={{ height: 140, width: '100%' }}>
+            <Image
+              source={{ uri: coverUrl }}
+              style={StyleSheet.absoluteFill}
+              resizeMode="cover"
+            />
+            <LinearGradient
+              colors={['rgba(0,0,0,0.1)', 'rgba(0,0,0,0.85)']}
+              style={StyleSheet.absoluteFill}
+            />
+
+            {/* Top Badge Row */}
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                padding: 12,
+              }}
+            >
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  backgroundColor: 'rgba(0,0,0,0.6)',
+                  paddingHorizontal: 10,
+                  paddingVertical: 4,
+                  borderRadius: 20,
+                }}
+              >
+                <View
+                  style={{
+                    width: 7,
+                    height: 7,
+                    borderRadius: 3.5,
+                    backgroundColor: '#10B981',
+                  }}
+                />
+                <Text
+                  style={{
+                    color: '#FFFFFF',
+                    fontSize: 10,
+                    fontWeight: '800',
+                    letterSpacing: 0.5,
+                  }}
+                >
+                  ACTIVE EXPEDITION
+                </Text>
+              </View>
+
+              <View
+                style={{
+                  backgroundColor: 'rgba(0,0,0,0.6)',
+                  paddingHorizontal: 10,
+                  paddingVertical: 4,
+                  borderRadius: 20,
+                }}
+              >
+                <Text
+                  style={{ color: '#FBBF24', fontSize: 11, fontWeight: '700' }}
+                >
+                  🌅 Day Canvas
+                </Text>
+              </View>
+            </View>
+
+            {/* Destination Title on Cover */}
+            <View
+              style={{
+                position: 'absolute',
+                bottom: 12,
+                left: 14,
+                right: 14,
+              }}
+            >
+              <Text
+                style={{
+                  color: '#FFFFFF',
+                  fontSize: 21,
+                  fontWeight: '900',
+                  letterSpacing: -0.5,
+                }}
+                numberOfLines={1}
+              >
+                {featuredTrip.title || destination}
+              </Text>
+              <Text
+                style={{
+                  color: 'rgba(255,255,255,0.82)',
+                  fontSize: 12,
+                  fontWeight: '600',
+                  marginTop: 2,
+                }}
+              >
+                📍 {destination} · {featuredTrip.members?.length || 4} Travelers
+              </Text>
+            </View>
+          </View>
+
+          {/* Quick Tactile Tool Dock inside the Card */}
+          <View
+            style={{
+              flexDirection: 'row',
+              justifyContent: 'space-around',
+              alignItems: 'center',
+              paddingVertical: 10,
+              paddingHorizontal: 8,
+              borderTopWidth: 1,
+              borderTopColor: theme.isDark
+                ? 'rgba(255,255,255,0.06)'
+                : 'rgba(0,0,0,0.05)',
+              backgroundColor: theme.isDark
+                ? 'rgba(255,255,255,0.02)'
+                : 'rgba(0,0,0,0.01)',
+            }}
+          >
+            <TouchableOpacity
+              onPress={e => {
+                e.stopPropagation();
+                haptics.light();
+                router.push(`/(app)/trips/${featuredTrip._id}`);
+              }}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 5,
+                paddingVertical: 6,
+                paddingHorizontal: 10,
+                borderRadius: 10,
+                backgroundColor: theme.isDark
+                  ? 'rgba(255,255,255,0.06)'
+                  : 'rgba(0,0,0,0.04)',
+              }}
+            >
+              <Text style={{ fontSize: 13 }}>🎴</Text>
+              <Text
+                style={{
+                  fontSize: 12,
+                  fontWeight: '700',
+                  color: theme.colors.textPrimary,
+                }}
+              >
+                Swipe Deck
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={e => {
+                e.stopPropagation();
+                haptics.light();
+                router.push({
+                  pathname: '/(app)/receipts/upload',
+                  params: { tripId: featuredTrip._id },
+                } as any);
+              }}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 5,
+                paddingVertical: 6,
+                paddingHorizontal: 10,
+                borderRadius: 10,
+                backgroundColor: theme.isDark
+                  ? 'rgba(255,255,255,0.06)'
+                  : 'rgba(0,0,0,0.04)',
+              }}
+            >
+              <Text style={{ fontSize: 13 }}>🧾</Text>
+              <Text
+                style={{
+                  fontSize: 12,
+                  fontWeight: '700',
+                  color: theme.colors.textPrimary,
+                }}
+              >
+                Split Bill
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={e => {
+                e.stopPropagation();
+                haptics.light();
+                router.push('/(app)/bookings');
+              }}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 5,
+                paddingVertical: 6,
+                paddingHorizontal: 10,
+                borderRadius: 10,
+                backgroundColor: theme.isDark
+                  ? 'rgba(255,255,255,0.06)'
+                  : 'rgba(0,0,0,0.04)',
+              }}
+            >
+              <Text style={{ fontSize: 13 }}>🎫</Text>
+              <Text
+                style={{
+                  fontSize: 12,
+                  fontWeight: '700',
+                  color: '#8B5CF6',
+                }}
+              >
+                3D Passes
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
       </View>
 
       {/* Finance Momentum Streak Tile */}
@@ -702,6 +1118,14 @@ export default function HomeScreen() {
               message="Trips group your shared travel crew, split expenses, itinerary, and debt balances together."
             />
           )}
+
+          {/* ── TRAVEL VIBE & MOOD STORIES RAIL ── */}
+          <TravelVibeStories
+            onSelectVibe={(query: string) => {
+              setSearchFilters(prev => ({ ...prev, searchName: query }));
+              setIsSearchOpen(true);
+            }}
+          />
 
           {/* ── BENTO QUICK ACTIONS (4 TILES) ──────── */}
           <View style={styles.sectionBlock}>

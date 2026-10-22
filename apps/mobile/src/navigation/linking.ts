@@ -17,6 +17,8 @@ export const linking: LinkingOptions<ReactNavigation.RootParamList> = {
       TripJoin: 'join/:tripId',
       Explore: 'explore',
       Bookings: 'bookings',
+      VendorBookings: 'vendor/bookings',
+      VendorHub: 'vendor',
       NotFound: '*',
     },
   },

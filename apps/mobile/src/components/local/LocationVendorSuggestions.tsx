@@ -1,4 +1,10 @@
-import React, { useState, useMemo } from 'react';
+import React, {
+  useState,
+  useMemo,
+  useEffect,
+  useRef,
+  useCallback,
+} from 'react';
 import {
   View,
   StyleSheet,
@@ -6,6 +12,7 @@ import {
   TouchableOpacity,
   Image,
   Platform,
+  Animated,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useTheme } from '../../providers/ThemeProvider';
@@ -19,13 +26,52 @@ import { Business } from '../../types/local.types';
 import { formatAmount } from '../../utils/formatters';
 import { haptics } from '../../utils/haptics';
 
-const CATEGORY_CHIPS = [
+type CategoryKey = 'ALL' | 'STAY' | 'DINING' | 'RENTAL' | 'ACTIVITY';
+
+const CATEGORY_CHIPS: ReadonlyArray<{
+  key: CategoryKey;
+  label: string;
+  emoji: string;
+}> = [
   { key: 'ALL', label: 'All', emoji: '✨' },
   { key: 'STAY', label: 'Stays', emoji: '🏨' },
   { key: 'DINING', label: 'Dining', emoji: '🍽️' },
   { key: 'RENTAL', label: 'Rentals', emoji: '🛵' },
   { key: 'ACTIVITY', label: 'Activities', emoji: '🏄' },
-] as const;
+];
+
+const CATEGORY_GROUPS: Record<Exclude<CategoryKey, 'ALL'>, string[]> = {
+  STAY: ['STAY', 'HOTEL', 'RESORT', 'HOMESTAY', 'HOSTEL'],
+  DINING: ['DINING', 'RESTAURANT', 'CAFE', 'BAKERY'],
+  RENTAL: ['RENTAL', 'BIKE_RENTAL', 'CAR_RENTAL', 'CAB', 'TAXI'],
+  ACTIVITY: ['ACTIVITY', 'TOUR_GUIDE', 'TOUR_OPERATOR', 'ACTIVITY_PROVIDER'],
+};
+
+const FALLBACK_IMAGE =
+  'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=600';
+
+function matchCategoryGroup(
+  rawCategory?: string,
+): Exclude<CategoryKey, 'ALL'> | null {
+  const normalized = (rawCategory || '').toUpperCase().trim();
+  for (const [groupKey, values] of Object.entries(CATEGORY_GROUPS) as Array<
+    [Exclude<CategoryKey, 'ALL'>, string[]]
+  >) {
+    if (values.includes(normalized)) {
+      return groupKey;
+    }
+  }
+  return null;
+}
+
+function formatCategoryLabel(rawCategory?: string): string {
+  if (!rawCategory) return 'Spot';
+  return rawCategory
+    .toLowerCase()
+    .split('_')
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
 
 interface LocationVendorSuggestionsProps {
   latitude?: number;
@@ -47,7 +93,12 @@ export function LocationVendorSuggestions({
   compact = false,
 }: LocationVendorSuggestionsProps) {
   const theme = useTheme();
-  const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+  const [selectedCategory, setSelectedCategory] = useState<CategoryKey>('ALL');
+  const [addedIds, setAddedIds] = useState<Record<string, boolean>>({});
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+
+  // Subtle pulse animation for skeleton loading cards
+  const pulseAnim = useRef(new Animated.Value(0.45)).current;
 
   const hasCoords =
     typeof latitude === 'number' &&
@@ -62,36 +113,73 @@ export function LocationVendorSuggestions({
     radiusKm,
   );
 
-  const filteredBusinesses = useMemo(() => {
-    if (selectedCategory === 'ALL') return businesses;
-    return businesses.filter((b: any) => {
-      const cat = (b.category || '').toUpperCase();
-      if (selectedCategory === 'STAY') {
-        return ['STAY', 'HOTEL', 'RESORT', 'HOMESTAY', 'HOSTEL'].includes(cat);
+  useEffect(() => {
+    if (!isLoading) return;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 0.85,
+          duration: 750,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 0.45,
+          duration: 750,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [isLoading, pulseAnim]);
+
+  // Single-pass computation for both category counts and filtered items
+  const { categoryCounts, filteredBusinesses } = useMemo(() => {
+    const counts: Record<CategoryKey, number> = {
+      ALL: businesses.length,
+      STAY: 0,
+      DINING: 0,
+      RENTAL: 0,
+      ACTIVITY: 0,
+    };
+
+    const filtered: Business[] = [];
+
+    businesses.forEach((b: any) => {
+      const group = matchCategoryGroup(b.category);
+      if (group) {
+        counts[group] += 1;
       }
-      if (selectedCategory === 'DINING') {
-        return ['DINING', 'RESTAURANT', 'CAFE', 'BAKERY'].includes(cat);
+      if (selectedCategory === 'ALL' || group === selectedCategory) {
+        filtered.push(b);
       }
-      if (selectedCategory === 'RENTAL') {
-        return ['RENTAL', 'BIKE_RENTAL', 'CAR_RENTAL', 'CAB', 'TAXI'].includes(
-          cat,
-        );
-      }
-      if (selectedCategory === 'ACTIVITY') {
-        return [
-          'ACTIVITY',
-          'TOUR_GUIDE',
-          'TOUR_OPERATOR',
-          'ACTIVITY_PROVIDER',
-        ].includes(cat);
-      }
-      return cat === selectedCategory;
     });
+
+    return { categoryCounts: counts, filteredBusinesses: filtered };
   }, [businesses, selectedCategory]);
+
+  const handleSelectCategory = useCallback((key: CategoryKey) => {
+    haptics.selection();
+    setSelectedCategory(key);
+  }, []);
+
+  const handleAddBusiness = useCallback(
+    (business: Business, id: string) => {
+      if (!onAddToNotes) return;
+      haptics.success();
+      setAddedIds(prev => ({ ...prev, [id]: true }));
+      onAddToNotes(business);
+    },
+    [onAddToNotes],
+  );
 
   if (!hasCoords) {
     return null;
   }
+
+  const cardWidth = compact ? 216 : 254;
+  const cardGap = 12;
+  const imageHeight = compact ? 98 : 122;
 
   const headerTitle =
     title ||
@@ -101,41 +189,45 @@ export function LocationVendorSuggestions({
 
   return (
     <View style={styles.container}>
-      {/* Header */}
+      {/* Section Header */}
       <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
           <View
             style={[
               styles.iconBadge,
-              { backgroundColor: `${theme.colors.primary}18` },
+              {
+                backgroundColor: `${theme.colors.primary}16`,
+                borderColor: `${theme.colors.primary}30`,
+              },
             ]}
           >
-            <AppIcon name="compass" size={15} color={theme.colors.primary} />
+            <AppIcon name="compass" size={16} color={theme.colors.primary} />
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={styles.headerTextWrap}>
             <Typography
               variant="body"
               weight="bold"
               numberOfLines={1}
-              style={{ color: theme.colors.textPrimary }}
+              style={{ color: theme.colors.textPrimary, letterSpacing: -0.2 }}
             >
               {headerTitle}
             </Typography>
             <Typography
               variant="caption"
+              numberOfLines={1}
               style={{ color: theme.colors.textSecondary, marginTop: 1 }}
             >
-              Browsing from home beforehand • Within {radiusKm} km
+              Curated local partners • Within {radiusKm} km
             </Typography>
           </View>
         </View>
 
         {!isLoading && businesses.length > 0 && (
-          <Badge label={`${businesses.length} Found`} variant="verified" />
+          <Badge label={`${businesses.length} Verified`} variant="verified" />
         )}
       </View>
 
-      {/* Category Filter Chips */}
+      {/* Category Filter Pills */}
       {!isLoading && businesses.length > 0 && (
         <ScrollView
           horizontal
@@ -143,58 +235,15 @@ export function LocationVendorSuggestions({
           contentContainerStyle={styles.categoryChipsScroll}
         >
           {CATEGORY_CHIPS.map(chip => {
-            const count =
-              chip.key === 'ALL'
-                ? businesses.length
-                : businesses.filter((b: any) => {
-                    const cat = (b.category || '').toUpperCase();
-                    if (chip.key === 'STAY') {
-                      return [
-                        'STAY',
-                        'HOTEL',
-                        'RESORT',
-                        'HOMESTAY',
-                        'HOSTEL',
-                      ].includes(cat);
-                    }
-                    if (chip.key === 'DINING') {
-                      return [
-                        'DINING',
-                        'RESTAURANT',
-                        'CAFE',
-                        'BAKERY',
-                      ].includes(cat);
-                    }
-                    if (chip.key === 'RENTAL') {
-                      return [
-                        'RENTAL',
-                        'BIKE_RENTAL',
-                        'CAR_RENTAL',
-                        'CAB',
-                        'TAXI',
-                      ].includes(cat);
-                    }
-                    if (chip.key === 'ACTIVITY') {
-                      return [
-                        'ACTIVITY',
-                        'TOUR_GUIDE',
-                        'TOUR_OPERATOR',
-                        'ACTIVITY_PROVIDER',
-                      ].includes(cat);
-                    }
-                    return false;
-                  }).length;
-
+            const count = categoryCounts[chip.key];
             const isSelected = selectedCategory === chip.key;
+            const isEmpty = count === 0 && chip.key !== 'ALL';
 
             return (
               <TouchableOpacity
                 key={chip.key}
-                activeOpacity={0.8}
-                onPress={() => {
-                  haptics.selection();
-                  setSelectedCategory(chip.key);
-                }}
+                activeOpacity={0.78}
+                onPress={() => handleSelectCategory(chip.key)}
                 style={[
                   styles.categoryChip,
                   {
@@ -204,6 +253,7 @@ export function LocationVendorSuggestions({
                     borderColor: isSelected
                       ? theme.colors.primary
                       : theme.colors.borderLight,
+                    opacity: isEmpty && !isSelected ? 0.55 : 1,
                   },
                 ]}
               >
@@ -214,83 +264,228 @@ export function LocationVendorSuggestions({
                     color: isSelected
                       ? theme.colors.textInverse
                       : theme.colors.textSecondary,
-                    fontSize: 11,
+                    fontSize: 12,
                   }}
                 >
-                  {chip.emoji} {chip.label} {count > 0 ? `(${count})` : ''}
+                  {chip.emoji} {chip.label}
                 </Typography>
+
+                {count > 0 && (
+                  <View
+                    style={[
+                      styles.chipCountPill,
+                      {
+                        backgroundColor: isSelected
+                          ? 'rgba(255, 255, 255, 0.22)'
+                          : `${theme.colors.textSecondary}14`,
+                      },
+                    ]}
+                  >
+                    <Typography
+                      variant="caption"
+                      weight="bold"
+                      style={{
+                        color: isSelected
+                          ? theme.colors.textInverse
+                          : theme.colors.textSecondary,
+                        fontSize: 10,
+                      }}
+                    >
+                      {count}
+                    </Typography>
+                  </View>
+                )}
               </TouchableOpacity>
             );
           })}
         </ScrollView>
       )}
 
-      {/* Loading State */}
+      {/* High-End Skeleton Loading State */}
       {isLoading && (
-        <GlassCard variant="subtle" padding="md" style={styles.loadingCard}>
-          <GlobalLoader
-            variant="inline"
-            size="small"
-            color={theme.colors.primary}
-          />
-          <Typography
-            variant="caption"
-            style={{ color: theme.colors.textSecondary, marginLeft: 8 }}
+        <View>
+          <View style={styles.loadingStatusRow}>
+            <GlobalLoader
+              variant="inline"
+              size="small"
+              color={theme.colors.primary}
+            />
+            <Typography
+              variant="caption"
+              style={{ color: theme.colors.textSecondary, marginLeft: 8 }}
+            >
+              Scanning within {radiusKm} km for stays, dining & experiences...
+            </Typography>
+          </View>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            scrollEnabled={false}
+            contentContainerStyle={styles.scrollList}
           >
-            Scanning area for verified stays, food & activities...
-          </Typography>
-        </GlassCard>
+            {[0, 1].map(item => (
+              <Animated.View
+                key={item}
+                style={[
+                  styles.suggestionCard,
+                  {
+                    width: cardWidth,
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.borderLight,
+                    opacity: pulseAnim,
+                  },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.skeletonBlock,
+                    {
+                      height: imageHeight,
+                      backgroundColor: theme.colors.borderLight,
+                    },
+                  ]}
+                />
+                <View style={styles.cardDetails}>
+                  <View
+                    style={[
+                      styles.skeletonLine,
+                      {
+                        width: '72%',
+                        height: 14,
+                        backgroundColor: theme.colors.borderLight,
+                      },
+                    ]}
+                  />
+                  <View
+                    style={[
+                      styles.skeletonLine,
+                      {
+                        width: '45%',
+                        height: 11,
+                        marginTop: 8,
+                        backgroundColor: theme.colors.borderLight,
+                      },
+                    ]}
+                  />
+                  <View
+                    style={[
+                      styles.cardFooter,
+                      { borderTopColor: theme.colors.borderLight },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.skeletonLine,
+                        {
+                          width: 68,
+                          height: 12,
+                          backgroundColor: theme.colors.borderLight,
+                        },
+                      ]}
+                    />
+                    <View
+                      style={[
+                        styles.skeletonLine,
+                        {
+                          width: 78,
+                          height: 24,
+                          borderRadius: 8,
+                          backgroundColor: theme.colors.borderLight,
+                        },
+                      ]}
+                    />
+                  </View>
+                </View>
+              </Animated.View>
+            ))}
+          </ScrollView>
+        </View>
       )}
 
-      {/* Empty State */}
+      {/* Empty Area State */}
       {!isLoading && businesses.length === 0 && (
         <GlassCard variant="subtle" padding="md" style={styles.emptyCard}>
           <View style={styles.emptyContent}>
-            <AppIcon
-              name="map-pin"
-              size={20}
-              color={theme.colors.textTertiary}
-            />
-            <View style={{ flex: 1, marginLeft: 10 }}>
+            <View
+              style={[
+                styles.emptyIconCircle,
+                { backgroundColor: `${theme.colors.textTertiary}14` },
+              ]}
+            >
+              <AppIcon
+                name="map-pin"
+                size={18}
+                color={theme.colors.textSecondary}
+              />
+            </View>
+            <View style={styles.emptyTextContainer}>
               <Typography
                 variant="caption"
-                weight="semibold"
+                weight="bold"
                 style={{ color: theme.colors.textPrimary }}
               >
-                No verified partners right at this coordinate
+                No verified partners right at this pin yet
               </Typography>
               <Typography
                 variant="caption"
-                style={{ color: theme.colors.textTertiary, marginTop: 2 }}
+                style={{
+                  color: theme.colors.textTertiary,
+                  marginTop: 2,
+                  lineHeight: 16,
+                }}
               >
-                You can still pin this location. Once created, check the Explore
-                tab with expanded radius (up to 50 km).
+                You can still save this coordinate and explore up to 50 km in
+                the Explore tab.
               </Typography>
             </View>
           </View>
         </GlassCard>
       )}
 
-      {/* No Category Matches */}
+      {/* Empty Filtered Category State with 1-Tap Reset */}
       {!isLoading &&
         businesses.length > 0 &&
         filteredBusinesses.length === 0 && (
-          <View style={styles.noCategoryMatches}>
-            <Typography
-              variant="caption"
-              style={{ color: theme.colors.textTertiary }}
-            >
-              No {selectedCategory.toLowerCase()} spots found within {radiusKm}{' '}
-              km of this pin. Select "All" to see other options.
-            </Typography>
-          </View>
+          <GlassCard
+            variant="subtle"
+            padding="md"
+            style={styles.noCategoryCard}
+          >
+            <View style={styles.noCategoryRow}>
+              <Typography
+                variant="caption"
+                style={{ color: theme.colors.textSecondary, flex: 1 }}
+              >
+                No {selectedCategory.toLowerCase()} spots within {radiusKm} km.
+              </Typography>
+              <TouchableOpacity
+                onPress={() => handleSelectCategory('ALL')}
+                style={[
+                  styles.resetFilterBtn,
+                  { backgroundColor: `${theme.colors.primary}18` },
+                ]}
+              >
+                <Typography
+                  variant="caption"
+                  weight="bold"
+                  style={{ color: theme.colors.primary, fontSize: 11 }}
+                >
+                  Show All ({businesses.length})
+                </Typography>
+              </TouchableOpacity>
+            </View>
+          </GlassCard>
         )}
 
-      {/* Suggestions List */}
+      {/* Horizontal Snapping Vendor Carousel */}
       {!isLoading && filteredBusinesses.length > 0 && (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          decelerationRate="fast"
+          snapToInterval={cardWidth + cardGap}
+          snapToAlignment="start"
           contentContainerStyle={styles.scrollList}
         >
           {filteredBusinesses.map((business: any) => {
@@ -299,14 +494,19 @@ export function LocationVendorSuggestions({
                 (m: any) =>
                   m.mediaType === 'cover' || m.moderationStatus === 'APPROVED',
               ) || business.media?.[0];
+
+            const isImageFailed = failedImages[business.id];
             const imageUrl =
-              coverMedia?.url ||
-              'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=600';
+              !isImageFailed && coverMedia?.url
+                ? coverMedia.url
+                : FALLBACK_IMAGE;
+
+            const isAdded = Boolean(addedIds[business.id]);
 
             return (
               <TouchableOpacity
                 key={business.id}
-                activeOpacity={0.88}
+                activeOpacity={0.9}
                 onPress={() => {
                   haptics.light();
                   router.push(`/(app)/explore/business/${business.id}` as any);
@@ -314,94 +514,135 @@ export function LocationVendorSuggestions({
                 style={[
                   styles.suggestionCard,
                   {
+                    width: cardWidth,
                     backgroundColor: theme.colors.surface,
-                    borderColor: theme.colors.borderLight,
+                    borderColor: isAdded
+                      ? `${theme.colors.primary}60`
+                      : theme.colors.borderLight,
                   },
                 ]}
               >
-                {/* Thumbnail */}
-                <View style={styles.imageWrapper}>
+                {/* Cover Media & Floating Badges */}
+                <View style={[styles.imageWrapper, { height: imageHeight }]}>
                   <Image
                     source={{ uri: imageUrl }}
                     style={styles.image}
                     resizeMode="cover"
+                    onError={() =>
+                      setFailedImages(prev => ({
+                        ...prev,
+                        [business.id]: true,
+                      }))
+                    }
                   />
-                  <View style={styles.categoryPill}>
-                    <Typography
-                      variant="caption"
-                      weight="bold"
-                      style={{ color: '#FFFFFF', fontSize: 10 }}
-                    >
-                      {business.category}
-                    </Typography>
+
+                  {/* Top Row Overlay: Category & Rating */}
+                  <View style={styles.imageTopOverlay}>
+                    <View style={styles.categoryPill}>
+                      <Typography
+                        variant="caption"
+                        weight="bold"
+                        style={styles.categoryPillText}
+                      >
+                        {formatCategoryLabel(business.category)}
+                      </Typography>
+                    </View>
+
+                    {business.rating !== undefined && business.rating > 0 && (
+                      <View style={styles.floatingRatingPill}>
+                        <AppIcon name="star" size={11} color="#FBBF24" />
+                        <Typography
+                          variant="caption"
+                          weight="bold"
+                          style={styles.floatingRatingText}
+                        >
+                          {Number(business.rating).toFixed(1)}
+                        </Typography>
+                      </View>
+                    )}
                   </View>
+
+                  {/* Bottom Left Overlay: Distance */}
+                  {business.distanceKm !== undefined && (
+                    <View style={styles.distancePill}>
+                      <AppIcon name="map-pin" size={10} color="#E2E8F0" />
+                      <Typography
+                        variant="caption"
+                        weight="medium"
+                        style={styles.distancePillText}
+                      >
+                        {Number(business.distanceKm).toFixed(1)} km away
+                      </Typography>
+                    </View>
+                  )}
                 </View>
 
-                {/* Card Details */}
+                {/* Card Body */}
                 <View style={styles.cardDetails}>
                   <Typography
                     variant="body"
                     weight="bold"
                     numberOfLines={1}
-                    style={{ color: theme.colors.textPrimary }}
+                    style={{
+                      color: theme.colors.textPrimary,
+                      fontSize: compact ? 14 : 15,
+                      letterSpacing: -0.2,
+                    }}
                   >
                     {business.businessName}
                   </Typography>
 
-                  <View style={styles.metaRow}>
-                    {business.rating !== undefined && (
-                      <View style={styles.ratingBadge}>
-                        <AppIcon name="star" size={12} color="#F59E0B" />
-                        <Typography
-                          variant="caption"
-                          weight="bold"
-                          style={{
-                            color: theme.colors.textPrimary,
-                            marginLeft: 3,
-                            fontSize: 11,
-                          }}
-                        >
-                          {business.rating.toFixed(1)}
-                        </Typography>
-                      </View>
-                    )}
+                  {business.shortDescription || business.address ? (
+                    <Typography
+                      variant="caption"
+                      numberOfLines={1}
+                      style={{
+                        color: theme.colors.textSecondary,
+                        marginTop: 2,
+                        fontSize: 11,
+                      }}
+                    >
+                      {business.shortDescription || business.address}
+                    </Typography>
+                  ) : null}
 
-                    {business.distanceKm !== undefined && (
-                      <Typography
-                        variant="caption"
-                        style={{
-                          color: theme.colors.textTertiary,
-                          fontSize: 11,
-                        }}
-                      >
-                        📍 {business.distanceKm.toFixed(1)} km away
-                      </Typography>
-                    )}
-                  </View>
-
-                  {/* Starting Price & Action */}
+                  {/* Price & Quick Action Footer */}
                   <View
                     style={[
                       styles.cardFooter,
                       { borderTopColor: theme.colors.borderLight },
                     ]}
                   >
-                    <View>
+                    <View style={styles.priceColumn}>
                       {business.priceMinor ? (
-                        <Typography
-                          variant="caption"
-                          weight="bold"
-                          style={{ color: theme.colors.primary }}
-                        >
-                          From{' '}
-                          {formatAmount(
-                            business.priceMinor / 100,
-                            business.currency || 'INR',
-                          )}
-                        </Typography>
+                        <>
+                          <Typography
+                            variant="caption"
+                            style={{
+                              color: theme.colors.textTertiary,
+                              fontSize: 10,
+                            }}
+                          >
+                            Starting from
+                          </Typography>
+                          <Typography
+                            variant="caption"
+                            weight="bold"
+                            style={{
+                              color: theme.colors.textPrimary,
+                              fontSize: 13,
+                            }}
+                          >
+                            {formatAmount(
+                              business.priceMinor / 100,
+                              business.currency || 'INR',
+                            )}
+                          </Typography>
+                        </>
                       ) : (
                         <Typography
                           variant="caption"
+                          weight="medium"
                           style={{
                             color: theme.colors.textTertiary,
                             fontSize: 11,
@@ -414,31 +655,41 @@ export function LocationVendorSuggestions({
 
                     {onAddToNotes && (
                       <TouchableOpacity
+                        activeOpacity={0.75}
                         onPress={e => {
                           e.stopPropagation();
-                          haptics.success();
-                          onAddToNotes(business);
+                          handleAddBusiness(business, business.id);
                         }}
                         style={[
                           styles.addNoteBtn,
-                          { backgroundColor: `${theme.colors.primary}15` },
+                          {
+                            backgroundColor: isAdded
+                              ? theme.colors.primary
+                              : `${theme.colors.primary}15`,
+                          },
                         ]}
                       >
                         <AppIcon
-                          name="plus"
+                          name={isAdded ? 'check' : 'plus'}
                           size={12}
-                          color={theme.colors.primary}
+                          color={
+                            isAdded
+                              ? theme.colors.textInverse
+                              : theme.colors.primary
+                          }
                         />
                         <Typography
                           variant="caption"
-                          weight="semibold"
+                          weight="bold"
                           style={{
-                            color: theme.colors.primary,
+                            color: isAdded
+                              ? theme.colors.textInverse
+                              : theme.colors.primary,
                             fontSize: 11,
-                            marginLeft: 2,
+                            marginLeft: 4,
                           }}
                         >
-                          Add to Notes
+                          {isAdded ? 'Added' : 'Add to Notes'}
                         </Typography>
                       </TouchableOpacity>
                     )}
@@ -455,69 +706,122 @@ export function LocationVendorSuggestions({
 
 const styles = StyleSheet.create({
   container: {
-    marginTop: 12,
-    marginBottom: 4,
+    marginTop: 14,
+    marginBottom: 6,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    marginBottom: 10,
   },
   headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
-    marginRight: 8,
+    marginRight: 10,
+  },
+  headerTextWrap: {
+    flex: 1,
   },
   iconBadge: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 8,
+    marginRight: 10,
   },
-  loadingCard: {
+  categoryChipsScroll: {
+    paddingVertical: 4,
+    gap: 8,
+    marginBottom: 8,
+  },
+  categoryChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    gap: 6,
+  },
+  chipCountPill: {
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 999,
+    minWidth: 18,
+    alignItems: 'center',
+  },
+  loadingStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+    paddingHorizontal: 2,
+  },
+  skeletonBlock: {
+    width: '100%',
+  },
+  skeletonLine: {
+    borderRadius: 6,
   },
   emptyCard: {
     marginTop: 4,
+    borderRadius: 14,
   },
   emptyContent: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  categoryChipsScroll: {
-    paddingVertical: 4,
-    gap: 6,
-    marginBottom: 4,
+  emptyIconCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  categoryChip: {
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 8,
-    borderWidth: 1,
+  emptyTextContainer: {
+    flex: 1,
+    marginLeft: 12,
   },
-  noCategoryMatches: {
-    paddingVertical: 12,
-    paddingHorizontal: 8,
+  noCategoryCard: {
+    marginTop: 4,
+    borderRadius: 12,
   },
-  scrollList: {
-    paddingVertical: 4,
+  noCategoryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 10,
   },
+  resetFilterBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  scrollList: {
+    paddingVertical: 6,
+    gap: 12,
+  },
   suggestionCard: {
-    width: 240,
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
     overflow: 'hidden',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.08,
+        shadowRadius: 10,
+      },
+      android: {
+        elevation: 3,
+      },
+    }),
   },
   imageWrapper: {
     width: '100%',
-    height: 105,
     position: 'relative',
     backgroundColor: '#0F172A',
   },
@@ -525,42 +829,79 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  categoryPill: {
+  imageTopOverlay: {
     position: 'absolute',
     top: 8,
     left: 8,
-    backgroundColor: 'rgba(15, 23, 42, 0.85)',
+    right: 8,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  categoryPill: {
+    backgroundColor: 'rgba(15, 23, 42, 0.78)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255, 255, 255, 0.16)',
+  },
+  categoryPillText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    letterSpacing: 0.2,
+  },
+  floatingRatingPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(15, 23, 42, 0.82)',
     paddingHorizontal: 7,
-    paddingVertical: 2,
+    paddingVertical: 3,
+    borderRadius: 999,
+    gap: 3,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255, 255, 255, 0.16)',
+  },
+  floatingRatingText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+  },
+  distancePill: {
+    position: 'absolute',
+    bottom: 8,
+    left: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(15, 23, 42, 0.75)',
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
     borderRadius: 6,
+    gap: 4,
+  },
+  distancePillText: {
+    color: '#F8FAFC',
+    fontSize: 10,
   },
   cardDetails: {
-    padding: 10,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 4,
-  },
-  ratingBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    padding: 12,
   },
   cardFooter: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 8,
-    paddingTop: 6,
+    marginTop: 10,
+    paddingTop: 8,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  priceColumn: {
+    flex: 1,
+    marginRight: 8,
   },
   addNoteBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
   },
 });

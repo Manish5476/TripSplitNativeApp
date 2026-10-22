@@ -27,7 +27,15 @@ export type VerificationStatus =
 export type MediaModerationStatus =
   'PENDING' | 'APPROVED' | 'REJECTED' | 'HIDDEN';
 export type BookingStatus =
-  'REQUESTED' | 'ACCEPTED' | 'DECLINED' | 'CANCELLED' | 'EXPIRED';
+  | 'REQUESTED'
+  | 'PENDING'
+  | 'ACCEPTED'
+  | 'CONFIRMED'
+  | 'DECLINED'
+  | 'REJECTED'
+  | 'COMPLETED'
+  | 'CANCELLED'
+  | 'EXPIRED';
 export type ReservationStatus = 'CONFIRMED' | 'COMPLETED' | 'CANCELLED';
 export type LeadStatus =
   'NEW' | 'CONTACTED' | 'INTERESTED' | 'CONVERTED' | 'CLOSED';
@@ -66,6 +74,7 @@ export interface BusinessOffer {
   currency?: string;
   status: 'active' | 'inactive' | 'expired';
   terms?: string;
+  redemptionInstructions?: string;
   startAt?: string;
   endAt?: string;
   createdAt: string;
@@ -86,6 +95,7 @@ export interface BusinessService {
   unit?: string;
   priceUnit?: string;
   isAvailable?: boolean;
+  videoUrl?: string;
   images?: Array<{ url: string; altText?: string }>;
   attributes?: {
     // Stays & Accommodations (Hotels, Resorts, Homestays, Hostels)
@@ -125,8 +135,12 @@ export interface BusinessReview {
   comment?: string;
   provenance:
     'VERIFIED_BOOKING' | 'VERIFIED_SERVICE' | 'VERIFIED_STAY' | 'DIRECT';
+  serviceId?: string;
+  serviceName?: string;
+  serviceType?: string;
   createdAt: string;
-  vendorReply?: string;
+  vendorReply?:
+    string | { replyText: string; repliedAt?: string; vendorId?: string };
   vendorRepliedAt?: string;
 }
 
@@ -161,6 +175,7 @@ export interface Business {
   email?: string;
   website?: string;
   websiteUrl?: string;
+  videoUrl?: string;
   status: 'active' | 'suspended' | 'closed' | 'draft' | string;
   verificationStatus:
     | VerificationStatus
@@ -206,6 +221,11 @@ export interface BookingRequest {
   guestCount?: number;
   notes?: string;
   reservation?: Reservation;
+  rejectionReason?: string;
+  reason?: string;
+  declinedAt?: string;
+  rejectedAt?: string;
+  completedAt?: string;
   createdAt: string;
   updatedAt?: string;
 }
@@ -243,6 +263,8 @@ export interface Reservation {
   endAt?: string;
   vendorConfirmedAt: string;
   completedAt?: string;
+  rejectionReason?: string;
+  reason?: string;
   priceSnapshotMinor: number;
   currency: string;
   serviceName?: string;

@@ -160,7 +160,7 @@ class ApiClient {
               return Promise.reject(refreshError);
             }
           } else {
-            if (this.logoutCallback) this.logoutCallback();
+            return Promise.reject(this.normalizeError(error));
           }
         }
 

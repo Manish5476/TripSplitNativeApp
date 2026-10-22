@@ -128,7 +128,7 @@ export function TripLocalTab({
 
   const displayCity = effectiveStop?.name || destinationCity || 'Your Stop';
 
-  const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
+  const [viewMode, setViewMode] = useState<'feed' | 'map'>('feed');
   const [selectedMapBusinessId, setSelectedMapBusinessId] = useState<
     string | null
   >(null);
@@ -582,37 +582,37 @@ export function TripLocalTab({
                       activeOpacity={0.8}
                       onPress={() => {
                         haptics.selection();
-                        setViewMode('list');
+                        setViewMode('feed');
                       }}
                       style={[
                         styles.viewModeBtn,
-                        viewMode === 'list' && {
+                        viewMode === 'feed' && {
                           backgroundColor: theme.colors.primary,
                         },
                       ]}
                     >
                       <AppIcon
-                        name="list"
+                        name="grid"
                         size={12}
                         color={
-                          viewMode === 'list'
+                          viewMode === 'feed'
                             ? theme.colors.textInverse
                             : theme.colors.textSecondary
                         }
                       />
                       <Typography
                         variant="caption"
-                        weight={viewMode === 'list' ? 'bold' : 'medium'}
+                        weight={viewMode === 'feed' ? 'bold' : 'medium'}
                         style={{
                           color:
-                            viewMode === 'list'
+                            viewMode === 'feed'
                               ? theme.colors.textInverse
                               : theme.colors.textSecondary,
                           fontSize: 11,
                           marginLeft: 4,
                         }}
                       >
-                        List
+                        Directory
                       </Typography>
                     </TouchableOpacity>
 
@@ -896,25 +896,57 @@ export function TripLocalTab({
                   )}
                 </View>
               ) : (
-                businesses.map((b: any) => (
-                  <BusinessCard
-                    key={b.id}
-                    business={b}
-                    showDistance={hasCoords}
-                    onPress={() =>
-                      router.push(`/(app)/explore/business/${b.id}` as any)
-                    }
-                  />
-                ))
+                businesses.map((b: any, idx: number) => {
+                  const bId = b.id || b._id;
+                  return (
+                    <BusinessCard
+                      key={bId || String(idx)}
+                      business={b}
+                      showDistance={hasCoords}
+                      onPress={() =>
+                        router.push(`/(app)/explore/business/${bId}` as any)
+                      }
+                    />
+                  );
+                })
               )}
 
-              <Button
-                title="Browse All Places in Explore"
-                variant="outline"
-                size="sm"
-                onPress={() => router.push('/(app)/explore' as any)}
-                style={{ marginTop: 8 }}
-              />
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => {
+                  haptics.light();
+                  router.push('/(app)/explore' as any);
+                }}
+                style={[
+                  styles.browseAllBtn,
+                  {
+                    backgroundColor: theme.colors.card,
+                    borderColor: theme.colors.border,
+                  },
+                ]}
+              >
+                <AppIcon
+                  name="compass"
+                  size={16}
+                  color={theme.colors.primary}
+                />
+                <Typography
+                  variant="body"
+                  weight="bold"
+                  style={{
+                    color: theme.colors.textPrimary,
+                    marginLeft: 8,
+                    flex: 1,
+                  }}
+                >
+                  Browse All Verified Venues in Directory
+                </Typography>
+                <AppIcon
+                  name="chevron-right"
+                  size={16}
+                  color={theme.colors.textSecondary}
+                />
+              </TouchableOpacity>
             </>
           )}
         </View>
@@ -1071,5 +1103,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 10,
     borderWidth: 1,
+  },
+  browseAllBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    marginTop: 14,
+    marginBottom: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
   },
 });

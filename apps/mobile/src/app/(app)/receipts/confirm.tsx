@@ -30,6 +30,11 @@ import { ReceiptDraft } from '../../../utils/receiptParser/receiptParser.types';
 import { expenseRepository } from '../../../repositories/expense.repository';
 import { getLocalDatabase, LocalTrip, LocalTripMember } from '../../../db';
 import { toMinorUnits, toMajorUnits } from '../../../utils/money/money';
+import { receiptImageService } from '../../../services/image/receiptImageService';
+import {
+  TactileReceiptCard,
+  ReceiptLineItem,
+} from '../../../components/expense/TactileReceiptCard';
 
 type WebPressableState = PressableStateCallbackType & { hovered?: boolean };
 
@@ -55,9 +60,13 @@ export default function ReceiptConfirmScreen() {
 
   const isDesktop = Platform.OS === 'web' && width > 768;
 
-  // Processing state
-  const [isProcessing, setIsProcessing] = useState<boolean>(true);
+  // Image & Processing state
+  const [activeImageUri, setActiveImageUri] = useState<string | undefined>(
+    imageUri,
+  );
+  const [isProcessing, setIsProcessing] = useState<boolean>(Boolean(imageUri));
   const [processingError, setProcessingError] = useState<string | null>(null);
+  const [isManualMode, setIsManualMode] = useState<boolean>(!imageUri);
   const [draft, setDraft] = useState<ReceiptDraft | null>(null);
 
   // Editable form state
@@ -79,10 +88,78 @@ export default function ReceiptConfirmScreen() {
   // Trips & members from local database (offline-ready)
   const [trips, setTrips] = useState<LocalTrip[]>([]);
   const [members, setMembers] = useState<LocalTripMember[]>([]);
+  const [lineItems, setLineItems] = useState<ReceiptLineItem[]>([]);
 
   // Duplicate detection state
   const [duplicateWarning, setDuplicateWarning] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState<boolean>(false);
+
+  const runOcrOnUri = async (targetUri: string) => {
+    setIsProcessing(true);
+    setProcessingError(null);
+    try {
+      const ocrService = getOcrService();
+      const ocrResult = await ocrService.recognizeText(targetUri);
+      const parsedDraft = receiptParser.parse(ocrResult);
+
+      setDraft(parsedDraft);
+      if (
+        parsedDraft.merchantName &&
+        parsedDraft.merchantName !== 'Unknown Merchant'
+      ) {
+        setMerchant(parsedDraft.merchantName);
+      }
+      if (parsedDraft.totalMinor && parsedDraft.totalMinor > 0) {
+        setTotalStr(toMajorUnits(parsedDraft.totalMinor, 'INR').toFixed(2));
+      }
+      if (parsedDraft.taxMinor && parsedDraft.taxMinor > 0) {
+        setTaxStr(toMajorUnits(parsedDraft.taxMinor, 'INR').toFixed(2));
+      }
+      if (parsedDraft.date) {
+        setDateStr(parsedDraft.date);
+      }
+      if (parsedDraft.categorySuggestion) {
+        setCategory(parsedDraft.categorySuggestion);
+      }
+      if (parsedDraft.items && parsedDraft.items.length > 0) {
+        setLineItems(
+          parsedDraft.items.map((it, idx) => ({
+            id: `item_${idx}`,
+            name: it.name,
+            price: toMajorUnits(it.lineTotalMinor ?? 0, 'INR'),
+            quantity: it.quantity,
+            assignedMemberIds: [],
+          })),
+        );
+      }
+    } catch (err: any) {
+      console.warn('OCR Scan Notice:', err);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleCaptureReceipt = async () => {
+    haptics.light();
+    const uri = await receiptImageService.captureReceipt();
+    if (uri) {
+      setActiveImageUri(uri);
+      setIsManualMode(false);
+      setProcessingError(null);
+      await runOcrOnUri(uri);
+    }
+  };
+
+  const handleGalleryPick = async () => {
+    haptics.light();
+    const uri = await receiptImageService.pickReceiptFromGallery();
+    if (uri) {
+      setActiveImageUri(uri);
+      setIsManualMode(false);
+      setProcessingError(null);
+      await runOcrOnUri(uri);
+    }
+  };
 
   // Load trips and run OCR on mount
   useEffect(() => {
@@ -104,39 +181,15 @@ export default function ReceiptConfirmScreen() {
           }
         }
 
-        if (!imageUri) {
+        if (imageUri) {
+          await runOcrOnUri(imageUri);
+        } else {
           if (isMounted) {
-            setProcessingError('No receipt image provided.');
             setIsProcessing(false);
           }
-          return;
-        }
-
-        // Run On-Device OCR
-        const ocrService = getOcrService();
-        const ocrResult = await ocrService.recognizeText(imageUri);
-
-        // Parse OCR result through receipt parsing engine
-        const parsedDraft = receiptParser.parse(ocrResult);
-
-        if (isMounted) {
-          setDraft(parsedDraft);
-          setMerchant(parsedDraft.merchantName || 'Unknown Merchant');
-          setTotalStr(
-            toMajorUnits(parsedDraft.totalMinor ?? 0, 'INR').toFixed(2),
-          );
-          setTaxStr(toMajorUnits(parsedDraft.taxMinor ?? 0, 'INR').toFixed(2));
-          if (parsedDraft.date) {
-            setDateStr(parsedDraft.date);
-          }
-          if (parsedDraft.categorySuggestion) {
-            setCategory(parsedDraft.categorySuggestion);
-          }
-          setIsProcessing(false);
         }
       } catch (err: any) {
         if (isMounted) {
-          setProcessingError(err?.message || 'Failed to scan receipt.');
           setIsProcessing(false);
         }
       }
@@ -156,6 +209,17 @@ export default function ReceiptConfirmScreen() {
       .getTripMembers(selectedTripId)
       .then(m => {
         setMembers(m);
+        if (m.length > 0) {
+          setLineItems(prev =>
+            prev.map(item => ({
+              ...item,
+              assignedMemberIds:
+                item.assignedMemberIds.length > 0
+                  ? item.assignedMemberIds
+                  : m.map(x => x.userId),
+            })),
+          );
+        }
         if (m.length > 0 && !m.some(x => x.userId === selectedPayerId)) {
           setSelectedPayerId(m[0].userId);
         }
@@ -235,7 +299,7 @@ export default function ReceiptConfirmScreen() {
           receiptMerchant: merchant.trim(),
           receiptDate: dateStr,
           ocrParserVersion: draft?.parserVersion || '1.0.0',
-          receiptImageUri: imageUri,
+          receiptImageUri: activeImageUri || imageUri,
         },
       });
 
@@ -313,7 +377,7 @@ export default function ReceiptConfirmScreen() {
                   { color: theme.colors.textPrimary },
                 ]}
               >
-                Scanning Receipt On-Device...
+                Scanning Receipt with AI OCR...
               </Text>
               <Text
                 style={[
@@ -321,11 +385,90 @@ export default function ReceiptConfirmScreen() {
                   { color: theme.colors.textSecondary },
                 ]}
               >
-                Extracting merchant, totals, GST, and dates with Google ML Kit
+                Extracting merchant, totals, GST, and dates instantly
               </Text>
             </View>
+          ) : !activeImageUri && !isManualMode ? (
+            /* Prompt to capture or pick image */
+            <View style={styles.centerBox}>
+              <View
+                style={[
+                  styles.errorIconWrap,
+                  { backgroundColor: theme.colors.primaryBg },
+                ]}
+              >
+                <AppIcon name="camera" size={44} color={theme.colors.primary} />
+              </View>
+              <Text
+                style={[styles.errorTitle, { color: theme.colors.textPrimary }]}
+              >
+                Scan or Add Receipt
+              </Text>
+              <Text
+                style={[styles.errorSub, { color: theme.colors.textSecondary }]}
+              >
+                Capture your paper bill or choose an image from your device for
+                instant offline OCR splitting.
+              </Text>
+              <View style={{ width: '100%', maxWidth: 320, gap: 12 }}>
+                <Pressable
+                  style={[
+                    styles.actionBtn,
+                    { backgroundColor: theme.colors.primary },
+                  ]}
+                  onPress={handleCaptureReceipt}
+                >
+                  <Text style={styles.actionBtnText}>
+                    📸 Take Photo with Camera
+                  </Text>
+                </Pressable>
+                <Pressable
+                  style={[
+                    styles.actionBtn,
+                    {
+                      backgroundColor: theme.colors.surface,
+                      borderWidth: 1,
+                      borderColor: theme.colors.borderLight,
+                    },
+                  ]}
+                  onPress={handleGalleryPick}
+                >
+                  <Text
+                    style={[
+                      styles.actionBtnText,
+                      { color: theme.colors.textPrimary },
+                    ]}
+                  >
+                    🖼️ Choose from Gallery
+                  </Text>
+                </Pressable>
+                <Pressable
+                  style={[
+                    styles.actionBtn,
+                    {
+                      backgroundColor: 'transparent',
+                      borderWidth: 1,
+                      borderColor: theme.colors.borderLight,
+                    },
+                  ]}
+                  onPress={() => {
+                    haptics.light();
+                    setIsManualMode(true);
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.actionBtnText,
+                      { color: theme.colors.textSecondary },
+                    ]}
+                  >
+                    ✍️ Enter Details Manually
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
           ) : processingError ? (
-            /* Error State */
+            /* Error with Actionable Recovery Options */
             <View style={styles.centerBox}>
               <View
                 style={[
@@ -342,22 +485,68 @@ export default function ReceiptConfirmScreen() {
               <Text
                 style={[styles.errorTitle, { color: theme.colors.textPrimary }]}
               >
-                OCR Scanning Failed
+                Could Not Scan Receipt Image
               </Text>
               <Text
                 style={[styles.errorSub, { color: theme.colors.textSecondary }]}
               >
                 {processingError}
               </Text>
-              <Pressable
-                style={[
-                  styles.actionBtn,
-                  { backgroundColor: theme.colors.primary },
-                ]}
-                onPress={() => router.back()}
-              >
-                <Text style={styles.actionBtnText}>Go Back</Text>
-              </Pressable>
+              <View style={{ width: '100%', maxWidth: 320, gap: 12 }}>
+                <Pressable
+                  style={[
+                    styles.actionBtn,
+                    { backgroundColor: theme.colors.primary },
+                  ]}
+                  onPress={handleCaptureReceipt}
+                >
+                  <Text style={styles.actionBtnText}>📸 Retake Photo</Text>
+                </Pressable>
+                <Pressable
+                  style={[
+                    styles.actionBtn,
+                    {
+                      backgroundColor: theme.colors.surface,
+                      borderWidth: 1,
+                      borderColor: theme.colors.borderLight,
+                    },
+                  ]}
+                  onPress={handleGalleryPick}
+                >
+                  <Text
+                    style={[
+                      styles.actionBtnText,
+                      { color: theme.colors.textPrimary },
+                    ]}
+                  >
+                    🖼️ Choose Another Photo
+                  </Text>
+                </Pressable>
+                <Pressable
+                  style={[
+                    styles.actionBtn,
+                    {
+                      backgroundColor: 'transparent',
+                      borderWidth: 1,
+                      borderColor: theme.colors.borderLight,
+                    },
+                  ]}
+                  onPress={() => {
+                    haptics.light();
+                    setProcessingError(null);
+                    setIsManualMode(true);
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.actionBtnText,
+                      { color: theme.colors.textSecondary },
+                    ]}
+                  >
+                    ✍️ Continue with Manual Entry
+                  </Text>
+                </Pressable>
+              </View>
             </View>
           ) : (
             /* Receipt Form */
@@ -372,17 +561,139 @@ export default function ReceiptConfirmScreen() {
               showsVerticalScrollIndicator={false}
             >
               {/* Image Preview Thumbnail */}
-              {imageUri && (
+              {activeImageUri ? (
                 <GlassCard
                   style={styles.previewCard}
                   intensity={theme.isDark ? 12 : 6}
                 >
                   <Image
-                    source={{ uri: imageUri }}
+                    source={{ uri: activeImageUri }}
                     style={styles.previewImage}
                     resizeMode="contain"
                   />
+                  <View
+                    style={{ flexDirection: 'row', gap: 12, marginTop: 10 }}
+                  >
+                    <Pressable
+                      onPress={handleCaptureReceipt}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 6,
+                        paddingHorizontal: 12,
+                        paddingVertical: 6,
+                        borderRadius: 10,
+                        backgroundColor: theme.colors.surface,
+                        borderWidth: 1,
+                        borderColor: theme.colors.borderLight,
+                      }}
+                    >
+                      <AppIcon
+                        name="camera"
+                        size={14}
+                        color={theme.colors.textPrimary}
+                      />
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          fontWeight: '600',
+                          color: theme.colors.textPrimary,
+                        }}
+                      >
+                        Retake
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={handleGalleryPick}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 6,
+                        paddingHorizontal: 12,
+                        paddingVertical: 6,
+                        borderRadius: 10,
+                        backgroundColor: theme.colors.surface,
+                        borderWidth: 1,
+                        borderColor: theme.colors.borderLight,
+                      }}
+                    >
+                      <AppIcon
+                        name="image"
+                        size={14}
+                        color={theme.colors.textPrimary}
+                      />
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          fontWeight: '600',
+                          color: theme.colors.textPrimary,
+                        }}
+                      >
+                        Change Photo
+                      </Text>
+                    </Pressable>
+                  </View>
                 </GlassCard>
+              ) : (
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: 16,
+                    padding: 12,
+                    borderRadius: 14,
+                    backgroundColor: theme.colors.surface,
+                    borderWidth: 1,
+                    borderColor: theme.colors.borderLight,
+                  }}
+                >
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 8,
+                    }}
+                  >
+                    <Text style={{ fontSize: 16 }}>✍️</Text>
+                    <Text
+                      style={{
+                        fontSize: 13,
+                        fontWeight: '700',
+                        color: theme.colors.textPrimary,
+                      }}
+                    >
+                      Manual Expense Entry
+                    </Text>
+                  </View>
+                  <Pressable
+                    onPress={handleCaptureReceipt}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 4,
+                      paddingHorizontal: 10,
+                      paddingVertical: 5,
+                      borderRadius: 8,
+                      backgroundColor: theme.colors.primaryBg,
+                    }}
+                  >
+                    <AppIcon
+                      name="camera"
+                      size={12}
+                      color={theme.colors.primary}
+                    />
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        fontWeight: '700',
+                        color: theme.colors.primary,
+                      }}
+                    >
+                      + Add Photo
+                    </Text>
+                  </Pressable>
+                </View>
               )}
 
               {/* Confidence Banner */}
@@ -491,6 +802,44 @@ export default function ReceiptConfirmScreen() {
                   </View>
                 </View>
               )}
+
+              {/* Experiential Tactile Digital Receipt */}
+              <TactileReceiptCard
+                merchantName={merchant}
+                dateStr={dateStr}
+                items={lineItems}
+                taxAmount={parseFloat(taxStr) || 0}
+                totalAmount={parseFloat(totalStr) || 0}
+                currency="INR"
+                members={members.map(m => ({
+                  id: m.userId,
+                  name: m.displayName || 'Member',
+                }))}
+                confidence={draft?.confidenceLevel || 'HIGH'}
+                onToggleItemMember={(itemId, memberId) => {
+                  setLineItems(prev =>
+                    prev.map(item => {
+                      if (item.id !== itemId) return item;
+                      const exists = item.assignedMemberIds.includes(memberId);
+                      return {
+                        ...item,
+                        assignedMemberIds: exists
+                          ? item.assignedMemberIds.filter(id => id !== memberId)
+                          : [...item.assignedMemberIds, memberId],
+                      };
+                    }),
+                  );
+                }}
+                onSplitAllEvenly={() => {
+                  const allMemberIds = members.map(m => m.userId);
+                  setLineItems(prev =>
+                    prev.map(item => ({
+                      ...item,
+                      assignedMemberIds: allMemberIds,
+                    })),
+                  );
+                }}
+              />
 
               {/* Form Fields */}
               <GlassCard
@@ -867,9 +1216,9 @@ export default function ReceiptConfirmScreen() {
                     <GlobalLoader variant="inline" color="#FFF" />
                   ) : (
                     <>
-                      <AppIcon name="check" size={20} color="#FFF" />
+                      <AppIcon name="receipt" size={20} color="#FFF" />
                       <Text style={styles.submitBtnText}>
-                        Confirm & Add Expense
+                        {`✨ Add ₹${parseFloat(totalStr || '0').toFixed(0)} & Split with Trip`}
                       </Text>
                     </>
                   )}

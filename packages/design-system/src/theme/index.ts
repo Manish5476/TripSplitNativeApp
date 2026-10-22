@@ -247,7 +247,7 @@ export const darkColors = {
   infoBg: 'rgba(6, 182, 212, 0.1)',
   infoDark: palette.cyan[300],
 
-  white: palette.neutral[900],
+  white: '#FFFFFF',
   background: palette.neutral[900],
   neutralBg: palette.neutral[850],
   gradient: palette.neutral[800],

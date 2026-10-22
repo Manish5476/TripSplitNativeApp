@@ -22,6 +22,9 @@ apps/mobile/ios/build/
 *.keystore
 *.jks
 
-# Test artifacts
+# Test artifacts & generated reports
 artifacts/
 test-results/
+reports/
+*.zip
+

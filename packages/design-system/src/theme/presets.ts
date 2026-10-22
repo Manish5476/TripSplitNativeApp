@@ -11,7 +11,11 @@ export type ThemePreset =
   | 'monochrome'
   | 'rose'
   | 'gold'
-  | 'aurora';
+  | 'aurora'
+  | 'obsidian'
+  | 'emerald'
+  | 'amethyst'
+  | 'titanium';
 
 // ============================================================
 // Design rule for every preset below:
@@ -37,6 +41,10 @@ const auraOverrides = {
   rose: ['#FBEEEC', '#F5D4CE', '#E9AA9E', '#F5D4CE', '#FBEEEC'] as const,
   gold: ['#FDF9EE', '#F8ECC9', '#F0D68A', '#F8ECC9', '#FDF9EE'] as const,
   aurora: ['#ECF7F5', '#CBEBE4', '#97D7CB', '#CBEBE4', '#ECF7F5'] as const,
+  obsidian: ['#070709', '#0E0E12', '#16161C', '#0E0E12', '#070709'] as const,
+  emerald: ['#04120D', '#0A1F17', '#102E23', '#0A1F17', '#04120D'] as const,
+  amethyst: ['#080612', '#120E22', '#1A1432', '#120E22', '#080612'] as const,
+  titanium: ['#FFFFFF', '#F8FAFC', '#E2E8F0', '#F8FAFC', '#FFFFFF'] as const,
 } as const;
 
 export const themePresets: Record<ThemePreset, Theme> = {
@@ -468,6 +476,218 @@ export const themePresets: Record<ThemePreset, Theme> = {
       aura: auraOverrides.aurora,
     },
   },
+
+  // ── Obsidian — Ultra-deep OLED black with high-contrast champagne gold ──
+  obsidian: {
+    ...darkThemeObj,
+    colors: {
+      ...darkThemeObj.colors,
+      background: '#050507',
+      surface: '#111115',
+      card: '#111115',
+      elevated: '#18181F',
+
+      primary: '#F59E0B',
+      primaryLight: '#FBBF24',
+      primaryDark: '#D97706',
+      primaryBg: 'rgba(245, 158, 11, 0.12)',
+      primaryBorder: 'rgba(245, 158, 11, 0.28)',
+
+      secondary: '#D97706',
+      secondaryBg: 'rgba(217, 119, 6, 0.12)',
+      accent: '#F59E0B',
+      accentLight: '#FDE68A',
+      accentDark: '#B45309',
+
+      success: '#10B981',
+      successBg: 'rgba(16, 185, 129, 0.14)',
+      warning: '#F59E0B',
+      warningBg: 'rgba(245, 158, 11, 0.14)',
+      danger: '#EF4444',
+      dangerBg: 'rgba(239, 68, 68, 0.14)',
+      info: '#38BDF8',
+      infoLight: 'rgba(56, 189, 248, 0.14)',
+
+      textPrimary: '#FFFFFF',
+      fontColor: '#FFFFFF',
+      textSecondary: '#E2E8F0',
+      textTertiary: '#94A3B8',
+      textLink: '#FBBF24',
+
+      borderLight: '#1E1E28',
+      borderDefault: '#2A2A38',
+      borderStrong: '#3E3E50',
+      headingBg: '#121217',
+
+      overlay: 'rgba(0, 0, 0, 0.85)',
+      overlayLight: 'rgba(245, 158, 11, 0.08)',
+    },
+    gradients: {
+      ...darkThemeObj.gradients,
+      primary: ['#D97706', '#F59E0B', '#FBBF24'] as const,
+      secondary: ['#F59E0B', '#FBBF24', '#FDE68A'] as const,
+      aura: auraOverrides.obsidian,
+    },
+  },
+
+  // ── Emerald — Deep alpine shadow with luminous high-contrast mint glow ──
+  emerald: {
+    ...darkThemeObj,
+    colors: {
+      ...darkThemeObj.colors,
+      background: '#04120D',
+      surface: '#0A1F17',
+      card: '#0A1F17',
+      elevated: '#102E23',
+
+      primary: '#10B981',
+      primaryLight: '#34D399',
+      primaryDark: '#059669',
+      primaryBg: 'rgba(16, 185, 129, 0.12)',
+      primaryBorder: 'rgba(16, 185, 129, 0.28)',
+
+      secondary: '#34D399',
+      secondaryBg: 'rgba(52, 211, 153, 0.12)',
+      accent: '#10B981',
+      accentLight: '#6EE7B7',
+      accentDark: '#047857',
+
+      success: '#10B981',
+      successBg: 'rgba(16, 185, 129, 0.14)',
+      warning: '#F59E0B',
+      warningBg: 'rgba(245, 158, 11, 0.14)',
+      danger: '#EF4444',
+      dangerBg: 'rgba(239, 68, 68, 0.14)',
+      info: '#06B6D4',
+      infoLight: 'rgba(6, 182, 212, 0.14)',
+
+      textPrimary: '#ECFDF5',
+      fontColor: '#ECFDF5',
+      textSecondary: '#D1FAE5',
+      textTertiary: '#6EE7B7',
+      textLink: '#34D399',
+
+      borderLight: '#143528',
+      borderDefault: '#1E4D3B',
+      borderStrong: '#2A664E',
+      headingBg: '#0D251C',
+
+      overlay: 'rgba(3, 15, 10, 0.85)',
+      overlayLight: 'rgba(16, 185, 129, 0.08)',
+    },
+    gradients: {
+      ...darkThemeObj.gradients,
+      primary: ['#059669', '#10B981', '#34D399'] as const,
+      secondary: ['#10B981', '#34D399', '#6EE7B7'] as const,
+      aura: auraOverrides.emerald,
+    },
+  },
+
+  // ── Amethyst — Imperial midnight velvet with vivid violet glow ──
+  amethyst: {
+    ...darkThemeObj,
+    colors: {
+      ...darkThemeObj.colors,
+      background: '#080612',
+      surface: '#120E22',
+      card: '#120E22',
+      elevated: '#1A1432',
+
+      primary: '#A855F7',
+      primaryLight: '#C084FC',
+      primaryDark: '#9333EA',
+      primaryBg: 'rgba(168, 85, 247, 0.12)',
+      primaryBorder: 'rgba(168, 85, 247, 0.28)',
+
+      secondary: '#C084FC',
+      secondaryBg: 'rgba(192, 132, 252, 0.12)',
+      accent: '#A855F7',
+      accentLight: '#E9D5FF',
+      accentDark: '#7E22CE',
+
+      success: '#10B981',
+      successBg: 'rgba(16, 185, 129, 0.14)',
+      warning: '#F59E0B',
+      warningBg: 'rgba(245, 158, 11, 0.14)',
+      danger: '#EF4444',
+      dangerBg: 'rgba(239, 68, 68, 0.14)',
+      info: '#38BDF8',
+      infoLight: 'rgba(56, 189, 248, 0.14)',
+
+      textPrimary: '#FAF5FF',
+      fontColor: '#FAF5FF',
+      textSecondary: '#E9D5FF',
+      textTertiary: '#C084FC',
+      textLink: '#C084FC',
+
+      borderLight: '#1F173B',
+      borderDefault: '#2E2256',
+      borderStrong: '#403075',
+      headingBg: '#16112C',
+
+      overlay: 'rgba(8, 5, 18, 0.85)',
+      overlayLight: 'rgba(168, 85, 247, 0.08)',
+    },
+    gradients: {
+      ...darkThemeObj.gradients,
+      primary: ['#7E22CE', '#A855F7', '#C084FC'] as const,
+      secondary: ['#A855F7', '#C084FC', '#E9D5FF'] as const,
+      aura: auraOverrides.amethyst,
+    },
+  },
+
+  // ── Titanium — Pure daylight maximum contrast with deep slate ink typography ──
+  titanium: {
+    ...lightTheme,
+    colors: {
+      ...lightTheme.colors,
+      background: '#F8FAFC',
+      surface: '#FFFFFF',
+      card: '#FFFFFF',
+      elevated: '#FFFFFF',
+
+      primary: '#1D4ED8',
+      primaryLight: '#2563EB',
+      primaryDark: '#1E3A8A',
+      primaryBg: 'rgba(37, 99, 235, 0.08)',
+      primaryBorder: 'rgba(37, 99, 235, 0.25)',
+
+      secondary: '#2563EB',
+      secondaryBg: 'rgba(37, 99, 235, 0.08)',
+      accent: '#2563EB',
+      accentLight: '#60A5FA',
+      accentDark: '#1E40AF',
+
+      success: '#059669',
+      successBg: '#ECFDF5',
+      warning: '#D97706',
+      warningBg: '#FFFBEB',
+      danger: '#DC2626',
+      dangerBg: '#FEF2F2',
+      info: '#0284C7',
+      infoLight: '#F0F9FF',
+
+      textPrimary: '#0F172A',
+      fontColor: '#0F172A',
+      textSecondary: '#334155',
+      textTertiary: '#64748B',
+      textLink: '#1D4ED8',
+
+      borderLight: '#E2E8F0',
+      borderDefault: '#CBD5E1',
+      borderStrong: '#94A3B8',
+      headingBg: '#F1F5F9',
+
+      overlay: 'rgba(15, 23, 42, 0.5)',
+      overlayLight: 'rgba(37, 99, 235, 0.06)',
+    },
+    gradients: {
+      ...lightTheme.gradients,
+      primary: ['#1E3A8A', '#1D4ED8', '#2563EB'] as const,
+      secondary: ['#2563EB', '#3B82F6', '#60A5FA'] as const,
+      aura: auraOverrides.titanium,
+    },
+  },
 };
 
 // ── Dark variants for green-tinted themes ─────────────────────
@@ -600,4 +820,28 @@ export const themeMeta: Record<
   rose: { name: 'Rose', emoji: '🌹', description: 'Neutral, rose accent', isDark: false },
   gold: { name: 'Gold', emoji: '✨', description: 'Neutral, deep gold accent', isDark: false },
   aurora: { name: 'Aurora', emoji: '🌅', description: 'Mint & glowing teal', isDark: false },
+  obsidian: {
+    name: 'Obsidian Gold',
+    emoji: '👑',
+    description: 'Pure stealth OLED black with champagne gold',
+    isDark: true,
+  },
+  emerald: {
+    name: 'Cyber Emerald',
+    emoji: '💎',
+    description: 'Alpine obsidian with luminous mint glow',
+    isDark: true,
+  },
+  amethyst: {
+    name: 'Royal Amethyst',
+    emoji: '🔮',
+    description: 'Imperial midnight velvet with electric violet',
+    isDark: true,
+  },
+  titanium: {
+    name: 'Studio Titanium',
+    emoji: '⚡',
+    description: 'Max contrast studio white with deep slate typography',
+    isDark: false,
+  },
 };

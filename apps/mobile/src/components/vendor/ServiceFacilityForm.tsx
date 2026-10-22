@@ -386,6 +386,59 @@ export function ServiceFacilityForm({
               );
             })}
         </ScrollView>
+
+        {/* YouTube Video Showcase Link */}
+        <View style={styles.youtubeInputSection}>
+          <View style={styles.youtubeHeaderRow}>
+            <View style={styles.youtubeIconWrap}>
+              <AppIcon name="play" size={10} color="#FFFFFF" />
+            </View>
+            <Typography
+              variant="caption"
+              weight="bold"
+              style={{
+                color: theme.colors.textPrimary,
+                marginLeft: 6,
+                fontSize: 11,
+              }}
+            >
+              YOUTUBE VIDEO SHOWCASE / VIRTUAL TOUR
+            </Typography>
+          </View>
+          <TextInput
+            placeholder="Paste YouTube link (https://youtube.com/watch?v=... or https://youtu.be/...)"
+            placeholderTextColor={theme.colors.textTertiary}
+            value={attributes.youtubeUrl || attributes.videoUrl || ''}
+            onChangeText={txt => {
+              updateAttr('youtubeUrl', txt.trim());
+              updateAttr('videoUrl', txt.trim());
+            }}
+            style={[
+              styles.urlInput,
+              {
+                color: theme.colors.textPrimary,
+                borderColor: theme.colors.borderLight,
+                backgroundColor: theme.isDark
+                  ? 'rgba(255,255,255,0.04)'
+                  : '#F8FAFC',
+                marginTop: 6,
+              },
+            ]}
+            autoCapitalize="none"
+          />
+          <Typography
+            variant="caption"
+            style={{
+              color: theme.colors.textTertiary,
+              marginTop: 4,
+              fontSize: 10,
+              lineHeight: 14,
+            }}
+          >
+            Showcases an interactive HD walk-through of your room and amenities
+            directly in the app, with 1-tap sharing for guests.
+          </Typography>
+        </View>
       </View>
     );
   };
@@ -1553,5 +1606,23 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingHorizontal: 10,
     fontSize: 12,
+  },
+  youtubeInputSection: {
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  youtubeHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  youtubeIconWrap: {
+    width: 18,
+    height: 18,
+    borderRadius: 5,
+    backgroundColor: '#EF4444',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

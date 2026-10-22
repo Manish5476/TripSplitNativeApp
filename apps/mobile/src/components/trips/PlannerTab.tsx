@@ -20,6 +20,7 @@ import Animated, {
   ZoomIn,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
 
@@ -36,6 +37,7 @@ import {
 } from '../../hooks/useReminders';
 import { useResponsive } from '../../hooks/useResponsive';
 import { useTravelPlan, usePlanMutations } from '../../hooks/useTravelPlan';
+import { useTravelerBookings } from '../../hooks/useLocal';
 import { useTheme } from '../../providers/ThemeProvider';
 import { tripsApi } from '../../services/api';
 import { Theme } from '../../theme';
@@ -600,7 +602,22 @@ export default function PlannerTab({
   const transports = plan?.transportDetails || [];
   const itinerary = plan?.itinerary || [];
 
-  const bookingsCount = flights.length + hotels.length + transports.length;
+  const { data: rawBookings = [] } = useTravelerBookings();
+  const tripVendorBookings = useMemo(() => {
+    const arr = Array.isArray(rawBookings) ? rawBookings : [];
+    return arr.filter(
+      (b: any) =>
+        b?.tripId === tripId ||
+        b?.reservation?.tripId === tripId ||
+        (trip?.title && b?.notes?.includes(trip.title)),
+    );
+  }, [rawBookings, tripId, trip?.title]);
+
+  const bookingsCount =
+    flights.length +
+    hotels.length +
+    transports.length +
+    tripVendorBookings.length;
 
   const tabsWithBadges = useMemo(
     () =>
@@ -1185,6 +1202,47 @@ export default function PlannerTab({
       // ─── Itinerary Day ───────────────────────────────────────
       if (type === 'day') {
         const isEdit = !!item?._id;
+
+        // Parse structured schedule if saved in notes or day object
+        let parsedNotes = {
+          morning: item?.morningActivity || '',
+          afternoon: item?.afternoonActivity || '',
+          sunset: item?.sunsetActivity || '',
+          evening: item?.eveningActivity || (item?.meals as any)?.dinner || '',
+          transitNotes: item?.transitNotes || '',
+          general: item?.notes || '',
+        };
+
+        if (item?.notes) {
+          try {
+            const raw = item.notes.trim();
+            if (raw.startsWith('{') && raw.endsWith('}')) {
+              const parsed = JSON.parse(raw);
+              if (parsed && typeof parsed === 'object') {
+                parsedNotes = {
+                  morning: parsed.morning || item.morningActivity || '',
+                  afternoon: parsed.afternoon || item.afternoonActivity || '',
+                  sunset: parsed.sunset || item.sunsetActivity || '',
+                  evening:
+                    parsed.evening ||
+                    item.eveningActivity ||
+                    (item?.meals as any)?.dinner ||
+                    '',
+                  transitNotes: parsed.transitNotes || item.transitNotes || '',
+                  general: parsed.general || '',
+                };
+              }
+            } else {
+              // Backward-compatibility: plain text activity string (e.g. "Manish")
+              if (!parsedNotes.afternoon) parsedNotes.afternoon = raw;
+              parsedNotes.general = raw;
+            }
+          } catch {
+            if (!parsedNotes.afternoon) parsedNotes.afternoon = item.notes;
+            parsedNotes.general = item.notes;
+          }
+        }
+
         setWizardConfig({
           title: isEdit ? 'Edit Itinerary Day' : 'Add Itinerary Day',
           icon: 'calendar',
@@ -1196,42 +1254,104 @@ export default function PlannerTab({
               icon: 'calendar',
               placeholder: 'Select Date',
               type: 'date',
+              halfWidth: true,
             },
             {
               key: 'destination',
               label: 'Destination',
               icon: 'map-pin',
-              placeholder: 'e.g. Goa, India',
-            },
-            {
-              key: 'transport',
-              label: 'Transport',
-              icon: 'car',
-              placeholder: 'e.g. Flight to Goa',
+              placeholder: 'e.g. Blossom park, Surat',
+              halfWidth: true,
             },
             {
               key: 'accommodation',
-              label: 'Accommodation',
+              label: 'Stay / Accommodation',
               icon: 'hotel',
-              placeholder: 'Hotel name',
+              placeholder: 'Hotel or resort name',
+              halfWidth: true,
+            },
+            {
+              key: 'transport',
+              label: 'Transit / Commute',
+              icon: 'car',
+              placeholder: 'e.g. Flight, Cab, Rental scooter',
+              halfWidth: true,
+            },
+            {
+              key: 'morningActivity',
+              label: 'Morning Activity (08:00 - 12:00)',
+              icon: 'coffee',
+              placeholder: 'e.g. Coastal café & morning stroll',
+            },
+            {
+              key: 'afternoonActivity',
+              label: 'Afternoon Adventure (12:00 - 16:30)',
+              icon: 'compass',
+              placeholder: 'e.g. Sightseeing, watersports, city walk',
+            },
+            {
+              key: 'sunsetActivity',
+              label: 'Golden Hour / Sunset (16:30 - 19:30)',
+              icon: 'sun',
+              placeholder: 'e.g. Sunset drinks & viewpoint',
+            },
+            {
+              key: 'eveningActivity',
+              label: 'Night Vibe / Dinner (19:30 - Late)',
+              icon: 'moon',
+              placeholder: 'e.g. Community feast, beach lounge',
+            },
+            {
+              key: 'transitNotes',
+              label: 'Transit Details / Commute Notes',
+              icon: 'navigation',
+              placeholder: 'e.g. 15 min scenic coastal ride, 12 min cab',
             },
             {
               key: 'notes',
-              label: 'Activities',
+              label: 'General Notes & Tips',
               icon: 'file-text',
-              placeholder: 'Beach hopping, dinner at sunset...',
+              placeholder: 'Beach hopping, entry tickets, packing tips...',
               multiline: true,
             },
           ],
           onSave: v => {
+            const morning = v.morningActivity?.trim() || '';
+            const afternoon = v.afternoonActivity?.trim() || '';
+            const sunset = v.sunsetActivity?.trim() || '';
+            const evening = v.eveningActivity?.trim() || '';
+            const transitNotes = v.transitNotes?.trim() || '';
+            const general = v.notes?.trim() || '';
+
+            // Store JSON structured notes to preserve all 4 milestones across any backend
+            const structuredNotes = JSON.stringify({
+              morning,
+              afternoon,
+              sunset,
+              evening,
+              transitNotes,
+              general,
+            });
+
             const payload = {
               day: item?.day || `Day ${(plan?.itinerary?.length || 0) + 1}`,
               date: v.date || '',
               destination: v.destination || '',
               transport: v.transport || '',
               accommodation: v.accommodation || '',
-              notes: v.notes || '',
+              morningActivity: morning,
+              afternoonActivity: afternoon,
+              sunsetActivity: sunset,
+              eveningActivity: evening,
+              transitNotes: transitNotes,
+              meals: {
+                ...(item?.meals || {}),
+                breakfast: morning,
+                dinner: evening,
+              },
+              notes: structuredNotes,
             };
+
             if (isEdit) {
               updateItineraryDay(
                 { dayId: item._id, data: payload },
@@ -1253,7 +1373,12 @@ export default function PlannerTab({
                 destination: item.destination || '',
                 transport: item.transport || '',
                 accommodation: item.accommodation || '',
-                notes: item.notes || '',
+                morningActivity: parsedNotes.morning,
+                afternoonActivity: parsedNotes.afternoon,
+                sunsetActivity: parsedNotes.sunset,
+                eveningActivity: parsedNotes.evening,
+                transitNotes: parsedNotes.transitNotes,
+                notes: parsedNotes.general,
               }
             : {},
         });
@@ -1980,6 +2105,7 @@ export default function PlannerTab({
       {/* Feed Timeline */}
       <ItineraryTimeline
         days={filteredItinerary}
+        vendorBookings={tripVendorBookings}
         onEdit={(index: number) => {
           const day = filteredItinerary[index];
           if (day) openWizard('day', day);
@@ -2008,6 +2134,267 @@ export default function PlannerTab({
   // 3. BOOKINGS VIEW
   const renderBookings = () => (
     <Animated.View entering={FadeIn} style={{ gap: 20 }}>
+      {/* ── Verified Vendor Stays & Digital Passes ── */}
+      {tripVendorBookings.length > 0 && (
+        <BookingSection
+          title="Digital Keycards & Stays"
+          icon="ticket"
+          color="#8B5CF6"
+          count={tripVendorBookings.length}
+          onAdd={() => router.push('/(app)/bookings')}
+        >
+          <View style={{ gap: 10 }}>
+            {tripVendorBookings.map((b: any, i: number) => {
+              const statusStr = (b.status || 'CONFIRMED').toUpperCase();
+              const isAccepted =
+                statusStr === 'ACCEPTED' || statusStr === 'CONFIRMED';
+              const isCompleted = statusStr === 'COMPLETED';
+              const isPending =
+                statusStr === 'PENDING' || statusStr === 'REQUESTED';
+              const isDeclined =
+                statusStr === 'DECLINED' || statusStr === 'REJECTED';
+              const isCancelled = statusStr === 'CANCELLED';
+
+              const statusColor =
+                isAccepted || isCompleted
+                  ? '#10B981'
+                  : isPending
+                    ? '#F59E0B'
+                    : '#EF4444';
+              const statusBg =
+                isAccepted || isCompleted
+                  ? 'rgba(16, 185, 129, 0.12)'
+                  : isPending
+                    ? 'rgba(245, 158, 11, 0.12)'
+                    : 'rgba(239, 68, 68, 0.12)';
+
+              const actionLabel = isCompleted
+                ? 'Past Voucher →'
+                : isAccepted
+                  ? 'Open 3D Keycard →'
+                  : isPending
+                    ? 'Review Request →'
+                    : 'View Notice →';
+
+              const actionColor = isAccepted
+                ? '#8B5CF6'
+                : isCompleted
+                  ? '#10B981'
+                  : isPending
+                    ? '#F59E0B'
+                    : '#EF4444';
+
+              const reason = b.rejectionReason || b.reason;
+
+              return (
+                <Animated.View
+                  entering={FadeInDown.delay(i * 30)}
+                  key={b.id || i}
+                >
+                  <GlassCard
+                    style={{
+                      padding: 14,
+                      borderRadius: 16,
+                      borderWidth: 1,
+                      borderColor: theme.isDark
+                        ? 'rgba(139, 92, 246, 0.28)'
+                        : 'rgba(139, 92, 246, 0.16)',
+                      backgroundColor: theme.isDark
+                        ? 'rgba(20, 24, 33, 0.8)'
+                        : '#FFFFFF',
+                    }}
+                    intensity={theme.isDark ? 16 : 8}
+                    pressable
+                    onPress={() => {
+                      haptics.light();
+                      router.push(`/(app)/bookings/${b.id}`);
+                    }}
+                  >
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        marginBottom: 8,
+                      }}
+                    >
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 10,
+                          flex: 1,
+                        }}
+                      >
+                        <View
+                          style={{
+                            width: 34,
+                            height: 34,
+                            borderRadius: 10,
+                            backgroundColor:
+                              isDeclined || isCancelled
+                                ? 'rgba(239, 68, 68, 0.12)'
+                                : 'rgba(139, 92, 246, 0.12)',
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                          }}
+                        >
+                          <AppIcon
+                            name={
+                              isDeclined || isCancelled
+                                ? 'slash'
+                                : isCompleted
+                                  ? 'award'
+                                  : 'key'
+                            }
+                            size={16}
+                            color={
+                              isDeclined || isCancelled
+                                ? '#EF4444'
+                                : isCompleted
+                                  ? '#10B981'
+                                  : '#8B5CF6'
+                            }
+                          />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text
+                            style={{
+                              fontSize: 15,
+                              fontWeight: '700',
+                              color: theme.colors.textPrimary,
+                            }}
+                            numberOfLines={1}
+                          >
+                            {b.businessName ||
+                              b.serviceName ||
+                              'Stay & Experience'}
+                          </Text>
+                          <Text
+                            style={{
+                              fontSize: 12,
+                              color: theme.colors.textTertiary,
+                              marginTop: 1,
+                            }}
+                          >
+                            {b.bookingDate
+                              ? `Date: ${b.bookingDate}`
+                              : 'Confirmed Pass'}{' '}
+                            · {b.guestCount || 2} Guests
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 5,
+                          paddingHorizontal: 8,
+                          paddingVertical: 4,
+                          borderRadius: 8,
+                          backgroundColor: statusBg,
+                        }}
+                      >
+                        <View
+                          style={{
+                            width: 6,
+                            height: 6,
+                            borderRadius: 3,
+                            backgroundColor: statusColor,
+                          }}
+                        />
+                        <Text
+                          style={{
+                            color: statusColor,
+                            fontSize: 11,
+                            fontWeight: '700',
+                          }}
+                        >
+                          {statusStr}
+                        </Text>
+                      </View>
+                    </View>
+
+                    {(isDeclined || isCancelled) && (
+                      <View
+                        style={{
+                          paddingHorizontal: 10,
+                          paddingVertical: 6,
+                          borderRadius: 8,
+                          backgroundColor: 'rgba(239, 68, 68, 0.08)',
+                          marginBottom: 8,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            color: '#EF4444',
+                            fontSize: 11,
+                            fontWeight: '600',
+                          }}
+                          numberOfLines={2}
+                        >
+                          {isDeclined ? 'Declined: ' : 'Cancelled: '}
+                          {reason || 'Accommodating dates unavailable'}
+                        </Text>
+                      </View>
+                    )}
+
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        paddingTop: 8,
+                        borderTopWidth: 1,
+                        borderTopColor: theme.isDark
+                          ? 'rgba(255,255,255,0.06)'
+                          : 'rgba(0,0,0,0.05)',
+                      }}
+                    >
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 5,
+                        }}
+                      >
+                        <AppIcon
+                          name="lock"
+                          size={12}
+                          color={theme.colors.textSecondary}
+                        />
+                        <Text
+                          style={{
+                            color: theme.colors.textSecondary,
+                            fontSize: 12,
+                            fontWeight: '600',
+                          }}
+                        >
+                          Ref:{' '}
+                          {b.bookingReference ||
+                            `#BK-${b.id?.slice(-4) || '8492'}`}
+                        </Text>
+                      </View>
+
+                      <Text
+                        style={{
+                          color: actionColor,
+                          fontSize: 12,
+                          fontWeight: '700',
+                        }}
+                      >
+                        {actionLabel}
+                      </Text>
+                    </View>
+                  </GlassCard>
+                </Animated.View>
+              );
+            })}
+          </View>
+        </BookingSection>
+      )}
+
       {/* Flights Section */}
       <BookingSection
         title="Flights & Air Travel"

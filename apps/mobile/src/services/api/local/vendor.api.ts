@@ -176,13 +176,23 @@ export const localVendorApi = {
 
   updateBookingRequestStatus: (
     requestId: string,
-    status: 'ACCEPTED' | 'DECLINED',
+    status: 'ACCEPTED' | 'DECLINED' | 'REJECTED' | 'COMPLETED',
+    rejectionReason?: string,
   ) =>
     apiClient.patch<{ success: boolean; data: BookingRequest }>(
       `/vendor/booking-requests/${requestId}`,
       {
-        action: status.toLowerCase() === 'accepted' ? 'accept' : 'decline',
+        action:
+          status.toLowerCase() === 'accepted'
+            ? 'accept'
+            : status.toLowerCase() === 'completed'
+              ? 'complete'
+              : status.toLowerCase() === 'rejected'
+                ? 'reject'
+                : 'decline',
         status,
+        reason: rejectionReason,
+        rejectionReason,
       },
     ),
 

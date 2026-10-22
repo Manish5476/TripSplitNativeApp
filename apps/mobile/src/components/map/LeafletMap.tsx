@@ -158,6 +158,16 @@ function buildHtml(
         }
         #map { width: 100%; height: 100%; }
 
+        /* Crisp high-resolution map tiles with zero watermarks */
+        .leaflet-tile {
+          filter: saturate(1.05) contrast(1.02);
+          -webkit-filter: saturate(1.05) contrast(1.02);
+        }
+        .osm-dark-tiles {
+          filter: invert(100%) hue-rotate(180deg) brightness(88%) contrast(115%) saturate(60%) !important;
+          -webkit-filter: invert(100%) hue-rotate(180deg) brightness(88%) contrast(115%) saturate(60%) !important;
+        }
+
         /* --- STOP PIN (DESTINATION CARD) --- */
         .stop-pin-wrapper {
           background: none !important;
@@ -636,17 +646,17 @@ function buildHtml(
         /* --- CONTROLS OVERLAY --- */
         .leaflet-control-zoom {
           border: none !important;
-          border-radius: 14px !important;
+          border-radius: 12px !important;
           overflow: hidden !important;
-          box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15) !important;
-          margin: 20px !important;
+          box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25) !important;
+          margin: 14px !important;
         }
         .leaflet-control-zoom a {
           background: ${isDark ? '#1E293B' : '#FFFFFF'} !important;
           color: ${isDark ? '#F8FAFC' : '#0F172A'} !important;
           border: none !important;
-          width: 40px !important; height: 40px !important;
-          line-height: 40px !important;
+          width: 36px !important; height: 36px !important;
+          line-height: 36px !important;
           font-size: 18px !important; font-weight: 700 !important;
           transition: all 0.2s ease !important;
         }
@@ -723,18 +733,19 @@ function buildHtml(
         }).setView([${initialRegion.latitude}, ${initialRegion.longitude}], 11);
 
         // --- Tile Layers (100% Free, Zero API Keys, No Watermarks, Ultra-High Resolution) ---
-        // CARTO Voyager: Crisp luxury travel map styling with global street & building coverage
-        var streetLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-          subdomains: 'abcd',
-          maxZoom: 20,
-          attribution: '&copy; CARTO &copy; OpenStreetMap'
+        // OpenStreetMap Standard Global Tiles: Crisp global coverage, zero keys, zero watermarks
+        var streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          subdomains: 'abc',
+          maxZoom: 19,
+          attribution: '&copy; OpenStreetMap'
         });
 
-        // CARTO Dark Matter: Deep sleek dark mode styling
-        var darkLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-          subdomains: 'abcd',
-          maxZoom: 20,
-          attribution: '&copy; CARTO &copy; OpenStreetMap'
+        // OpenStreetMap Dark Theme: Inverted sleek luxury dark styling with zero watermarks
+        var darkLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          subdomains: 'abc',
+          maxZoom: 19,
+          className: 'osm-dark-tiles',
+          attribution: '&copy; OpenStreetMap'
         });
 
         var satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
@@ -784,7 +795,7 @@ function buildHtml(
           postToHost({ type: 'mapPress', latitude: e.latlng.lat, longitude: e.latlng.lng });
         });
 
-        ${controls.showZoom ? `L.control.zoom({ position: 'bottomright' }).addTo(map);` : ''}
+        ${controls.showZoom ? `L.control.zoom({ position: 'topleft' }).addTo(map);` : ''}
 
         // --- Groups ---
         var stopsGroup = L.featureGroup().addTo(map);

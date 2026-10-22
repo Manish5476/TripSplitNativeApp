@@ -1,4 +1,4 @@
-﻿// src/services/ocr/ocr.types.ts
+// src/services/ocr/ocr.types.ts
 
 export interface OcrBoundingBox {
   x: number;
@@ -29,6 +29,11 @@ export interface OcrResult {
   text: string;
   blocks: OcrBlock[];
   isAvailable: boolean;
-  provider: 'mlkit-latin' | 'web-fallback' | 'unsupported';
+  provider:
+    | 'mlkit-latin'
+    | 'web-fallback'
+    | 'unsupported'
+    | 'ocr-space'
+    | 'offline-fallback';
   processingTimeMs?: number;
 }

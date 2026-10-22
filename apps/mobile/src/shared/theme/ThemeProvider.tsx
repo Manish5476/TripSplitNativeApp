@@ -55,15 +55,13 @@ export function AppThemeProvider({
 
 /** Hook for accessing the full TripSplit app theme. */
 export function useAppTheme(): AppTheme {
-  try {
-    const dsTheme = useDesignSystemTheme();
-    if (dsTheme && dsTheme.colors) {
-      return dsTheme as unknown as AppTheme;
-    }
-  } catch {
-    // fallback
+  const localContext = useContext(ThemeContext);
+  const dsTheme = useDesignSystemTheme();
+
+  if (dsTheme && dsTheme.colors) {
+    return dsTheme as unknown as AppTheme;
   }
-  return useContext(ThemeContext).theme;
+  return localContext.theme;
 }
 
 export function useThemeMode(): {
