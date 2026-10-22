@@ -132,6 +132,8 @@ export default function BookingDetailScreen() {
 
   const handleVendorComplete = async () => {
     if (!booking?.id) return;
+    const targetId =
+      booking.reservation?.id || (booking as any).reservationId || booking.id;
     Alert.alert(
       'Complete Reservation',
       'Confirm guest check-out and mark this reservation as successfully fulfilled?',
@@ -143,7 +145,7 @@ export default function BookingDetailScreen() {
             try {
               haptics.success();
               await updateStatusMutation.mutateAsync({
-                requestId: booking.id,
+                requestId: targetId,
                 status: 'COMPLETED',
               });
               Alert.alert(

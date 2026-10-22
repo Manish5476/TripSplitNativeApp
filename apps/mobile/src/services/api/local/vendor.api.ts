@@ -178,23 +178,37 @@ export const localVendorApi = {
     requestId: string,
     status: 'ACCEPTED' | 'DECLINED' | 'REJECTED' | 'COMPLETED',
     rejectionReason?: string,
-  ) =>
-    apiClient.patch<{ success: boolean; data: BookingRequest }>(
+  ) => {
+    if (status.toUpperCase() === 'COMPLETED') {
+      return apiClient
+        .patch<{ success: boolean; data: any }>(
+          `/vendor/reservations/${requestId}/complete`,
+        )
+        .catch(() =>
+          apiClient.patch<{ success: boolean; data: any }>(
+            `/vendor/booking-requests/${requestId}`,
+            {
+              action: 'complete',
+              status: 'COMPLETED',
+            },
+          ),
+        );
+    }
+    return apiClient.patch<{ success: boolean; data: BookingRequest }>(
       `/vendor/booking-requests/${requestId}`,
       {
         action:
           status.toLowerCase() === 'accepted'
             ? 'accept'
-            : status.toLowerCase() === 'completed'
-              ? 'complete'
-              : status.toLowerCase() === 'rejected'
-                ? 'reject'
-                : 'decline',
+            : status.toLowerCase() === 'rejected'
+              ? 'reject'
+              : 'decline',
         status,
         reason: rejectionReason,
         rejectionReason,
       },
-    ),
+    );
+  },
 
   getReservations: (businessId: string) =>
     apiClient.get<{ success: boolean; data: Reservation[] }>(
