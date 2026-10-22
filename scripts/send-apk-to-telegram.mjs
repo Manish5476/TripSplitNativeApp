@@ -31,7 +31,6 @@ loadEnv();
 const BOT_TOKEN =
   process.env.TELEGRAM_BOT_TOKEN || '8916221005:AAHD_hZiXtRe3Oo99BnXLkkOGSQPYV7e2y4';
 
-// Target can be supplied via argument, TELEGRAM_CHANNEL_ID, or defaults to TELEGRAM_CHAT_ID (User DM)
 const targetChat =
   process.argv[2] || process.env.TELEGRAM_CHANNEL_ID || process.env.TELEGRAM_CHAT_ID || '895863447';
 
@@ -64,26 +63,64 @@ const dateStr = now.toLocaleDateString('en-US', {
   year: 'numeric',
 });
 
-const caption = `🚀 <b>Wakeru / TripSplit Android Release Build</b>
+// Upload to tmpfiles for 1-click browser direct download link
+console.log(`[Upload] Generating direct 1-click download link via tmpfiles.org...`);
+let directUrl = '';
+const tmpResult = spawnSync(
+  'curl.exe',
+  ['-s', '-F', `file=@${apkPath}`, 'https://tmpfiles.org/api/v1/upload'],
+  { encoding: 'utf8', windowsHide: true },
+);
+
+if (tmpResult.stdout) {
+  try {
+    const tmpJson = JSON.parse(tmpResult.stdout);
+    if (tmpJson.status === 'success' && tmpJson.data?.url) {
+      directUrl = tmpJson.data.url.replace('https://tmpfiles.org/', 'https://tmpfiles.org/dl/');
+      console.log(`✅ [Direct Download URL]: ${directUrl}`);
+    }
+  } catch {
+    console.log(`[Upload] Note: tmpfiles link generation skipped or timed out.`);
+  }
+}
+
+const caption = `🚀 <b>Wakeru / TripSplit Android Release v1.1.0</b>
 ━━━━━━━━━━━━━━━━━━━━━
 📱 <b>Package:</b> <code>com.wakeru.tripsplit</code>
-📦 <b>File:</b> <code>app-release.apk</code> (${sizeMb} MB)
+📦 <b>File:</b> <code>TripSplit-Release-v1.1.0.apk</code> (${sizeMb} MB)
 🕒 <b>Built:</b> ${dateStr} at ${timeStr}
 ⚡ <b>Architecture:</b> <code>arm64-v8a</code> (Release Signed)
-🌿 <b>Git Branch:</b> <code>fix/vendor-booking-and-trips-audit</code>
+🌿 <b>Git Commit:</b> <code>cc0cb2c</code> (main)
 
-✨ <b>Included Highlights:</b>
-• 🛎️ <b>Vendor Bookings & Instant Approval:</b> Prominent "✓ Accept & Confirm" / "✕ Decline" buttons for merchant reviews
-• 🔔 <b>Real Android Push Notifications:</b> High-priority notifications via @notifee for booking requests & confirmations
-• 📜 <b>Explore UI & Gesture Unlock:</b> Curated card feed default + failOffsetY gesture unlock for smooth vertical scrolling
-• 🎫 <b>Auto-Booking Sync:</b> Auto-adds hotel/activity bookings into Trip Itinerary
-• 🎴 <b>High-Vibe Story Deck:</b> Living Expedition Card & Travel Mood Story Rail
-• ⚡ <b>Pure React Native 0.86:</b> Hermes Engine & TurboModules enabled
+✨ <b>Key Updates in this Build:</b>
+• 🗺️ <b>Map Bottom Sheet Dragging Fixed:</b> Removed pan gesture conflict. Smooth vertical drag upward/downward on itinerary bottom sheet + tap handle to toggle.
+• 🎫 <b>Itinerary Reservation Sync Fixed:</b> Defensive coordinate sanitization preventing schema CastError when syncing bookings to travel plans.
+• 🏢 <b>Full Vendor Ecosystem:</b> Vendor dashboard, business inspection modal, booking approvals/declines, and live lead tracking.
+• 🎨 <b>Appearance & Themes:</b> Curated luxury palettes (Travo, Tide, Eco) with guaranteed AAA contrast ratio and font safety.
+• 📱 <b>Offline Voucher Vault:</b> Offline-first QR vouchers and reservation wallet.
+${directUrl ? `\n📥 <b>Direct Download Link:</b>\n${directUrl}` : ''}
 
 <i>Ready for direct installation on Android smartphone!</i>`;
 
-console.log(`[Telegram] Uploading via curl.exe to handle large 46.6MB multipart stream cleanly...`);
+// Send a status message to Telegram first to notify user immediately
+console.log(`[Telegram] Sending notification message...`);
+spawnSync(
+  'curl.exe',
+  [
+    '-s',
+    '-F',
+    `chat_id=${targetChat}`,
+    '-F',
+    `text=${caption}`,
+    '-F',
+    'parse_mode=HTML',
+    `https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`,
+  ],
+  { encoding: 'utf8', windowsHide: true },
+);
 
+// Upload APK document directly to Telegram
+console.log(`[Telegram] Uploading APK document file (${sizeMb} MB) to Telegram...`);
 const curlResult = spawnSync(
   'curl.exe',
   [
@@ -95,11 +132,9 @@ const curlResult = spawnSync(
     '-F',
     `chat_id=${targetChat}`,
     '-F',
-    `document=@${apkPath};filename=TripSplit-Release-v1.0.apk`,
+    `document=@${apkPath};filename=TripSplit-Release-v1.1.0.apk`,
     '-F',
-    `caption=${caption}`,
-    '-F',
-    'parse_mode=HTML',
+    `caption=TripSplit Release v1.1.0 (Built ${dateStr} ${timeStr})`,
     `https://api.telegram.org/bot${BOT_TOKEN}/sendDocument`,
   ],
   {
@@ -120,29 +155,6 @@ try {
     process.exit(1);
   }
   console.log(`✅ [Telegram] APK successfully delivered! Message ID: ${json.result?.message_id}`);
-
-  // Also upload to tmpfiles for 1-click browser download link
-  console.log(`[Upload] Generating direct 1-click download link via tmpfiles.org...`);
-  const tmpResult = spawnSync(
-    'curl.exe',
-    ['-s', '-F', `file=@${apkPath}`, 'https://tmpfiles.org/api/v1/upload'],
-    { encoding: 'utf8', windowsHide: true },
-  );
-
-  if (tmpResult.stdout) {
-    try {
-      const tmpJson = JSON.parse(tmpResult.stdout);
-      if (tmpJson.status === 'success' && tmpJson.data?.url) {
-        const directUrl = tmpJson.data.url.replace(
-          'https://tmpfiles.org/',
-          'https://tmpfiles.org/dl/',
-        );
-        console.log(`✅ [Direct Download URL]: ${directUrl}`);
-      }
-    } catch {
-      // Non-fatal
-    }
-  }
 } catch (e) {
   console.error(
     `❌ [Telegram] Failed to parse API response:`,
