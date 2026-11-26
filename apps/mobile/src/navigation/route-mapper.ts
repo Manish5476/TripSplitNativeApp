@@ -34,12 +34,21 @@ export function mapPathToRoute(
   ) {
     return { name: 'Tabs', params: { screen: 'Home', ...queryParams } };
   }
-  if (
-    cleanPath === '(app)/(tabs)/trips' ||
-    cleanPath === '(app)/trips' ||
-    cleanPath === 'trips'
-  ) {
+  if (cleanPath === '(app)/(tabs)/trips') {
     return { name: 'Tabs', params: { screen: 'TripsTab', ...queryParams } };
+  }
+  if (
+    cleanPath === '(app)/trips' ||
+    cleanPath === 'trips' ||
+    cleanPath === '(app)/trips/index' ||
+    cleanPath === 'trips/index' ||
+    cleanPath === '(app)/trips/all' ||
+    cleanPath === 'trips/all'
+  ) {
+    return {
+      name: 'AllTrips',
+      params: Object.keys(queryParams).length > 0 ? queryParams : undefined,
+    };
   }
   if (
     cleanPath === '(app)/(tabs)/expenses' ||
@@ -347,7 +356,11 @@ export function mapPathToRoute(
     };
 
   const tripDetailMatch = cleanPath.match(/^(?:\(app\)\/)?trips\/([^/]+)$/);
-  if (tripDetailMatch)
+  if (
+    tripDetailMatch &&
+    tripDetailMatch[1] !== 'index' &&
+    tripDetailMatch[1] !== 'all'
+  )
     return {
       name: 'TripDetails',
       params: { id: tripDetailMatch[1], ...queryParams },
@@ -420,6 +433,9 @@ export function mapPathToRoute(
       name: 'AdminPlanDetail',
       params: { id: adminPlanMatch[1], ...queryParams },
     };
+
+  if (cleanPath === 'dev/logs' || cleanPath === '(app)/dev/logs')
+    return { name: 'DevLogs', params: queryParams };
 
   if (cleanPath === 'plans' || cleanPath === '(app)/plans')
     return { name: 'Plans', params: queryParams };

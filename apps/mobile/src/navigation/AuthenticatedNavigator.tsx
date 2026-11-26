@@ -32,6 +32,7 @@ import NotificationsScreen from '../app/(app)/(tabs)/notifications';
 import ProfileScreen from '../app/(app)/(tabs)/profile';
 
 // Stack screens
+import AllTripsScreen from '../app/(app)/trips/index';
 import CreateTripScreen from '../app/(app)/create-trip';
 import TripDetailsScreen from '../app/(app)/trips/[id]';
 import TripExpensesScreen from '../app/(app)/trips/[id]/expenses';
@@ -98,6 +99,7 @@ import PlansScreen from '../app/(app)/plans';
 import ReceiptConfirmScreen from '../app/(app)/receipts/confirm';
 import BalancesScreen from '../app/(app)/balances';
 import SplitsScreen from '../app/(app)/splits';
+import DevLogsScreen from '../app/(app)/dev/logs';
 
 import { navigationRef } from './navigationRef';
 import { usePathname } from '../shims/expo-router';
@@ -240,6 +242,7 @@ export function AuthenticatedNavigator() {
       'Plans',
       'Balances',
       'Splits',
+      'DevLogs',
     ];
     return (
       dedicatedRoutes.includes(currentRoute) ||
@@ -294,6 +297,7 @@ export function AuthenticatedNavigator() {
                     }}
                   >
                     <Stack.Screen name="Tabs" component={BottomTabs} />
+                    <Stack.Screen name="AllTrips" component={AllTripsScreen} />
                     <Stack.Screen
                       name="CreateTrip"
                       component={CreateTripScreen}
@@ -548,6 +552,7 @@ export function AuthenticatedNavigator() {
                     />
                     <Stack.Screen name="Balances" component={BalancesScreen} />
                     <Stack.Screen name="Splits" component={SplitsScreen} />
+                    <Stack.Screen name="DevLogs" component={DevLogsScreen} />
                   </Stack.Navigator>
 
                   {shouldShowGlobalBottomBar && <GlobalFloatingTabBar />}

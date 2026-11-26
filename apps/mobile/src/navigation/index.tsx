@@ -1,10 +1,15 @@
-import React from 'react';
-import { NavigationContainer, LinkingOptions } from '@react-navigation/native';
-import { navigationRef } from './navigationRef';
+import React, { useMemo } from 'react';
+import {
+  NavigationContainer,
+  DefaultTheme,
+  DarkTheme,
+  LinkingOptions,
+} from '@react-navigation/native';
+import { flushPendingNavigations, navigationRef } from './navigationRef';
 import { useAuthSession } from '@/features/authentication/presentation/hooks/AuthSessionProvider';
 import { GuestNavigator } from './GuestNavigator';
 import { AuthenticatedNavigator } from './AuthenticatedNavigator';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, StatusBar } from 'react-native';
 import { useTheme } from '@tripsplit/design-system';
 import GlobalLoader from '../components/common/GlobalLoader';
 import { GlobalBackground } from '../components/ui/GlobalBackground';
@@ -30,6 +35,7 @@ const linking: LinkingOptions<any> = {
           ProfileTab: 'profile',
         },
       },
+      AllTrips: 'trips/all',
       TripDetails: 'trips/:id',
       TripExpenses: 'trips/:id/expenses',
       AddExpense: 'trips/:id/add-expense',
@@ -89,6 +95,23 @@ export function RootNavigator() {
     isAuthenticated,
   );
 
+  const navTheme = useMemo(() => {
+    const base = theme.isDark ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      dark: theme.isDark,
+      colors: {
+        ...base.colors,
+        primary: theme.colors.accent,
+        background: theme.colors.background,
+        card: theme.colors.surface,
+        text: theme.colors.textPrimary,
+        border: theme.colors.border,
+        notification: theme.colors.accent,
+      },
+    };
+  }, [theme]);
+
   React.useEffect(() => {
     initialize();
   }, [initialize]);
@@ -114,9 +137,20 @@ export function RootNavigator() {
   console.log('>>> [BOOT] RootNavigator: isLoggedIn =', isLoggedIn);
 
   return (
-    <NavigationContainer ref={navigationRef} linking={linking}>
-      {isLoggedIn ? <AuthenticatedNavigator /> : <GuestNavigator />}
-    </NavigationContainer>
+    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+      <StatusBar
+        barStyle={theme.isDark ? 'light-content' : 'dark-content'}
+        backgroundColor={theme.colors.background}
+      />
+      <NavigationContainer
+        ref={navigationRef}
+        linking={linking}
+        theme={navTheme}
+        onReady={flushPendingNavigations}
+      >
+        {isLoggedIn ? <AuthenticatedNavigator /> : <GuestNavigator />}
+      </NavigationContainer>
+    </View>
   );
 }
 

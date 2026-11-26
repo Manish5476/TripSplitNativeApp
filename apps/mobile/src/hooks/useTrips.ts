@@ -53,8 +53,11 @@ export function useMyTrips(filters?: {
             .catch(() => {});
         }
         return response.data; // returns { trips, pagination, stats }
-      } catch {
+      } catch (error) {
         const localTrips = await tripRepository.getLocalTrips();
+        if (localTrips.length === 0) {
+          throw error;
+        }
         const mappedTrips = localTrips.map(lt => {
           if (lt.rawJson) {
             try {
@@ -89,12 +92,17 @@ export function useMyTrips(filters?: {
       }
     },
     getNextPageParam: lastPage => {
-      if (!lastPage?.pagination) return undefined;
-      const { page, totalPages } = lastPage.pagination;
-      if (page < totalPages) return page + 1;
+      const pagination = lastPage?.pagination;
+      if (!pagination) return undefined;
+      const currentPage = Number(pagination.page ?? 1);
+      const totalPages = Number(pagination.totalPages ?? pagination.pages ?? 1);
+      if (pagination.hasMore === true || currentPage < totalPages) {
+        return currentPage + 1;
+      }
       return undefined;
     },
     initialPageParam: 1,
+    retry: 1,
   });
 }
 

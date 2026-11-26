@@ -64,6 +64,8 @@ export function usePathname(): string {
         return '/dashboard';
       case 'TripsTab':
         return '/home';
+      case 'AllTrips':
+        return '/trips';
       case 'ExpensesTab':
         return '/expenses';
       case 'FinanceTab':

@@ -1,10 +1,7 @@
-import AppIcon from '../../../components/common/AppIcon';
-import GlobalLoader from '../../../components/common/GlobalLoader';
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
   StyleSheet,
-  Animated,
   RefreshControl,
   Platform,
   Pressable,
@@ -13,23 +10,42 @@ import {
   TextInput,
   Image,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import { useTheme } from '../../../../src/providers/ThemeProvider';
-import { useMyTrips } from '../../../../src/hooks';
-import { ITrip } from '../../../../src/types/trip.types';
-import { mapTripToCardUI } from '../../../../src/mappers/trip.mapper';
-import { TripCardUI } from '../../../../src/mappers/trip.presentation';
-import { haptics } from '../../../../src/utils/haptics';
-import { GUARANTEED_FALLBACK_COVER } from '../../../../src/utils/tripImage';
+import AppIcon from '../../../components/common/AppIcon';
+import GlobalLoader from '../../../components/common/GlobalLoader';
+import { Button } from '../../../components/ui/Button';
+import { Card } from '../../../components/ui/Card';
+import { ErrorBoundary } from '../../../components/ui/ErrorBoundary';
+import { GlobalBackground } from '../../../components/ui/GlobalBackground';
+import { TripTabs } from '../../../components/ui/TripTabs';
+import { Typography } from '../../../components/ui/Typography';
+import { useMyTrips } from '../../../hooks';
+import { mapTripToCardUI } from '../../../mappers/trip.mapper';
+import { TripCardUI } from '../../../mappers/trip.presentation';
+import { useTheme } from '../../../providers/ThemeProvider';
+import type { Theme } from '../../../theme';
+import { ITrip } from '../../../types/trip.types';
+import { haptics } from '../../../utils/haptics';
+import { GUARANTEED_FALLBACK_COVER } from '../../../utils/tripImage';
 
-import { GlassCard } from '../../../../src/components/ui/GlassCard';
-import { Typography } from '../../../../src/components/ui/Typography';
-import { TripTabs } from '../../../../src/components/ui/TripTabs';
-import { GlobalBackground } from '../../../../src/components/ui/GlobalBackground';
-import type { Theme } from '../../../../src/theme';
+const FILTERS = [
+  { id: 'all', label: 'All Trips' },
+  { id: 'active', label: 'Active' },
+  { id: 'planning', label: 'Planning' },
+  { id: 'completed', label: 'Completed' },
+  { id: 'archived', label: 'Archived' },
+] as const;
+
+const VALID_FILTER_IDS = new Set<string>(FILTERS.map(f => f.id));
+
+function normalizeFilterParam(value: unknown): string {
+  if (typeof value !== 'string') return 'all';
+  const normalized = value.trim().toLowerCase();
+  return VALID_FILTER_IDS.has(normalized) ? normalized : 'all';
+}
 
 // ============================================================
 // PREMIUM TRIP CARD
@@ -44,7 +60,7 @@ function PremiumTripCard({
   width: number;
 }) {
   const theme = useTheme();
-  const styles = getStyles(theme);
+  const styles = useMemo(() => getStyles(theme), [theme]);
   const isLive = trip.status === 'active';
   const [imgSrc, setImgSrc] = useState(
     trip.coverImage || GUARANTEED_FALLBACK_COVER,
@@ -55,18 +71,18 @@ function PremiumTripCard({
   }, [trip.coverImage]);
 
   return (
-    <Pressable
-      style={({ hovered, pressed }: any) => [
-        { width, marginBottom: theme.spacing[6] },
-        pressed && { transform: [{ scale: 0.97 }] },
-        Platform.OS === 'web' && hovered && { transform: [{ translateY: -4 }] },
-      ]}
-      onPress={() => {
-        haptics.light();
-        onPress();
-      }}
-    >
-      <GlassCard style={styles.tripCard} intensity={theme.isDark ? 15 : 40}>
+    <View style={{ width, marginBottom: theme.spacing[4] }}>
+      <Card
+        variant="outlined"
+        padding={0}
+        style={styles.tripCard}
+        accessibilityLabel={`Open trip ${trip.title}`}
+        onPress={() => {
+          if (!trip.id) return;
+          haptics.light();
+          onPress();
+        }}
+      >
         {/* Hero Image Section */}
         <View style={styles.heroWrap}>
           <Image
@@ -80,8 +96,8 @@ function PremiumTripCard({
             }}
           />
           <LinearGradient
-            colors={['transparent', 'rgba(0,0,0,0.45)']}
-            locations={[0.45, 1]}
+            colors={['rgba(0,0,0,0.1)', 'rgba(0,0,0,0.7)']}
+            locations={[0.35, 1]}
             style={StyleSheet.absoluteFill}
           />
 
@@ -90,30 +106,41 @@ function PremiumTripCard({
             <View
               style={[
                 styles.statusBadge,
-                isLive
-                  ? {
-                      backgroundColor: theme.colors.success,
-                      borderWidth: 1,
-                      borderColor: '#059669',
-                    }
-                  : {
-                      backgroundColor: 'rgba(0,0,0,0.6)',
-                      borderWidth: 1,
-                      borderColor: 'rgba(255,255,255,0.2)',
-                    },
+                {
+                  borderColor: isLive
+                    ? theme.colors.success
+                    : 'rgba(255,255,255,0.22)',
+                },
               ]}
             >
-              <Typography variant="caption" weight="bold" color="textInverse">
+              {isLive ? (
+                <View
+                  style={[
+                    styles.liveDot,
+                    { backgroundColor: theme.colors.success },
+                  ]}
+                />
+              ) : null}
+              <Typography
+                variant="caption"
+                weight="bold"
+                style={{ color: '#FFFFFF' }}
+              >
                 {trip.statusLabel}
               </Typography>
             </View>
-            {trip.memberCount > 0 && (
+            {trip.memberCount > 0 ? (
               <View style={styles.memberBadge}>
-                <Typography variant="caption" weight="bold" color="textInverse">
-                  👤 {trip.memberCount}
+                <Typography
+                  variant="caption"
+                  weight="bold"
+                  style={{ color: '#FFFFFF' }}
+                >
+                  {trip.memberCount}{' '}
+                  {trip.memberCount === 1 ? 'member' : 'members'}
                 </Typography>
               </View>
-            )}
+            ) : null}
           </View>
 
           {/* Bottom Metadata */}
@@ -121,51 +148,53 @@ function PremiumTripCard({
             <Typography
               variant="h2"
               weight="bold"
-              color="textInverse"
-              style={{ marginBottom: 4 }}
+              style={{ color: '#FFFFFF', marginBottom: 4 }}
               numberOfLines={1}
             >
               {trip.title}
             </Typography>
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 8,
-                opacity: 0.9,
-              }}
-            >
+            <View style={styles.heroMetaRow}>
               <Typography
                 variant="caption"
                 weight="semibold"
-                color="textInverse"
+                style={{ color: 'rgba(255,255,255,0.92)' }}
               >
                 {trip.dateRange}
               </Typography>
-              <Typography variant="caption" color="textInverse">
-                •
-              </Typography>
-              <Typography
-                variant="caption"
-                weight="semibold"
-                color="textInverse"
-              >
-                {trip.duration}
-              </Typography>
-              {trip.stopCountLabel !== 'No Stops' && (
+              {trip.duration ? (
                 <>
-                  <Typography variant="caption" color="textInverse">
+                  <Typography
+                    variant="caption"
+                    style={{ color: 'rgba(255,255,255,0.75)' }}
+                  >
                     •
                   </Typography>
                   <Typography
                     variant="caption"
                     weight="semibold"
-                    color="textInverse"
+                    style={{ color: 'rgba(255,255,255,0.92)' }}
                   >
-                    📍 {trip.stopCountLabel}
+                    {trip.duration}
                   </Typography>
                 </>
-              )}
+              ) : null}
+              {trip.stopCountLabel !== 'No Stops' ? (
+                <>
+                  <Typography
+                    variant="caption"
+                    style={{ color: 'rgba(255,255,255,0.75)' }}
+                  >
+                    •
+                  </Typography>
+                  <Typography
+                    variant="caption"
+                    weight="semibold"
+                    style={{ color: 'rgba(255,255,255,0.92)' }}
+                  >
+                    {trip.stopCountLabel}
+                  </Typography>
+                </>
+              ) : null}
             </View>
           </View>
         </View>
@@ -204,38 +233,30 @@ function PremiumTripCard({
           <View
             style={[
               styles.progressTrack,
-              { backgroundColor: theme.colors.borderLight },
+              { backgroundColor: theme.colors.surfaceElevated },
             ]}
           >
             <View
               style={[
                 styles.progressFill,
                 {
-                  width: `${trip.progressValue}%`,
+                  width: `${Math.min(Math.max(trip.progressValue, 0), 100)}%`,
                   backgroundColor: trip.isOverBudget
-                    ? theme.colors.danger
-                    : theme.colors.primary,
+                    ? theme.colors.negative
+                    : theme.colors.accent,
                 },
               ]}
             />
           </View>
         </View>
-      </GlassCard>
-    </Pressable>
+      </Card>
+    </View>
   );
 }
 
 // ============================================================
 // FILTER CHIPS
 // ============================================================
-const FILTERS = [
-  { id: 'all', label: 'All Trips' },
-  { id: 'active', label: 'Active' },
-  { id: 'planning', label: 'Planning' },
-  { id: 'completed', label: 'Completed' },
-  { id: 'archived', label: 'Archived' },
-];
-
 function FilterChips({
   activeFilter,
   setFilter,
@@ -243,13 +264,13 @@ function FilterChips({
   activeFilter: string;
   setFilter: (f: string) => void;
 }) {
-  const tabs = React.useMemo(
+  const tabs = useMemo(
     () => FILTERS.map(f => ({ id: f.id, label: f.label })),
     [],
   );
 
   return (
-    <View style={{ paddingBottom: 8 }}>
+    <View style={{ paddingBottom: 4 }}>
       <TripTabs
         tabs={tabs}
         activeTab={activeFilter}
@@ -273,13 +294,13 @@ function SearchBar({
   setQuery: (q: string) => void;
 }) {
   const theme = useTheme();
-  const styles = getStyles(theme);
+  const styles = useMemo(() => getStyles(theme), [theme]);
 
   return (
     <View style={styles.searchWrap}>
       <AppIcon
         name="search"
-        size={20}
+        size={18}
         color={theme.colors.textTertiary}
         style={styles.searchIcon}
       />
@@ -289,101 +310,187 @@ function SearchBar({
         placeholderTextColor={theme.colors.textTertiary}
         value={query}
         onChangeText={setQuery}
+        returnKeyType="search"
+        clearButtonMode="while-editing"
+        testID="all-trips-search-input"
       />
-      {query.length > 0 && (
-        <Pressable onPress={() => setQuery('')} style={styles.searchClearBtn}>
+      {query.length > 0 ? (
+        <Pressable
+          onPress={() => setQuery('')}
+          style={styles.searchClearBtn}
+          accessibilityLabel="Clear search"
+          hitSlop={8}
+        >
           <AppIcon
             name="close-circle"
             size={18}
             color={theme.colors.textTertiary}
           />
         </Pressable>
-      )}
+      ) : null}
     </View>
   );
 }
 
 // ============================================================
-// EMPTY STATE
+// STATES (EMPTY / FILTERED / ERROR / SKELETON)
 // ============================================================
-function EmptyState() {
+function EmptyState({ onCreateTrip }: { onCreateTrip: () => void }) {
   const theme = useTheme();
-  const styles = getStyles(theme);
+  const styles = useMemo(() => getStyles(theme), [theme]);
 
   return (
-    <View style={styles.emptyStateWrap}>
-      <Typography variant="display" style={{ fontSize: 64, marginBottom: 16 }}>
-        ✈️
-      </Typography>
-      <Typography
-        variant="h2"
-        weight="bold"
-        color="textPrimary"
-        style={{ marginBottom: 8 }}
-      >
-        No trips found
-      </Typography>
-      <Typography
-        variant="bodySm"
-        color="textSecondary"
-        style={{ textAlign: 'center', marginBottom: 24, paddingHorizontal: 32 }}
-      >
-        Time to pack your bags! Create a new trip to start planning your next
-        adventure.
-      </Typography>
-      <Pressable
-        style={({ hovered }: any) => [
-          styles.primaryBtn,
-          { backgroundColor: theme.colors.primary },
-          Platform.OS === 'web' && hovered && { opacity: 0.9 },
-        ]}
-        onPress={() => router.push('/(app)/create-trip' as any)}
-      >
-        <AppIcon name="add" size={18} color={theme.colors.textInverse} />
-        <Typography variant="bodySm" weight="bold" color="textInverse">
-          Create Trip
+    <View style={styles.emptyStateWrap} testID="all-trips-empty">
+      <Card variant="outlined" padding={24} style={styles.stateCard}>
+        <Typography
+          variant="h2"
+          weight="bold"
+          color="textPrimary"
+          align="center"
+        >
+          No trips yet
         </Typography>
-      </Pressable>
+        <Typography
+          variant="bodySm"
+          color="textSecondary"
+          align="center"
+          style={styles.stateBody}
+        >
+          Your next adventure starts here. Create a trip to track shared
+          expenses, plan stops, and split bills with your crew.
+        </Typography>
+        <Button
+          title="Create Trip"
+          onPress={onCreateTrip}
+          leftIcon={
+            <AppIcon name="add" size={18} color={theme.colors.accentOn} />
+          }
+          size="md"
+          testID="all-trips-create-btn"
+        />
+      </Card>
     </View>
   );
 }
 
-// ============================================================
-// SKELETON LOADER
-// ============================================================
-function SkeletonLoader({ width }: { width: number }) {
+function FilteredEmptyState({ onReset }: { onReset: () => void }) {
   const theme = useTheme();
-  const styles = getStyles(theme);
+  const styles = useMemo(() => getStyles(theme), [theme]);
 
   return (
-    <View style={{ width, marginBottom: theme.spacing[6] }}>
-      <GlassCard style={styles.tripCard} intensity={theme.isDark ? 5 : 20}>
+    <View style={styles.emptyStateWrap} testID="all-trips-filtered-empty">
+      <Card variant="outlined" padding={24} style={styles.stateCard}>
+        <Typography
+          variant="h3"
+          weight="bold"
+          color="textPrimary"
+          align="center"
+        >
+          No matching trips
+        </Typography>
+        <Typography
+          variant="bodySm"
+          color="textSecondary"
+          align="center"
+          style={styles.stateBody}
+        >
+          No trips match your current filter or search query.
+        </Typography>
+        <Button
+          title="Reset Filters"
+          variant="secondary"
+          onPress={onReset}
+          size="md"
+          testID="all-trips-reset-filters-btn"
+        />
+      </Card>
+    </View>
+  );
+}
+
+function ErrorState({
+  message,
+  onRetry,
+  onCreateTrip,
+}: {
+  message?: string;
+  onRetry: () => void;
+  onCreateTrip: () => void;
+}) {
+  const theme = useTheme();
+  const styles = useMemo(() => getStyles(theme), [theme]);
+
+  return (
+    <View style={styles.emptyStateWrap} testID="all-trips-error">
+      <Card variant="outlined" padding={24} style={styles.stateCard}>
+        <Typography variant="h3" weight="bold" color="danger" align="center">
+          Couldn't load trips
+        </Typography>
+        <Typography
+          variant="bodySm"
+          color="textSecondary"
+          align="center"
+          style={styles.stateBody}
+        >
+          {message && message.trim().length > 0
+            ? message
+            : 'Check your internet connection and try again.'}
+        </Typography>
+        <View style={styles.errorActionsRow}>
+          <Button
+            title="Try Again"
+            onPress={onRetry}
+            size="md"
+            testID="all-trips-retry-btn"
+          />
+          <Button
+            title="Create Trip"
+            variant="outline"
+            onPress={onCreateTrip}
+            size="md"
+          />
+        </View>
+      </Card>
+    </View>
+  );
+}
+
+function SkeletonLoader({ width, index }: { width: number; index: number }) {
+  const theme = useTheme();
+  const styles = useMemo(() => getStyles(theme), [theme]);
+
+  return (
+    <View
+      style={{ width, marginBottom: theme.spacing[4] }}
+      testID={`all-trips-skeleton-${index}`}
+    >
+      <Card variant="outlined" padding={0} style={styles.tripCard}>
         <View
           style={[
             styles.heroWrap,
-            { backgroundColor: theme.colors.borderLight },
+            { backgroundColor: theme.colors.surfaceElevated },
           ]}
         />
         <View style={styles.financialWrap}>
           <View
             style={{
-              width: '40%',
+              width: '45%',
               height: 16,
-              backgroundColor: theme.colors.borderLight,
-              borderRadius: 4,
+              backgroundColor: theme.colors.surfaceElevated,
+              borderRadius: 6,
               marginBottom: 12,
             }}
           />
           <View
             style={{
               width: '100%',
-              height: 8,
-              backgroundColor: theme.colors.borderLight,
-              borderRadius: 4,
+              height: 6,
+              backgroundColor: theme.colors.surfaceElevated,
+              borderRadius: 3,
             }}
           />
         </View>
-      </GlassCard>
+      </Card>
     </View>
   );
 }
@@ -391,20 +498,45 @@ function SkeletonLoader({ width }: { width: number }) {
 // ============================================================
 // MAIN COMPONENT
 // ============================================================
-export default function TripsListScreen() {
+export function TripsListScreen() {
   const theme = useTheme();
-  const styles = getStyles(theme);
+  const styles = useMemo(() => getStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const [containerWidth, setContainerWidth] = useState(windowWidth);
+
+  const params = useLocalSearchParams<{
+    status?: string;
+    filter?: string;
+    searchName?: string;
+  }>();
+
+  const initialFilter = normalizeFilterParam(params?.status ?? params?.filter);
+  const initialSearch =
+    typeof params?.searchName === 'string' ? params.searchName : '';
+
+  const [activeFilter, setActiveFilter] = useState<string>(initialFilter);
+  const [searchQuery, setSearchQuery] = useState<string>(initialSearch);
 
   useEffect(() => {
     setContainerWidth(windowWidth);
   }, [windowWidth]);
 
+  useEffect(() => {
+    const nextFilter = normalizeFilterParam(params?.status ?? params?.filter);
+    if (params?.status || params?.filter) {
+      setActiveFilter(nextFilter);
+    }
+    if (typeof params?.searchName === 'string') {
+      setSearchQuery(params.searchName);
+    }
+  }, [params?.status, params?.filter, params?.searchName]);
+
   const {
     data: rawData,
     isLoading,
+    isError,
+    error,
     refetch,
     isFetching,
     hasNextPage,
@@ -412,13 +544,10 @@ export default function TripsListScreen() {
     isFetchingNextPage,
   } = useMyTrips();
 
-  const [activeFilter, setActiveFilter] = useState('all');
-  const [searchQuery, setSearchQuery] = useState('');
-
   // Dynamic responsive grid calculation
   const contentWidth = Math.min(containerWidth, 1600);
-  const padding = theme.spacing[4] * 2; // 32px total horizontal padding
-  const gap = theme.spacing[4]; // 16px gap between cards
+  const padding = theme.spacing[4] * 2;
+  const gap = theme.spacing[4];
 
   const numColumns = useMemo(() => {
     if (contentWidth >= 1440) return 4;
@@ -428,7 +557,10 @@ export default function TripsListScreen() {
   }, [contentWidth]);
 
   const cardWidth = useMemo(() => {
-    const availableSpace = contentWidth - padding - (numColumns - 1) * gap;
+    const availableSpace = Math.max(
+      contentWidth - padding - (numColumns - 1) * gap,
+      200,
+    );
     return Math.floor(availableSpace / numColumns);
   }, [contentWidth, padding, numColumns, gap]);
 
@@ -437,11 +569,14 @@ export default function TripsListScreen() {
     if (!rawData) return [];
     let trips: ITrip[] = [];
 
-    if ((rawData as any).pages) {
-      // Handle InfiniteQuery response
-      (rawData as any).pages.forEach((page: any) => {
-        if (page && Array.isArray(page.trips)) {
-          trips.push(...page.trips);
+    if (Array.isArray((rawData as { pages?: unknown[] }).pages)) {
+      (rawData as { pages: unknown[] }).pages.forEach(page => {
+        if (
+          page &&
+          typeof page === 'object' &&
+          Array.isArray((page as { trips?: ITrip[] }).trips)
+        ) {
+          trips.push(...(page as { trips: ITrip[] }).trips);
         } else if (Array.isArray(page)) {
           trips.push(...page);
         }
@@ -449,15 +584,23 @@ export default function TripsListScreen() {
     } else if (Array.isArray(rawData)) {
       trips = rawData;
     } else if (rawData && typeof rawData === 'object') {
-      const dataObj = (rawData as any).data || rawData;
+      const recordData = rawData as unknown as Record<string, unknown>;
+      const dataObj =
+        recordData.data !== undefined ? recordData.data : recordData;
       if (Array.isArray(dataObj)) {
-        trips = dataObj;
-      } else if (dataObj && Array.isArray(dataObj.trips)) {
-        trips = dataObj.trips;
+        trips = dataObj as ITrip[];
+      } else if (
+        dataObj &&
+        typeof dataObj === 'object' &&
+        Array.isArray((dataObj as { trips?: ITrip[] }).trips)
+      ) {
+        trips = (dataObj as { trips: ITrip[] }).trips;
       }
     }
 
-    return trips.map((t: ITrip) => mapTripToCardUI(t));
+    return trips
+      .filter((t): t is ITrip => Boolean(t && typeof t === 'object'))
+      .map(t => mapTripToCardUI(t));
   }, [rawData]);
 
   // Apply Filters & Search
@@ -467,39 +610,31 @@ export default function TripsListScreen() {
       result = result.filter(t => t.status === activeFilter);
     }
     if (searchQuery.trim().length > 0) {
-      const q = searchQuery.toLowerCase();
+      const q = searchQuery.trim().toLowerCase();
       result = result.filter(t => t.title.toLowerCase().includes(q));
     }
     return result;
   }, [tripsUI, activeFilter, searchQuery]);
 
-  const renderHeader = () => (
-    <View style={styles.headerArea}>
-      <View style={styles.headerTop}>
-        <Typography variant="h1" weight="black" color="textPrimary">
-          All Trips
-        </Typography>
-        <View style={styles.headerActions}>
-          <Pressable
-            style={({ hovered }: any) => [
-              styles.iconBtn,
-              {
-                backgroundColor: theme.isDark
-                  ? 'rgba(255,255,255,0.05)'
-                  : 'rgba(0,0,0,0.03)',
-              },
-              Platform.OS === 'web' && hovered && { opacity: 0.8 },
-            ]}
-            onPress={() => router.push('/(app)/create-trip' as any)}
-          >
-            <AppIcon name="add" size={24} color={theme.colors.primary} />
-          </Pressable>
-        </View>
-      </View>
-      <SearchBar query={searchQuery} setQuery={setSearchQuery} />
-      <FilterChips activeFilter={activeFilter} setFilter={setActiveFilter} />
-    </View>
-  );
+  const handleCreateTrip = () => {
+    haptics.light();
+    router.push('/(app)/create-trip' as any);
+  };
+
+  const handleBack = () => {
+    haptics.light();
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/(app)/(tabs)/dashboard' as any);
+    }
+  };
+
+  const showErrorState = isError && tripsUI.length === 0;
+  const tripCountLabel =
+    tripsUI.length === 1
+      ? '1 registered trip'
+      : `${tripsUI.length} registered trips`;
 
   return (
     <GlobalBackground>
@@ -512,31 +647,103 @@ export default function TripsListScreen() {
           }
         }}
       >
+        {/* Fixed Header & Search/Filter Controls (prevents keyboard focus loss on Android) */}
+        <View style={styles.headerArea}>
+          <View style={styles.headerTop}>
+            <View style={styles.headerLeft}>
+              <Pressable
+                style={({ pressed }) => [
+                  styles.iconBtn,
+                  pressed && { opacity: 0.7 },
+                ]}
+                onPress={handleBack}
+                accessibilityRole="button"
+                accessibilityLabel="Go back"
+                hitSlop={8}
+                testID="all-trips-back-btn"
+              >
+                <AppIcon
+                  name="arrow-left"
+                  size={20}
+                  color={theme.colors.textPrimary}
+                />
+              </Pressable>
+              <View>
+                <Typography variant="h2" weight="bold" color="textPrimary">
+                  All Trips
+                </Typography>
+                <Typography variant="caption" color="textTertiary">
+                  {isLoading ? 'Loading your expeditions...' : tripCountLabel}
+                </Typography>
+              </View>
+            </View>
+            <Pressable
+              style={({ pressed }) => [
+                styles.iconBtn,
+                pressed && { opacity: 0.7 },
+              ]}
+              onPress={handleCreateTrip}
+              accessibilityRole="button"
+              accessibilityLabel="Create trip"
+              hitSlop={8}
+              testID="all-trips-header-add-btn"
+            >
+              <AppIcon name="add" size={22} color={theme.colors.accent} />
+            </Pressable>
+          </View>
+
+          <SearchBar query={searchQuery} setQuery={setSearchQuery} />
+          <FilterChips
+            activeFilter={activeFilter}
+            setFilter={setActiveFilter}
+          />
+        </View>
+
         <FlatList
           data={
             isLoading
-              ? ([1, 2, 3, 4, 5, 6, 7, 8] as unknown as TripCardUI[])
-              : filteredTrips
+              ? ([1, 2, 3, 4] as unknown as TripCardUI[])
+              : showErrorState
+                ? []
+                : filteredTrips
           }
           keyExtractor={(item, index) =>
-            isLoading ? `skeleton-${index}` : (item as TripCardUI).id
+            isLoading
+              ? `skeleton-${index}`
+              : `${(item as TripCardUI).id || 'trip'}-${index}`
           }
-          ListHeaderComponent={renderHeader}
-          ListEmptyComponent={!isLoading ? <EmptyState /> : null}
+          ListEmptyComponent={
+            isLoading ? null : showErrorState ? (
+              <ErrorState
+                message={error instanceof Error ? error.message : undefined}
+                onRetry={() => refetch()}
+                onCreateTrip={handleCreateTrip}
+              />
+            ) : tripsUI.length > 0 ? (
+              <FilteredEmptyState
+                onReset={() => {
+                  setActiveFilter('all');
+                  setSearchQuery('');
+                }}
+              />
+            ) : (
+              <EmptyState onCreateTrip={handleCreateTrip} />
+            )
+          }
           ListFooterComponent={
             isFetchingNextPage ? (
               <View style={{ paddingVertical: 24, alignItems: 'center' }}>
                 <GlobalLoader
                   variant="inline"
                   size="small"
-                  color={theme.colors.primary}
+                  color={theme.colors.accent}
                 />
               </View>
             ) : null
           }
           contentContainerStyle={[
             styles.scrollContent,
-            { paddingBottom: insets.bottom + 100 },
+            { paddingBottom: insets.bottom + 40 },
           ]}
           numColumns={numColumns}
           key={`trips-grid-${numColumns}`}
@@ -544,8 +751,9 @@ export default function TripsListScreen() {
           refreshControl={
             <RefreshControl
               refreshing={isFetching && !isLoading}
-              onRefresh={refetch}
-              tintColor={theme.colors.primary}
+              onRefresh={() => refetch()}
+              tintColor={theme.colors.accent}
+              colors={[theme.colors.accent]}
             />
           }
           columnWrapperStyle={numColumns > 1 ? styles.columnWrapper : undefined}
@@ -555,9 +763,9 @@ export default function TripsListScreen() {
             }
           }}
           onEndReachedThreshold={0.4}
-          renderItem={({ item }) => {
+          renderItem={({ item, index }) => {
             if (isLoading) {
-              return <SkeletonLoader width={cardWidth} />;
+              return <SkeletonLoader width={cardWidth} index={index} />;
             }
             const trip = item as TripCardUI;
             return (
@@ -574,32 +782,53 @@ export default function TripsListScreen() {
   );
 }
 
+export default function AllTripsScreen() {
+  const [boundaryKey, setBoundaryKey] = useState(0);
+
+  return (
+    <ErrorBoundary
+      title="Unable to open All Trips"
+      description="Something went wrong while loading your trips. Tap Try Again to reload this screen."
+      onReset={() => setBoundaryKey(k => k + 1)}
+    >
+      <TripsListScreen key={boundaryKey} />
+    </ErrorBoundary>
+  );
+}
+
 // ============================================================
 // STYLES
 // ============================================================
 function getStyles(theme: Theme) {
   return StyleSheet.create({
     container: { flex: 1 },
-    scrollContent: {
-      padding: theme.spacing[4],
+    headerArea: {
+      paddingHorizontal: theme.spacing[4],
+      paddingTop: theme.spacing[2],
+      paddingBottom: theme.spacing[2],
       alignSelf: 'center',
       width: '100%',
       maxWidth: 1600,
     },
-    columnWrapper: { gap: theme.spacing[4], justifyContent: 'flex-start' },
-
-    headerArea: { marginBottom: theme.spacing[6] },
     headerTop: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      marginBottom: theme.spacing[4],
+      marginBottom: theme.spacing[3],
     },
-    headerActions: { flexDirection: 'row', gap: theme.spacing[3] },
+    headerLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing[3],
+      flex: 1,
+    },
     iconBtn: {
       width: 44,
       height: 44,
       borderRadius: theme.borderRadius.full,
+      backgroundColor: theme.colors.surface,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -607,61 +836,62 @@ function getStyles(theme: Theme) {
     searchWrap: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: theme.isDark
-        ? 'rgba(255,255,255,0.05)'
-        : 'rgba(0,0,0,0.03)',
+      backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.lg,
       paddingHorizontal: theme.spacing[3],
-      height: 48,
-      marginBottom: theme.spacing[4],
+      height: 46,
+      marginBottom: theme.spacing[3],
       borderWidth: 1,
-      borderColor: theme.colors.borderLight,
+      borderColor: theme.colors.border,
     },
     searchIcon: { marginRight: theme.spacing[2] },
     searchInput: {
       flex: 1,
-      fontSize: 16,
+      fontSize: 15,
       height: '100%',
-      outlineStyle: 'none',
-    } as any,
+      ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : {}),
+    },
     searchClearBtn: { padding: theme.spacing[1] },
 
-    filterScroll: {
-      gap: theme.spacing[2],
-      paddingHorizontal: 2,
-      paddingBottom: theme.spacing[2],
-    },
-    filterChip: {
+    scrollContent: {
       paddingHorizontal: theme.spacing[4],
-      paddingVertical: 8,
-      borderRadius: theme.borderRadius.full,
-      borderWidth: 1,
+      paddingTop: theme.spacing[2],
+      alignSelf: 'center',
+      width: '100%',
+      maxWidth: 1600,
     },
+    columnWrapper: { gap: theme.spacing[4], justifyContent: 'flex-start' },
 
     emptyStateWrap: {
       alignItems: 'center',
       justifyContent: 'center',
-      paddingVertical: theme.spacing[12],
+      paddingVertical: theme.spacing[8],
     },
-    primaryBtn: {
-      flexDirection: 'row',
+    stateCard: {
+      width: '100%',
+      maxWidth: 440,
       alignItems: 'center',
-      gap: theme.spacing[2],
-      paddingHorizontal: theme.spacing[6],
-      paddingVertical: theme.spacing[3],
-      borderRadius: theme.borderRadius.full,
+      gap: theme.spacing[3],
+    },
+    stateBody: {
+      textAlign: 'center',
+      marginBottom: theme.spacing[2],
+    },
+    errorActionsRow: {
+      flexDirection: 'row',
+      gap: theme.spacing[3],
+      flexWrap: 'wrap',
+      justifyContent: 'center',
     },
 
     tripCard: {
-      padding: 0,
-      borderRadius: theme.borderRadius['2xl'],
       overflow: 'hidden',
     },
     heroWrap: {
       width: '100%',
       height: 200,
       position: 'relative',
-      backgroundColor: theme.isDark ? '#1E293B' : '#CBD5E1',
+      backgroundColor: theme.colors.surfaceElevated,
     },
     heroImage: { width: '100%', height: '100%' },
     heroTop: {
@@ -671,17 +901,28 @@ function getStyles(theme: Theme) {
       right: theme.spacing[4],
       flexDirection: 'row',
       justifyContent: 'space-between',
+      alignItems: 'center',
     },
     statusBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
       paddingHorizontal: 10,
       paddingVertical: 4,
       borderRadius: theme.borderRadius.full,
+      backgroundColor: 'rgba(10, 12, 16, 0.78)',
+      borderWidth: 1,
+    },
+    liveDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
     },
     memberBadge: {
       paddingHorizontal: 10,
       paddingVertical: 4,
       borderRadius: theme.borderRadius.full,
-      backgroundColor: 'rgba(0,0,0,0.5)',
+      backgroundColor: 'rgba(10, 12, 16, 0.72)',
       borderWidth: 1,
       borderColor: 'rgba(255,255,255,0.2)',
     },
@@ -690,6 +931,12 @@ function getStyles(theme: Theme) {
       bottom: theme.spacing[4],
       left: theme.spacing[4],
       right: theme.spacing[4],
+    },
+    heroMetaRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      flexWrap: 'wrap',
     },
 
     financialWrap: { padding: theme.spacing[4] },

@@ -24,11 +24,16 @@ import { queryKeys } from '../../../hooks/queryKeys';
 import { useTheme } from '../../../providers/ThemeProvider';
 import { useAuthStore } from '../../../stores/auth.store';
 import { useResponsive } from '../../../hooks/useResponsive';
+import { ModeSwitch } from '../../../components/navigation/ModeSwitch';
 import { haptics } from '../../../utils/haptics';
 import { safeFormatCurrency } from '../../../utils/formatters';
 
 import { GlobalBackground } from '../../../components/ui/GlobalBackground';
 import { GlassCard } from '../../../components/ui/GlassCard';
+import { Card } from '../../../components/ui/Card';
+import { AmountText } from '../../../components/ui/AmountText';
+import { Chip } from '../../../components/ui/Chip';
+import { Skeleton } from '../../../components/ui/Skeleton';
 import { ProgressBar } from '../../../components/ui/ProgressBar';
 import { Avatar } from '../../../components/ui/Avatar';
 import { AvatarGroup } from '../../../components/ui/AvatarGroup';
@@ -52,53 +57,21 @@ import {
 import { useAds } from '../../../hooks/useAds';
 import { TravelAffiliateCard } from '../../../components/ads/TravelAffiliateCard';
 import type { Theme } from '../../../theme';
+import { layout, radius, typeScale } from '@tripsplit/design-system';
 
 // ============================================================
 // CONSTANTS
 // ============================================================
 
-const CATEGORY_CONFIG: Record<
-  string,
-  { icon: string; color: string; bg: string; label: string }
-> = {
-  food: {
-    icon: 'utensils',
-    color: '#F43F5E',
-    bg: '#FFE4E6',
-    label: 'Food & Dining',
-  },
-  stay: {
-    icon: 'hotel',
-    color: '#10B981',
-    bg: '#ECFDF5',
-    label: 'Accommodation',
-  },
-  transport: {
-    icon: 'car',
-    color: '#06B6D4',
-    bg: '#CFFAFE',
-    label: 'Transport',
-  },
-  activity: {
-    icon: 'zap',
-    color: '#8B5CF6',
-    bg: '#EDE9FE',
-    label: 'Activities',
-  },
-  shopping: {
-    icon: 'shopping-bag',
-    color: '#F59E0B',
-    bg: '#FEF3C7',
-    label: 'Shopping',
-  },
-  health: {
-    icon: 'heart-pulse',
-    color: '#EF4444',
-    bg: '#FEE2E2',
-    label: 'Health',
-  },
-  bills: { icon: 'file-text', color: '#6366F1', bg: '#EEF2FF', label: 'Bills' },
-  other: { icon: 'tag', color: '#71717A', bg: '#F4F4F5', label: 'Other' },
+const CATEGORY_CONFIG: Record<string, { icon: string; label: string }> = {
+  food: { icon: 'utensils', label: 'Food & Dining' },
+  stay: { icon: 'hotel', label: 'Accommodation' },
+  transport: { icon: 'car', label: 'Transport' },
+  activity: { icon: 'zap', label: 'Activities' },
+  shopping: { icon: 'shopping-bag', label: 'Shopping' },
+  health: { icon: 'heart-pulse', label: 'Health' },
+  bills: { icon: 'file-text', label: 'Bills' },
+  other: { icon: 'tag', label: 'Other' },
 };
 
 const ACTION_CONFIG = [
@@ -108,7 +81,6 @@ const ACTION_CONFIG = [
     label: 'Add Expense',
     sub: 'Log cost',
     route: '/(app)/quick-actions',
-    gradient: ['#F43F5E', '#E11D48'],
   },
   {
     id: 'trip',
@@ -116,7 +88,6 @@ const ACTION_CONFIG = [
     label: 'New Trip',
     sub: 'Plan trip',
     route: '/(app)/create-trip',
-    gradient: ['#38BDF8', '#2563EB'],
   },
   {
     id: 'settle',
@@ -124,7 +95,6 @@ const ACTION_CONFIG = [
     label: 'Settle Up',
     sub: 'Balances',
     route: '/(app)/settlements',
-    gradient: ['#10B981', '#059669'],
   },
   {
     id: 'analytics',
@@ -132,7 +102,6 @@ const ACTION_CONFIG = [
     label: 'Analytics',
     sub: 'Reports',
     route: '/(app)/analytics',
-    gradient: ['#8B5CF6', '#6D28D9'],
   },
 ];
 
@@ -248,47 +217,38 @@ function ExecutiveBalanceCard({
   onPressExplain?: () => void;
 }) {
   const theme = useTheme();
+  const isZero = Math.abs(netBalance) < 0.01;
   const isPositive = netBalance >= 0;
-  const isZero = netBalance === 0;
-  const cs = currency === 'INR' ? '₹' : currency === 'USD' ? '$' : '€';
 
   return (
-    <GlassCard style={balanceStyles.card} intensity={theme.isDark ? 24 : 35}>
+    <Card variant="outlined" padding={20} style={{ gap: 18 }}>
       {/* Top Net Balance Block */}
       <View style={balanceStyles.topRow}>
-        <View>
+        <View style={{ flex: 1, minWidth: 0, marginRight: 12 }}>
           <Text
             style={[
-              balanceStyles.label,
+              typeScale.micro,
               {
-                color: theme.isDark
-                  ? 'rgba(255,255,255,0.7)'
-                  : 'rgba(0,0,0,0.6)',
+                color: theme.colors.textTertiary,
+                letterSpacing: 0.8,
+                textTransform: 'uppercase',
               },
             ]}
           >
             OVERALL NET BALANCE
           </Text>
+          <AmountText
+            amount={netBalance}
+            currency={currency}
+            showSign={!isZero}
+            polarity={isZero ? 'neutral' : isPositive ? 'positive' : 'negative'}
+            variant="display"
+            style={{ marginTop: 4 }}
+          />
           <Text
             style={[
-              balanceStyles.netValue,
-              {
-                color: isZero
-                  ? theme.colors.textPrimary
-                  : isPositive
-                    ? '#10B981'
-                    : '#EF4444',
-              },
-            ]}
-          >
-            {isZero ? '' : isPositive ? '+' : '−'}
-            {cs}
-            {Math.abs(netBalance).toLocaleString('en-IN')}
-          </Text>
-          <Text
-            style={[
-              balanceStyles.subText,
-              { color: theme.colors.textSecondary },
+              typeScale.caption,
+              { color: theme.colors.textSecondary, marginTop: 4 },
             ]}
           >
             {isZero
@@ -299,30 +259,10 @@ function ExecutiveBalanceCard({
           </Text>
         </View>
 
-        <View
-          style={[
-            balanceStyles.statusTag,
-            {
-              backgroundColor: isPositive
-                ? 'rgba(16,185,129,0.15)'
-                : 'rgba(239,68,68,0.15)',
-            },
-          ]}
-        >
-          <AppIcon
-            name={isPositive ? 'arrow-up-right' : 'arrow-down-left'}
-            size={14}
-            color={isPositive ? '#10B981' : '#EF4444'}
-          />
-          <Text
-            style={[
-              balanceStyles.statusTagText,
-              { color: isPositive ? '#10B981' : '#EF4444' },
-            ]}
-          >
-            {isZero ? 'Settled' : isPositive ? 'In Credit' : 'In Debt'}
-          </Text>
-        </View>
+        <Chip
+          label={isZero ? 'Settled' : isPositive ? 'Owed' : 'You owe'}
+          tone={isZero ? 'neutral' : isPositive ? 'positive' : 'negative'}
+        />
       </View>
 
       {/* Dual Bottom Split Metrics */}
@@ -331,62 +271,68 @@ function ExecutiveBalanceCard({
           balanceStyles.statsSplitRow,
           {
             backgroundColor: theme.isDark
-              ? 'rgba(255,255,255,0.06)'
-              : 'rgba(0,0,0,0.03)',
-            borderColor: theme.isDark
-              ? 'rgba(255,255,255,0.08)'
-              : 'rgba(0,0,0,0.04)',
+              ? theme.colors.surfaceElevated
+              : theme.colors.surfaceMuted,
+            borderColor: theme.colors.border,
           },
         ]}
       >
         <View style={balanceStyles.statTile}>
           <View
-            style={[balanceStyles.statDot, { backgroundColor: '#EF4444' }]}
+            style={[
+              balanceStyles.statDot,
+              { backgroundColor: theme.colors.negative },
+            ]}
           />
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
             <Text
               style={[
-                balanceStyles.statLabel,
-                { color: theme.colors.textTertiary },
+                typeScale.micro,
+                { color: theme.colors.textTertiary, letterSpacing: 0.6 },
               ]}
             >
               YOU OWE
             </Text>
-            <Text style={[balanceStyles.statAmount, { color: '#EF4444' }]}>
-              {cs}
-              {totalOwed.toLocaleString('en-IN')}
-            </Text>
+            <AmountText
+              amount={totalOwed}
+              currency={currency}
+              polarity="negative"
+              variant="body"
+              style={{ marginTop: 2 }}
+            />
           </View>
         </View>
 
         <View
           style={[
             balanceStyles.statDivider,
-            {
-              backgroundColor: theme.isDark
-                ? 'rgba(255,255,255,0.1)'
-                : 'rgba(0,0,0,0.08)',
-            },
+            { backgroundColor: theme.colors.border },
           ]}
         />
 
         <View style={balanceStyles.statTile}>
           <View
-            style={[balanceStyles.statDot, { backgroundColor: '#10B981' }]}
+            style={[
+              balanceStyles.statDot,
+              { backgroundColor: theme.colors.positive },
+            ]}
           />
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
             <Text
               style={[
-                balanceStyles.statLabel,
-                { color: theme.colors.textTertiary },
+                typeScale.micro,
+                { color: theme.colors.textTertiary, letterSpacing: 0.6 },
               ]}
             >
               OWED TO YOU
             </Text>
-            <Text style={[balanceStyles.statAmount, { color: '#10B981' }]}>
-              {cs}
-              {totalLent.toLocaleString('en-IN')}
-            </Text>
+            <AmountText
+              amount={totalLent}
+              currency={currency}
+              polarity="positive"
+              variant="body"
+              style={{ marginTop: 2 }}
+            />
           </View>
         </View>
       </View>
@@ -395,42 +341,36 @@ function ExecutiveBalanceCard({
       {onPressExplain && (
         <Pressable
           onPress={onPressExplain}
-          style={[
+          style={({ pressed }) => [
             balanceStyles.explainRow,
             {
-              backgroundColor: theme.isDark
-                ? 'rgba(255,255,255,0.06)'
-                : 'rgba(0,0,0,0.03)',
-              borderColor: theme.isDark
-                ? 'rgba(255,255,255,0.08)'
-                : 'rgba(0,0,0,0.05)',
+              borderTopWidth: 1,
+              borderTopColor: theme.colors.border,
+              paddingTop: 14,
+              opacity: pressed ? 0.72 : 1,
             },
           ]}
           hitSlop={6}
         >
           <View style={balanceStyles.explainLeft}>
-            <AppIcon
-              name="help-circle"
-              size={13}
-              color={theme.colors.primary}
-            />
+            <AppIcon name="help-circle" size={16} color={theme.colors.accent} />
             <Text
               style={[
-                balanceStyles.explainText,
-                { color: theme.colors.textPrimary },
+                typeScale.caption,
+                { color: theme.colors.textSecondary, fontWeight: '600' },
               ]}
             >
               How was this calculated?
             </Text>
           </View>
           <AppIcon
-            name="arrow-right"
-            size={13}
-            color={theme.colors.textSecondary}
+            name="chevron-right"
+            size={16}
+            color={theme.colors.textTertiary}
           />
         </Pressable>
       )}
-    </GlassCard>
+    </Card>
   );
 }
 
@@ -599,21 +539,29 @@ function ExpenseRow({
         expenseStyles(theme).row,
         pressed && {
           backgroundColor: theme.isDark
-            ? 'rgba(255,255,255,0.03)'
-            : 'rgba(0,0,0,0.02)',
+            ? theme.colors.surfaceElevated
+            : theme.colors.surfaceMuted,
         },
       ]}
     >
       <View
         style={[
           expenseStyles(theme).iconWrap,
-          { backgroundColor: `${cat.color}15` },
+          {
+            backgroundColor: theme.isDark
+              ? theme.colors.surfaceElevated
+              : theme.colors.surfaceMuted,
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+          },
         ]}
       >
-        <AppIcon name={cat.icon as any} size={16} color={cat.color} />
+        <AppIcon name={cat.icon as any} size={18} color={theme.colors.accent} />
       </View>
 
-      <View style={expenseStyles(theme).info}>
+      <View
+        style={[expenseStyles(theme).info, { minWidth: 0, marginRight: 12 }]}
+      >
         <Text
           style={[
             expenseStyles(theme).title,
@@ -623,43 +571,31 @@ function ExpenseRow({
         >
           {expense.title}
         </Text>
-        <View style={expenseStyles(theme).meta}>
+        <Text
+          style={[
+            expenseStyles(theme).metaText,
+            { color: theme.colors.textSecondary },
+          ]}
+          numberOfLines={1}
+        >
+          {expense.tripTitle || 'Trip'} · {dateLabel} ·{' '}
           <Text
-            style={[
-              expenseStyles(theme).metaText,
-              { color: theme.colors.textTertiary },
-            ]}
-          >
-            {expense.tripTitle || 'Trip'} · {dateLabel}
-          </Text>
-          <View
-            style={[
-              expenseStyles(theme).dot,
-              { backgroundColor: theme.colors.textTertiary },
-            ]}
-          />
-          <Text
-            style={[
-              expenseStyles(theme).metaTag,
-              { color: isYouPaid ? '#10B981' : '#EF4444' },
-            ]}
+            style={{
+              color: isYouPaid ? theme.colors.positive : theme.colors.negative,
+              fontWeight: '600',
+            }}
           >
             {isYouPaid ? 'You paid' : `${expense.paidByName || 'Other'} paid`}
           </Text>
-        </View>
+        </Text>
       </View>
 
-      <Text
-        style={[
-          expenseStyles(theme).amount,
-          { color: isYouPaid ? '#10B981' : theme.colors.textPrimary },
-        ]}
-      >
-        {isYouPaid ? '+' : ''}₹
-        {(expense.amountBase || expense.amountLocal || 0).toLocaleString(
-          'en-IN',
-        )}
-      </Text>
+      <AmountText
+        amount={expense.amountBase || expense.amountLocal || 0}
+        showSign={isYouPaid}
+        polarity={isYouPaid ? 'positive' : 'neutral'}
+        variant="body"
+      />
     </Pressable>
   );
 }
@@ -668,10 +604,7 @@ function CategoryBreakdown({ categories }: { categories: any[] }) {
   const theme = useTheme();
 
   return (
-    <GlassCard
-      style={categoryStyles(theme).card}
-      intensity={theme.isDark ? 25 : 45}
-    >
+    <Card variant="outlined" padding={18}>
       <SectionHeader icon="pie-chart" title="Spending Breakdown" />
 
       <View style={categoryStyles(theme).list}>
@@ -688,13 +621,19 @@ function CategoryBreakdown({ categories }: { categories: any[] }) {
               <View
                 style={[
                   categoryStyles(theme).iconAura,
-                  { backgroundColor: `${config.color}15` },
+                  {
+                    backgroundColor: theme.isDark
+                      ? theme.colors.surfaceElevated
+                      : theme.colors.surfaceMuted,
+                    borderWidth: 1,
+                    borderColor: theme.colors.border,
+                  },
                 ]}
               >
                 <AppIcon
                   name={config.icon as any}
-                  size={15}
-                  color={config.color}
+                  size={16}
+                  color={theme.colors.accent}
                 />
               </View>
 
@@ -708,14 +647,11 @@ function CategoryBreakdown({ categories }: { categories: any[] }) {
                   >
                     {config.label}
                   </Text>
-                  <Text
-                    style={[
-                      categoryStyles(theme).catAmount,
-                      { color: theme.colors.textPrimary },
-                    ]}
-                  >
-                    ₹{(cat.totalAmount || 0).toLocaleString('en-IN')}
-                  </Text>
+                  <AmountText
+                    amount={cat.totalAmount || 0}
+                    polarity="neutral"
+                    variant="caption"
+                  />
                 </View>
                 <ProgressBar
                   progress={cat.percentage / 100}
@@ -728,7 +664,7 @@ function CategoryBreakdown({ categories }: { categories: any[] }) {
           );
         })}
       </View>
-    </GlassCard>
+    </Card>
   );
 }
 
@@ -879,20 +815,34 @@ export default function DashboardScreen() {
   if (isLoading && !refreshing && !data?.quickStats && !data?.balances) {
     return (
       <GlobalBackground>
-        <View style={mainStyles(theme).loadingContainer}>
-          <GlobalLoader
-            variant="inline"
-            size="large"
-            color={theme.colors.primary}
-          />
-          <Text
-            style={[
-              mainStyles(theme).loadingText,
-              { color: theme.colors.textSecondary },
-            ]}
+        <View
+          style={{
+            flex: 1,
+            paddingHorizontal: layout.screenPadding,
+            paddingTop:
+              Platform.OS === 'web' ? 24 : Math.max(insets.top, 24) + 16,
+            gap: 16,
+          }}
+        >
+          <View
+            style={{
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+            }}
           >
-            Loading your dashboard…
-          </Text>
+            <View style={{ gap: 6 }}>
+              <Skeleton width={110} height={14} />
+              <Skeleton width={160} height={28} />
+            </View>
+            <Skeleton width={44} height={44} borderRadius={22} />
+          </View>
+          <Skeleton height={190} borderRadius={radius.card} />
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            <Skeleton width="48%" height={72} borderRadius={radius.card} />
+            <Skeleton width="48%" height={72} borderRadius={radius.card} />
+          </View>
+          <Skeleton height={160} borderRadius={radius.card} />
         </View>
       </GlobalBackground>
     );
@@ -944,6 +894,11 @@ export default function DashboardScreen() {
             isDesktop && mainStyles(theme).desktopContainer,
           ]}
         >
+          {/* ── PROMINENT TRAVELER / BUSINESS MODE SWITCH ── */}
+          <View style={mainStyles(theme).modeRow}>
+            <ModeSwitch compact />
+          </View>
+
           {/* ── TOP GREETING & PROFILE HUB ─────── */}
           <View style={mainStyles(theme).header}>
             <View>
@@ -975,8 +930,9 @@ export default function DashboardScreen() {
                   mainStyles(theme).iconBtn,
                   {
                     backgroundColor: theme.isDark
-                      ? 'rgba(255,255,255,0.10)'
-                      : 'rgba(0,0,0,0.07)',
+                      ? theme.colors.surfaceElevated
+                      : theme.colors.surfaceMuted,
+                    borderColor: theme.colors.border,
                   },
                   pressed && { opacity: 0.7 },
                 ]}
@@ -986,8 +942,8 @@ export default function DashboardScreen() {
               >
                 <AppIcon
                   name="search"
-                  size={16}
-                  color={theme.colors.textSecondary}
+                  size={18}
+                  color={theme.colors.textPrimary}
                 />
               </Pressable>
 
@@ -997,17 +953,20 @@ export default function DashboardScreen() {
                   mainStyles(theme).iconBtn,
                   {
                     backgroundColor: theme.isDark
-                      ? 'rgba(255,255,255,0.10)'
-                      : 'rgba(0,0,0,0.07)',
+                      ? theme.colors.surfaceElevated
+                      : theme.colors.surfaceMuted,
+                    borderColor: theme.colors.border,
                   },
                   pressed && { opacity: 0.7 },
                 ]}
                 hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Refresh dashboard"
               >
                 <AppIcon
                   name="refresh-cw"
-                  size={16}
-                  color={theme.colors.textSecondary}
+                  size={18}
+                  color={theme.colors.textPrimary}
                 />
               </Pressable>
 
@@ -1087,32 +1046,36 @@ export default function DashboardScreen() {
                 >
                   <View style={mainStyles(theme).quickGrid}>
                     {ACTION_CONFIG.map(action => (
-                      <GlassCard
+                      <Card
                         key={action.id}
-                        pressable
                         onPress={() => {
                           haptics.light();
                           router.push(action.route as any);
                         }}
+                        padding={14}
                         style={mainStyles(theme).quickTile}
-                        intensity={theme.isDark ? 20 : 15}
                       >
-                        <LinearGradient
-                          colors={action.gradient as [string, string]}
-                          start={{ x: 0, y: 0 }}
-                          end={{ x: 1, y: 1 }}
-                          style={mainStyles(theme).quickIconWrap}
+                        <View
+                          style={[
+                            mainStyles(theme).quickIconWrap,
+                            {
+                              backgroundColor: theme.isDark
+                                ? theme.colors.surfaceElevated
+                                : theme.colors.surfaceMuted,
+                              borderWidth: 1,
+                              borderColor: theme.colors.border,
+                            },
+                          ]}
                         >
                           <AppIcon
                             name={action.icon as any}
-                            size={18}
-                            color="#FFFFFF"
+                            size={20}
+                            color={theme.colors.accent}
                           />
-                        </LinearGradient>
-                        <View
-                          style={{ flex: 1, backgroundColor: 'transparent' }}
-                        >
+                        </View>
+                        <View style={{ flex: 1, minWidth: 0 }}>
                           <Text
+                            numberOfLines={1}
                             style={[
                               mainStyles(theme).quickLabel,
                               { color: theme.colors.textPrimary },
@@ -1121,15 +1084,16 @@ export default function DashboardScreen() {
                             {action.label}
                           </Text>
                           <Text
+                            numberOfLines={1}
                             style={[
                               mainStyles(theme).quickSub,
-                              { color: theme.colors.textTertiary },
+                              { color: theme.colors.textSecondary },
                             ]}
                           >
                             {action.sub}
                           </Text>
                         </View>
-                      </GlassCard>
+                      </Card>
                     ))}
                   </View>
                 </View>
@@ -1164,7 +1128,7 @@ export default function DashboardScreen() {
                       : recentlyCompleted.length
                     ).toString()}
                     action="View All"
-                    onAction={() => router.push('/(app)/(tabs)/home' as any)}
+                    onAction={() => router.push('/(app)/trips' as any)}
                   />
                   <ScrollView
                     horizontal
@@ -1471,7 +1435,7 @@ function mainStyles(theme: Theme) {
     },
     loadingText: { fontSize: 13, fontWeight: '600' },
     scroll: { flex: 1 },
-    scrollContent: { paddingHorizontal: 16 },
+    scrollContent: { paddingHorizontal: layout.screenPadding },
     container: { width: '100%', gap: 16 },
     desktopContainer: {
       maxWidth: 1400,
@@ -1480,36 +1444,38 @@ function mainStyles(theme: Theme) {
     },
 
     // Header
+    modeRow: {
+      alignItems: 'flex-end',
+      marginBottom: 4,
+    },
     header: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
     },
     greetingSub: {
-      fontSize: 11,
-      fontWeight: '700',
+      ...typeScale.micro,
       letterSpacing: 0.6,
       textTransform: 'uppercase',
     },
     greetingName: {
-      fontSize: 26,
-      fontWeight: '900',
-      letterSpacing: -0.6,
+      ...typeScale.title,
+      fontWeight: '700',
       marginTop: 2,
     },
     headerActions: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 10,
+      gap: 8,
     },
     iconBtn: {
-      width: 38,
-      height: 38,
+      width: 44,
+      height: 44,
       borderRadius: 14,
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1,
-      borderColor: theme.isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
+      borderColor: theme.colors.border,
     },
 
     // Bento Top Cluster
@@ -1650,74 +1616,17 @@ function mainStyles(theme: Theme) {
 }
 
 const balanceStyles = StyleSheet.create({
-  card: {
-    borderRadius: 22,
-    padding: 20,
-    justifyContent: 'space-between',
-
-    ...Platform.select({
-      web: {
-        boxShadow: '0 8px 30px rgba(15, 23, 42, 0.15)',
-      } as any,
-
-      default: {
-        shadowColor: '#000',
-
-        shadowOffset: {
-          width: 0,
-          height: 4,
-        },
-
-        shadowOpacity: 0.08,
-        shadowRadius: 10,
-      },
-    }),
-
-    gap: 16,
-  },
   topRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
   },
-  label: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-    color: 'rgba(255,255,255,0.6)',
-  },
-  netValue: {
-    fontSize: 28,
-    fontWeight: '900',
-    letterSpacing: -0.8,
-    marginTop: 4,
-  },
-  subText: {
-    fontSize: 11,
-    color: 'rgba(255,255,255,0.7)',
-    fontWeight: '500',
-    marginTop: 2,
-  },
-  statusTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  statusTagText: {
-    fontSize: 10,
-    fontWeight: '800',
-  },
   statsSplitRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderRadius: 16,
-    padding: 12,
+    borderRadius: 14,
+    padding: 14,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
   },
   statTile: {
     flex: 1,
@@ -1726,45 +1635,24 @@ const balanceStyles = StyleSheet.create({
     gap: 10,
   },
   statDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  statLabel: {
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-    color: 'rgba(255,255,255,0.6)',
-  },
-  statAmount: {
-    fontSize: 14,
-    fontWeight: '900',
-    marginTop: 1,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
   statDivider: {
     width: 1,
-    height: 28,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    height: 30,
     marginHorizontal: 12,
   },
   explainRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginTop: 4,
   },
   explainLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-  },
-  explainText: {
-    fontSize: 12,
-    fontWeight: '700',
   },
 });
 

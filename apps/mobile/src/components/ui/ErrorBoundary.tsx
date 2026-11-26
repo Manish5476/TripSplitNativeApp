@@ -1,17 +1,67 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { GlassCard } from './GlassCard';
+import { View, StyleSheet } from 'react-native';
 import { Typography } from './Typography';
+import { Card } from './Card';
+import { Button } from './Button';
+import { useTheme } from '../../providers/ThemeProvider';
 import { analytics } from '../../services/analytics';
 
 interface Props {
   children: ReactNode;
   fallback?: ReactNode;
+  title?: string;
+  description?: string;
+  onReset?: () => void;
 }
 
 interface State {
   hasError: boolean;
   error: Error | null;
+}
+
+function ErrorFallbackCard({
+  title = 'Oops! Something broke.',
+  description = "We've logged the issue and are looking into it.",
+  onReset,
+}: {
+  title?: string;
+  description?: string;
+  onReset: () => void;
+}) {
+  const theme = useTheme();
+
+  return (
+    <View
+      style={[styles.container, { backgroundColor: theme.colors.background }]}
+    >
+      <Card variant="outlined" padding={24} style={styles.card}>
+        <Typography
+          variant="h2"
+          weight="bold"
+          color="danger"
+          align="center"
+          style={styles.title}
+        >
+          {title}
+        </Typography>
+        <Typography
+          variant="body"
+          color="textSecondary"
+          align="center"
+          style={styles.subtitle}
+        >
+          {description}
+        </Typography>
+        <Button
+          title="Try Again"
+          onPress={onReset}
+          size="md"
+          fullWidth
+          testID="error-boundary-retry"
+        />
+      </Card>
+    </View>
+  );
 }
 
 export class ErrorBoundary extends Component<Props, State> {
@@ -31,6 +81,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   private handleReset = () => {
     this.setState({ hasError: false, error: null });
+    this.props.onReset?.();
   };
 
   public override render() {
@@ -40,21 +91,11 @@ export class ErrorBoundary extends Component<Props, State> {
       }
 
       return (
-        <View style={styles.container}>
-          <GlassCard style={styles.card}>
-            <Typography variant="h2" weight="bold" style={styles.title}>
-              Oops! Something broke.
-            </Typography>
-            <Typography variant="body" style={styles.subtitle}>
-              We've logged the issue and are looking into it.
-            </Typography>
-            <TouchableOpacity style={styles.button} onPress={this.handleReset}>
-              <Typography variant="body" style={styles.buttonText}>
-                Try Again
-              </Typography>
-            </TouchableOpacity>
-          </GlassCard>
-        </View>
+        <ErrorFallbackCard
+          title={this.props.title}
+          description={this.props.description}
+          onReset={this.handleReset}
+        />
       );
     }
 
@@ -68,30 +109,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
-    backgroundColor: '#0F172A', // Dark theme fallback
   },
   card: {
-    padding: 24,
     alignItems: 'center',
     width: '100%',
+    maxWidth: 420,
   },
   title: {
-    color: '#F87171', // Red warning color
     marginBottom: 8,
   },
   subtitle: {
-    color: '#94A3B8',
     textAlign: 'center',
     marginBottom: 24,
-  },
-  button: {
-    backgroundColor: '#38BDF8',
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 12,
-  },
-  buttonText: {
-    color: '#0F172A',
-    fontWeight: 'bold',
   },
 });

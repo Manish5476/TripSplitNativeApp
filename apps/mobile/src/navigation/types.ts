@@ -22,6 +22,8 @@ export type AuthenticatedTabParamList = {
 
 export type RootStackParamList = {
   Tabs: undefined;
+  AllTrips:
+    { status?: string; filter?: string; searchName?: string } | undefined;
   CreateTrip: undefined;
   TripDetails: { id: string };
   TripExpenses: { id: string };
@@ -88,6 +90,7 @@ export type RootStackParamList = {
   ReceiptConfirm: { imageUri?: string; tripId?: string } | undefined;
   Balances: undefined;
   Splits: undefined;
+  DevLogs: undefined;
 };
 
 export type GuestNavigationProp<T extends keyof GuestStackParamList> =
