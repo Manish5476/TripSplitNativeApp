@@ -7,6 +7,7 @@ import {
   Pressable,
   ScrollView,
   TouchableOpacity,
+  Linking,
 } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { format, isValid } from 'date-fns';
@@ -60,7 +61,6 @@ export function resolveDayEvents(
     );
   }
 
-  // Legacy fallback: extract only non-empty user-entered slots
   const legacy: IItineraryActivity[] = [];
   let parsed: Record<string, string> = {};
   if (day.notes) {
@@ -155,15 +155,16 @@ export function ItineraryTimeline({
             { backgroundColor: theme.colors.surface },
           ]}
         >
-          <AppIcon name="calendar" size={22} color={theme.colors.accent} />
+          <AppIcon name="calendar" size={24} color={theme.colors.accent} />
         </View>
         <Text style={[styles.emptyTitle, { color: theme.colors.textPrimary }]}>
-          No itinerary days yet
+          Build your trip day by day
         </Text>
         <Text
           style={[styles.emptySubtitle, { color: theme.colors.textSecondary }]}
         >
-          Add Day 1 to start scheduling events, places, and stays.
+          Create Day 1 and add places to visit, dining spots, transit times, and
+          stays.
         </Text>
         {onAddDay ? (
           <Pressable
@@ -195,15 +196,27 @@ export function ItineraryTimeline({
   const activeDay = days[activeIndex] || days[0];
   const events = useMemo(() => resolveDayEvents(activeDay), [activeDay]);
 
+  const dayEstimatedCost = useMemo(
+    () =>
+      events.reduce(
+        (sum, ev) => sum + (typeof ev.cost === 'number' ? ev.cost : 0),
+        0,
+      ),
+    [events],
+  );
+
+  let weekdayLabel = '';
   let formattedDate = '';
   if (activeDay.date) {
     const parsed = new Date(activeDay.date);
-    formattedDate = isValid(parsed)
-      ? format(parsed, 'EEE, MMM d, yyyy')
-      : String(activeDay.date);
+    if (isValid(parsed)) {
+      weekdayLabel = format(parsed, 'EEEE').toUpperCase();
+      formattedDate = format(parsed, 'MMM d, yyyy');
+    } else {
+      formattedDate = String(activeDay.date);
+    }
   }
 
-  // Plain notes (if not JSON-encoded legacy structure)
   const plainNotes = useMemo(() => {
     if (!activeDay.notes) return '';
     const trimmed = activeDay.notes.trim();
@@ -218,7 +231,6 @@ export function ItineraryTimeline({
     return trimmed;
   }, [activeDay.notes]);
 
-  // Confirmed vendor bookings matching activeDay date
   const dayBookings = useMemo(() => {
     const activeDateStr =
       activeDay.date && isValid(new Date(activeDay.date))
@@ -245,9 +257,15 @@ export function ItineraryTimeline({
     });
   }, [vendorBookings, activeDay.date]);
 
+  const openLocationInMaps = (loc: string) => {
+    haptics.light();
+    const q = encodeURIComponent(loc);
+    Linking.openURL(`https://maps.google.com/?q=${q}`).catch(() => {});
+  };
+
   return (
     <View style={styles.root}>
-      {/* Horizontal Day Selector Pills */}
+      {/* Horizontal Day Selector Pills with Date + Event Count */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -260,6 +278,10 @@ export function ItineraryTimeline({
           const eventCount = Array.isArray(d.activities)
             ? d.activities.length
             : 0;
+          const shortDate =
+            d.date && isValid(new Date(d.date))
+              ? format(new Date(d.date), 'MMM d')
+              : '';
 
           return (
             <TouchableOpacity
@@ -282,43 +304,60 @@ export function ItineraryTimeline({
                     },
               ]}
             >
-              <Text
-                style={[
-                  styles.dayPillText,
-                  {
-                    color: isSelected
-                      ? theme.colors.accentOn
-                      : theme.colors.textPrimary,
-                  },
-                ]}
-              >
-                Day {dayNum}
-              </Text>
-              {eventCount > 0 && (
-                <View
+              <View style={styles.dayPillTop}>
+                <Text
                   style={[
-                    styles.dayCountBadge,
+                    styles.dayPillText,
                     {
-                      backgroundColor: isSelected
-                        ? 'rgba(0,0,0,0.18)'
-                        : theme.colors.surface,
+                      color: isSelected
+                        ? theme.colors.accentOn
+                        : theme.colors.textPrimary,
                     },
                   ]}
                 >
-                  <Text
+                  Day {dayNum}
+                </Text>
+                {eventCount > 0 && (
+                  <View
                     style={[
-                      styles.dayCountText,
+                      styles.dayCountBadge,
                       {
-                        color: isSelected
-                          ? theme.colors.accentOn
-                          : theme.colors.textSecondary,
+                        backgroundColor: isSelected
+                          ? 'rgba(0,0,0,0.2)'
+                          : theme.colors.surface,
                       },
                     ]}
                   >
-                    {eventCount}
-                  </Text>
-                </View>
-              )}
+                    <Text
+                      style={[
+                        styles.dayCountText,
+                        {
+                          color: isSelected
+                            ? theme.colors.accentOn
+                            : theme.colors.textSecondary,
+                        },
+                      ]}
+                    >
+                      {eventCount}
+                    </Text>
+                  </View>
+                )}
+              </View>
+              {shortDate ? (
+                <Text
+                  style={[
+                    styles.dayPillDate,
+                    {
+                      color: isSelected
+                        ? theme.colors.accentOn
+                        : theme.colors.textTertiary,
+                      opacity: isSelected ? 0.85 : 1,
+                    },
+                  ]}
+                >
+                  {shortDate}
+                </Text>
+              ) : null}
             </TouchableOpacity>
           );
         })}
@@ -331,15 +370,14 @@ export function ItineraryTimeline({
               onAddDay();
             }}
             style={[
-              styles.dayPill,
+              styles.addDayPill,
               {
                 backgroundColor: theme.colors.surface,
                 borderColor: theme.colors.accent,
-                borderStyle: 'dashed',
               },
             ]}
           >
-            <AppIcon name="plus" size={13} color={theme.colors.accent} />
+            <AppIcon name="plus" size={14} color={theme.colors.accent} />
             <Text style={[styles.dayPillText, { color: theme.colors.accent }]}>
               Add Day
             </Text>
@@ -359,27 +397,65 @@ export function ItineraryTimeline({
           },
         ]}
       >
-        {/* Day Header */}
+        {/* Flagship Day Header */}
         <View
           style={[styles.dayHeader, { borderBottomColor: theme.colors.border }]}
         >
           <View style={{ flex: 1, gap: 4 }}>
+            <View style={styles.eyebrowRow}>
+              <Text
+                style={[styles.eyebrowText, { color: theme.colors.accent }]}
+              >
+                DAY {activeIndex + 1}
+                {weekdayLabel ? ` · ${weekdayLabel}` : ''}
+              </Text>
+              {formattedDate ? (
+                <Text
+                  style={[
+                    styles.eyebrowDate,
+                    { color: theme.colors.textTertiary },
+                  ]}
+                >
+                  · {formattedDate}
+                </Text>
+              ) : null}
+            </View>
+
             <View style={styles.destRow}>
-              <AppIcon name="map-pin" size={14} color={theme.colors.accent} />
+              <AppIcon
+                name="map-pin"
+                size={15}
+                color={theme.colors.textPrimary}
+              />
               <Text
                 style={[styles.destText, { color: theme.colors.textPrimary }]}
                 numberOfLines={1}
               >
-                {activeDay.destination || `Day ${activeIndex + 1}`}
+                {activeDay.destination || 'Destination not set'}
               </Text>
             </View>
-            {formattedDate ? (
+
+            {/* Quick Summary Metrics */}
+            <View style={styles.summaryRow}>
               <Text
-                style={[styles.dateText, { color: theme.colors.textSecondary }]}
+                style={[
+                  styles.summaryText,
+                  { color: theme.colors.textSecondary },
+                ]}
               >
-                {formattedDate}
+                {events.length} {events.length === 1 ? 'event' : 'events'}
               </Text>
-            ) : null}
+              {dayEstimatedCost > 0 ? (
+                <Text
+                  style={[
+                    styles.summaryText,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  · Est. {currency} {dayEstimatedCost.toLocaleString()}
+                </Text>
+              ) : null}
+            </View>
           </View>
 
           <View style={styles.dayHeaderActions}>
@@ -404,7 +480,7 @@ export function ItineraryTimeline({
                     { color: theme.colors.accentOn },
                   ]}
                 >
-                  Add Event
+                  Event
                 </Text>
               </Pressable>
             ) : null}
@@ -449,57 +525,64 @@ export function ItineraryTimeline({
           </View>
         </View>
 
-        {/* Stay / Transport / Notes Chips */}
+        {/* Stay / Transport / Notes Strip */}
         {activeDay.accommodation || activeDay.transport || plainNotes ? (
-          <View style={styles.metaStrip}>
-            {activeDay.accommodation ? (
-              <View
-                style={[
-                  styles.metaPill,
-                  {
-                    backgroundColor: theme.colors.surface,
-                    borderColor: theme.colors.border,
-                  },
-                ]}
-              >
-                <AppIcon name="home" size={12} color={theme.colors.accent} />
-                <Text
+          <View
+            style={[
+              styles.metaStrip,
+              { borderBottomColor: theme.colors.border },
+            ]}
+          >
+            <View style={styles.metaPillsWrap}>
+              {activeDay.accommodation ? (
+                <View
                   style={[
-                    styles.metaPillText,
-                    { color: theme.colors.textPrimary },
+                    styles.metaPill,
+                    {
+                      backgroundColor: theme.colors.surface,
+                      borderColor: theme.colors.border,
+                    },
                   ]}
-                  numberOfLines={1}
                 >
-                  {activeDay.accommodation}
-                </Text>
-              </View>
-            ) : null}
-            {activeDay.transport ? (
-              <View
-                style={[
-                  styles.metaPill,
-                  {
-                    backgroundColor: theme.colors.surface,
-                    borderColor: theme.colors.border,
-                  },
-                ]}
-              >
-                <AppIcon
-                  name="navigation"
-                  size={12}
-                  color={theme.colors.positive}
-                />
-                <Text
+                  <AppIcon name="home" size={12} color={theme.colors.accent} />
+                  <Text
+                    style={[
+                      styles.metaPillText,
+                      { color: theme.colors.textPrimary },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {activeDay.accommodation}
+                  </Text>
+                </View>
+              ) : null}
+              {activeDay.transport ? (
+                <View
                   style={[
-                    styles.metaPillText,
-                    { color: theme.colors.textPrimary },
+                    styles.metaPill,
+                    {
+                      backgroundColor: theme.colors.surface,
+                      borderColor: theme.colors.border,
+                    },
                   ]}
-                  numberOfLines={1}
                 >
-                  {activeDay.transport}
-                </Text>
-              </View>
-            ) : null}
+                  <AppIcon
+                    name="navigation"
+                    size={12}
+                    color={theme.colors.positive}
+                  />
+                  <Text
+                    style={[
+                      styles.metaPillText,
+                      { color: theme.colors.textPrimary },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {activeDay.transport}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
             {plainNotes ? (
               <Text
                 style={[
@@ -533,7 +616,14 @@ export function ItineraryTimeline({
                 ]}
               >
                 <View style={styles.bookingLeft}>
-                  <AppIcon name="key" size={14} color={theme.colors.accent} />
+                  <View
+                    style={[
+                      styles.bookingIconBox,
+                      { backgroundColor: `${theme.colors.accent}1A` },
+                    ]}
+                  >
+                    <AppIcon name="key" size={14} color={theme.colors.accent} />
+                  </View>
                   <View style={{ flex: 1 }}>
                     <Text
                       style={[
@@ -552,7 +642,7 @@ export function ItineraryTimeline({
                       numberOfLines={1}
                     >
                       {String(b.status || 'CONFIRMED').toUpperCase()} · Tap to
-                      view pass
+                      view booking pass
                     </Text>
                   </View>
                 </View>
@@ -569,14 +659,25 @@ export function ItineraryTimeline({
         {/* Dynamic Events Timeline */}
         {events.length === 0 ? (
           <View style={styles.noEventsBox}>
-            <AppIcon name="clock" size={20} color={theme.colors.textTertiary} />
+            <View
+              style={[
+                styles.noEventsIcon,
+                { backgroundColor: theme.colors.surface },
+              ]}
+            >
+              <AppIcon
+                name="compass"
+                size={20}
+                color={theme.colors.textTertiary}
+              />
+            </View>
             <Text
               style={[
                 styles.noEventsTitle,
                 { color: theme.colors.textPrimary },
               ]}
             >
-              No events planned yet
+              No events for Day {activeIndex + 1}
             </Text>
             <Text
               style={[
@@ -584,7 +685,8 @@ export function ItineraryTimeline({
                 { color: theme.colors.textSecondary },
               ]}
             >
-              Add places to visit, meals, or transit times for this day.
+              Add places, restaurants, check-ins, or transit times to build your
+              schedule.
             </Text>
             {onAddEvent ? (
               <Pressable
@@ -638,6 +740,14 @@ export function ItineraryTimeline({
                     >
                       {ev.time || 'Anytime'}
                     </Text>
+                    <Text
+                      style={[
+                        styles.seqText,
+                        { color: theme.colors.textTertiary },
+                      ]}
+                    >
+                      #{eIdx + 1}
+                    </Text>
                   </View>
 
                   {/* Connector Track */}
@@ -646,14 +756,14 @@ export function ItineraryTimeline({
                       style={[
                         styles.nodeCircle,
                         {
-                          backgroundColor: `${cat.color}1E`,
+                          backgroundColor: `${cat.color}20`,
                           borderColor: cat.color,
                         },
                       ]}
                     >
                       <AppIcon
                         name={cat.icon as any}
-                        size={12}
+                        size={13}
                         color={cat.color}
                       />
                     </View>
@@ -667,7 +777,7 @@ export function ItineraryTimeline({
                     )}
                   </View>
 
-                  {/* Event Card */}
+                  {/* Event Card with Left Accent Border */}
                   <Pressable
                     onPress={() => {
                       if (!isLegacy && onEditEvent) {
@@ -682,6 +792,7 @@ export function ItineraryTimeline({
                       {
                         backgroundColor: theme.colors.surface,
                         borderColor: theme.colors.border,
+                        borderLeftColor: cat.color,
                         opacity: pressed ? 0.92 : 1,
                       },
                     ]}
@@ -690,7 +801,7 @@ export function ItineraryTimeline({
                       <View
                         style={[
                           styles.categoryPill,
-                          { backgroundColor: `${cat.color}18` },
+                          { backgroundColor: `${cat.color}1A` },
                         ]}
                       >
                         <Text
@@ -753,28 +864,37 @@ export function ItineraryTimeline({
                     (typeof ev.cost === 'number' && ev.cost > 0) ? (
                       <View style={styles.eventMetaRow}>
                         {ev.location ? (
-                          <View style={styles.eventMetaItem}>
+                          <Pressable
+                            onPress={e => {
+                              e.stopPropagation();
+                              openLocationInMaps(ev.location!);
+                            }}
+                            style={styles.eventMetaItem}
+                          >
                             <AppIcon
                               name="map-pin"
                               size={11}
-                              color={theme.colors.textSecondary}
+                              color={theme.colors.accent}
                             />
                             <Text
                               style={[
                                 styles.eventMetaText,
-                                { color: theme.colors.textSecondary },
+                                { color: theme.colors.accent },
                               ]}
                               numberOfLines={1}
                             >
                               {ev.location}
                             </Text>
-                          </View>
+                          </Pressable>
                         ) : null}
                         {typeof ev.cost === 'number' && ev.cost > 0 ? (
                           <View
                             style={[
                               styles.costPill,
-                              { backgroundColor: theme.colors.card },
+                              {
+                                backgroundColor: theme.colors.card,
+                                borderColor: theme.colors.border,
+                              },
                             ]}
                           >
                             <Text
@@ -805,6 +925,34 @@ export function ItineraryTimeline({
                 </Animated.View>
               );
             })}
+
+            {/* Bottom Quick-Add Event Row */}
+            {onAddEvent ? (
+              <Pressable
+                onPress={() => {
+                  haptics.light();
+                  onAddEvent(activeIndex);
+                }}
+                style={({ pressed }) => [
+                  styles.bottomAddEventRow,
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.border,
+                    opacity: pressed ? 0.85 : 1,
+                  },
+                ]}
+              >
+                <AppIcon name="plus" size={14} color={theme.colors.accent} />
+                <Text
+                  style={[
+                    styles.bottomAddEventText,
+                    { color: theme.colors.accent },
+                  ]}
+                >
+                  Add another event to Day {activeIndex + 1}
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
         )}
       </Animated.View>
@@ -820,39 +968,39 @@ const createStyles = (_theme: Theme) =>
     },
     emptyContainer: {
       alignItems: 'center',
-      padding: 24,
+      padding: 28,
       borderRadius: 16,
       borderWidth: 1,
       gap: 8,
     },
     emptyIconBox: {
-      width: 48,
-      height: 48,
-      borderRadius: 24,
+      width: 52,
+      height: 52,
+      borderRadius: 26,
       alignItems: 'center',
       justifyContent: 'center',
       marginBottom: 4,
     },
     emptyTitle: {
-      fontSize: 16,
-      fontWeight: '700',
+      fontSize: 17,
+      fontWeight: '800',
     },
     emptySubtitle: {
       fontSize: 13,
       textAlign: 'center',
       lineHeight: 19,
-      marginBottom: 6,
+      marginBottom: 8,
     },
     primaryBtn: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
-      paddingHorizontal: 16,
-      paddingVertical: 10,
+      paddingHorizontal: 18,
+      paddingVertical: 11,
       borderRadius: 12,
     },
     primaryBtnText: {
-      fontSize: 13,
+      fontSize: 13.5,
       fontWeight: '700',
     },
     dayPillsRow: {
@@ -860,17 +1008,36 @@ const createStyles = (_theme: Theme) =>
       paddingVertical: 2,
     },
     dayPill: {
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 12,
+      borderWidth: 1,
+      justifyContent: 'center',
+      minWidth: 74,
+    },
+    dayPillTop: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
-      paddingHorizontal: 14,
-      paddingVertical: 9,
-      borderRadius: 12,
-      borderWidth: 1,
     },
     dayPillText: {
       fontSize: 13,
-      fontWeight: '700',
+      fontWeight: '800',
+    },
+    dayPillDate: {
+      fontSize: 10.5,
+      fontWeight: '600',
+      marginTop: 2,
+    },
+    addDayPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderStyle: 'dashed',
     },
     dayCountBadge: {
       paddingHorizontal: 6,
@@ -878,8 +1045,8 @@ const createStyles = (_theme: Theme) =>
       borderRadius: 999,
     },
     dayCountText: {
-      fontSize: 11,
-      fontWeight: '700',
+      fontSize: 10.5,
+      fontWeight: '800',
     },
     dayCard: {
       borderRadius: 16,
@@ -888,11 +1055,25 @@ const createStyles = (_theme: Theme) =>
     },
     dayHeader: {
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'flex-start',
       justifyContent: 'space-between',
-      padding: 14,
+      padding: 15,
       borderBottomWidth: 1,
       gap: 10,
+    },
+    eyebrowRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    eyebrowText: {
+      fontSize: 11,
+      fontWeight: '800',
+      letterSpacing: 0.6,
+    },
+    eyebrowDate: {
+      fontSize: 11,
+      fontWeight: '600',
     },
     destRow: {
       flexDirection: 'row',
@@ -900,14 +1081,20 @@ const createStyles = (_theme: Theme) =>
       gap: 6,
     },
     destText: {
-      fontSize: 15,
+      fontSize: 16.5,
       fontWeight: '800',
       flex: 1,
+      letterSpacing: -0.2,
     },
-    dateText: {
+    summaryRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      marginTop: 1,
+    },
+    summaryText: {
       fontSize: 12,
-      fontWeight: '500',
-      marginLeft: 20,
+      fontWeight: '600',
     },
     dayHeaderActions: {
       flexDirection: 'row',
@@ -924,7 +1111,7 @@ const createStyles = (_theme: Theme) =>
     },
     addEventBtnText: {
       fontSize: 12,
-      fontWeight: '700',
+      fontWeight: '800',
     },
     iconActionBtn: {
       width: 30,
@@ -935,15 +1122,20 @@ const createStyles = (_theme: Theme) =>
       justifyContent: 'center',
     },
     metaStrip: {
-      paddingHorizontal: 14,
-      paddingTop: 10,
+      paddingHorizontal: 15,
+      paddingVertical: 11,
+      borderBottomWidth: 1,
+      gap: 6,
+    },
+    metaPillsWrap: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
       gap: 6,
     },
     metaPill: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
-      alignSelf: 'flex-start',
       paddingHorizontal: 10,
       paddingVertical: 5,
       borderRadius: 8,
@@ -959,8 +1151,8 @@ const createStyles = (_theme: Theme) =>
       marginTop: 2,
     },
     bookingsWrap: {
-      paddingHorizontal: 14,
-      paddingTop: 10,
+      paddingHorizontal: 15,
+      paddingTop: 12,
       gap: 8,
     },
     bookingCard: {
@@ -978,6 +1170,13 @@ const createStyles = (_theme: Theme) =>
       gap: 10,
       flex: 1,
     },
+    bookingIconBox: {
+      width: 30,
+      height: 30,
+      borderRadius: 9,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     bookingTitle: {
       fontSize: 13.5,
       fontWeight: '700',
@@ -988,13 +1187,20 @@ const createStyles = (_theme: Theme) =>
     },
     noEventsBox: {
       alignItems: 'center',
-      padding: 24,
+      padding: 26,
       gap: 6,
     },
+    noEventsIcon: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 4,
+    },
     noEventsTitle: {
-      fontSize: 14,
+      fontSize: 14.5,
       fontWeight: '700',
-      marginTop: 4,
     },
     noEventsSub: {
       fontSize: 12.5,
@@ -1007,7 +1213,7 @@ const createStyles = (_theme: Theme) =>
       alignItems: 'center',
       gap: 6,
       paddingHorizontal: 14,
-      paddingVertical: 8,
+      paddingVertical: 9,
       borderRadius: 10,
       borderWidth: 1,
     },
@@ -1016,8 +1222,7 @@ const createStyles = (_theme: Theme) =>
       fontWeight: '700',
     },
     timelineList: {
-      padding: 14,
-      gap: 0,
+      padding: 15,
     },
     eventRow: {
       flexDirection: 'row',
@@ -1031,16 +1236,21 @@ const createStyles = (_theme: Theme) =>
     },
     timeText: {
       fontSize: 11.5,
-      fontWeight: '700',
+      fontWeight: '800',
+    },
+    seqText: {
+      fontSize: 10,
+      fontWeight: '600',
+      marginTop: 2,
     },
     trackCol: {
-      width: 28,
+      width: 30,
       alignItems: 'center',
     },
     nodeCircle: {
-      width: 28,
-      height: 28,
-      borderRadius: 14,
+      width: 30,
+      height: 30,
+      borderRadius: 15,
       borderWidth: 1.5,
       alignItems: 'center',
       justifyContent: 'center',
@@ -1055,9 +1265,10 @@ const createStyles = (_theme: Theme) =>
       flex: 1,
       borderRadius: 12,
       borderWidth: 1,
-      padding: 11,
+      borderLeftWidth: 3,
+      padding: 12,
       marginBottom: 12,
-      gap: 5,
+      gap: 6,
     },
     eventTopRow: {
       flexDirection: 'row',
@@ -1066,12 +1277,12 @@ const createStyles = (_theme: Theme) =>
     },
     categoryPill: {
       paddingHorizontal: 8,
-      paddingVertical: 2,
+      paddingVertical: 3,
       borderRadius: 6,
     },
     categoryText: {
       fontSize: 10.5,
-      fontWeight: '700',
+      fontWeight: '800',
     },
     eventCardActions: {
       flexDirection: 'row',
@@ -1082,16 +1293,16 @@ const createStyles = (_theme: Theme) =>
       padding: 4,
     },
     eventTitle: {
-      fontSize: 14,
-      fontWeight: '700',
-      lineHeight: 19,
+      fontSize: 14.5,
+      fontWeight: '800',
+      lineHeight: 20,
     },
     eventMetaRow: {
       flexDirection: 'row',
       alignItems: 'center',
       flexWrap: 'wrap',
       gap: 8,
-      marginTop: 2,
+      marginTop: 1,
     },
     eventMetaItem: {
       flexDirection: 'row',
@@ -1100,12 +1311,14 @@ const createStyles = (_theme: Theme) =>
       flexShrink: 1,
     },
     eventMetaText: {
-      fontSize: 11.5,
+      fontSize: 12,
+      fontWeight: '600',
     },
     costPill: {
-      paddingHorizontal: 7,
+      paddingHorizontal: 8,
       paddingVertical: 2,
       borderRadius: 6,
+      borderWidth: 1,
     },
     costText: {
       fontSize: 11,
@@ -1114,6 +1327,21 @@ const createStyles = (_theme: Theme) =>
     eventNotes: {
       fontSize: 12,
       lineHeight: 17,
-      marginTop: 2,
+      marginTop: 1,
+    },
+    bottomAddEventRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 11,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderStyle: 'dashed',
+      marginTop: 4,
+    },
+    bottomAddEventText: {
+      fontSize: 12.5,
+      fontWeight: '700',
     },
   });
