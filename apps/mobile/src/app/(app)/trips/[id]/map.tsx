@@ -1,7 +1,8 @@
 // app/(app)/trips/[id]/map.tsx
-import React, { useMemo, useState, useRef } from 'react';
+import React, { useMemo, useState, useRef, useEffect } from 'react';
 import {
   View,
+  Text,
   StyleSheet,
   ScrollView,
   Platform,
@@ -12,7 +13,6 @@ import {
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { GlobalBackground } from '../../../../components/ui/GlobalBackground';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   FadeInDown,
@@ -20,7 +20,6 @@ import Animated, {
   withSpring,
   useSharedValue,
   useAnimatedStyle,
-  runOnJS,
 } from 'react-native-reanimated';
 
 import {
@@ -123,71 +122,81 @@ export default function TripMapScreen() {
     }
   }, [hasNextPage, fetchNextPage]);
 
-  // Filter states
+  // Filter & Map Layer states
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [selectedExpenseId, setSelectedExpenseId] = useState<string | null>(
     null,
   );
+  const [mapLayer, setMapLayer] = useState<'voyager' | 'dark' | 'satellite'>(
+    theme.isDark ? 'dark' : 'voyager',
+  );
+  const [geocodedStops, setGeocodedStops] = useState<
+    Record<string, { lat: number; lng: number }>
+  >({});
+  const [osrmRoute, setOsrmRoute] = useState<{
+    coords: Array<{ latitude: number; longitude: number }>;
+    distanceKm?: number;
+    durationMins?: number;
+  } | null>(null);
 
   // Bottom Sheet Gesture Logic (Mobile Only) - 3 snap points: Expanded, Middle, Collapsed (Peek)
-  const SNAP_EXPANDED = Math.max(insets.top + 48, 88);
-  const SNAP_MIDDLE = height * 0.52;
-  const SNAP_COLLAPSED = height - insets.bottom - 110;
+  const SNAP_EXPANDED = Math.max(insets.top + 52, 88);
+  const SNAP_MIDDLE = Math.round(height * 0.52);
+  const SNAP_COLLAPSED = Math.max(
+    SNAP_MIDDLE + 80,
+    Math.round(height - insets.bottom - 108),
+  );
 
-  const translateY = useSharedValue(height * 0.52);
-  const contextY = useSharedValue(height * 0.52);
+  const translateY = useSharedValue(SNAP_MIDDLE);
+  const startTranslateY = useSharedValue(SNAP_MIDDLE);
+  const startAbsY = useSharedValue(0);
 
   // Sync initial middle position if dimensions change
-  React.useEffect(() => {
-    translateY.value = withSpring(height * 0.52, {
-      damping: 24,
-      stiffness: 240,
-      mass: 0.7,
+  useEffect(() => {
+    translateY.value = withSpring(SNAP_MIDDLE, {
+      damping: 26,
+      stiffness: 260,
+      mass: 0.65,
     });
-  }, [height]);
+  }, [SNAP_MIDDLE]);
 
+  // Using absoluteY makes dragging 100% immune to coordinate-frame drift when the sheet translates
   const panGesture = useMemo(
     () =>
       Gesture.Pan()
         .activeOffsetY([-6, 6])
-        .onBegin(() => {
+        .onStart(event => {
           'worklet';
-          contextY.value = translateY.value;
-        })
-        .onStart(() => {
-          'worklet';
-          contextY.value = translateY.value;
+          startTranslateY.value = translateY.value;
+          startAbsY.value = event.absoluteY;
         })
         .onUpdate(event => {
           'worklet';
+          const delta = event.absoluteY - startAbsY.value;
+          const next = startTranslateY.value + delta;
           translateY.value = Math.max(
-            SNAP_EXPANDED - 15,
-            Math.min(SNAP_COLLAPSED + 15, contextY.value + event.translationY),
+            SNAP_EXPANDED - 12,
+            Math.min(SNAP_COLLAPSED + 12, next),
           );
         })
         .onEnd(event => {
           'worklet';
-          const SPRING_CONFIG = { damping: 26, stiffness: 250, mass: 0.6 };
+          const SPRING_CONFIG = { damping: 26, stiffness: 270, mass: 0.6 };
           const current = translateY.value;
           const v = event.velocityY;
           let target = SNAP_MIDDLE;
 
-          // Responsive snapping with natural velocity weighting
-          if (v < -200) {
-            // Swiping UP
+          if (v < -250) {
             target = current <= SNAP_MIDDLE + 80 ? SNAP_EXPANDED : SNAP_MIDDLE;
-          } else if (v > 200) {
-            // Swiping DOWN
+          } else if (v > 250) {
             target = current >= SNAP_MIDDLE - 80 ? SNAP_COLLAPSED : SNAP_MIDDLE;
           } else {
-            // Position-based snapping
-            const midToExpandedThreshold = (SNAP_EXPANDED + SNAP_MIDDLE) / 2;
-            const midToCollapsedThreshold = (SNAP_MIDDLE + SNAP_COLLAPSED) / 2;
-
-            if (current < midToExpandedThreshold) {
+            const midToExpanded = (SNAP_EXPANDED + SNAP_MIDDLE) / 2;
+            const midToCollapsed = (SNAP_MIDDLE + SNAP_COLLAPSED) / 2;
+            if (current < midToExpanded) {
               target = SNAP_EXPANDED;
-            } else if (current > midToCollapsedThreshold) {
+            } else if (current > midToCollapsed) {
               target = SNAP_COLLAPSED;
             } else {
               target = SNAP_MIDDLE;
@@ -201,15 +210,12 @@ export default function TripMapScreen() {
   const handleToggleExpand = () => {
     haptics.light();
     const current = translateY.value;
-    const SPRING_CONFIG = { damping: 26, stiffness: 250, mass: 0.6 };
+    const SPRING_CONFIG = { damping: 26, stiffness: 270, mass: 0.6 };
     if (current <= (SNAP_EXPANDED + SNAP_MIDDLE) / 2) {
-      // Expanded -> collapse to middle
       translateY.value = withSpring(SNAP_MIDDLE, SPRING_CONFIG);
     } else if (current >= (SNAP_MIDDLE + SNAP_COLLAPSED) / 2) {
-      // Collapsed -> expand to middle
       translateY.value = withSpring(SNAP_MIDDLE, SPRING_CONFIG);
     } else {
-      // Middle -> expand full
       translateY.value = withSpring(SNAP_EXPANDED, SPRING_CONFIG);
     }
   };
@@ -217,7 +223,7 @@ export default function TripMapScreen() {
   const handleCollapseToPeek = () => {
     haptics.light();
     const current = translateY.value;
-    const SPRING_CONFIG = { damping: 24, stiffness: 240, mass: 0.7 };
+    const SPRING_CONFIG = { damping: 26, stiffness: 270, mass: 0.6 };
     if (current >= (SNAP_MIDDLE + SNAP_COLLAPSED) / 2) {
       translateY.value = withSpring(SNAP_MIDDLE, SPRING_CONFIG);
     } else {
@@ -240,30 +246,146 @@ export default function TripMapScreen() {
     };
   });
 
-  // Derived Data
+  // Derived Data with Multi-Format Coordinate Resolution + Free Photon Geocoding
   const stops = trip?.stops || [];
+
+  // Free Photon (OpenStreetMap) geocoder fallback for stops missing lat/lng
+  useEffect(() => {
+    let cancelled = false;
+    const missing = stops.filter((s: any) => {
+      const hasRaw =
+        (s.location?.lat && s.location?.lng) ||
+        (s.location?.latitude && s.location?.longitude) ||
+        (Array.isArray(s.location?.coordinates) &&
+          s.location.coordinates.length >= 2);
+      return (
+        !hasRaw && !geocodedStops[s._id] && (s.name || s.city || s.address)
+      );
+    });
+    if (missing.length === 0) return;
+
+    (async () => {
+      const updates: Record<string, { lat: number; lng: number }> = {};
+      for (const s of missing.slice(0, 6)) {
+        const query = [s.name, s.city, s.address].filter(Boolean).join(', ');
+        if (!query) continue;
+        try {
+          const res = await fetch(
+            `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=1`,
+          );
+          if (!res.ok) continue;
+          const json = await res.json();
+          const coords = json?.features?.[0]?.geometry?.coordinates;
+          if (Array.isArray(coords) && coords.length >= 2) {
+            updates[s._id] = { lat: Number(coords[1]), lng: Number(coords[0]) };
+          }
+        } catch {
+          // Non-fatal free geocode fallback
+        }
+      }
+      if (!cancelled && Object.keys(updates).length > 0) {
+        setGeocodedStops(prev => ({ ...prev, ...updates }));
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [stops]);
+
   const stopsWithLocation = useMemo(
-    () => stops.filter((s: any) => s.location?.lat && s.location?.lng),
-    [stops],
+    () =>
+      stops
+        .map((s: any) => {
+          const geo = geocodedStops[s._id];
+          const lat =
+            s.location?.lat ??
+            s.location?.latitude ??
+            (Array.isArray(s.location?.coordinates)
+              ? s.location.coordinates[1]
+              : undefined) ??
+            geo?.lat;
+          const lng =
+            s.location?.lng ??
+            s.location?.longitude ??
+            (Array.isArray(s.location?.coordinates)
+              ? s.location.coordinates[0]
+              : undefined) ??
+            geo?.lng;
+          if (!lat || !lng) return null;
+          return { ...s, location: { lat: Number(lat), lng: Number(lng) } };
+        })
+        .filter(Boolean),
+    [stops, geocodedStops],
   );
+
+  // Free OSRM road route between stops (falls back to straight polyline if offline/error)
+  useEffect(() => {
+    let cancelled = false;
+    if (stopsWithLocation.length < 2) {
+      setOsrmRoute(null);
+      return;
+    }
+    const coordStr = stopsWithLocation
+      .map((s: any) => `${s.location.lng},${s.location.lat}`)
+      .join(';');
+
+    (async () => {
+      try {
+        const res = await fetch(
+          `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson`,
+        );
+        if (!res.ok) return;
+        const json = await res.json();
+        const route = json?.routes?.[0];
+        const rawCoords = route?.geometry?.coordinates;
+        if (!cancelled && Array.isArray(rawCoords) && rawCoords.length > 1) {
+          setOsrmRoute({
+            coords: rawCoords.map((c: [number, number]) => ({
+              latitude: c[1],
+              longitude: c[0],
+            })),
+            distanceKm:
+              typeof route.distance === 'number'
+                ? Math.round(route.distance / 1000)
+                : undefined,
+            durationMins:
+              typeof route.duration === 'number'
+                ? Math.round(route.duration / 60)
+                : undefined,
+          });
+        }
+      } catch {
+        // Fallback to straight stop-to-stop polyline
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [stopsWithLocation]);
 
   const expensesWithMapData = useMemo(
     () =>
       expenses
         .map((e: any) => {
-          const stop = stops.find((s: any) => s._id === e.stopId);
-          const lat = e.location?.latitude || stop?.location?.lat;
-          const lng = e.location?.longitude || stop?.location?.lng;
+          const stop =
+            stopsWithLocation.find((s: any) => s._id === e.stopId) ||
+            stopsWithLocation[0];
+          const lat =
+            e.location?.latitude ?? e.location?.lat ?? stop?.location?.lat;
+          const lng =
+            e.location?.longitude ?? e.location?.lng ?? stop?.location?.lng;
           return {
             ...e,
             mapLat: lat,
             mapLng: lng,
-            isPrecise: !!e.location?.latitude,
+            isPrecise: !!(e.location?.latitude || e.location?.lat),
             stopName: stop?.name || 'Main Stop',
           };
         })
         .filter((e: any) => e.mapLat && e.mapLng),
-    [expenses, stops],
+    [expenses, stopsWithLocation],
   );
 
   // Insights
@@ -338,14 +460,15 @@ export default function TripMapScreen() {
     () => [...leafletStopMarkers, ...leafletExpenseMarkers],
     [leafletStopMarkers, leafletExpenseMarkers],
   );
-  const polylineCoords = useMemo(
-    () =>
-      stopsWithLocation.map((s: any) => ({
-        latitude: s.location.lat,
-        longitude: s.location.lng,
-      })),
-    [stopsWithLocation],
-  );
+  const polylineCoords = useMemo(() => {
+    if (osrmRoute?.coords && osrmRoute.coords.length > 1) {
+      return osrmRoute.coords;
+    }
+    return stopsWithLocation.map((s: any) => ({
+      latitude: s.location.lat,
+      longitude: s.location.lng,
+    }));
+  }, [osrmRoute, stopsWithLocation]);
 
   const initialRegion = useMemo(() => {
     const allLats = [
@@ -443,11 +566,9 @@ export default function TripMapScreen() {
   };
 
   return (
-    <View style={styles.container}>
-      <View style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]}>
-        <GlobalBackground />
-      </View>
-
+    <View
+      style={[styles.container, { backgroundColor: theme.colors.background }]}
+    >
       <View
         style={[
           styles.mainLayout,
@@ -471,7 +592,8 @@ export default function TripMapScreen() {
             markers={allLeafletMarkers}
             polylines={polylineCoords}
             initialRegion={initialRegion}
-            autoFitOnUpdate={false}
+            autoFitOnUpdate={true}
+            mapStyle={mapLayer}
             showControls={false}
             controls={{
               showZoom: isWebDesktop,
@@ -479,7 +601,7 @@ export default function TripMapScreen() {
               showLocate: true,
               showScale: isWebDesktop,
               showAttribution: false,
-              showLayerToggle: isWebDesktop,
+              showLayerToggle: false,
             }}
             onMarkerPress={id => {
               haptics.light();
@@ -488,8 +610,57 @@ export default function TripMapScreen() {
                 setSelectedExpenseId(expId);
               }
             }}
-            darkMode={theme.isDark}
+            darkMode={mapLayer === 'dark'}
           />
+
+          {/* Free Map Style Switcher (Voyager / Dark / Satellite) */}
+          <View
+            style={[
+              styles.layerSwitcher,
+              {
+                top: insets.top + 74,
+                backgroundColor: theme.colors.card,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            {(
+              [
+                { key: 'voyager', label: 'Map' },
+                { key: 'dark', label: 'Dark' },
+                { key: 'satellite', label: 'Sat' },
+              ] as const
+            ).map(layer => {
+              const active = mapLayer === layer.key;
+              return (
+                <Pressable
+                  key={layer.key}
+                  onPress={() => {
+                    haptics.selection();
+                    setMapLayer(layer.key);
+                    mapRef.current?.setMapType(layer.key);
+                  }}
+                  style={[
+                    styles.layerBtn,
+                    active && { backgroundColor: theme.colors.accent },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.layerBtnText,
+                      {
+                        color: active
+                          ? theme.colors.accentOn
+                          : theme.colors.textSecondary,
+                      },
+                    ]}
+                  >
+                    {layer.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
 
           {/* Floating Glass Top Bar */}
           <View style={[styles.floatingTopBar, { top: insets.top + 16 }]}>
@@ -531,7 +702,8 @@ export default function TripMapScreen() {
                       fontWeight: '800',
                     }}
                   >
-                    {expensesWithMapData.length} pins
+                    {allLeafletMarkers.length} pin
+                    {allLeafletMarkers.length === 1 ? '' : 's'}
                   </Typography>
                 </View>
               </View>
@@ -695,33 +867,30 @@ export default function TripMapScreen() {
             animatedPanelStyle,
           ]}
         >
-          <GlassCard
-            variant="prominent"
-            padding="none"
-            style={styles.panelGlass}
-            intensity={theme.isDark ? 50 : 70}
+          <View
+            style={[
+              styles.panelGlass,
+              {
+                backgroundColor: theme.colors.card,
+                borderColor: theme.colors.border,
+              },
+            ]}
           >
             {/* Drag Handle & Header for Mobile */}
             {!(isWebDesktop || isWebTablet) ? (
               <GestureDetector gesture={panGesture}>
                 <View collapsable={false}>
-                  {/* Dedicated Drag Handle: Tapping toggles expand/middle; Dragging moves the sheet */}
-                  <Pressable
-                    onPress={handleToggleExpand}
-                    hitSlop={{ top: 12, bottom: 12, left: 60, right: 60 }}
-                    style={styles.dragHandleContainer}
-                  >
+                  {/* Dedicated Drag Handle: Dragging anywhere on header moves sheet smoothly */}
+                  <View style={styles.dragHandleContainer}>
                     <View
                       style={[
                         styles.dragHandle,
                         {
-                          backgroundColor: theme.isDark
-                            ? 'rgba(255, 255, 255, 0.35)'
-                            : 'rgba(0, 0, 0, 0.22)',
+                          backgroundColor: theme.colors.border,
                         },
                       ]}
                     />
-                  </Pressable>
+                  </View>
                   <View
                     style={[
                       styles.panelHeader,
@@ -745,6 +914,12 @@ export default function TripMapScreen() {
                         >
                           {stops.length} stop{stops.length === 1 ? '' : 's'} •{' '}
                           {expenses.length} expenses
+                          {osrmRoute?.distanceKm
+                            ? ` • ${osrmRoute.distanceKm} km`
+                            : ''}
+                          {osrmRoute?.durationMins
+                            ? ` (${Math.floor(osrmRoute.durationMins / 60)}h ${osrmRoute.durationMins % 60}m)`
+                            : ''}
                         </Typography>
                       </View>
 
@@ -1025,6 +1200,67 @@ export default function TripMapScreen() {
                   </GlassCard>
                 </View>
               </View>
+            )}
+
+            {/* Quick-Fly Stop Pills */}
+            {stopsWithLocation.length > 0 && (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{
+                  paddingHorizontal: 16,
+                  paddingTop: 10,
+                  gap: 6,
+                }}
+              >
+                {stopsWithLocation.map((stop: any, sIdx: number) => (
+                  <Pressable
+                    key={stop._id || sIdx}
+                    onPress={() => {
+                      haptics.selection();
+                      mapRef.current?.flyTo(
+                        {
+                          latitude: stop.location.lat,
+                          longitude: stop.location.lng,
+                        },
+                        13,
+                      );
+                      if (
+                        !(isWebDesktop || isWebTablet) &&
+                        translateY.value < SNAP_MIDDLE - 40
+                      ) {
+                        translateY.value = withSpring(SNAP_MIDDLE, {
+                          damping: 26,
+                          stiffness: 270,
+                          mass: 0.6,
+                        });
+                      }
+                    }}
+                    style={[
+                      styles.stopFlyChip,
+                      {
+                        backgroundColor: theme.colors.surface,
+                        borderColor: theme.colors.border,
+                      },
+                    ]}
+                  >
+                    <AppIcon
+                      name="map-pin"
+                      size={11}
+                      color={theme.colors.accent}
+                    />
+                    <Text
+                      style={[
+                        styles.stopFlyText,
+                        { color: theme.colors.textPrimary },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {stop.name || `Stop ${sIdx + 1}`}
+                    </Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
             )}
 
             <View
@@ -1357,7 +1593,7 @@ export default function TripMapScreen() {
                 );
               })}
             </ScrollView>
-          </GlassCard>
+          </View>
         </Animated.View>
       </View>
     </View>
@@ -1582,6 +1818,39 @@ const useStyles = () => {
         },
 
         // Sidebar / Bottom Sheet
+        layerSwitcher: {
+          position: 'absolute',
+          right: 16,
+          flexDirection: 'row',
+          padding: 3,
+          borderRadius: 12,
+          borderWidth: 1,
+          gap: 2,
+          zIndex: 20,
+        },
+        layerBtn: {
+          paddingHorizontal: 10,
+          paddingVertical: 5,
+          borderRadius: 9,
+        },
+        layerBtnText: {
+          fontSize: 11,
+          fontWeight: '700',
+        },
+        stopFlyChip: {
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 5,
+          paddingHorizontal: 10,
+          paddingVertical: 6,
+          borderRadius: 999,
+          borderWidth: 1,
+        },
+        stopFlyText: {
+          fontSize: 11.5,
+          fontWeight: '700',
+          maxWidth: 130,
+        },
         panelContainer: { zIndex: 10 },
         webPanelContainer: {
           width: 380,
