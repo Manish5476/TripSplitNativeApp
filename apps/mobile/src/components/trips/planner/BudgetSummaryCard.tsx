@@ -169,13 +169,11 @@ export function BudgetSummaryCard({
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     cardContainer: {
-      backgroundColor: theme.colors.surface,
-      borderRadius: 14,
+      backgroundColor: theme.colors.card,
+      borderRadius: 16,
       borderWidth: 1,
-      borderColor: theme.isDark
-        ? 'rgba(255, 255, 255, 0.08)'
-        : 'rgba(0, 0, 0, 0.06)',
-      padding: 14,
+      borderColor: theme.colors.border,
+      padding: 15,
       gap: 12,
       ...Platform.select({
         web: {

@@ -274,10 +274,10 @@ function ContactCard({
         style={[
           contactStyles(theme).card,
           {
-            backgroundColor: theme.colors.surface,
-            borderColor: theme.isDark
-              ? 'rgba(255, 255, 255, 0.07)'
-              : 'rgba(0, 0, 0, 0.06)',
+            backgroundColor: theme.colors.card,
+            borderColor: theme.colors.border,
+            borderLeftWidth: 3,
+            borderLeftColor: color,
           },
         ]}
       >
@@ -560,6 +560,7 @@ export default function PlannerTab({
   const [selectedDayFilter, setSelectedDayFilter] = useState<string | null>(
     null,
   );
+  const [taskFilter, setTaskFilter] = useState<'all' | 'todo' | 'done'>('all');
   const [eventModalState, setEventModalState] = useState<{
     visible: boolean;
     dayIndex: number;
@@ -2050,8 +2051,146 @@ export default function PlannerTab({
 
   // 3. BOOKINGS VIEW
   const renderBookings = () => (
-    <Animated.View entering={FadeIn} style={{ gap: 20 }}>
-      {/* ── Verified Vendor Stays & Digital Passes ── */}
+    <Animated.View entering={FadeIn} style={{ gap: 18 }}>
+      {/* Bookings Quick Summary & Add Strip */}
+      <View
+        style={{
+          backgroundColor: theme.colors.card,
+          borderColor: theme.colors.border,
+          borderWidth: 1,
+          borderRadius: 16,
+          padding: 14,
+          gap: 12,
+        }}
+      >
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+          }}
+        >
+          <View>
+            <Text
+              style={{
+                fontSize: 15,
+                fontWeight: '800',
+                color: theme.colors.textPrimary,
+              }}
+            >
+              Trip Bookings
+            </Text>
+            <Text
+              style={{
+                fontSize: 12,
+                color: theme.colors.textSecondary,
+                marginTop: 2,
+              }}
+            >
+              {tripVendorBookings.length +
+                flights.length +
+                hotels.length +
+                transports.length}{' '}
+              total reservations & passes
+            </Text>
+          </View>
+        </View>
+
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 8 }}
+        >
+          <Pressable
+            onPress={() => {
+              haptics.light();
+              openWizard('flight');
+            }}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              paddingHorizontal: 12,
+              paddingVertical: 8,
+              borderRadius: 10,
+              backgroundColor: theme.colors.surface,
+              borderWidth: 1,
+              borderColor: theme.colors.border,
+            }}
+          >
+            <AppIcon name="plus" size={12} color={theme.colors.info} />
+            <Text
+              style={{
+                fontSize: 12,
+                fontWeight: '700',
+                color: theme.colors.textPrimary,
+              }}
+            >
+              Flight ({flights.length})
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => {
+              haptics.light();
+              openWizard('hotel');
+            }}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              paddingHorizontal: 12,
+              paddingVertical: 8,
+              borderRadius: 10,
+              backgroundColor: theme.colors.surface,
+              borderWidth: 1,
+              borderColor: theme.colors.border,
+            }}
+          >
+            <AppIcon name="plus" size={12} color={theme.colors.warning} />
+            <Text
+              style={{
+                fontSize: 12,
+                fontWeight: '700',
+                color: theme.colors.textPrimary,
+              }}
+            >
+              Hotel ({hotels.length})
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => {
+              haptics.light();
+              openWizard('transport');
+            }}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              paddingHorizontal: 12,
+              paddingVertical: 8,
+              borderRadius: 10,
+              backgroundColor: theme.colors.surface,
+              borderWidth: 1,
+              borderColor: theme.colors.border,
+            }}
+          >
+            <AppIcon name="plus" size={12} color={theme.colors.success} />
+            <Text
+              style={{
+                fontSize: 12,
+                fontWeight: '700',
+                color: theme.colors.textPrimary,
+              }}
+            >
+              Transit ({transports.length})
+            </Text>
+          </Pressable>
+        </ScrollView>
+      </View>
+
+      {/* ── Trip Bookings & Passes ── */}
       {tripVendorBookings.length > 0 && (
         <BookingSection
           title="Digital Keycards & Stays"
@@ -2086,12 +2225,12 @@ export default function PlannerTab({
                     : 'rgba(239, 68, 68, 0.12)';
 
               const actionLabel = isCompleted
-                ? 'Past Voucher →'
+                ? 'View Receipt →'
                 : isAccepted
-                  ? 'Open 3D Keycard →'
+                  ? 'View Pass →'
                   : isPending
                     ? 'Review Request →'
-                    : 'View Notice →';
+                    : 'View Details →';
 
               const actionColor = isAccepted
                 ? '#8B5CF6'
@@ -2410,650 +2549,808 @@ export default function PlannerTab({
   );
 
   // 4. PACKING & TASKS VIEW
-  const renderPacking = () => (
-    <Animated.View entering={FadeIn} style={{ gap: 20 }}>
-      {/* To-Do Checklist */}
-      <View style={{ gap: 10 }}>
-        <SectionHeader
-          title="Trip Checklist"
-          icon="check-square"
-          iconColor={theme.colors.accent}
-          count={checkItems.length}
-          action={{ label: 'Add Task', onPress: () => openWizard('checklist') }}
-        />
+  const renderPacking = () => {
+    const filteredCheckItems = checkItems.filter((entry: any) => {
+      if (taskFilter === 'todo') return !entry.checked;
+      if (taskFilter === 'done') return !!entry.checked;
+      return true;
+    });
 
-        {checkItems.length === 0 ? (
-          <EmptyState
-            icon="check-circle"
-            title="Checklist Clear"
-            description="Create tasks to stay prepared before your departure."
-            actionLabel="Add First Task"
-            onAction={() => openWizard('checklist')}
-          />
-        ) : (
+    return (
+      <Animated.View entering={FadeIn} style={{ gap: 18 }}>
+        {/* Readiness 2-Column Summary */}
+        <View style={{ flexDirection: 'row', gap: 10 }}>
           <View
-            style={[
-              taskStyles(theme).wrapper,
-              {
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.isDark
-                  ? 'rgba(255, 255, 255, 0.08)'
-                  : 'rgba(0, 0, 0, 0.06)',
-              },
-            ]}
+            style={{
+              flex: 1,
+              backgroundColor: theme.colors.card,
+              borderColor: theme.colors.border,
+              borderWidth: 1,
+              borderRadius: 14,
+              padding: 12,
+              gap: 6,
+            }}
           >
-            {/* Header with Progress Bar */}
+            <Text
+              style={{
+                fontSize: 11,
+                fontWeight: '700',
+                color: theme.colors.textSecondary,
+              }}
+            >
+              TASKS
+            </Text>
+            <Text
+              style={{
+                fontSize: 18,
+                fontWeight: '800',
+                color: theme.colors.textPrimary,
+              }}
+            >
+              {checkDone}/{checkItems.length}
+            </Text>
             <View
-              style={[
-                taskStyles(theme).progressStrip,
-                {
-                  borderBottomColor: theme.isDark
-                    ? 'rgba(255, 255, 255, 0.06)'
-                    : 'rgba(0, 0, 0, 0.05)',
-                },
-              ]}
+              style={{
+                height: 4,
+                borderRadius: 2,
+                backgroundColor: theme.colors.surface,
+                overflow: 'hidden',
+              }}
             >
               <View
                 style={{
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
+                  height: '100%',
+                  width: `${checkProgress}%` as any,
+                  backgroundColor: theme.colors.accent,
                 }}
-              >
-                <Text
-                  style={[
-                    taskStyles(theme).progressLabel,
-                    { color: theme.colors.textSecondary },
-                  ]}
-                >
-                  {checkDone} of {checkItems.length} completed
-                </Text>
-                <View style={taskStyles(theme).progressPill}>
-                  <Text style={taskStyles(theme).progressPillText}>
-                    {checkProgress}%
-                  </Text>
-                </View>
-              </View>
-              <View
-                style={[
-                  taskStyles(theme).progressTrack,
-                  {
-                    backgroundColor: theme.isDark
-                      ? 'rgba(255, 255, 255, 0.08)'
-                      : 'rgba(0, 0, 0, 0.06)',
-                  },
-                ]}
-              >
-                <View
-                  style={[
-                    taskStyles(theme).progressFill,
-                    {
-                      backgroundColor: theme.colors.warning,
-                      width: `${Math.max(checkProgress, 4)}%` as any,
-                    },
-                  ]}
-                />
-              </View>
-            </View>
-
-            {/* Task Rows */}
-            <View style={taskStyles(theme).list}>
-              {checkItems.map((entry: any, index: number) => (
-                <Animated.View
-                  entering={FadeInDown.delay(index * 20)}
-                  key={entry._id || index}
-                  layout={LinearTransition.springify()}
-                >
-                  <View
-                    style={[
-                      taskStyles(theme).row,
-                      {
-                        borderBottomColor: theme.isDark
-                          ? 'rgba(255, 255, 255, 0.04)'
-                          : 'rgba(0, 0, 0, 0.04)',
-                        borderBottomWidth:
-                          index === checkItems.length - 1 ? 0 : 1,
-                      },
-                    ]}
-                  >
-                    {/* Checkbox — Direct, highly responsive press target */}
-                    <Pressable
-                      hitSlop={10}
-                      onPress={() => {
-                        haptics.selection();
-                        toggleChecklistItem(entry._id || entry.item);
-                      }}
-                      style={[
-                        taskStyles(theme).checkbox,
-                        entry.checked
-                          ? {
-                              backgroundColor: '#10B981',
-                              borderColor: '#10B981',
-                            }
-                          : {
-                              backgroundColor: theme.isDark
-                                ? 'rgba(255, 255, 255, 0.06)'
-                                : 'rgba(0, 0, 0, 0.04)',
-                              borderColor: theme.isDark
-                                ? 'rgba(255, 255, 255, 0.22)'
-                                : 'rgba(0, 0, 0, 0.18)',
-                            },
-                      ]}
-                      accessibilityRole="checkbox"
-                      accessibilityState={{ checked: !!entry.checked }}
-                      accessibilityLabel={`Mark ${entry.item} as ${entry.checked ? 'incomplete' : 'complete'}`}
-                    >
-                      {entry.checked && (
-                        <AppIcon name="check" size={12} color="#FFFFFF" />
-                      )}
-                    </Pressable>
-
-                    {/* Title & Date — Clickable to toggle task */}
-                    <Pressable
-                      style={{ flex: 1, gap: 3, paddingVertical: 3 }}
-                      onPress={() => {
-                        haptics.selection();
-                        toggleChecklistItem(entry._id || entry.item);
-                      }}
-                    >
-                      <Text
-                        style={[
-                          taskStyles(theme).taskText,
-                          { color: theme.colors.textPrimary },
-                          entry.checked && {
-                            color: theme.colors.textTertiary,
-                            textDecorationLine: 'line-through',
-                          },
-                        ]}
-                        numberOfLines={2}
-                      >
-                        {entry.item}
-                      </Text>
-
-                      {entry.dueDate ? (
-                        <View style={taskStyles(theme).dueRow}>
-                          <AppIcon
-                            name="calendar"
-                            size={10}
-                            color={theme.colors.textTertiary}
-                          />
-                          <Text
-                            style={[
-                              taskStyles(theme).dueText,
-                              { color: theme.colors.textTertiary },
-                            ]}
-                          >
-                            Due {format(new Date(entry.dueDate), 'MMM d')}
-                          </Text>
-                        </View>
-                      ) : null}
-                    </Pressable>
-
-                    {/* Priority Badge */}
-                    {entry.priority === 'high' && (
-                      <View
-                        style={[
-                          taskStyles(theme).priorityPill,
-                          {
-                            backgroundColor: 'rgba(239, 68, 68, 0.12)',
-                            borderColor: 'rgba(239, 68, 68, 0.25)',
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            taskStyles(theme).priorityText,
-                            { color: '#EF4444' },
-                          ]}
-                        >
-                          HIGH
-                        </Text>
-                      </View>
-                    )}
-                    {entry.priority === 'medium' && (
-                      <View
-                        style={[
-                          taskStyles(theme).priorityPill,
-                          {
-                            backgroundColor: 'rgba(245, 158, 11, 0.12)',
-                            borderColor: 'rgba(245, 158, 11, 0.25)',
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            taskStyles(theme).priorityText,
-                            { color: '#F59E0B' },
-                          ]}
-                        >
-                          MED
-                        </Text>
-                      </View>
-                    )}
-
-                    {/* Actions */}
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 4,
-                      }}
-                    >
-                      <Pressable
-                        onPress={() => openWizard('checklist', entry)}
-                        style={taskStyles(theme).actionBtn}
-                        hitSlop={8}
-                        accessibilityLabel="Edit task"
-                      >
-                        <AppIcon
-                          name="edit-2"
-                          size={13}
-                          color={theme.colors.textSecondary}
-                        />
-                      </Pressable>
-                      <Pressable
-                        onPress={() =>
-                          deleteChecklistItem(entry._id || entry.item)
-                        }
-                        style={taskStyles(theme).actionBtn}
-                        hitSlop={8}
-                        accessibilityLabel="Delete task"
-                      >
-                        <AppIcon
-                          name="trash-2"
-                          size={13}
-                          color={theme.colors.textTertiary}
-                        />
-                      </Pressable>
-                    </View>
-                  </View>
-                </Animated.View>
-              ))}
+              />
             </View>
           </View>
-        )}
-      </View>
 
-      {/* Luggage Packing List */}
-      <View style={{ gap: 10 }}>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <SectionHeader
-            title="Luggage & Packing"
-            icon="package"
-            iconColor={theme.colors.danger}
-            count={packTotal}
-          />
-          <View style={{ flexDirection: 'row', gap: 6 }}>
-            {packingCategories.length === 0 && (
-              <Pressable
-                onPress={() => {
-                  haptics.light();
-                  initializePackingList();
-                }}
-                style={[
-                  taskStyles(theme).topActionBtn,
-                  {
-                    borderColor: theme.colors.border,
-                    backgroundColor: theme.colors.surfaceElevated,
-                  },
-                ]}
-              >
-                <AppIcon name="zap" size={11} color={theme.colors.accent} />
-                <Text
-                  style={[
-                    taskStyles(theme).topActionText,
-                    { color: theme.colors.accent },
-                  ]}
-                >
-                  Load Defaults
-                </Text>
-              </Pressable>
-            )}
-            <Pressable
-              onPress={() => openWizard('packing')}
-              style={[
-                taskStyles(theme).topActionBtn,
-                {
-                  borderColor: `${theme.colors.danger}30`,
-                  backgroundColor: `${theme.colors.danger}12`,
-                },
-              ]}
+          <View
+            style={{
+              flex: 1,
+              backgroundColor: theme.colors.card,
+              borderColor: theme.colors.border,
+              borderWidth: 1,
+              borderRadius: 14,
+              padding: 12,
+              gap: 6,
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 11,
+                fontWeight: '700',
+                color: theme.colors.textSecondary,
+              }}
             >
-              <AppIcon name="plus" size={11} color={theme.colors.danger} />
-              <Text
-                style={[
-                  taskStyles(theme).topActionText,
-                  { color: theme.colors.danger },
-                ]}
-              >
-                Add Item
-              </Text>
-            </Pressable>
+              PACKING
+            </Text>
+            <Text
+              style={{
+                fontSize: 18,
+                fontWeight: '800',
+                color: theme.colors.textPrimary,
+              }}
+            >
+              {packDone}/{packTotal}
+            </Text>
+            <View
+              style={{
+                height: 4,
+                borderRadius: 2,
+                backgroundColor: theme.colors.surface,
+                overflow: 'hidden',
+              }}
+            >
+              <View
+                style={{
+                  height: '100%',
+                  width: `${packProgress}%` as any,
+                  backgroundColor: theme.colors.positive,
+                }}
+              />
+            </View>
           </View>
         </View>
 
-        {packingCategories.length === 0 ? (
-          <EmptyState
-            icon="package"
-            title="Luggage Empty"
-            description="Create your luggage packing checklist or load standard travel items."
-            actionLabel="Load Default List"
-            onAction={() => initializePackingList()}
+        {/* To-Do Checklist */}
+        <View style={{ gap: 10 }}>
+          <SectionHeader
+            title="Trip Checklist"
+            icon="check-square"
+            iconColor={theme.colors.accent}
+            count={checkItems.length}
+            action={{
+              label: 'Add Task',
+              onPress: () => openWizard('checklist'),
+            }}
           />
-        ) : (
-          <View style={{ gap: 10 }}>
-            {/* Overall Packing Progress */}
+
+          {checkItems.length > 0 && (
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {(
+                [
+                  { key: 'all', label: `All (${checkItems.length})` },
+                  {
+                    key: 'todo',
+                    label: `To Do (${checkItems.length - checkDone})`,
+                  },
+                  { key: 'done', label: `Done (${checkDone})` },
+                ] as const
+              ).map(f => {
+                const active = taskFilter === f.key;
+                return (
+                  <Pressable
+                    key={f.key}
+                    onPress={() => {
+                      haptics.selection();
+                      setTaskFilter(f.key);
+                    }}
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 6,
+                      borderRadius: 999,
+                      borderWidth: 1,
+                      backgroundColor: active
+                        ? theme.colors.accent
+                        : theme.colors.card,
+                      borderColor: active
+                        ? theme.colors.accent
+                        : theme.colors.border,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: '700',
+                        color: active
+                          ? theme.colors.accentOn
+                          : theme.colors.textSecondary,
+                      }}
+                    >
+                      {f.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+
+          {checkItems.length === 0 ? (
+            <EmptyState
+              icon="check-circle"
+              title="Checklist Clear"
+              description="Create tasks to stay prepared before your departure."
+              actionLabel="Add First Task"
+              onAction={() => openWizard('checklist')}
+            />
+          ) : (
             <View
               style={[
-                taskStyles(theme).progressStrip,
+                taskStyles(theme).wrapper,
                 {
-                  backgroundColor: theme.colors.surface,
-                  borderColor: theme.isDark
-                    ? 'rgba(255, 255, 255, 0.08)'
-                    : 'rgba(0, 0, 0, 0.06)',
-                  borderRadius: 12,
-                  borderWidth: 1,
+                  backgroundColor: theme.colors.card,
+                  borderColor: theme.colors.border,
                 },
               ]}
             >
-              <View
-                style={{
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                }}
-              >
-                <Text
-                  style={[
-                    taskStyles(theme).progressLabel,
-                    { color: theme.colors.textSecondary },
-                  ]}
-                >
-                  {packDone} of {packTotal} packed
-                </Text>
-                <View
-                  style={[
-                    taskStyles(theme).progressPill,
-                    { backgroundColor: 'rgba(239, 68, 68, 0.12)' },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      taskStyles(theme).progressPillText,
-                      { color: '#EF4444' },
-                    ]}
-                  >
-                    {packProgress}%
-                  </Text>
-                </View>
-              </View>
+              {/* Header with Progress Bar */}
               <View
                 style={[
-                  taskStyles(theme).progressTrack,
+                  taskStyles(theme).progressStrip,
                   {
-                    backgroundColor: theme.isDark
-                      ? 'rgba(255, 255, 255, 0.08)'
-                      : 'rgba(0, 0, 0, 0.06)',
+                    borderBottomColor: theme.colors.border,
                   },
                 ]}
               >
                 <View
+                  style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text
+                    style={[
+                      taskStyles(theme).progressLabel,
+                      { color: theme.colors.textSecondary },
+                    ]}
+                  >
+                    {checkDone} of {checkItems.length} completed
+                  </Text>
+                  <View style={taskStyles(theme).progressPill}>
+                    <Text style={taskStyles(theme).progressPillText}>
+                      {checkProgress}%
+                    </Text>
+                  </View>
+                </View>
+                <View
                   style={[
-                    taskStyles(theme).progressFill,
+                    taskStyles(theme).progressTrack,
                     {
-                      backgroundColor: theme.colors.accent,
-                      width: `${Math.max(packProgress, 4)}%` as any,
+                      backgroundColor: theme.colors.surface,
                     },
                   ]}
-                />
-              </View>
-            </View>
-
-            {/* Categorized Luggage Sections */}
-            {packingCategories.map((category: any, catIndex: number) => {
-              const catConfig = getCategoryConfig(category.category);
-              const catItems = category.items || [];
-              const catDone = catItems.filter((i: any) => i.checked).length;
-
-              return (
-                <Animated.View
-                  key={`cat-${category._id || catIndex}`}
-                  entering={FadeInDown.delay(catIndex * 30)}
                 >
                   <View
                     style={[
-                      taskStyles(theme).wrapper,
+                      taskStyles(theme).progressFill,
                       {
-                        backgroundColor: theme.colors.surface,
-                        borderColor: theme.isDark
-                          ? 'rgba(255, 255, 255, 0.08)'
-                          : 'rgba(0, 0, 0, 0.06)',
+                        backgroundColor: theme.colors.warning,
+                        width: `${Math.max(checkProgress, 4)}%` as any,
                       },
                     ]}
+                  />
+                </View>
+              </View>
+
+              {/* Task Rows */}
+              <View style={taskStyles(theme).list}>
+                {filteredCheckItems.map((entry: any, index: number) => (
+                  <Animated.View
+                    entering={FadeInDown.delay(index * 20)}
+                    key={entry._id || index}
+                    layout={LinearTransition.springify()}
                   >
-                    {/* Category Header */}
                     <View
                       style={[
-                        taskStyles(theme).catHeader,
+                        taskStyles(theme).row,
                         {
                           borderBottomColor: theme.isDark
-                            ? 'rgba(255, 255, 255, 0.06)'
-                            : 'rgba(0, 0, 0, 0.05)',
+                            ? 'rgba(255, 255, 255, 0.04)'
+                            : 'rgba(0, 0, 0, 0.04)',
+                          borderBottomWidth:
+                            index === checkItems.length - 1 ? 0 : 1,
                         },
                       ]}
                     >
+                      {/* Checkbox — Direct, highly responsive press target */}
+                      <Pressable
+                        hitSlop={10}
+                        onPress={() => {
+                          haptics.selection();
+                          toggleChecklistItem(entry._id || entry.item);
+                        }}
+                        style={[
+                          taskStyles(theme).checkbox,
+                          entry.checked
+                            ? {
+                                backgroundColor: '#10B981',
+                                borderColor: '#10B981',
+                              }
+                            : {
+                                backgroundColor: theme.isDark
+                                  ? 'rgba(255, 255, 255, 0.06)'
+                                  : 'rgba(0, 0, 0, 0.04)',
+                                borderColor: theme.isDark
+                                  ? 'rgba(255, 255, 255, 0.22)'
+                                  : 'rgba(0, 0, 0, 0.18)',
+                              },
+                        ]}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: !!entry.checked }}
+                        accessibilityLabel={`Mark ${entry.item} as ${entry.checked ? 'incomplete' : 'complete'}`}
+                      >
+                        {entry.checked && (
+                          <AppIcon name="check" size={12} color="#FFFFFF" />
+                        )}
+                      </Pressable>
+
+                      {/* Title & Date — Clickable to toggle task */}
+                      <Pressable
+                        style={{ flex: 1, gap: 3, paddingVertical: 3 }}
+                        onPress={() => {
+                          haptics.selection();
+                          toggleChecklistItem(entry._id || entry.item);
+                        }}
+                      >
+                        <Text
+                          style={[
+                            taskStyles(theme).taskText,
+                            { color: theme.colors.textPrimary },
+                            entry.checked && {
+                              color: theme.colors.textTertiary,
+                              textDecorationLine: 'line-through',
+                            },
+                          ]}
+                          numberOfLines={2}
+                        >
+                          {entry.item}
+                        </Text>
+
+                        {entry.dueDate ? (
+                          <View style={taskStyles(theme).dueRow}>
+                            <AppIcon
+                              name="calendar"
+                              size={10}
+                              color={theme.colors.textTertiary}
+                            />
+                            <Text
+                              style={[
+                                taskStyles(theme).dueText,
+                                { color: theme.colors.textTertiary },
+                              ]}
+                            >
+                              Due {format(new Date(entry.dueDate), 'MMM d')}
+                            </Text>
+                          </View>
+                        ) : null}
+                      </Pressable>
+
+                      {/* Priority Badge */}
+                      {entry.priority === 'high' && (
+                        <View
+                          style={[
+                            taskStyles(theme).priorityPill,
+                            {
+                              backgroundColor: 'rgba(239, 68, 68, 0.12)',
+                              borderColor: 'rgba(239, 68, 68, 0.25)',
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              taskStyles(theme).priorityText,
+                              { color: '#EF4444' },
+                            ]}
+                          >
+                            HIGH
+                          </Text>
+                        </View>
+                      )}
+                      {entry.priority === 'medium' && (
+                        <View
+                          style={[
+                            taskStyles(theme).priorityPill,
+                            {
+                              backgroundColor: 'rgba(245, 158, 11, 0.12)',
+                              borderColor: 'rgba(245, 158, 11, 0.25)',
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              taskStyles(theme).priorityText,
+                              { color: '#F59E0B' },
+                            ]}
+                          >
+                            MED
+                          </Text>
+                        </View>
+                      )}
+
+                      {/* Actions */}
                       <View
                         style={{
                           flexDirection: 'row',
                           alignItems: 'center',
-                          gap: 8,
+                          gap: 4,
                         }}
                       >
-                        <View
-                          style={[
-                            taskStyles(theme).catIconBox,
-                            {
-                              backgroundColor: `${catConfig.color}14`,
-                              borderColor: `${catConfig.color}24`,
-                            },
-                          ]}
+                        <Pressable
+                          onPress={() => openWizard('checklist', entry)}
+                          style={taskStyles(theme).actionBtn}
+                          hitSlop={8}
+                          accessibilityLabel="Edit task"
                         >
                           <AppIcon
-                            name={catConfig.icon as any}
+                            name="edit-2"
                             size={13}
-                            color={catConfig.color}
+                            color={theme.colors.textSecondary}
                           />
-                        </View>
-                        <Text
-                          style={[
-                            taskStyles(theme).catTitle,
-                            { color: theme.colors.textPrimary },
-                          ]}
+                        </Pressable>
+                        <Pressable
+                          onPress={() =>
+                            deleteChecklistItem(entry._id || entry.item)
+                          }
+                          style={taskStyles(theme).actionBtn}
+                          hitSlop={8}
+                          accessibilityLabel="Delete task"
                         >
-                          {category.category}
-                        </Text>
-                      </View>
-                      <View
-                        style={[
-                          taskStyles(theme).catCountPill,
-                          { backgroundColor: `${catConfig.color}12` },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            taskStyles(theme).catCountText,
-                            { color: catConfig.color },
-                          ]}
-                        >
-                          {catDone}/{catItems.length}
-                        </Text>
+                          <AppIcon
+                            name="trash-2"
+                            size={13}
+                            color={theme.colors.textTertiary}
+                          />
+                        </Pressable>
                       </View>
                     </View>
+                  </Animated.View>
+                ))}
+              </View>
+            </View>
+          )}
+        </View>
 
-                    {/* Items List */}
-                    <View style={taskStyles(theme).list}>
-                      {catItems.map((entry: any, itemIndex: number) => (
-                        <Animated.View
-                          key={`pack-${category._id}-${entry._id || itemIndex}`}
-                          entering={FadeInDown.delay(itemIndex * 15)}
-                          layout={LinearTransition.springify()}
+        {/* Luggage Packing List */}
+        <View style={{ gap: 10 }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <SectionHeader
+              title="Luggage & Packing"
+              icon="package"
+              iconColor={theme.colors.danger}
+              count={packTotal}
+            />
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              {packingCategories.length === 0 && (
+                <Pressable
+                  onPress={() => {
+                    haptics.light();
+                    initializePackingList();
+                  }}
+                  style={[
+                    taskStyles(theme).topActionBtn,
+                    {
+                      borderColor: theme.colors.border,
+                      backgroundColor: theme.colors.surfaceElevated,
+                    },
+                  ]}
+                >
+                  <AppIcon name="zap" size={11} color={theme.colors.accent} />
+                  <Text
+                    style={[
+                      taskStyles(theme).topActionText,
+                      { color: theme.colors.accent },
+                    ]}
+                  >
+                    Load Defaults
+                  </Text>
+                </Pressable>
+              )}
+              <Pressable
+                onPress={() => openWizard('packing')}
+                style={[
+                  taskStyles(theme).topActionBtn,
+                  {
+                    borderColor: `${theme.colors.danger}30`,
+                    backgroundColor: `${theme.colors.danger}12`,
+                  },
+                ]}
+              >
+                <AppIcon name="plus" size={11} color={theme.colors.danger} />
+                <Text
+                  style={[
+                    taskStyles(theme).topActionText,
+                    { color: theme.colors.danger },
+                  ]}
+                >
+                  Add Item
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+
+          {packingCategories.length === 0 ? (
+            <EmptyState
+              icon="package"
+              title="Luggage Empty"
+              description="Create your luggage packing checklist or load standard travel items."
+              actionLabel="Load Default List"
+              onAction={() => initializePackingList()}
+            />
+          ) : (
+            <View style={{ gap: 10 }}>
+              {/* Overall Packing Progress */}
+              <View
+                style={[
+                  taskStyles(theme).progressStrip,
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.isDark
+                      ? 'rgba(255, 255, 255, 0.08)'
+                      : 'rgba(0, 0, 0, 0.06)',
+                    borderRadius: 12,
+                    borderWidth: 1,
+                  },
+                ]}
+              >
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text
+                    style={[
+                      taskStyles(theme).progressLabel,
+                      { color: theme.colors.textSecondary },
+                    ]}
+                  >
+                    {packDone} of {packTotal} packed
+                  </Text>
+                  <View
+                    style={[
+                      taskStyles(theme).progressPill,
+                      { backgroundColor: 'rgba(239, 68, 68, 0.12)' },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        taskStyles(theme).progressPillText,
+                        { color: '#EF4444' },
+                      ]}
+                    >
+                      {packProgress}%
+                    </Text>
+                  </View>
+                </View>
+                <View
+                  style={[
+                    taskStyles(theme).progressTrack,
+                    {
+                      backgroundColor: theme.isDark
+                        ? 'rgba(255, 255, 255, 0.08)'
+                        : 'rgba(0, 0, 0, 0.06)',
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      taskStyles(theme).progressFill,
+                      {
+                        backgroundColor: theme.colors.accent,
+                        width: `${Math.max(packProgress, 4)}%` as any,
+                      },
+                    ]}
+                  />
+                </View>
+              </View>
+
+              {/* Categorized Luggage Sections */}
+              {packingCategories.map((category: any, catIndex: number) => {
+                const catConfig = getCategoryConfig(category.category);
+                const catItems = category.items || [];
+                const catDone = catItems.filter((i: any) => i.checked).length;
+
+                return (
+                  <Animated.View
+                    key={`cat-${category._id || catIndex}`}
+                    entering={FadeInDown.delay(catIndex * 30)}
+                  >
+                    <View
+                      style={[
+                        taskStyles(theme).wrapper,
+                        {
+                          backgroundColor: theme.colors.surface,
+                          borderColor: theme.isDark
+                            ? 'rgba(255, 255, 255, 0.08)'
+                            : 'rgba(0, 0, 0, 0.06)',
+                        },
+                      ]}
+                    >
+                      {/* Category Header */}
+                      <View
+                        style={[
+                          taskStyles(theme).catHeader,
+                          {
+                            borderBottomColor: theme.isDark
+                              ? 'rgba(255, 255, 255, 0.06)'
+                              : 'rgba(0, 0, 0, 0.05)',
+                          },
+                        ]}
+                      >
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 8,
+                          }}
                         >
                           <View
                             style={[
-                              taskStyles(theme).row,
+                              taskStyles(theme).catIconBox,
                               {
-                                borderBottomColor: theme.isDark
-                                  ? 'rgba(255, 255, 255, 0.04)'
-                                  : 'rgba(0, 0, 0, 0.04)',
-                                borderBottomWidth:
-                                  itemIndex === catItems.length - 1 ? 0 : 1,
+                                backgroundColor: `${catConfig.color}14`,
+                                borderColor: `${catConfig.color}24`,
                               },
                             ]}
                           >
-                            {/* Checkbox — Direct, highly responsive press target */}
-                            <Pressable
-                              hitSlop={10}
-                              onPress={() => {
-                                haptics.selection();
-                                togglePackingItem({
-                                  categoryId: category._id || category.category,
-                                  itemId: entry._id || entry.name,
-                                });
-                              }}
-                              style={[
-                                taskStyles(theme).checkbox,
-                                entry.checked
-                                  ? {
-                                      backgroundColor: '#10B981',
-                                      borderColor: '#10B981',
-                                    }
-                                  : {
-                                      backgroundColor: theme.isDark
-                                        ? 'rgba(255, 255, 255, 0.06)'
-                                        : 'rgba(0, 0, 0, 0.04)',
-                                      borderColor: theme.isDark
-                                        ? 'rgba(255, 255, 255, 0.22)'
-                                        : 'rgba(0, 0, 0, 0.18)',
-                                    },
-                              ]}
-                              accessibilityRole="checkbox"
-                              accessibilityState={{ checked: !!entry.checked }}
-                              accessibilityLabel={`Mark ${entry.name} as ${entry.checked ? 'unpacked' : 'packed'}`}
-                            >
-                              {entry.checked && (
-                                <AppIcon
-                                  name="check"
-                                  size={12}
-                                  color="#FFFFFF"
-                                />
-                              )}
-                            </Pressable>
-
-                            {/* Item Name — Clickable to toggle */}
-                            <Pressable
-                              style={{ flex: 1, paddingVertical: 3 }}
-                              onPress={() => {
-                                haptics.selection();
-                                togglePackingItem({
-                                  categoryId: category._id || category.category,
-                                  itemId: entry._id || entry.name,
-                                });
-                              }}
-                            >
-                              <Text
-                                style={[
-                                  taskStyles(theme).taskText,
-                                  { color: theme.colors.textPrimary },
-                                  entry.checked && {
-                                    color: theme.colors.textTertiary,
-                                    textDecorationLine: 'line-through',
-                                  },
-                                ]}
-                                numberOfLines={1}
-                              >
-                                {entry.name}
-                              </Text>
-                            </Pressable>
-
-                            {entry.quantity > 1 && (
-                              <View
-                                style={[
-                                  taskStyles(theme).qtyPill,
-                                  {
-                                    backgroundColor: theme.isDark
-                                      ? 'rgba(255, 255, 255, 0.08)'
-                                      : 'rgba(0, 0, 0, 0.05)',
-                                  },
-                                ]}
-                              >
-                                <Text
-                                  style={[
-                                    taskStyles(theme).qtyText,
-                                    { color: theme.colors.textSecondary },
-                                  ]}
-                                >
-                                  × {entry.quantity}
-                                </Text>
-                              </View>
-                            )}
-
-                            {entry.priority === 'essential' && (
-                              <View
-                                style={[
-                                  taskStyles(theme).priorityPill,
-                                  {
-                                    backgroundColor: 'rgba(239, 68, 68, 0.12)',
-                                    borderColor: 'rgba(239, 68, 68, 0.25)',
-                                  },
-                                ]}
-                              >
-                                <Text
-                                  style={[
-                                    taskStyles(theme).priorityText,
-                                    { color: '#EF4444' },
-                                  ]}
-                                >
-                                  MUST
-                                </Text>
-                              </View>
-                            )}
-
-                            <Pressable
-                              onPress={() =>
-                                deletePackingItem({
-                                  categoryId: category._id || category.category,
-                                  itemId: entry._id || entry.name,
-                                })
-                              }
-                              style={taskStyles(theme).actionBtn}
-                              hitSlop={8}
-                              accessibilityLabel={`Delete ${entry.name}`}
-                            >
-                              <AppIcon
-                                name="trash-2"
-                                size={13}
-                                color={theme.colors.textTertiary}
-                              />
-                            </Pressable>
+                            <AppIcon
+                              name={catConfig.icon as any}
+                              size={13}
+                              color={catConfig.color}
+                            />
                           </View>
-                        </Animated.View>
-                      ))}
+                          <Text
+                            style={[
+                              taskStyles(theme).catTitle,
+                              { color: theme.colors.textPrimary },
+                            ]}
+                          >
+                            {category.category}
+                          </Text>
+                        </View>
+                        <View
+                          style={[
+                            taskStyles(theme).catCountPill,
+                            { backgroundColor: `${catConfig.color}12` },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              taskStyles(theme).catCountText,
+                              { color: catConfig.color },
+                            ]}
+                          >
+                            {catDone}/{catItems.length}
+                          </Text>
+                        </View>
+                      </View>
+
+                      {/* Items List */}
+                      <View style={taskStyles(theme).list}>
+                        {catItems.map((entry: any, itemIndex: number) => (
+                          <Animated.View
+                            key={`pack-${category._id}-${entry._id || itemIndex}`}
+                            entering={FadeInDown.delay(itemIndex * 15)}
+                            layout={LinearTransition.springify()}
+                          >
+                            <View
+                              style={[
+                                taskStyles(theme).row,
+                                {
+                                  borderBottomColor: theme.isDark
+                                    ? 'rgba(255, 255, 255, 0.04)'
+                                    : 'rgba(0, 0, 0, 0.04)',
+                                  borderBottomWidth:
+                                    itemIndex === catItems.length - 1 ? 0 : 1,
+                                },
+                              ]}
+                            >
+                              {/* Checkbox — Direct, highly responsive press target */}
+                              <Pressable
+                                hitSlop={10}
+                                onPress={() => {
+                                  haptics.selection();
+                                  togglePackingItem({
+                                    categoryId:
+                                      category._id || category.category,
+                                    itemId: entry._id || entry.name,
+                                  });
+                                }}
+                                style={[
+                                  taskStyles(theme).checkbox,
+                                  entry.checked
+                                    ? {
+                                        backgroundColor: '#10B981',
+                                        borderColor: '#10B981',
+                                      }
+                                    : {
+                                        backgroundColor: theme.isDark
+                                          ? 'rgba(255, 255, 255, 0.06)'
+                                          : 'rgba(0, 0, 0, 0.04)',
+                                        borderColor: theme.isDark
+                                          ? 'rgba(255, 255, 255, 0.22)'
+                                          : 'rgba(0, 0, 0, 0.18)',
+                                      },
+                                ]}
+                                accessibilityRole="checkbox"
+                                accessibilityState={{
+                                  checked: !!entry.checked,
+                                }}
+                                accessibilityLabel={`Mark ${entry.name} as ${entry.checked ? 'unpacked' : 'packed'}`}
+                              >
+                                {entry.checked && (
+                                  <AppIcon
+                                    name="check"
+                                    size={12}
+                                    color="#FFFFFF"
+                                  />
+                                )}
+                              </Pressable>
+
+                              {/* Item Name — Clickable to toggle */}
+                              <Pressable
+                                style={{ flex: 1, paddingVertical: 3 }}
+                                onPress={() => {
+                                  haptics.selection();
+                                  togglePackingItem({
+                                    categoryId:
+                                      category._id || category.category,
+                                    itemId: entry._id || entry.name,
+                                  });
+                                }}
+                              >
+                                <Text
+                                  style={[
+                                    taskStyles(theme).taskText,
+                                    { color: theme.colors.textPrimary },
+                                    entry.checked && {
+                                      color: theme.colors.textTertiary,
+                                      textDecorationLine: 'line-through',
+                                    },
+                                  ]}
+                                  numberOfLines={1}
+                                >
+                                  {entry.name}
+                                </Text>
+                              </Pressable>
+
+                              {entry.quantity > 1 && (
+                                <View
+                                  style={[
+                                    taskStyles(theme).qtyPill,
+                                    {
+                                      backgroundColor: theme.isDark
+                                        ? 'rgba(255, 255, 255, 0.08)'
+                                        : 'rgba(0, 0, 0, 0.05)',
+                                    },
+                                  ]}
+                                >
+                                  <Text
+                                    style={[
+                                      taskStyles(theme).qtyText,
+                                      { color: theme.colors.textSecondary },
+                                    ]}
+                                  >
+                                    × {entry.quantity}
+                                  </Text>
+                                </View>
+                              )}
+
+                              {entry.priority === 'essential' && (
+                                <View
+                                  style={[
+                                    taskStyles(theme).priorityPill,
+                                    {
+                                      backgroundColor:
+                                        'rgba(239, 68, 68, 0.12)',
+                                      borderColor: 'rgba(239, 68, 68, 0.25)',
+                                    },
+                                  ]}
+                                >
+                                  <Text
+                                    style={[
+                                      taskStyles(theme).priorityText,
+                                      { color: '#EF4444' },
+                                    ]}
+                                  >
+                                    MUST
+                                  </Text>
+                                </View>
+                              )}
+
+                              <Pressable
+                                onPress={() =>
+                                  deletePackingItem({
+                                    categoryId:
+                                      category._id || category.category,
+                                    itemId: entry._id || entry.name,
+                                  })
+                                }
+                                style={taskStyles(theme).actionBtn}
+                                hitSlop={8}
+                                accessibilityLabel={`Delete ${entry.name}`}
+                              >
+                                <AppIcon
+                                  name="trash-2"
+                                  size={13}
+                                  color={theme.colors.textTertiary}
+                                />
+                              </Pressable>
+                            </View>
+                          </Animated.View>
+                        ))}
+                      </View>
                     </View>
-                  </View>
-                </Animated.View>
-              );
-            })}
-          </View>
-        )}
-      </View>
-    </Animated.View>
-  );
+                  </Animated.View>
+                );
+              })}
+            </View>
+          )}
+        </View>
+      </Animated.View>
+    );
+  };
 
   // 5. CONTACTS VIEW
   const renderContacts = () => (

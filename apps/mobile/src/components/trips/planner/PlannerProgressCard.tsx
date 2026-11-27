@@ -86,11 +86,11 @@ export function PlannerProgressCard({
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     cardContainer: {
-      backgroundColor: theme.colors.surface,
-      borderRadius: 14,
+      backgroundColor: theme.colors.card,
+      borderRadius: 16,
       borderWidth: 1,
       borderColor: theme.colors.border,
-      padding: 13,
+      padding: 14,
       gap: 10,
       ...Platform.select({
         web: {
