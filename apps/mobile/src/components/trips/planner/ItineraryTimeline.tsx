@@ -138,7 +138,62 @@ export function ItineraryTimeline({
   const styles = useMemo(() => createStyles(theme), [theme]);
   const [selectedDayIndex, setSelectedDayIndex] = useState(0);
 
-  if (!days || days.length === 0) {
+  const hasDays = Array.isArray(days) && days.length > 0;
+  const activeIndex = hasDays ? Math.min(selectedDayIndex, days.length - 1) : 0;
+  const activeDay = hasDays ? days[activeIndex] || days[0] : undefined;
+
+  const events = useMemo(() => resolveDayEvents(activeDay), [activeDay]);
+
+  const dayEstimatedCost = useMemo(
+    () =>
+      events.reduce(
+        (sum, ev) => sum + (typeof ev.cost === 'number' ? ev.cost : 0),
+        0,
+      ),
+    [events],
+  );
+
+  const plainNotes = useMemo(() => {
+    if (!activeDay?.notes) return '';
+    const trimmed = activeDay.notes.trim();
+    if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        return typeof parsed?.general === 'string' ? parsed.general : '';
+      } catch {
+        return '';
+      }
+    }
+    return trimmed;
+  }, [activeDay?.notes]);
+
+  const dayBookings = useMemo(() => {
+    const activeDateStr =
+      activeDay?.date && isValid(new Date(activeDay.date))
+        ? format(new Date(activeDay.date), 'yyyy-MM-dd')
+        : undefined;
+    if (!activeDateStr) return [];
+
+    return (vendorBookings || []).filter((b: any) => {
+      if (!b) return false;
+      const bDate =
+        b.bookingDate ||
+        b.checkInDate ||
+        (b.createdAt ? String(b.createdAt).slice(0, 10) : undefined);
+      if (!bDate) return false;
+      if (bDate === activeDateStr) return true;
+      if (
+        b.checkOutDate &&
+        activeDateStr >= bDate &&
+        activeDateStr <= b.checkOutDate
+      ) {
+        return true;
+      }
+      return false;
+    });
+  }, [vendorBookings, activeDay?.date]);
+
+  if (!hasDays || !activeDay) {
     return (
       <View
         style={[
@@ -192,19 +247,6 @@ export function ItineraryTimeline({
     );
   }
 
-  const activeIndex = Math.min(selectedDayIndex, days.length - 1);
-  const activeDay = days[activeIndex] || days[0];
-  const events = useMemo(() => resolveDayEvents(activeDay), [activeDay]);
-
-  const dayEstimatedCost = useMemo(
-    () =>
-      events.reduce(
-        (sum, ev) => sum + (typeof ev.cost === 'number' ? ev.cost : 0),
-        0,
-      ),
-    [events],
-  );
-
   let weekdayLabel = '';
   let formattedDate = '';
   if (activeDay.date) {
@@ -216,46 +258,6 @@ export function ItineraryTimeline({
       formattedDate = String(activeDay.date);
     }
   }
-
-  const plainNotes = useMemo(() => {
-    if (!activeDay.notes) return '';
-    const trimmed = activeDay.notes.trim();
-    if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
-      try {
-        const parsed = JSON.parse(trimmed);
-        return typeof parsed?.general === 'string' ? parsed.general : '';
-      } catch {
-        return '';
-      }
-    }
-    return trimmed;
-  }, [activeDay.notes]);
-
-  const dayBookings = useMemo(() => {
-    const activeDateStr =
-      activeDay.date && isValid(new Date(activeDay.date))
-        ? format(new Date(activeDay.date), 'yyyy-MM-dd')
-        : undefined;
-    if (!activeDateStr) return [];
-
-    return (vendorBookings || []).filter((b: any) => {
-      if (!b) return false;
-      const bDate =
-        b.bookingDate ||
-        b.checkInDate ||
-        (b.createdAt ? String(b.createdAt).slice(0, 10) : undefined);
-      if (!bDate) return false;
-      if (bDate === activeDateStr) return true;
-      if (
-        b.checkOutDate &&
-        activeDateStr >= bDate &&
-        activeDateStr <= b.checkOutDate
-      ) {
-        return true;
-      }
-      return false;
-    });
-  }, [vendorBookings, activeDay.date]);
 
   const openLocationInMaps = (loc: string) => {
     haptics.light();
