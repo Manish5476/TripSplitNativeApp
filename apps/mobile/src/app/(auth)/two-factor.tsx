@@ -251,7 +251,7 @@ export default function TwoFactorChallengeScreen() {
                 />
                 <Typography
                   variant="caption"
-                  color="negative"
+                  color="danger"
                   style={styles.alertText}
                 >
                   {errorMessage}
@@ -295,7 +295,7 @@ export default function TwoFactorChallengeScreen() {
                     if (errorMessage) setErrorMessage(null);
                   }}
                   placeholder="XXXX-XXXX"
-                  placeholderTextColor={theme.colors.textMuted}
+                  placeholderTextColor={theme.colors.textTertiary}
                   autoCapitalize="characters"
                   autoCorrect={false}
                   spellCheck={false}

@@ -92,7 +92,7 @@ export function TwoFactorCodeInput({
               : isActiveCell
                 ? theme.colors.accent
                 : char
-                  ? theme.colors.textMuted
+                  ? theme.colors.textTertiary
                   : theme.colors.border;
 
             return (
@@ -110,7 +110,7 @@ export function TwoFactorCodeInput({
                 <Typography
                   variant="title"
                   weight="bold"
-                  color={char ? 'textPrimary' : 'textMuted'}
+                  color={char ? 'textPrimary' : 'textTertiary'}
                   style={styles.digitText}
                 >
                   {char || '•'}
@@ -148,7 +148,7 @@ export function TwoFactorCodeInput({
       {error ? (
         <Typography
           variant="caption"
-          color="negative"
+          color="danger"
           style={styles.errorText}
           testID={`${testID}-error`}
         >
@@ -185,7 +185,11 @@ const createStyles = (theme: Theme) =>
       textAlign: 'center',
     },
     hiddenInput: {
-      ...StyleSheet.absoluteFillObject,
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
       opacity: 0.02,
       color: theme.colors.textPrimary,
       fontSize: 20,

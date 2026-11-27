@@ -381,7 +381,7 @@ export default function TwoFactorSettingsScreen() {
               />
               <Typography
                 variant="caption"
-                color="negative"
+                color="danger"
                 style={styles.bannerText}
               >
                 {errorText}
@@ -436,7 +436,7 @@ export default function TwoFactorSettingsScreen() {
                     <Typography
                       variant="caption"
                       weight="bold"
-                      color={isEnabled ? 'positive' : 'textSecondary'}
+                      color={isEnabled ? 'success' : 'textSecondary'}
                     >
                       {isEnabled ? 'On' : 'Off'}
                     </Typography>
@@ -554,7 +554,7 @@ export default function TwoFactorSettingsScreen() {
                 ]}
               >
                 <View style={styles.manualKeyTextCol}>
-                  <Typography variant="caption" color="textMuted">
+                  <Typography variant="caption" color="textTertiary">
                     Manual setup key ({setupData.issuer})
                   </Typography>
                   <Typography
@@ -739,7 +739,7 @@ export default function TwoFactorSettingsScreen() {
                       if (errorText) setErrorText(null);
                     }}
                     placeholder="Enter your password"
-                    placeholderTextColor={theme.colors.textMuted}
+                    placeholderTextColor={theme.colors.textTertiary}
                     secureTextEntry
                     autoCapitalize="none"
                     autoCorrect={false}
@@ -789,7 +789,7 @@ export default function TwoFactorSettingsScreen() {
                     if (errorText) setErrorText(null);
                   }}
                   placeholder="XXXX-XXXX"
-                  placeholderTextColor={theme.colors.textMuted}
+                  placeholderTextColor={theme.colors.textTertiary}
                   autoCapitalize="characters"
                   autoCorrect={false}
                   autoComplete="off"

@@ -65,10 +65,63 @@ const fetchAndApplyPreferences = async () => {
   }
 };
 
+export interface Pending2FAChallenge {
+  token: string;
+  email?: string;
+  method: 'password' | 'google';
+  firebaseUser?: any;
+}
+
+const reauthenticateFirebaseWithPassword = async (
+  targetEmail: string,
+  password: string,
+): Promise<string> => {
+  const currentUser = auth().currentUser;
+  let activeUser = currentUser;
+
+  if (
+    currentUser &&
+    currentUser.email &&
+    currentUser.email.toLowerCase() === targetEmail.toLowerCase()
+  ) {
+    const credential = auth.EmailAuthProvider.credential(targetEmail, password);
+    try {
+      const res = await currentUser.reauthenticateWithCredential(credential);
+      activeUser = res.user || currentUser;
+    } catch (reauthErr: any) {
+      if (
+        reauthErr?.code === 'auth/no-current-user' ||
+        reauthErr?.code === 'auth/user-token-expired'
+      ) {
+        const signInRes = await auth().signInWithEmailAndPassword(
+          targetEmail,
+          password,
+        );
+        activeUser = signInRes.user;
+      } else {
+        throw reauthErr;
+      }
+    }
+  } else {
+    const signInRes = await auth().signInWithEmailAndPassword(
+      targetEmail,
+      password,
+    );
+    activeUser = signInRes.user;
+  }
+
+  if (!activeUser) {
+    throw new Error('Could not verify your current password.');
+  }
+
+  return await activeUser.getIdToken(true);
+};
+
 export interface AuthStore {
   user: IUser | null;
   tokens: TokenPair | null;
   firebaseUser: any | null;
+  pending2fa: Pending2FAChallenge | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   isInitialized: boolean;
@@ -76,6 +129,15 @@ export interface AuthStore {
 
   initialize: () => Promise<void>;
   loginWithEmail: (email: string, password: string) => Promise<void>;
+  verifyTwoFactorLogin: (
+    code: string,
+    options?: { isBackupCode?: boolean },
+  ) => Promise<{
+    user: IUser;
+    usedBackupCode: boolean;
+    backupCodesRemaining: number;
+  }>;
+  cancelPendingTwoFactor: () => void;
   registerWithEmail: (
     email: string,
     password: string,
@@ -97,6 +159,7 @@ export interface AuthStore {
     options?: { signOutOtherDevices?: boolean; forceReauth?: boolean },
   ) => Promise<void>;
   reauthenticateWithGoogle: () => Promise<string>;
+  reauthenticateForSensitiveAction: (password?: string) => Promise<string>;
   updateProfile: (data: Partial<IUser>) => Promise<void>;
   switchActiveMode: (mode: UserActiveMode) => Promise<IUser | null>;
   refreshProfile: () => Promise<IUser | null>;
@@ -112,6 +175,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
   user: null,
   tokens: null,
   firebaseUser: null,
+  pending2fa: null,
   isAuthenticated: false,
   isLoading: true,
   isInitialized: false,
@@ -715,6 +779,17 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     }
   },
 
+  reauthenticateForSensitiveAction: async (password?: string) => {
+    const targetEmail = auth().currentUser?.email || get().user?.email;
+    if (password && password.trim()) {
+      if (!targetEmail) {
+        throw new Error('No email address found for your account.');
+      }
+      return await reauthenticateFirebaseWithPassword(targetEmail, password);
+    }
+    return await get().reauthenticateWithGoogle();
+  },
+
   changePassword: async (
     currentPassword: string,
     newPassword: string,
@@ -763,14 +838,14 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
       storage.delete(`skipped_password_${updatedUser._id}`);
 
       try {
-        await activeUser.reload();
+        await auth().currentUser?.reload();
       } catch {}
 
       await biometricAuth.disableForSecurityChange('password_changed');
 
       set({
         user: updatedUser,
-        firebaseUser: auth().currentUser || activeUser,
+        firebaseUser: auth().currentUser || get().firebaseUser,
         isLoading: false,
       });
     } catch (error: any) {
