@@ -511,14 +511,24 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
 
       await GoogleSignin.hasPlayServices();
       const signInResult = await GoogleSignin.signIn();
+      const googleTokens =
+        typeof GoogleSignin.getTokens === 'function'
+          ? await GoogleSignin.getTokens().catch(() => null)
+          : null;
       const idToken =
-        (signInResult as any)?.data?.idToken || (signInResult as any)?.idToken;
+        (signInResult as any)?.data?.idToken ||
+        (signInResult as any)?.idToken ||
+        googleTokens?.idToken;
+      const accessToken = googleTokens?.accessToken || undefined;
 
       if (!idToken) {
         throw new Error('Google Sign-In failed to return a valid ID token.');
       }
 
-      const googleCredential = auth.GoogleAuthProvider.credential(idToken);
+      const googleCredential = auth.GoogleAuthProvider.credential(
+        idToken,
+        accessToken,
+      );
       const userCredential =
         await auth().signInWithCredential(googleCredential);
       const firebaseUser = userCredential.user;
@@ -591,7 +601,14 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     try {
       set({ isLoading: true, error: null });
 
-      const googleCredential = auth.GoogleAuthProvider.credential(idToken);
+      const googleTokens =
+        typeof GoogleSignin.getTokens === 'function'
+          ? await GoogleSignin.getTokens().catch(() => null)
+          : null;
+      const googleCredential = auth.GoogleAuthProvider.credential(
+        idToken,
+        googleTokens?.accessToken || undefined,
+      );
       const userCredential =
         await auth().signInWithCredential(googleCredential);
       const firebaseUser = userCredential.user;
@@ -743,15 +760,24 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     try {
       await GoogleSignin.hasPlayServices();
       const signInResult = await GoogleSignin.signIn();
+      const googleTokens =
+        typeof GoogleSignin.getTokens === 'function'
+          ? await GoogleSignin.getTokens().catch(() => null)
+          : null;
       const googleIdToken =
-        (signInResult as any)?.data?.idToken || (signInResult as any)?.idToken;
+        (signInResult as any)?.data?.idToken ||
+        (signInResult as any)?.idToken ||
+        googleTokens?.idToken;
       if (!googleIdToken) {
         throw new Error(
           'Google verification did not return an identity token.',
         );
       }
 
-      const credential = auth.GoogleAuthProvider.credential(googleIdToken);
+      const credential = auth.GoogleAuthProvider.credential(
+        googleIdToken,
+        googleTokens?.accessToken || undefined,
+      );
       const currentUser = auth().currentUser;
       let authenticatedUser: any = null;
 
