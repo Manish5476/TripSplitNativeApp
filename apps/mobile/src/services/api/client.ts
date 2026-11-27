@@ -205,7 +205,6 @@ class ApiClient {
   constructor() {
     const isJest =
       typeof process !== 'undefined' && Boolean(process.env?.JEST_WORKER_ID);
-    const useFetchAdapter = typeof fetch === 'function' && !isJest;
 
     this.client = axios.create({
       baseURL: config.API_URL,
@@ -214,7 +213,7 @@ class ApiClient {
         'Content-Type': 'application/json',
         Accept: 'application/json',
       },
-      ...(useFetchAdapter ? { adapter: reactNativeFetchAdapter } : {}),
+      ...(!isJest ? { adapter: reactNativeFetchAdapter } : {}),
     });
 
     this.setupInterceptors();
@@ -278,6 +277,13 @@ class ApiClient {
     // ── REQUEST INTERCEPTOR ──────────────────────────────────
     this.client.interceptors.request.use(
       async axiosConfig => {
+        const isJest =
+          typeof process !== 'undefined' &&
+          Boolean(process.env?.JEST_WORKER_ID);
+        if (!isJest && typeof fetch === 'function') {
+          axiosConfig.adapter = reactNativeFetchAdapter;
+        }
+
         const url = axiosConfig.url ?? '';
         const method = (axiosConfig.method ?? 'GET').toUpperCase();
         const requestId = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(
@@ -476,9 +482,13 @@ class ApiClient {
           throw new Error('No refresh token available');
         }
 
+        const isJest =
+          typeof process !== 'undefined' &&
+          Boolean(process.env?.JEST_WORKER_ID);
         const response = await axios.post<ApiResponse>(
           `${config.API_URL}/auth/refresh-token`,
           { refreshToken: tokens.refreshToken },
+          !isJest ? { adapter: reactNativeFetchAdapter } : undefined,
         );
 
         const newTokens = response.data.data?.tokens;
