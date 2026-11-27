@@ -78,9 +78,13 @@ async function reactNativeFetchAdapter(
     }
 
     const resHeaders: Record<string, string> = {};
-    res.headers?.forEach?.((value: string, key: string) => {
-      resHeaders[key] = value;
-    });
+    try {
+      res.headers?.forEach?.((value: string, key: string) => {
+        resHeaders[key] = value;
+      });
+    } catch {
+      // Ignore header iteration quirks in RN fetch polyfills
+    }
 
     const axiosRes: AxiosResponse = {
       data: parsedData,
@@ -548,8 +552,9 @@ class ApiClient {
     }
 
     if (!error.response) {
+      const detail = error?.message ? ` (${error.message})` : '';
       return new ApiError(
-        'Network error — please check your connection',
+        `Network error — please check your connection${detail}`,
         0,
         'NETWORK_ERROR',
       );
