@@ -28,7 +28,11 @@ import { PremiumSegmentedTabs, TabItem } from './planner/PremiumSegmentedTabs';
 import { PlannerProgressCard } from './planner/PlannerProgressCard';
 import { BudgetSummaryCard } from './planner/BudgetSummaryCard';
 import { FlightCard, HotelCard, TransportCard } from './planner/BookingCards';
-import { ItineraryTimeline } from './planner/ItineraryTimeline';
+import {
+  ItineraryTimeline,
+  parseTimeToMinutes,
+} from './planner/ItineraryTimeline';
+import { ItineraryEventModal } from './planner/ItineraryEventModal';
 import { PremiumWizardForm, FieldConfig } from './planner/WizardForms';
 import {
   useTripReminders,
@@ -40,7 +44,11 @@ import { useTravelerBookings } from '../../hooks/useLocal';
 import { useTheme } from '../../providers/ThemeProvider';
 import { tripsApi } from '../../services/api';
 import { Theme } from '../../theme';
-import { IContact, ITravelPlan } from '../../types/travelPlan.types';
+import {
+  IContact,
+  IItineraryActivity,
+  ITravelPlan,
+} from '../../types/travelPlan.types';
 import { haptics } from '../../utils/haptics';
 import AppIcon from '../common/AppIcon';
 import GlobalLoader from '../common/GlobalLoader';
@@ -552,6 +560,12 @@ export default function PlannerTab({
   const [selectedDayFilter, setSelectedDayFilter] = useState<string | null>(
     null,
   );
+  const [eventModalState, setEventModalState] = useState<{
+    visible: boolean;
+    dayIndex: number;
+    eventIndex?: number;
+    initialEvent?: IItineraryActivity | null;
+  }>({ visible: false, dayIndex: 0 });
 
   useEffect(() => {
     if (plan?.notes !== undefined) setNotesText(plan.notes);
@@ -1277,78 +1291,24 @@ export default function PlannerTab({
               halfWidth: true,
             },
             {
-              key: 'morningActivity',
-              label: 'Morning Activity (08:00 - 12:00)',
-              icon: 'coffee',
-              placeholder: 'e.g. Coastal café & morning stroll',
-            },
-            {
-              key: 'afternoonActivity',
-              label: 'Afternoon Adventure (12:00 - 16:30)',
-              icon: 'compass',
-              placeholder: 'e.g. Sightseeing, watersports, city walk',
-            },
-            {
-              key: 'sunsetActivity',
-              label: 'Golden Hour / Sunset (16:30 - 19:30)',
-              icon: 'sun',
-              placeholder: 'e.g. Sunset drinks & viewpoint',
-            },
-            {
-              key: 'eveningActivity',
-              label: 'Night Vibe / Dinner (19:30 - Late)',
-              icon: 'moon',
-              placeholder: 'e.g. Community feast, beach lounge',
-            },
-            {
-              key: 'transitNotes',
-              label: 'Transit Details / Commute Notes',
-              icon: 'navigation',
-              placeholder: 'e.g. 15 min scenic coastal ride, 12 min cab',
-            },
-            {
               key: 'notes',
-              label: 'General Notes & Tips',
+              label: 'Day Notes & Tips (optional)',
               icon: 'file-text',
-              placeholder: 'Beach hopping, entry tickets, packing tips...',
+              placeholder: 'Overview, packing tips, reminders...',
               multiline: true,
             },
           ],
           onSave: v => {
-            const morning = v.morningActivity?.trim() || '';
-            const afternoon = v.afternoonActivity?.trim() || '';
-            const sunset = v.sunsetActivity?.trim() || '';
-            const evening = v.eveningActivity?.trim() || '';
-            const transitNotes = v.transitNotes?.trim() || '';
-            const general = v.notes?.trim() || '';
-
-            // Store JSON structured notes to preserve all 4 milestones across any backend
-            const structuredNotes = JSON.stringify({
-              morning,
-              afternoon,
-              sunset,
-              evening,
-              transitNotes,
-              general,
-            });
-
             const payload = {
               day: item?.day || `Day ${(plan?.itinerary?.length || 0) + 1}`,
               date: v.date || '',
               destination: v.destination || '',
               transport: v.transport || '',
               accommodation: v.accommodation || '',
-              morningActivity: morning,
-              afternoonActivity: afternoon,
-              sunsetActivity: sunset,
-              eveningActivity: evening,
-              transitNotes: transitNotes,
-              meals: {
-                ...(item?.meals || {}),
-                breakfast: morning,
-                dinner: evening,
-              },
-              notes: structuredNotes,
+              notes: v.notes?.trim() || '',
+              ...(Array.isArray(item?.activities)
+                ? { activities: item.activities }
+                : {}),
             };
 
             if (isEdit) {
@@ -1372,12 +1332,7 @@ export default function PlannerTab({
                 destination: item.destination || '',
                 transport: item.transport || '',
                 accommodation: item.accommodation || '',
-                morningActivity: parsedNotes.morning,
-                afternoonActivity: parsedNotes.afternoon,
-                sunsetActivity: parsedNotes.sunset,
-                eveningActivity: parsedNotes.evening,
-                transitNotes: parsedNotes.transitNotes,
-                notes: parsedNotes.general,
+                notes: parsedNotes.general || '',
               }
             : {},
         });
@@ -2034,100 +1989,49 @@ export default function PlannerTab({
         </View>
       </View>
 
-      {/* Horizontal Day Chips Filter (Mobile / Desktop) */}
-      {itinerary.length > 1 && (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 6, paddingVertical: 2 }}
-        >
-          <Pressable
-            onPress={() => setSelectedDayFilter(null)}
-            style={[
-              layoutStyles(theme).dayChip,
-              selectedDayFilter === null
-                ? {
-                    backgroundColor: theme.colors.accent,
-                    borderColor: theme.colors.accent,
-                  }
-                : {
-                    backgroundColor: theme.colors.surface,
-                    borderColor: theme.colors.border,
-                  },
-            ]}
-          >
-            <Text
-              style={[
-                layoutStyles(theme).dayChipText,
-                {
-                  color:
-                    selectedDayFilter === null
-                      ? theme.colors.accentOn
-                      : theme.colors.textSecondary,
-                },
-              ]}
-            >
-              All Days ({itinerary.length})
-            </Text>
-          </Pressable>
-
-          {itinerary.map((d: any, idx: number) => {
-            const isSelected = selectedDayFilter === String(d.day || d._id);
-            return (
-              <Pressable
-                key={`filter-${d._id || idx}`}
-                onPress={() =>
-                  setSelectedDayFilter(
-                    isSelected ? null : String(d.day || d._id),
-                  )
-                }
-                style={[
-                  layoutStyles(theme).dayChip,
-                  isSelected
-                    ? {
-                        backgroundColor: theme.colors.accent,
-                        borderColor: theme.colors.accent,
-                      }
-                    : {
-                        backgroundColor: theme.colors.surface,
-                        borderColor: theme.isDark
-                          ? 'rgba(255, 255, 255, 0.08)'
-                          : 'rgba(0, 0, 0, 0.08)',
-                      },
-                ]}
-              >
-                <Text
-                  style={[
-                    layoutStyles(theme).dayChipText,
-                    {
-                      color: isSelected
-                        ? theme.colors.accentOn
-                        : theme.colors.textSecondary,
-                    },
-                  ]}
-                >
-                  Day {idx + 1}
-                  {d.destination ? ` · ${d.destination.split(',')[0]}` : ''}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      )}
-
       {/* Feed Timeline */}
       <ItineraryTimeline
-        days={filteredItinerary}
+        days={itinerary}
         vendorBookings={tripVendorBookings}
+        currency={trip?.currency || plan?.budgetOverview?.currency || 'INR'}
         onEdit={(index: number) => {
-          const day = filteredItinerary[index];
+          const day = itinerary[index];
           if (day) openWizard('day', day);
         }}
         onDelete={(index: number) => {
-          const day = filteredItinerary[index];
+          const day = itinerary[index];
           if (day?._id) deleteItineraryDay(day._id);
         }}
         onAddDay={() => openWizard('day')}
+        onAddEvent={(dayIndex: number) => {
+          setEventModalState({
+            visible: true,
+            dayIndex,
+            initialEvent: null,
+          });
+        }}
+        onEditEvent={(
+          dayIndex: number,
+          eventIndex: number,
+          event: IItineraryActivity,
+        ) => {
+          setEventModalState({
+            visible: true,
+            dayIndex,
+            eventIndex,
+            initialEvent: event,
+          });
+        }}
+        onDeleteEvent={(dayIndex: number, eventIndex: number) => {
+          const day = itinerary[dayIndex];
+          if (!day?._id) return;
+          const current = Array.isArray(day.activities) ? day.activities : [];
+          const next = current.filter((_, i) => i !== eventIndex);
+          updateItineraryDay({
+            dayId: day._id,
+            data: { activities: next },
+          });
+        }}
       />
 
       {/* Contextual Tours & Activities Card for Free Users */}
@@ -3412,6 +3316,56 @@ export default function PlannerTab({
           isLoading={isMutating}
         />
       )}
+
+      {/* Dynamic Itinerary Event Modal */}
+      <ItineraryEventModal
+        visible={eventModalState.visible}
+        dayLabel={`Day ${eventModalState.dayIndex + 1}${
+          itinerary[eventModalState.dayIndex]?.destination
+            ? ` · ${itinerary[eventModalState.dayIndex].destination}`
+            : ''
+        }`}
+        initialEvent={eventModalState.initialEvent}
+        currency={trip?.currency || plan?.budgetOverview?.currency || 'INR'}
+        isSaving={isMutating}
+        onClose={() =>
+          setEventModalState({
+            visible: false,
+            dayIndex: 0,
+            initialEvent: null,
+          })
+        }
+        onSave={event => {
+          const day = itinerary[eventModalState.dayIndex];
+          if (!day?._id) return;
+          const current = Array.isArray(day.activities)
+            ? [...day.activities]
+            : [];
+          if (
+            typeof eventModalState.eventIndex === 'number' &&
+            eventModalState.eventIndex >= 0 &&
+            eventModalState.eventIndex < current.length
+          ) {
+            current[eventModalState.eventIndex] = event;
+          } else {
+            current.push(event);
+          }
+          current.sort(
+            (a, b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time),
+          );
+          updateItineraryDay(
+            { dayId: day._id, data: { activities: current } },
+            {
+              onSuccess: () =>
+                setEventModalState({
+                  visible: false,
+                  dayIndex: 0,
+                  initialEvent: null,
+                }),
+            },
+          );
+        }}
+      />
 
       {/* Activation Dialog */}
       <CenterDialog

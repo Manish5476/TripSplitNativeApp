@@ -24,6 +24,26 @@ export interface IContact {
   notes?: string;
   isPrimary?: boolean;
 }
+export type ItineraryActivityCategory =
+  | 'sightseeing'
+  | 'food'
+  | 'stay'
+  | 'transit'
+  | 'activity'
+  | 'shopping'
+  | 'other';
+
+export interface IItineraryActivity {
+  _id?: string;
+  time: string;
+  activity: string;
+  category?: ItineraryActivityCategory;
+  location?: string;
+  cost?: number;
+  currency?: string;
+  notes?: string;
+}
+
 export interface IItineraryDay {
   _id?: string;
   date: string;
@@ -34,6 +54,7 @@ export interface IItineraryDay {
   notes: string;
   stopId?: string;
   location?: string;
+  activities?: IItineraryActivity[];
   meals?: Record<string, any>;
   morningActivity?: string;
   afternoonActivity?: string;
