@@ -97,6 +97,10 @@ export default function LoginScreen() {
     setIsSubmitting(true);
     try {
       await loginWithEmail(email.trim(), password);
+      if (useAuthStore.getState().pending2fa) {
+        navigation.navigate('TwoFactorChallenge');
+        return;
+      }
       // Auth state update unmounts GuestNavigator automatically
     } catch (e: any) {
       if (
@@ -121,6 +125,10 @@ export default function LoginScreen() {
     try {
       await loginWithGoogle();
       const storeState = useAuthStore.getState();
+      if (storeState.pending2fa) {
+        navigation.navigate('TwoFactorChallenge');
+        return;
+      }
       const user = storeState.firebaseUser;
       const appUser = storeState.user;
       const hasPassword = Boolean(appUser?.hasPassword);

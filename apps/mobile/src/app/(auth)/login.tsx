@@ -95,6 +95,10 @@ export default function LoginScreen() {
     setIsSubmitting(true);
     try {
       await loginWithEmail(email.trim(), password);
+      if (useAuthStore.getState().pending2fa) {
+        router.push('/(auth)/two-factor' as any);
+        return;
+      }
       router.replace('/(app)/(tabs)/dashboard');
     } catch (e: any) {
       if (
@@ -119,6 +123,10 @@ export default function LoginScreen() {
     try {
       await loginWithGoogle();
       const storeState = useAuthStore.getState();
+      if (storeState.pending2fa) {
+        router.push('/(auth)/two-factor' as any);
+        return;
+      }
       const user = storeState.firebaseUser;
       const appUser = storeState.user;
       const hasPassword = Boolean(appUser?.hasPassword);

@@ -257,14 +257,35 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
 
       const response = await authApi.login(idToken);
       if (response.success && response.data) {
+        if (response.data.requires2FA && response.data.pending2faToken) {
+          set({
+            pending2fa: {
+              token: response.data.pending2faToken,
+              email: userCredential.user.email || email,
+              method: 'password',
+              firebaseUser: userCredential.user,
+            },
+            user: null,
+            tokens: null,
+            isAuthenticated: false,
+            isLoading: false,
+            error: null,
+          });
+          return;
+        }
         const { user, tokens } = response.data;
+        if (!user || !tokens) {
+          throw new Error(response.message || 'Login failed');
+        }
+        const hydrated = hydrateUserWithPersistedMode(user);
         await storage.saveTokens(tokens);
-        storage.setObject('cached_user', user);
+        storage.setObject('cached_user', hydrated);
 
         set({
-          user,
+          user: hydrated,
           tokens,
           firebaseUser: userCredential.user,
+          pending2fa: null,
           isAuthenticated: true,
           isLoading: false,
         });
@@ -280,6 +301,66 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
       });
       throw error;
     }
+  },
+
+  verifyTwoFactorLogin: async (
+    code: string,
+    options?: { isBackupCode?: boolean },
+  ) => {
+    const challenge = get().pending2fa;
+    if (!challenge?.token) {
+      throw new Error('Two-factor session expired. Please sign in again.');
+    }
+
+    try {
+      set({ isLoading: true, error: null });
+      const response = await authApi.verify2FALogin({
+        pending2faToken: challenge.token,
+        code,
+        isBackupCode: options?.isBackupCode,
+      });
+
+      if (!response.success || !response.data?.user || !response.data?.tokens) {
+        throw new Error(response.message || 'Two-factor verification failed.');
+      }
+
+      const { user, tokens, usedBackupCode, backupCodesRemaining } =
+        response.data;
+      const hydrated = hydrateUserWithPersistedMode(user);
+      await storage.saveTokens(tokens);
+      storage.setObject('cached_user', hydrated);
+
+      set({
+        user: hydrated,
+        tokens,
+        firebaseUser: challenge.firebaseUser ?? get().firebaseUser,
+        pending2fa: null,
+        isAuthenticated: true,
+        isLoading: false,
+        error: null,
+      });
+      fetchAndApplyPreferences();
+
+      return {
+        user: hydrated,
+        usedBackupCode: Boolean(usedBackupCode),
+        backupCodesRemaining:
+          typeof backupCodesRemaining === 'number'
+            ? backupCodesRemaining
+            : (hydrated.twoFactorBackupCodesRemaining ?? 0),
+      };
+    } catch (error: any) {
+      const normalized = normalizeApiError(error);
+      set({
+        isLoading: false,
+        error: normalized.message,
+      });
+      throw error;
+    }
+  },
+
+  cancelPendingTwoFactor: () => {
+    set({ pending2fa: null, error: null, isLoading: false });
   },
 
   registerWithEmail: async (
@@ -382,7 +463,26 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
       }
 
       if (response.success && response.data) {
+        if (response.data.requires2FA && response.data.pending2faToken) {
+          set({
+            pending2fa: {
+              token: response.data.pending2faToken,
+              email: firebaseUser.email || undefined,
+              method: 'google',
+              firebaseUser,
+            },
+            user: null,
+            tokens: null,
+            isAuthenticated: false,
+            isLoading: false,
+            error: null,
+          });
+          return;
+        }
         const { user, tokens } = response.data;
+        if (!user || !tokens) {
+          throw new Error(response.message || 'Google login failed');
+        }
         const hydrated = hydrateUserWithPersistedMode(user);
         await storage.saveTokens(tokens);
         storage.setObject('cached_user', hydrated);
@@ -391,6 +491,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
           user: hydrated,
           tokens,
           firebaseUser,
+          pending2fa: null,
           isAuthenticated: true,
           isLoading: false,
         });
@@ -434,7 +535,26 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
       }
 
       if (response.success && response.data) {
+        if (response.data.requires2FA && response.data.pending2faToken) {
+          set({
+            pending2fa: {
+              token: response.data.pending2faToken,
+              email: firebaseUser.email || undefined,
+              method: 'google',
+              firebaseUser,
+            },
+            user: null,
+            tokens: null,
+            isAuthenticated: false,
+            isLoading: false,
+            error: null,
+          });
+          return;
+        }
         const { user, tokens } = response.data;
+        if (!user || !tokens) {
+          throw new Error(response.message || 'Google login failed');
+        }
         const hydrated = hydrateUserWithPersistedMode(user);
         await storage.saveTokens(tokens);
         storage.setObject('cached_user', hydrated);
@@ -443,6 +563,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
           user: hydrated,
           tokens,
           firebaseUser,
+          pending2fa: null,
           isAuthenticated: true,
           isLoading: false,
         });
@@ -484,6 +605,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
         user: null,
         tokens: null,
         firebaseUser: null,
+        pending2fa: null,
         isAuthenticated: false,
         isLoading: false,
         error: null,
@@ -510,6 +632,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
         user: null,
         tokens: null,
         firebaseUser: null,
+        pending2fa: null,
         isAuthenticated: false,
         isLoading: false,
         error: null,
@@ -613,49 +736,10 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
         throw sameErr;
       }
 
-      const currentUser = auth().currentUser;
-      let activeUser = currentUser;
-
-      if (
-        currentUser &&
-        currentUser.email &&
-        currentUser.email.toLowerCase() === targetEmail.toLowerCase()
-      ) {
-        const credential = auth.EmailAuthProvider.credential(
-          targetEmail,
-          currentPassword,
-        );
-        try {
-          const res =
-            await currentUser.reauthenticateWithCredential(credential);
-          activeUser = res.user || currentUser;
-        } catch (reauthErr: any) {
-          if (
-            reauthErr?.code === 'auth/no-current-user' ||
-            reauthErr?.code === 'auth/user-token-expired'
-          ) {
-            const signInRes = await auth().signInWithEmailAndPassword(
-              targetEmail,
-              currentPassword,
-            );
-            activeUser = signInRes.user;
-          } else {
-            throw reauthErr;
-          }
-        }
-      } else {
-        const signInRes = await auth().signInWithEmailAndPassword(
-          targetEmail,
-          currentPassword,
-        );
-        activeUser = signInRes.user;
-      }
-
-      if (!activeUser) {
-        throw new Error('Could not verify your current password.');
-      }
-
-      const idToken = await activeUser.getIdToken(true);
+      const idToken = await reauthenticateFirebaseWithPassword(
+        targetEmail,
+        currentPassword,
+      );
       const response = await authApi.changePassword({
         idToken,
         newPassword,
