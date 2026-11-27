@@ -670,45 +670,47 @@ export function ServiceDetailModal({
             )}
 
             {/* Inclusions & Privileges */}
-            <View style={styles.sectionBlock}>
-              <Typography
-                variant="body"
-                weight="bold"
-                style={{
-                  color: theme.colors.textPrimary,
-                  marginBottom: 10,
-                }}
-              >
-                Signature Privileges & Inclusions
-              </Typography>
-              <View
-                style={[
-                  styles.inclusionsCard,
-                  {
-                    backgroundColor: theme.colors.surface,
-                    borderColor: theme.colors.borderLight,
-                  },
-                ]}
-              >
-                {inclusions.map((item, index) => (
-                  <View key={index} style={styles.inclusionRow}>
-                    <AppIcon
-                      name="check-circle"
-                      size={16}
-                      color={theme.colors.success}
-                    />
-                    <Text
-                      style={[
-                        styles.inclusionText,
-                        { color: theme.colors.textPrimary },
-                      ]}
-                    >
-                      {item}
-                    </Text>
-                  </View>
-                ))}
+            {inclusions.length > 0 && (
+              <View style={styles.sectionBlock}>
+                <Typography
+                  variant="body"
+                  weight="bold"
+                  style={{
+                    color: theme.colors.textPrimary,
+                    marginBottom: 10,
+                  }}
+                >
+                  Signature Privileges & Inclusions
+                </Typography>
+                <View
+                  style={[
+                    styles.inclusionsCard,
+                    {
+                      backgroundColor: theme.colors.surface,
+                      borderColor: theme.colors.borderLight,
+                    },
+                  ]}
+                >
+                  {inclusions.map((item, index) => (
+                    <View key={index} style={styles.inclusionRow}>
+                      <AppIcon
+                        name="check-circle"
+                        size={16}
+                        color={theme.colors.success}
+                      />
+                      <Text
+                        style={[
+                          styles.inclusionText,
+                          { color: theme.colors.textPrimary },
+                        ]}
+                      >
+                        {item}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
               </View>
-            </View>
+            )}
 
             {/* Complete Amenities Checklist */}
             {amenities.length > 0 && (

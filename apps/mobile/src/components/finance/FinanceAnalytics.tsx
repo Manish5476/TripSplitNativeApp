@@ -588,10 +588,16 @@ function LineChartSection({
 
   const sanitizedData = useMemo(() => {
     if (!data || !data.datasets) return null;
+    const rawLabels: string[] = Array.isArray(data.labels) ? data.labels : [];
+    const singlePoint =
+      rawLabels.length === 1 && data.datasets[0]?.data?.length === 1;
+
     return {
       ...data,
+      labels: singlePoint ? ['', ...rawLabels] : rawLabels,
       datasets: data.datasets.map((ds: any) => ({
         ...ds,
+        data: singlePoint ? [0, ...(ds.data || [])] : ds.data,
         withDots: Platform.OS !== 'web' ? (ds.withDots ?? true) : false,
       })),
     };
@@ -607,16 +613,14 @@ function LineChartSection({
 
   if (!hasData || !sanitizedData) return null;
 
-  const actualWidth = Math.min(chartWidth - 32, 600);
+  const actualWidth = Math.min(chartWidth - 24, 600);
 
   return (
     <ChartCard title={title} subtitle={subtitle} delay={delay}>
-      <View
-        style={{ overflow: 'hidden', alignItems: 'center', marginLeft: -20 }}
-      >
+      <View style={{ alignItems: 'center' }}>
         <LineChart
           data={sanitizedData}
-          width={actualWidth + 20}
+          width={actualWidth}
           height={210}
           chartConfig={{
             ...chartConfig,
@@ -630,7 +634,7 @@ function LineChartSection({
           }}
           formatYLabel={formatYLabel}
           bezier
-          style={{ borderRadius: 16, paddingRight: 36, paddingLeft: 10 }}
+          style={{ borderRadius: 16, paddingRight: 28 }}
           yAxisLabel="₹"
           yAxisSuffix=""
           withDots={Platform.OS !== 'web'}
@@ -686,7 +690,7 @@ function BarChartSection({
           yAxisLabel="₹"
           yAxisSuffix=""
           fromZero
-          style={{ borderRadius: 16, paddingRight: 24 }}
+          style={{ borderRadius: 16, paddingRight: 24, marginLeft: 4 }}
         />
       </ScrollView>
 

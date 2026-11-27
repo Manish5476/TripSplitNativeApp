@@ -167,30 +167,6 @@ export function BusinessBottomBar({
 
         {isOwnListing ? (
           <View style={styles.ownerActionsRow}>
-            <View
-              style={[
-                styles.ownListingPill,
-                {
-                  backgroundColor: theme.colors.surface,
-                  borderColor: theme.colors.borderLight,
-                },
-              ]}
-            >
-              <AppIcon
-                name="shield"
-                size={13}
-                color={theme.colors.textSecondary}
-              />
-              <Text
-                style={[
-                  styles.ownListingPillText,
-                  { color: theme.colors.textSecondary },
-                ]}
-                numberOfLines={1}
-              >
-                {isPreviewAsCustomer ? 'Preview Mode' : 'This is your business'}
-              </Text>
-            </View>
             {isPreviewAsCustomer && onManageListing ? (
               <TouchableOpacity
                 activeOpacity={0.85}
