@@ -192,9 +192,9 @@ class ApiClient {
           );
         }
 
-        // Use responsive default timeout (12s) unless specifically customized
-        if (!axiosConfig.timeout || axiosConfig.timeout > 15000) {
-          axiosConfig.timeout = 12000;
+        // Respect configured API_TIMEOUT (45s for Render cold starts) unless explicitly overridden
+        if (!axiosConfig.timeout) {
+          axiosConfig.timeout = config.API_TIMEOUT || 45000;
         }
 
         // Attach token if available

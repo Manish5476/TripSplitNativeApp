@@ -39,9 +39,9 @@ class NetworkStateService {
     } else {
       try {
         this.subscription = NetInfo.addEventListener(state => {
-          const online = Boolean(
-            state.isConnected && (state.isInternetReachable ?? true),
-          );
+          // Only treat as offline when the OS explicitly reports no connection;
+          // isInternetReachable can falsely report false on 5G/VPNs.
+          const online = state.isConnected !== false;
           this.handleOnlineChange(online);
         });
       } catch (err) {
@@ -69,9 +69,7 @@ class NetworkStateService {
           typeof navigator !== 'undefined' ? navigator.onLine : true;
       } else {
         const state = await NetInfo.fetch();
-        this.isOnline = Boolean(
-          state.isConnected && (state.isInternetReachable ?? true),
-        );
+        this.isOnline = state.isConnected !== false;
       }
     } catch {
       this.isOnline = true;

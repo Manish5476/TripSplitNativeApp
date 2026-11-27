@@ -50,20 +50,13 @@ export function ModeFlipProvider({ children }: { children: React.ReactNode }) {
   const [isFlipping, setIsFlipping] = useState(false);
   const isFlippingRef = useRef(false);
 
-  const rotateY = useSharedValue(0);
   const opacity = useSharedValue(1);
 
-  const flipAnimatedStyle = useAnimatedStyle(() => {
-    if (reducedMotion) {
-      return {
-        opacity: opacity.value,
-      };
-    }
-    return {
-      opacity: opacity.value,
-      transform: [{ perspective: 1200 }, { rotateY: `${rotateY.value}deg` }],
-    };
-  });
+  // Use opacity fade rather than 3D rotateY/perspective over native ScreenStack,
+  // which can trigger Android RenderNode/Surface crashes during tab navigator swaps.
+  const flipAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+  }));
 
   const finishFlip = useCallback(() => {
     isFlippingRef.current = false;
@@ -71,7 +64,7 @@ export function ModeFlipProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const performMidpointSwap = useCallback(
-    (targetMode: UserActiveMode) => {
+    (targetMode: UserActiveMode, previousMode: UserActiveMode) => {
       const targetRoute = resolveModeHomeRoute(targetMode);
       router.replace(targetRoute as any);
 
@@ -80,6 +73,8 @@ export function ModeFlipProvider({ children }: { children: React.ReactNode }) {
         if (normalized.code === 'VENDOR_ROLE_REQUIRED') {
           router.replace('/(app)/vendor' as any);
         } else {
+          // Roll back route so screen and toggle pill stay in sync
+          router.replace(resolveModeHomeRoute(previousMode) as any);
           appAlert(
             'Could not sync mode',
             normalized.message || 'Please check your connection.',
@@ -107,57 +102,26 @@ export function ModeFlipProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
+      const previousMode = activeMode;
       isFlippingRef.current = true;
       setIsFlipping(true);
 
-      if (reducedMotion) {
-        opacity.value = withTiming(
-          0.15,
-          { duration: 110, easing: Easing.in(Easing.quad) },
-          finished => {
-            if (!finished) {
-              runOnJS(finishFlip)();
-              return;
-            }
-            runOnJS(performMidpointSwap)(targetMode);
-            opacity.value = withTiming(
-              1,
-              { duration: 130, easing: Easing.out(Easing.quad) },
-              () => {
-                runOnJS(finishFlip)();
-              },
-            );
-          },
-        );
-        return;
-      }
+      const fadeOutMs = reducedMotion ? 110 : MODE_FLIP_HALF_MS;
+      const fadeInMs = reducedMotion ? 130 : MODE_FLIP_HALF_MS;
 
-      opacity.value = withTiming(0.12, {
-        duration: MODE_FLIP_HALF_MS,
-        easing: Easing.in(Easing.cubic),
-      });
-
-      rotateY.value = withTiming(
-        90,
-        { duration: MODE_FLIP_HALF_MS, easing: Easing.in(Easing.cubic) },
+      opacity.value = withTiming(
+        0.15,
+        { duration: fadeOutMs, easing: Easing.in(Easing.cubic) },
         finished => {
           if (!finished) {
-            rotateY.value = 0;
             opacity.value = 1;
             runOnJS(finishFlip)();
             return;
           }
-
-          runOnJS(performMidpointSwap)(targetMode);
-          rotateY.value = -90;
-
-          opacity.value = withTiming(1, {
-            duration: MODE_FLIP_HALF_MS,
-            easing: Easing.out(Easing.cubic),
-          });
-          rotateY.value = withTiming(
-            0,
-            { duration: MODE_FLIP_HALF_MS, easing: Easing.out(Easing.cubic) },
+          runOnJS(performMidpointSwap)(targetMode, previousMode);
+          opacity.value = withTiming(
+            1,
+            { duration: fadeInMs, easing: Easing.out(Easing.cubic) },
             () => {
               runOnJS(finishFlip)();
             },
@@ -172,7 +136,6 @@ export function ModeFlipProvider({ children }: { children: React.ReactNode }) {
       opacity,
       performMidpointSwap,
       reducedMotion,
-      rotateY,
     ],
   );
 

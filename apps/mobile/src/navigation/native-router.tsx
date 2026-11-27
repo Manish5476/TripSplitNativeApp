@@ -15,8 +15,8 @@ export const router = {
     const path = typeof href === 'string' ? href : href.pathname;
     const params = typeof href === 'string' ? undefined : href.params;
     const mapped = mapPathToRoute(path, params);
-    if (mapped.name === 'Tabs') {
-      reset([{ name: 'Tabs', params: mapped.params }]);
+    if (mapped.name === 'Tabs' || mapped.name === 'BusinessTabs') {
+      reset([{ name: mapped.name, params: mapped.params }]);
     } else {
       navigate(mapped.name, mapped.params);
     }

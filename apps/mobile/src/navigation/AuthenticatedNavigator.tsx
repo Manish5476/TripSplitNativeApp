@@ -380,17 +380,6 @@ export function AuthenticatedNavigator() {
     }
   }, []);
 
-  const styles = StyleSheet.create({
-    mainContainer: {
-      flex: 1,
-      flexDirection: 'column',
-    },
-    body: {
-      flex: 1,
-      overflow: 'hidden',
-    },
-  });
-
   useEffect(() => {
     let active = true;
     const checkReask = async () => {
@@ -859,5 +848,16 @@ function AuthenticatedNavigatorBody({
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  mainContainer: {
+    flex: 1,
+    flexDirection: 'column',
+  },
+  body: {
+    flex: 1,
+    overflow: 'hidden',
+  },
+});
 
 export default AuthenticatedNavigator;
