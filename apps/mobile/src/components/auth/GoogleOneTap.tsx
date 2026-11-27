@@ -34,12 +34,10 @@ export function GoogleOneTap() {
       try {
         if (response.credential) {
           await loginWithGoogleIdToken(response.credential);
-          // Check for password provider
-          const user = useAuthStore.getState().firebaseUser;
-          const hasPassword = user?.providerData.some(
-            (p: any) => p.providerId === 'password',
-          );
-          if (user && !hasPassword) {
+          // Check server-backed password status instead of ephemeral providerData
+          const storeState = useAuthStore.getState();
+          const hasPassword = Boolean(storeState.user?.hasPassword);
+          if (storeState.user && !hasPassword) {
             router.replace('/(auth)/set-password');
           } else {
             router.replace('/(app)/(tabs)/dashboard');

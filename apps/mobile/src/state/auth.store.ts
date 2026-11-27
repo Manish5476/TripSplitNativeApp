@@ -1,14 +1,42 @@
 import { create } from 'zustand';
 import auth from '@react-native-firebase/auth';
-import { GoogleSignin } from '@react-native-google-signin/google-signin';
+import {
+  GoogleSignin,
+  statusCodes,
+} from '@react-native-google-signin/google-signin';
 import { authApi, usersApi } from '@/services/api';
+import { biometricAuth } from '@/services/biometrics/biometricAuth';
 import { storage } from '@/core/storage';
-import { IUser } from '@/types/user.types';
+import { IUser, CanonicalUserRole, UserActiveMode } from '@/types/user.types';
 import { TokenPair } from '@/types/auth.types';
 import { config } from '@/config';
 import { useThemeStore } from './theme.store';
 import { validateRegistrationAntiSpam } from '@/utils/antiSpam';
 import { normalizeApiError } from '@/utils/error';
+import { appLogger } from '@/services/logger/appLogger';
+
+import {
+  getUserRoles,
+  getUserActiveMode,
+  isAdminUser,
+  resolveStartupActiveMode,
+} from '@/utils/roleHelpers';
+import {
+  readPersistedActiveMode,
+  writePersistedActiveMode,
+  clearPersistedActiveMode,
+} from '@/utils/modePersistence';
+
+export { getUserRoles, getUserActiveMode, isAdminUser };
+
+function hydrateUserWithPersistedMode(user: IUser): IUser {
+  const persisted = readPersistedActiveMode();
+  const resolved = resolveStartupActiveMode(user, persisted);
+  if (resolved !== user.activeMode) {
+    return { ...user, activeMode: resolved };
+  }
+  return user;
+}
 
 try {
   GoogleSignin.configure({
@@ -62,9 +90,16 @@ export interface AuthStore {
   changePassword: (
     currentPassword: string,
     newPassword: string,
+    options?: { signOutOtherDevices?: boolean },
   ) => Promise<void>;
-  setPassword: (password: string) => Promise<void>;
+  setPassword: (
+    password: string,
+    options?: { signOutOtherDevices?: boolean; forceReauth?: boolean },
+  ) => Promise<void>;
+  reauthenticateWithGoogle: () => Promise<string>;
   updateProfile: (data: Partial<IUser>) => Promise<void>;
+  switchActiveMode: (mode: UserActiveMode) => Promise<IUser | null>;
+  refreshProfile: () => Promise<IUser | null>;
   setUpiId: (upiId: string) => Promise<void>;
   verifyUpi: () => Promise<boolean>;
   clearError: () => void;
@@ -97,9 +132,10 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
         try {
           const response = await authApi.getProfile();
           if (response.success && response.data?.user) {
-            storage.setObject('cached_user', response.data.user);
+            const hydrated = hydrateUserWithPersistedMode(response.data.user);
+            storage.setObject('cached_user', hydrated);
             set({
-              user: response.data.user,
+              user: hydrated,
               isAuthenticated: true,
               isLoading: false,
               isInitialized: true,
@@ -121,9 +157,12 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
 
                 const profileResponse = await authApi.getProfile();
                 if (profileResponse.success && profileResponse.data?.user) {
-                  storage.setObject('cached_user', profileResponse.data.user);
+                  const hydrated = hydrateUserWithPersistedMode(
+                    profileResponse.data.user,
+                  );
+                  storage.setObject('cached_user', hydrated);
                   set({
-                    user: profileResponse.data.user,
+                    user: hydrated,
                     isAuthenticated: true,
                     isLoading: false,
                     isInitialized: true,
@@ -142,7 +181,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
                 const cachedUser = storage.getObject<IUser>('cached_user');
                 if (cachedUser) {
                   set({
-                    user: cachedUser,
+                    user: hydrateUserWithPersistedMode(cachedUser),
                     isAuthenticated: true,
                     isLoading: false,
                     isInitialized: true,
@@ -155,7 +194,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
             const cachedUser = storage.getObject<IUser>('cached_user');
             if (cachedUser) {
               set({
-                user: cachedUser,
+                user: hydrateUserWithPersistedMode(cachedUser),
                 isAuthenticated: true,
                 isLoading: false,
                 isInitialized: true,
@@ -344,15 +383,18 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
 
       if (response.success && response.data) {
         const { user, tokens } = response.data;
+        const hydrated = hydrateUserWithPersistedMode(user);
         await storage.saveTokens(tokens);
+        storage.setObject('cached_user', hydrated);
 
         set({
-          user,
+          user: hydrated,
           tokens,
           firebaseUser,
           isAuthenticated: true,
           isLoading: false,
         });
+        fetchAndApplyPreferences();
       } else {
         throw new Error(response.message || 'Google login failed');
       }
@@ -393,15 +435,18 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
 
       if (response.success && response.data) {
         const { user, tokens } = response.data;
+        const hydrated = hydrateUserWithPersistedMode(user);
         await storage.saveTokens(tokens);
+        storage.setObject('cached_user', hydrated);
 
         set({
-          user,
+          user: hydrated,
           tokens,
           firebaseUser,
           isAuthenticated: true,
           isLoading: false,
         });
+        fetchAndApplyPreferences();
       } else {
         throw new Error(response.message || 'Google login failed');
       }
@@ -426,7 +471,12 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     ]);
 
     try {
-      await Promise.all([storage.clearTokens(), storage.clearCachedData()]);
+      clearPersistedActiveMode();
+      await Promise.all([
+        storage.clearTokens(),
+        storage.clearCachedData(),
+        biometricAuth.disableForSecurityChange('logout'),
+      ]);
     } catch (e) {
       console.error('Failed to clear storage:', e);
     } finally {
@@ -447,7 +497,12 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     await Promise.allSettled([authApi.logoutAll(), auth().signOut()]);
 
     try {
-      await Promise.all([storage.clearTokens(), storage.clearCachedData()]);
+      clearPersistedActiveMode();
+      await Promise.all([
+        storage.clearTokens(),
+        storage.clearCachedData(),
+        biometricAuth.disableForSecurityChange('logout'),
+      ]);
     } catch (e) {
       console.error('Failed to clear tokens:', e);
     } finally {
@@ -480,50 +535,257 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     }
   },
 
-  changePassword: async (currentPassword: string, newPassword: string) => {
+  reauthenticateWithGoogle: async () => {
     try {
-      set({ isLoading: true, error: null });
-      const currentUser = auth().currentUser;
-      if (!currentUser || !currentUser.email) {
-        throw new Error('User not logged in.');
+      await GoogleSignin.hasPlayServices();
+      const signInResult = await GoogleSignin.signIn();
+      const googleIdToken =
+        (signInResult as any)?.data?.idToken || (signInResult as any)?.idToken;
+      if (!googleIdToken) {
+        throw new Error(
+          'Google verification did not return an identity token.',
+        );
       }
 
-      const credential = auth.EmailAuthProvider.credential(
-        currentUser.email,
-        currentPassword,
-      );
-      await currentUser.reauthenticateWithCredential(credential);
-      await currentUser.updatePassword(newPassword);
+      const credential = auth.GoogleAuthProvider.credential(googleIdToken);
+      const currentUser = auth().currentUser;
+      let authenticatedUser: any = null;
 
-      set({ isLoading: false });
+      if (currentUser) {
+        try {
+          const res =
+            await currentUser.reauthenticateWithCredential(credential);
+          authenticatedUser = res.user || currentUser;
+        } catch (reauthErr: any) {
+          if (reauthErr?.code === 'auth/user-mismatch') {
+            const mismatched = new Error(
+              'The selected Google account does not match your signed-in account.',
+            ) as Error & { code?: string };
+            mismatched.code = 'auth/user-mismatch';
+            throw mismatched;
+          }
+          const signInRes = await auth().signInWithCredential(credential);
+          authenticatedUser = signInRes.user;
+        }
+      } else {
+        const signInRes = await auth().signInWithCredential(credential);
+        authenticatedUser = signInRes.user;
+      }
+
+      if (!authenticatedUser) {
+        throw new Error('Could not complete Google identity verification.');
+      }
+      set({ firebaseUser: authenticatedUser });
+      return await authenticatedUser.getIdToken(true);
     } catch (error: any) {
+      if (
+        error?.code === statusCodes.SIGN_IN_CANCELLED ||
+        error?.message?.toLowerCase().includes('cancelled')
+      ) {
+        const cancelled = new Error(
+          'Verification cancelled. Please verify your identity to continue.',
+        ) as Error & { code?: string };
+        cancelled.code = 'REAUTH_CANCELLED';
+        throw cancelled;
+      }
+      throw error;
+    }
+  },
+
+  changePassword: async (
+    currentPassword: string,
+    newPassword: string,
+    options?: { signOutOtherDevices?: boolean },
+  ) => {
+    try {
+      set({ isLoading: true, error: null });
+      const signOutOtherDevices = options?.signOutOtherDevices !== false;
+      const targetEmail = auth().currentUser?.email || get().user?.email;
+
+      if (!targetEmail) {
+        throw new Error('No email address found for your account.');
+      }
+      if (currentPassword === newPassword) {
+        const sameErr = new Error(
+          'New password must be different from your current password.',
+        ) as Error & { code?: string };
+        sameErr.code = 'SAME_PASSWORD';
+        throw sameErr;
+      }
+
+      const currentUser = auth().currentUser;
+      let activeUser = currentUser;
+
+      if (
+        currentUser &&
+        currentUser.email &&
+        currentUser.email.toLowerCase() === targetEmail.toLowerCase()
+      ) {
+        const credential = auth.EmailAuthProvider.credential(
+          targetEmail,
+          currentPassword,
+        );
+        try {
+          const res =
+            await currentUser.reauthenticateWithCredential(credential);
+          activeUser = res.user || currentUser;
+        } catch (reauthErr: any) {
+          if (
+            reauthErr?.code === 'auth/no-current-user' ||
+            reauthErr?.code === 'auth/user-token-expired'
+          ) {
+            const signInRes = await auth().signInWithEmailAndPassword(
+              targetEmail,
+              currentPassword,
+            );
+            activeUser = signInRes.user;
+          } else {
+            throw reauthErr;
+          }
+        }
+      } else {
+        const signInRes = await auth().signInWithEmailAndPassword(
+          targetEmail,
+          currentPassword,
+        );
+        activeUser = signInRes.user;
+      }
+
+      if (!activeUser) {
+        throw new Error('Could not verify your current password.');
+      }
+
+      const idToken = await activeUser.getIdToken(true);
+      const response = await authApi.changePassword({
+        idToken,
+        newPassword,
+        signOutOtherDevices,
+      });
+
+      if (!response.success || !response.data?.user) {
+        throw new Error(response.message || 'Failed to update password.');
+      }
+
+      if (response.data.tokens) {
+        await storage.saveTokens(response.data.tokens);
+        set({ tokens: response.data.tokens });
+      }
+
+      const updatedUser = hydrateUserWithPersistedMode({
+        ...response.data.user,
+        hasPassword: true,
+      });
+      storage.setObject('cached_user', updatedUser);
+      storage.delete(`skipped_password_${updatedUser._id}`);
+
+      try {
+        await activeUser.reload();
+      } catch {}
+
+      await biometricAuth.disableForSecurityChange('password_changed');
+
+      set({
+        user: updatedUser,
+        firebaseUser: auth().currentUser || activeUser,
+        isLoading: false,
+      });
+    } catch (error: any) {
+      const normalized = normalizeApiError(error);
       set({
         isLoading: false,
-        error: error.message || 'Failed to update password.',
+        error: normalized.message,
       });
       throw error;
     }
   },
 
-  setPassword: async (password: string) => {
+  setPassword: async (
+    password: string,
+    options?: { signOutOtherDevices?: boolean; forceReauth?: boolean },
+  ) => {
     try {
       set({ isLoading: true, error: null });
-      const currentUser = auth().currentUser;
-      if (!currentUser || !currentUser.email) {
-        throw new Error('User not logged in.');
+      const signOutOtherDevices = options?.signOutOtherDevices !== false;
+
+      const getFreshToken = async (forceReauth: boolean): Promise<string> => {
+        const currentUser = auth().currentUser;
+        if (!forceReauth && currentUser) {
+          try {
+            const tokenResult = await currentUser.getIdTokenResult();
+            const authTimeMs = tokenResult?.authTime
+              ? Date.parse(tokenResult.authTime)
+              : 0;
+            if (
+              Number.isFinite(authTimeMs) &&
+              Date.now() - authTimeMs <= 4 * 60 * 1000
+            ) {
+              return await currentUser.getIdToken(true);
+            }
+          } catch {}
+        }
+        return await get().reauthenticateWithGoogle();
+      };
+
+      let idToken = await getFreshToken(Boolean(options?.forceReauth));
+      let response: any;
+      try {
+        response = await authApi.setPassword({
+          idToken,
+          newPassword: password,
+          signOutOtherDevices,
+        });
+      } catch (apiErr: any) {
+        const normalized = normalizeApiError(apiErr);
+        if (normalized.code === 'REAUTH_REQUIRED' && !options?.forceReauth) {
+          idToken = await getFreshToken(true);
+          response = await authApi.setPassword({
+            idToken,
+            newPassword: password,
+            signOutOtherDevices,
+          });
+        } else {
+          throw apiErr;
+        }
       }
 
-      const credential = auth.EmailAuthProvider.credential(
-        currentUser.email,
-        password,
-      );
-      await currentUser.linkWithCredential(credential);
+      if (!response.success || !response.data?.user) {
+        throw new Error(response.message || 'Failed to set password.');
+      }
 
-      set({ isLoading: false });
+      if (response.data.tokens) {
+        await storage.saveTokens(response.data.tokens);
+        set({ tokens: response.data.tokens });
+      }
+
+      const updatedUser = hydrateUserWithPersistedMode({
+        ...response.data.user,
+        hasPassword: true,
+      });
+      storage.setObject('cached_user', updatedUser);
+      const userKey = updatedUser._id || updatedUser.firebaseUid;
+      if (userKey) {
+        storage.delete(`skipped_password_${userKey}`);
+      }
+
+      const activeFbUser = auth().currentUser;
+      if (activeFbUser) {
+        try {
+          await activeFbUser.reload();
+        } catch {}
+      }
+
+      await biometricAuth.disableForSecurityChange('password_changed');
+
+      set({
+        user: updatedUser,
+        firebaseUser: auth().currentUser,
+        isLoading: false,
+      });
     } catch (error: any) {
+      const normalized = normalizeApiError(error);
       set({
         isLoading: false,
-        error: error.message || 'Failed to set password.',
+        error: normalized.message,
       });
       throw error;
     }
@@ -533,11 +795,67 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     try {
       const response = await authApi.updateProfile(data);
       if (response.success && response.data?.user) {
+        storage.setObject('cached_user', response.data.user);
         set({ user: response.data.user });
       }
     } catch (error: any) {
       set({ error: error.message });
       throw error;
+    }
+  },
+
+  switchActiveMode: async (mode: UserActiveMode) => {
+    appLogger.info('AUTH', `Switching active mode -> ${mode}`);
+    const previousUser = get().user;
+    if (previousUser) {
+      const optimisticUser: IUser = { ...previousUser, activeMode: mode };
+      writePersistedActiveMode(mode);
+      storage.setObject('cached_user', optimisticUser);
+      set({ user: optimisticUser, error: null });
+    }
+
+    try {
+      const response = await authApi.switchActiveMode(mode);
+      if (response.success && response.data?.user) {
+        const updatedUser = response.data.user;
+        const confirmedMode = updatedUser.activeMode || mode;
+        writePersistedActiveMode(confirmedMode);
+        storage.setObject('cached_user', updatedUser);
+        set({ user: updatedUser });
+        appLogger.info('AUTH', `Switched active mode to ${confirmedMode}`, {
+          roles: updatedUser.roles,
+        });
+        return updatedUser;
+      }
+      return get().user;
+    } catch (error: any) {
+      if (previousUser) {
+        const fallbackMode = previousUser.activeMode || 'customer';
+        writePersistedActiveMode(fallbackMode);
+        storage.setObject('cached_user', previousUser);
+        set({ user: previousUser });
+      }
+      const normalized = normalizeApiError(error);
+      appLogger.warn(
+        'AUTH',
+        `Mode switch failed [${normalized.code}]: ${normalized.message}`,
+      );
+      set({ error: normalized.message });
+      throw error;
+    }
+  },
+
+  refreshProfile: async () => {
+    try {
+      const response = await authApi.getProfile();
+      if (response.success && response.data?.user) {
+        storage.setObject('cached_user', response.data.user);
+        set({ user: response.data.user });
+        return response.data.user;
+      }
+      return null;
+    } catch {
+      return null;
     }
   },
 

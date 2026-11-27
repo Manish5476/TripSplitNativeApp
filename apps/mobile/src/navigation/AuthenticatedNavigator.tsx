@@ -72,6 +72,7 @@ import QuickActionsScreen from '../app/(app)/quick-actions';
 import PersonProfileScreen from '../app/(app)/person/[userId]';
 import BankingScreen from '../app/(app)/profile/banking';
 import ChangePasswordScreen from '../app/(app)/profile/change-password';
+import SetPasswordScreen from '../app/(auth)/set-password';
 import ProfileDashboardScreen from '../app/(app)/profile/dashboard';
 import ProfileEditScreen from '../app/(app)/profile/edit';
 import FeedbackScreen from '../app/(app)/profile/feedback';
@@ -469,6 +470,10 @@ export function AuthenticatedNavigator() {
                     <Stack.Screen
                       name="ChangePassword"
                       component={ChangePasswordScreen}
+                    />
+                    <Stack.Screen
+                      name="SetPassword"
+                      component={SetPasswordScreen}
                     />
                     <Stack.Screen
                       name="ProfileDashboard"

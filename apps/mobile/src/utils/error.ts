@@ -25,7 +25,13 @@ const FIREBASE_AUTH_CODE_MAP: Record<string, string> = {
   'auth/email-already-in-use':
     'An account with this email already exists. Please log in instead.',
   'auth/weak-password':
-    'Password is too weak. Please choose a password with at least 6 characters.',
+    'Password is too weak. Please choose a password with at least 8 characters.',
+  'auth/requires-recent-login':
+    'Please verify your identity again before updating your password.',
+  'auth/user-mismatch':
+    'The verification account does not match your signed-in account.',
+  'auth/provider-already-linked':
+    'A password is already linked to this account. Use Change Password instead.',
   'auth/invalid-email': 'Please enter a valid email address.',
   'auth/user-disabled':
     'This account has been disabled. Please contact support.',
@@ -47,6 +53,20 @@ const CODE_TO_FRIENDLY_MESSAGE: Record<string, string> = {
     'You have reached your subscription limit. Upgrade your plan to unlock more.',
   FEATURE_NOT_PERMITTED:
     'This feature is not available on your current plan. Upgrade to unlock it.',
+  SELF_BOOKING_NOT_ALLOWED:
+    'You cannot book or manage a booking request on your own listing.',
+  DATES_UNAVAILABLE:
+    'Those dates or slots are no longer available. Please choose different dates.',
+  BOOKING_EXPIRED:
+    'This booking request expired before the host responded. Please submit a new request.',
+  CANCELLATION_NOT_ALLOWED:
+    'This booking can no longer be cancelled under current cancellation rules.',
+  INVALID_BOOKING_TRANSITION:
+    'This booking has already moved to a newer status. Refresh to see the latest update.',
+  REVIEW_SELF_SUBMISSION_FORBIDDEN:
+    'You cannot submit a review for your own listing.',
+  VENDOR_ROLE_REQUIRED:
+    'Activate Vendor Mode first before switching into Vendor view.',
   DUPLICATE_MEMBER: 'This user is already a member of this trip.',
   INVITATION_ALREADY_ACCEPTED: 'This invitation has already been accepted.',
   INVITATION_ALREADY_PENDING: 'An invitation is already pending for this user.',
@@ -60,6 +80,27 @@ const CODE_TO_FRIENDLY_MESSAGE: Record<string, string> = {
   UPLOAD_ERROR:
     'Unable to upload file. Please ensure it is a valid format and size.',
   VALIDATION_ERROR: 'Please review and correct the required fields.',
+  PASSWORD_RATE_LIMITED:
+    'Too many password attempts. Please wait 15 minutes before trying again.',
+  TOO_MANY_REQUESTS: 'Too many requests. Please wait a bit and try again.',
+  REAUTH_REQUIRED:
+    'Please re-verify your identity before changing your password.',
+  REAUTH_CANCELLED:
+    'Identity verification was cancelled. Please verify to continue.',
+  PASSWORD_ALREADY_SET:
+    'A password is already set on this account. Use Change Password instead.',
+  PASSWORD_NOT_SET:
+    'No password is set on this account yet. Use Set Password first.',
+  WEAK_PASSWORD:
+    'Password is too weak. Choose at least 8 characters with letters and numbers.',
+  SAME_PASSWORD: 'New password must be different from your current password.',
+  USER_MISMATCH:
+    'The re-authentication account does not match your signed-in account.',
+  SESSION_REVOKED: 'Your session was revoked. Please sign in again.',
+  FIREBASE_UNAVAILABLE:
+    'Authentication service is temporarily unavailable. Please try again.',
+  PASSWORD_UPDATE_FAILED:
+    'Could not update your password right now. Please try again.',
 };
 
 export function normalizeApiError(err: unknown): NormalizedError {

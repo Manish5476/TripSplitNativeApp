@@ -12,6 +12,7 @@ import {
   Switch,
 } from 'react-native';
 import { router } from 'expo-router';
+import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 
@@ -189,18 +190,23 @@ export default function PrivacyScreen() {
   const styles = useMemo(() => createStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { user, firebaseUser } = useAuthStore();
+  const { user, refreshProfile } = useAuthStore();
 
   const isDesktop = width >= 860;
-  const hasPassword = firebaseUser?.providerData?.some(
-    (p: any) => p.providerId === 'password',
-  );
+  const hasPassword = Boolean(user?.hasPassword);
 
   const [biometricEnabled, setBiometricEnabled] = useState(
     biometricAuth.isEnabled(),
   );
   const [biometricAvailable, setBiometricAvailable] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      setBiometricEnabled(biometricAuth.isEnabled());
+      void refreshProfile();
+    }, [refreshProfile]),
+  );
 
   useEffect(() => {
     biometricAuth.isAvailable().then(setBiometricAvailable);

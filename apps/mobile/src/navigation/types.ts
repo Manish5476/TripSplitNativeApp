@@ -20,8 +20,17 @@ export type AuthenticatedTabParamList = {
   ProfileTab: undefined;
 };
 
+export type BusinessTabParamList = {
+  BusinessHome: undefined;
+  BusinessBookings: undefined;
+  BusinessBusinesses: undefined;
+  BusinessInbox: undefined;
+  BusinessAccount: undefined;
+};
+
 export type RootStackParamList = {
   Tabs: undefined;
+  BusinessTabs: { screen?: keyof BusinessTabParamList } | undefined;
   AllTrips:
     { status?: string; filter?: string; searchName?: string } | undefined;
   CreateTrip: undefined;
@@ -63,6 +72,7 @@ export type RootStackParamList = {
   PersonProfile: { userId: string };
   Banking: undefined;
   ChangePassword: undefined;
+  SetPassword: { from?: string } | undefined;
   ProfileDashboard: undefined;
   ProfileEdit: undefined;
   Feedback: undefined;
@@ -80,6 +90,13 @@ export type RootStackParamList = {
   ReservationDetail: { id: string };
   VendorHub: undefined;
   VendorBookings: undefined;
+  VendorPayouts: undefined;
+  BusinessConversationThread: {
+    id: string;
+    title?: string;
+    subtitle?: string;
+    asTraveler?: string;
+  };
   VendorBusinessCreate: undefined;
   VendorBusinessManage: { id: string };
   AdminBusinesses: undefined;

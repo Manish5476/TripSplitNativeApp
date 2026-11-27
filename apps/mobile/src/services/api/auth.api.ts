@@ -19,6 +19,11 @@ interface AuthResult {
   isNewUser: boolean;
 }
 
+export interface PasswordUpdateResult {
+  user: IUser;
+  tokens?: TokenPair;
+}
+
 export interface UserPreferences {
   defaultCurrency: string;
   language: string;
@@ -94,6 +99,34 @@ export const authApi = {
     data: Partial<IUser>,
   ): Promise<ApiResponse<{ user: IUser }>> => {
     return apiClient.patch('/auth/me', data);
+  },
+
+  switchActiveMode: async (
+    activeMode: 'customer' | 'vendor',
+  ): Promise<
+    ApiResponse<{
+      user: IUser;
+      activeMode: 'customer' | 'vendor';
+      roles: ('customer' | 'vendor' | 'admin')[];
+    }>
+  > => {
+    return apiClient.put('/auth/me/active-mode', { activeMode });
+  },
+
+  setPassword: async (payload: {
+    idToken: string;
+    newPassword: string;
+    signOutOtherDevices?: boolean;
+  }): Promise<ApiResponse<PasswordUpdateResult>> => {
+    return apiClient.post('/auth/me/password/set', payload);
+  },
+
+  changePassword: async (payload: {
+    idToken: string;
+    newPassword: string;
+    signOutOtherDevices?: boolean;
+  }): Promise<ApiResponse<PasswordUpdateResult>> => {
+    return apiClient.post('/auth/me/password/change', payload);
   },
 
   getPreferences: async (): Promise<

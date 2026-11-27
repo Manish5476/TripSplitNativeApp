@@ -47,6 +47,9 @@ export interface IUserStats {
   accountCreatedAt: string;
 }
 
+export type CanonicalUserRole = 'customer' | 'vendor' | 'admin';
+export type UserActiveMode = 'customer' | 'vendor';
+
 export interface IUser {
   _id: string;
   firebaseUid: string;
@@ -56,7 +59,16 @@ export interface IUser {
   avatar?: string;
   phoneNumber?: string;
   bio?: string;
-  role: 'user' | 'premium' | 'business' | 'admin';
+  role:
+    | 'user'
+    | 'premium'
+    | 'business'
+    | 'admin'
+    | 'superadmin'
+    | 'customer'
+    | 'vendor';
+  roles?: CanonicalUserRole[];
+  activeMode?: UserActiveMode;
   totalOwedAcrossTrips: number;
   totalLentAcrossTrips: number;
   friendIds: string[];
@@ -64,6 +76,8 @@ export interface IUser {
   bankingDetails: IBankingDetails;
   stats: IUserStats;
   isActive: boolean;
+  hasPassword?: boolean;
+  passwordUpdatedAt?: string | null;
   onboardingCompleted?: boolean;
   lastLoginAt?: string;
   createdAt: string;

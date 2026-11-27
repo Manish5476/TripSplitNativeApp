@@ -118,15 +118,16 @@ export default function LoginScreen() {
     setIsGoogleLoading(true);
     try {
       await loginWithGoogle();
-      const user = useAuthStore.getState().firebaseUser;
-      const hasPassword = user?.providerData.some(
-        (p: any) => p.providerId === 'password',
-      );
-      const hasSkipped = user
-        ? storage.getBoolean(`skipped_password_${user.uid}`)
+      const storeState = useAuthStore.getState();
+      const user = storeState.firebaseUser;
+      const appUser = storeState.user;
+      const hasPassword = Boolean(appUser?.hasPassword);
+      const userKey = appUser?._id || user?.uid;
+      const hasSkipped = userKey
+        ? storage.getBoolean(`skipped_password_${userKey}`)
         : false;
 
-      if (user && !hasPassword && !hasSkipped) {
+      if ((appUser || user) && !hasPassword && !hasSkipped) {
         router.replace('/(auth)/set-password');
       } else {
         router.replace('/(app)/(tabs)/dashboard');

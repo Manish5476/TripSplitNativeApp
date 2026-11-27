@@ -58,10 +58,26 @@ class BiometricAuth {
 
   enable(): void {
     storage.setBoolean('biometricEnabled', true);
+    storage.delete('biometric_reask_reason');
   }
 
   disable(): void {
     storage.setBoolean('biometricEnabled', false);
+  }
+
+  async disableForSecurityChange(
+    reason: 'password_changed' | 'two_factor_changed' | 'logout',
+  ): Promise<void> {
+    const wasEnabled = this.isEnabled();
+    this.disable();
+    try {
+      await Keychain.resetGenericPassword();
+    } catch {}
+    if (reason === 'logout') {
+      storage.delete('biometric_reask_reason');
+    } else if (wasEnabled) {
+      storage.setString('biometric_reask_reason', reason);
+    }
   }
 }
 
