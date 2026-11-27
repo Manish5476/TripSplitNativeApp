@@ -218,9 +218,9 @@ export function normalizeApiError(err: unknown): NormalizedError {
 
   if (isNetworkError) {
     status = status || 0;
-    code = 'NETWORK_ERROR';
-    friendlyMessage =
-      'Unable to connect to the server. Please check your internet connection.';
+    code = code === 'NETWORK_OFFLINE' ? 'NETWORK_OFFLINE' : 'NETWORK_ERROR';
+    const detail = rawMessage ? ` (${rawMessage})` : '';
+    friendlyMessage = `Unable to connect to the server. Please check your internet connection.${detail}`;
   }
 
   const isTimeout =

@@ -120,7 +120,7 @@ async function reactNativeFetchAdapter(
       );
     }
     throw new AxiosError(
-      err?.message || 'Network Error',
+      `${err?.message || 'Network Error'} [${method} ${fullUrl}]`,
       AxiosError.ERR_NETWORK,
       reqConfig as any,
     );
