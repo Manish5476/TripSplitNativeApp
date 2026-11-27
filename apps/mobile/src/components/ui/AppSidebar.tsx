@@ -21,6 +21,7 @@ import {
 } from '../../stores/auth.store';
 import { useUnreadCount } from '../../hooks';
 import { useUserJourneyState } from '../../hooks/useUserJourneyState';
+import { useModeFlip } from '../navigation/ModeSwitchContext';
 import AppIcon from '../common/AppIcon';
 import { radius, typeScale } from '@tripsplit/design-system';
 
@@ -178,6 +179,84 @@ const SECTIONS: NavSection[] = [
         icon: 'store',
         route: '/(app)/(business-tabs)',
         tag: 'pro',
+      },
+    ],
+  },
+  {
+    id: 'management',
+    title: 'Platform Admin',
+    count: 1,
+    defaultOpen: false,
+    items: [
+      {
+        id: 'admin',
+        label: 'Admin Console',
+        icon: 'shield-check',
+        route: '/admin/businesses',
+        tag: 'pro',
+      },
+    ],
+  },
+];
+
+const BUSINESS_PRIMARY: NavItem[] = [
+  {
+    id: 'business-home',
+    label: 'Business Home',
+    icon: 'grid',
+    route: '/(app)/(business-tabs)/home',
+    match: ['/BusinessHome'],
+  },
+  {
+    id: 'business-bookings',
+    label: 'Bookings',
+    icon: 'calendar',
+    route: '/(app)/(business-tabs)/bookings',
+    match: ['/BusinessBookings', '/vendor/bookings'],
+  },
+  {
+    id: 'business-list',
+    label: 'My Businesses',
+    icon: 'store',
+    route: '/(app)/(business-tabs)/businesses',
+    match: ['/BusinessBusinesses'],
+  },
+  {
+    id: 'business-inbox',
+    label: 'Inbox',
+    icon: 'mail',
+    route: '/(app)/(business-tabs)/inbox',
+    match: ['/BusinessInbox'],
+  },
+];
+
+const BUSINESS_SECTIONS: NavSection[] = [
+  {
+    id: 'business-ops',
+    title: 'Operations',
+    count: 3,
+    defaultOpen: true,
+    items: [
+      {
+        id: 'business-payouts',
+        label: 'Payouts & Ledger',
+        icon: 'banknote',
+        route: '/(app)/vendor/payouts',
+        match: ['/VendorPayouts'],
+      },
+      {
+        id: 'business-create',
+        label: 'Add Business',
+        icon: 'plus-circle',
+        route: '/(app)/vendor/business/create',
+        match: ['/VendorBusinessCreate'],
+      },
+      {
+        id: 'business-account',
+        label: 'Business Account',
+        icon: 'user',
+        route: '/(app)/(business-tabs)/account',
+        match: ['/BusinessAccount'],
       },
     ],
   },
@@ -1082,16 +1161,23 @@ export function AppSidebar({
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const user = useAuthStore(s => s.user);
-  const switchActiveMode = useAuthStore(s => s.switchActiveMode);
+  const { switchModeWithFlip } = useModeFlip();
   const router = useRouter();
   const { data: unreadCount = 0 } = useUnreadCount();
   const roles = getUserRoles(user);
   const activeMode = getUserActiveMode(user);
   const hasVendorRole = roles.includes('vendor');
   const isAdmin = isAdminUser(user);
+  const lowerPath = pathname.toLowerCase();
+  const isBusinessMode =
+    activeMode === 'vendor' ||
+    lowerPath.includes('vendor') ||
+    lowerPath.includes('business');
+  const primaryItems = isBusinessMode ? BUSINESS_PRIMARY : PRIMARY;
+  const activeSectionsSource = isBusinessMode ? BUSINESS_SECTIONS : SECTIONS;
   const visibleSections = React.useMemo(
-    () => SECTIONS.filter(s => s.id !== 'management' || isAdmin),
-    [isAdmin],
+    () => activeSectionsSource.filter(s => s.id !== 'management' || isAdmin),
+    [activeSectionsSource, isAdmin],
   );
 
   // Animation values
@@ -1105,7 +1191,10 @@ export function AppSidebar({
   const [openSections, setOpenSections] = useState<Record<string, boolean>>(
     () =>
       Object.fromEntries(
-        SECTIONS.map(s => [s.id, journey.isNewUser ? false : s.defaultOpen]),
+        [...SECTIONS, ...BUSINESS_SECTIONS].map(s => [
+          s.id,
+          journey.isNewUser ? false : s.defaultOpen,
+        ]),
       ),
   );
   const toggleSection = useCallback((id: string) => {
@@ -1140,8 +1229,13 @@ export function AppSidebar({
   }, [collapsed]);
 
   const navigate = useCallback(
-    (route: string) => router.push(route as any),
-    [router],
+    (route: string) => {
+      if (!isDesktop) {
+        onClose();
+      }
+      router.push(route as any);
+    },
+    [isDesktop, onClose, router],
   );
 
   // Layout Offsets: clean floating position from top to bottom
@@ -1234,14 +1328,8 @@ export function AppSidebar({
                   accessibilityRole="button"
                   accessibilityLabel="Switch to Traveler Mode"
                   onPress={() => {
-                    switchActiveMode('customer').catch(() => {});
-                    const lowerPath = pathname.toLowerCase();
-                    if (
-                      lowerPath.includes('vendor') ||
-                      lowerPath.includes('business-tabs')
-                    ) {
-                      navigate('/(app)/(tabs)');
-                    }
+                    if (!isDesktop) onClose();
+                    switchModeWithFlip('customer');
                   }}
                   style={{
                     flex: 1,
@@ -1272,9 +1360,9 @@ export function AppSidebar({
                   accessibilityRole="button"
                   accessibilityLabel="Switch to Business Mode"
                   onPress={() => {
+                    if (!isDesktop) onClose();
                     if (hasVendorRole) {
-                      switchActiveMode('vendor').catch(() => {});
-                      navigate('/(app)/(business-tabs)');
+                      switchModeWithFlip('vendor');
                     } else {
                       navigate('/(app)/vendor/business/create');
                     }
@@ -1310,12 +1398,12 @@ export function AppSidebar({
 
             {/* Menu */}
             <SectionLabel
-              label="Menu"
-              count={PRIMARY.length}
+              label={isBusinessMode ? 'Business Menu' : 'Menu'}
+              count={primaryItems.length}
               collapsed={collapsed}
               theme={theme}
             />
-            {PRIMARY.map(item => (
+            {primaryItems.map(item => (
               <NavRow
                 key={item.id}
                 item={item}
@@ -1376,7 +1464,13 @@ export function AppSidebar({
             <CreateFAB
               collapsed={collapsed}
               theme={theme}
-              onPress={() => navigate('/quick-actions')}
+              onPress={() =>
+                navigate(
+                  isBusinessMode
+                    ? '/(app)/vendor/business/create'
+                    : '/quick-actions',
+                )
+              }
             />
           </View>
         </View>

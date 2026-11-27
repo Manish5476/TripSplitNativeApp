@@ -51,6 +51,8 @@ export class PushNotificationService {
   private static tokenRefreshUnsubscribe: (() => void) | null = null;
   private static lastSyncedToken: string | null = null;
   private static lastSyncedUserId: string | null = null;
+  private static syncInFlight: Promise<string | null> | null = null;
+  private static lastSyncFailureAt = 0;
   private static pendingNavigationData: Record<string, any> | null = null;
 
   static setPendingNotificationData(data?: Record<string, any>) {
@@ -163,6 +165,13 @@ export class PushNotificationService {
       return true;
     }
 
+    if (
+      this.lastSyncFailureAt > 0 &&
+      Date.now() - this.lastSyncFailureAt < 60_000
+    ) {
+      return false;
+    }
+
     try {
       await apiClient.post('/users/fcm-token', {
         token,
@@ -171,8 +180,10 @@ export class PushNotificationService {
       });
       this.lastSyncedToken = token;
       this.lastSyncedUserId = userId;
+      this.lastSyncFailureAt = 0;
       return true;
     } catch (error) {
+      this.lastSyncFailureAt = Date.now();
       appLogger.warn(
         'PUSH',
         'Failed to register FCM token with backend',
@@ -183,30 +194,41 @@ export class PushNotificationService {
   }
 
   static async syncToken(): Promise<string | null> {
-    await this.ensureChannels();
-    const hasPermission = await this.requestPermission();
-    if (!hasPermission) return null;
-
-    try {
-      const token = await messaging().getToken();
-      if (token) {
-        await this.sendTokenToBackend(token);
-      }
-
-      if (!this.tokenRefreshUnsubscribe) {
-        this.tokenRefreshUnsubscribe = messaging().onTokenRefresh(
-          async newToken => {
-            this.lastSyncedToken = null;
-            await this.sendTokenToBackend(newToken);
-          },
-        );
-      }
-
-      return token || null;
-    } catch (error) {
-      appLogger.warn('PUSH', 'FCM token retrieval/sync error', error as any);
-      return null;
+    if (this.syncInFlight) {
+      return this.syncInFlight;
     }
+
+    this.syncInFlight = (async () => {
+      await this.ensureChannels();
+      const hasPermission = await this.requestPermission();
+      if (!hasPermission) return null;
+
+      try {
+        const token = await messaging().getToken();
+        if (token) {
+          await this.sendTokenToBackend(token);
+        }
+
+        if (!this.tokenRefreshUnsubscribe) {
+          this.tokenRefreshUnsubscribe = messaging().onTokenRefresh(
+            async newToken => {
+              this.lastSyncedToken = null;
+              this.lastSyncFailureAt = 0;
+              await this.sendTokenToBackend(newToken);
+            },
+          );
+        }
+
+        return token || null;
+      } catch (error) {
+        appLogger.warn('PUSH', 'FCM token retrieval/sync error', error as any);
+        return null;
+      } finally {
+        this.syncInFlight = null;
+      }
+    })();
+
+    return this.syncInFlight;
   }
 
   static async displayRemoteNotification(
@@ -340,6 +362,8 @@ export class PushNotificationService {
   static resetSessionState(): void {
     this.lastSyncedToken = null;
     this.lastSyncedUserId = null;
+    this.lastSyncFailureAt = 0;
+    this.syncInFlight = null;
     this.stopListeners();
     if (this.tokenRefreshUnsubscribe) {
       try {

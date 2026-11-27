@@ -8,8 +8,10 @@ export function usePushNotifications() {
   const [notification, setNotification] = useState<any>(null);
   const user = useAuthStore(state => state.user);
 
+  const userId = user?._id || (user as any)?.id || null;
+
   useEffect(() => {
-    if (!user) return;
+    if (!userId) return;
     let active = true;
 
     PushNotificationService.syncToken()
@@ -26,7 +28,7 @@ export function usePushNotifications() {
       active = false;
       unsub();
     };
-  }, [user]);
+  }, [userId]);
 
   return { pushToken, notification };
 }

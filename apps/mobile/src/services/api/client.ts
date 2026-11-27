@@ -241,6 +241,10 @@ class ApiClient {
         return response;
       },
       async (error: AxiosError) => {
+        if (error instanceof ApiError) {
+          return Promise.reject(error);
+        }
+
         const originalRequest = error.config as
           | (AxiosRequestConfig & { _retry?: boolean; _retryCount?: number })
           | undefined;
