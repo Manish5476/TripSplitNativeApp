@@ -98,7 +98,7 @@ export function StatCard({
           </View>
           <Text
             style={[styles.title, { color: theme.colors.textSecondary }]}
-            numberOfLines={1}
+            numberOfLines={2}
           >
             {title.toUpperCase()}
           </Text>
@@ -178,19 +178,19 @@ export function StatCard({
 
 const styles = StyleSheet.create({
   wrapper: {
-    width: '100%',
     flex: 1,
+    minWidth: 0,
   },
   card: {
     borderRadius: 18,
     overflow: 'hidden',
     borderWidth: 1,
-    minHeight: 116,
   },
   inner: {
     padding: 14,
-    height: '100%',
+    minHeight: 112,
     justifyContent: 'space-between',
+    gap: 8,
   },
   header: {
     flexDirection: 'row',
@@ -206,9 +206,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   title: {
-    fontSize: 11,
+    fontSize: 10.5,
+    lineHeight: 13.5,
     fontWeight: '700',
-    letterSpacing: 0.6,
+    letterSpacing: 0.4,
     flex: 1,
   },
   amountWrap: {
