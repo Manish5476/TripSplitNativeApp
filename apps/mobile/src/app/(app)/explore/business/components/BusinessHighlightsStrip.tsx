@@ -2,44 +2,46 @@ import React from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { useTheme } from '../../../../../providers/ThemeProvider';
 import AppIcon from '../../../../../components/common/AppIcon';
-import { GlassCard } from '../../../../../components/ui/GlassCard';
+import { Business } from '../../../../../types/local.types';
 
-interface HighlightItem {
-  icon: string;
-  title: string;
-  subtitle: string;
+interface BusinessHighlightsStripProps {
+  business?: Business;
 }
 
-export function BusinessHighlightsStrip() {
+export function BusinessHighlightsStrip({
+  business,
+}: BusinessHighlightsStripProps) {
   const theme = useTheme();
 
-  const highlights: HighlightItem[] = [
-    {
-      icon: 'shield-check',
-      title: 'Verified Sanctuary',
-      subtitle: 'Strict hospitality standards',
-    },
-    {
-      icon: 'sparkles',
-      title: 'Tailored Concierge',
-      subtitle: '24/7 guest assistance',
-    },
-    {
-      icon: 'coffee',
-      title: 'Gourmet Perks',
-      subtitle: 'Artisanal culinary options',
-    },
-    {
-      icon: 'wifi',
-      title: 'High-Speed Wi-Fi',
-      subtitle: 'Complimentary broadband',
-    },
-    {
-      icon: 'refresh-cw',
-      title: 'Flexible Stay',
-      subtitle: 'Worry-free reservation',
-    },
-  ];
+  const items: Array<{ icon: string; label: string }> = [];
+
+  if (business) {
+    if (typeof (business as any).isOpen === 'boolean') {
+      items.push({
+        icon: 'clock',
+        label: (business as any).isOpen ? 'Open Now' : 'Currently Closed',
+      });
+    }
+    if (business.verificationStatus?.toUpperCase() === 'VERIFIED') {
+      items.push({ icon: 'check-circle', label: 'Verified Business' });
+    }
+    if (business.phone) {
+      items.push({ icon: 'phone', label: 'Phone Available' });
+    }
+    if (business.whatsapp) {
+      items.push({ icon: 'message-circle', label: 'WhatsApp Support' });
+    }
+    const amenities: string[] = Array.isArray((business as any).amenities)
+      ? (business as any).amenities
+      : [];
+    amenities.slice(0, 6).forEach(a => {
+      if (typeof a === 'string' && a.trim()) {
+        items.push({ icon: 'check', label: a.trim() });
+      }
+    });
+  }
+
+  if (items.length === 0) return null;
 
   return (
     <View style={styles.container}>
@@ -48,53 +50,22 @@ export function BusinessHighlightsStrip() {
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        {highlights.map((item, index) => (
-          <GlassCard
-            key={index}
-            variant="subtle"
-            padding="none"
+        {items.map((item, idx) => (
+          <View
+            key={`${item.label}-${idx}`}
             style={[
-              styles.highlightCard,
+              styles.chip,
               {
                 backgroundColor: theme.colors.card,
-                borderColor: theme.colors.borderLight,
+                borderColor: theme.colors.border,
               },
             ]}
           >
-            <View
-              style={[
-                styles.iconBox,
-                {
-                  backgroundColor: theme.colors.surface,
-                },
-              ]}
-            >
-              <AppIcon name={item.icon} size={16} color="#059669" />
-            </View>
-            <View style={styles.textWrap}>
-              <Text
-                style={[
-                  styles.title,
-                  {
-                    color: theme.isDark ? '#F8FAFC' : '#0F172A',
-                    fontWeight: '700',
-                  },
-                ]}
-                numberOfLines={1}
-              >
-                {item.title}
-              </Text>
-              <Text
-                style={[
-                  styles.subtitle,
-                  { color: theme.isDark ? '#94A3B8' : '#64748B' },
-                ]}
-                numberOfLines={1}
-              >
-                {item.subtitle}
-              </Text>
-            </View>
-          </GlassCard>
+            <AppIcon name={item.icon} size={14} color={theme.colors.accent} />
+            <Text style={[styles.label, { color: theme.colors.textPrimary }]}>
+              {item.label}
+            </Text>
+          </View>
         ))}
       </ScrollView>
     </View>
@@ -103,39 +74,24 @@ export function BusinessHighlightsStrip() {
 
 const styles = StyleSheet.create({
   container: {
-    paddingVertical: 14,
+    paddingTop: 12,
+    paddingBottom: 4,
   },
   scrollContent: {
     paddingHorizontal: 16,
-    gap: 10,
+    gap: 8,
   },
-  highlightCard: {
+  chip: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 6,
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
     borderWidth: 1,
-    minWidth: 170,
-    gap: 10,
   },
-  iconBox: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  textWrap: {
-    flex: 1,
-  },
-  title: {
+  label: {
     fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: -0.2,
-  },
-  subtitle: {
-    fontSize: 10,
-    marginTop: 2,
+    fontWeight: '600',
   },
 });

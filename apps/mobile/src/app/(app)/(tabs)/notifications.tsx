@@ -451,6 +451,22 @@ export default function NotificationsScreen() {
       }
 
       if (
+        action === 'view_details' ||
+        action === 'view_trip' ||
+        action === 'open_trip'
+      ) {
+        if (tripId) {
+          if (!item.isRead) markAsRead(item._id);
+          finishAction();
+          router.push(`/(app)/trips/${tripId}` as any);
+          return;
+        }
+        finishAction();
+        router.push('/(app)/requests');
+        return;
+      }
+
+      if (
         action === 'view_settlement' ||
         action === 'settle' ||
         action === 'mark_paid'
@@ -897,7 +913,17 @@ export default function NotificationsScreen() {
                       ]}
                       onPress={e => {
                         e.stopPropagation();
-                        router.push('/(app)/requests');
+                        if (!item.isRead) markAsRead(item._id);
+                        if (
+                          item.data?.tripId &&
+                          item.type !== 'TRIP_JOIN_REQUEST'
+                        ) {
+                          router.push(
+                            `/(app)/trips/${item.data.tripId}` as any,
+                          );
+                        } else {
+                          router.push('/(app)/requests');
+                        }
                       }}
                     >
                       <Text

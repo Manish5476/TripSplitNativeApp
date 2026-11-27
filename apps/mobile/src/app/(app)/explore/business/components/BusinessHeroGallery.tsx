@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -6,6 +6,10 @@ import {
   Image,
   Share,
   Platform,
+  ScrollView,
+  useWindowDimensions,
+  NativeSyntheticEvent,
+  NativeScrollEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -24,95 +28,112 @@ interface BusinessHeroGalleryProps {
   onReport: () => void;
 }
 
+const DEFAULT_HERO =
+  'https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&w=1200&q=85';
+
 export function BusinessHeroGallery({
   business,
   media,
-  insetsTop,
   onBack,
   onCompare,
   onReport,
 }: BusinessHeroGalleryProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const [imageError, setImageError] = useState(false);
+  const { width } = useWindowDimensions();
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [failedIndices, setFailedIndices] = useState<Record<number, boolean>>(
+    {},
+  );
 
-  const defaultHero =
-    'https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&w=1200&q=85';
-  const mediaList = media || [];
-  const coverMedia =
-    mediaList.find((m: any) => m.mediaType === 'cover') || mediaList[0];
-  const coverUrl =
-    !imageError && (coverMedia?.url || (business as any).coverImageUrl)
-      ? coverMedia?.url || (business as any).coverImageUrl
-      : defaultHero;
+  const photos = useMemo(() => {
+    const list = Array.isArray(media) ? [...media] : [];
+    list.sort((a: any, b: any) => {
+      if (a.mediaType === 'cover' && b.mediaType !== 'cover') return -1;
+      if (b.mediaType === 'cover' && a.mediaType !== 'cover') return 1;
+      return (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
+    });
+    const urls = list
+      .map((m: any) => m?.url)
+      .filter((u): u is string => typeof u === 'string' && u.trim().length > 0);
+    if (urls.length === 0 && (business as any).coverImageUrl) {
+      urls.push((business as any).coverImageUrl);
+    }
+    if (urls.length === 0) {
+      urls.push(DEFAULT_HERO);
+    }
+    return urls;
+  }, [media, business]);
 
-  const mediaCount = mediaList.length > 0 ? mediaList.length : 1;
+  const handleMomentumEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (width <= 0) return;
+    const idx = Math.round(e.nativeEvent.contentOffset.x / width);
+    setActiveIndex(Math.max(0, Math.min(idx, photos.length - 1)));
+  };
 
   const handleShare = async () => {
     haptics.selection();
     try {
       await Share.share({
         title: business.businessName,
-        message: `Experience ${business.businessName} - ${business.description?.slice(0, 100) || 'Verified Sanctuary'}`,
+        message: `Check out ${business.businessName}${business.city ? ` in ${business.city}` : ''}`,
       });
     } catch {
       // Ignore share dismissal
     }
   };
 
+  const topOffset =
+    Math.max(insets.top, Platform.OS === 'android' ? 40 : 18) +
+    (Platform.OS === 'web' ? 14 : 6);
+
   return (
-    <View style={[styles.container, { backgroundColor: theme.colors.card }]}>
-      {/* Hero Image */}
-      <Image
-        source={{ uri: coverUrl }}
-        style={styles.heroImage}
-        resizeMode="cover"
-        onError={() => setImageError(true)}
-      />
-
-      {/* Top Safe Area Vignette */}
-      <LinearGradient
-        colors={['rgba(0,0,0,0.65)', 'transparent']}
-        style={styles.topGradient}
-      />
-
-      {/* Bottom Contrast Vignette */}
-      <LinearGradient
-        colors={['transparent', 'rgba(0,0,0,0.75)']}
-        style={styles.bottomGradient}
-      />
-
-      {/* Floating Top Controls */}
-      <View
-        style={[
-          styles.topFloatingBar,
-          {
-            top:
-              Math.max(insets.top, Platform.OS === 'android' ? 44 : 20) +
-              (Platform.OS === 'web' ? 16 : 8),
-          },
-        ]}
+    <View style={[styles.container, { backgroundColor: theme.colors.surface }]}>
+      <ScrollView
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        onMomentumScrollEnd={handleMomentumEnd}
+        scrollEventThrottle={16}
       >
+        {photos.map((uri, idx) => (
+          <Image
+            key={`${uri}-${idx}`}
+            source={{ uri: failedIndices[idx] ? DEFAULT_HERO : uri }}
+            style={[styles.heroImage, { width }]}
+            resizeMode="cover"
+            onError={() => setFailedIndices(prev => ({ ...prev, [idx]: true }))}
+          />
+        ))}
+      </ScrollView>
+
+      {/* Top Safe Area Gradient Scrim */}
+      <LinearGradient
+        colors={['rgba(0,0,0,0.6)', 'transparent']}
+        style={styles.topGradient}
+        pointerEvents="none"
+      />
+
+      {/* Bottom Contrast Gradient Scrim */}
+      <LinearGradient
+        colors={['transparent', 'rgba(0,0,0,0.55)']}
+        style={styles.bottomGradient}
+        pointerEvents="none"
+      />
+
+      {/* Top Floating Controls with High Contrast */}
+      <View style={[styles.topFloatingBar, { top: topOffset }]}>
         <TouchableOpacity
           activeOpacity={0.8}
           onPress={() => {
             haptics.light();
             onBack();
           }}
-          style={[
-            styles.glassCircleBtn,
-            {
-              backgroundColor: theme.colors.overlay,
-              borderColor: theme.colors.borderLight,
-            },
-          ]}
+          style={styles.circleBtn}
+          accessibilityRole="button"
           accessibilityLabel="Go back"
         >
-          <AppIcon
-            name="arrow-left"
-            size={18}
-            color={theme.colors.textInverse}
-          />
+          <AppIcon name="arrow-left" size={18} color="#FFFFFF" />
         </TouchableOpacity>
 
         <View style={styles.topRightActions}>
@@ -122,39 +143,21 @@ export function BusinessHeroGallery({
               haptics.light();
               onCompare();
             }}
-            style={[
-              styles.glassCircleBtn,
-              {
-                backgroundColor: theme.colors.overlay,
-                borderColor: theme.colors.borderLight,
-              },
-            ]}
+            style={styles.circleBtn}
+            accessibilityRole="button"
             accessibilityLabel="Compare business"
           >
-            <AppIcon
-              name="columns"
-              size={16}
-              color={theme.colors.textInverse}
-            />
+            <AppIcon name="columns" size={16} color="#FFFFFF" />
           </TouchableOpacity>
 
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={handleShare}
-            style={[
-              styles.glassCircleBtn,
-              {
-                backgroundColor: theme.colors.overlay,
-                borderColor: theme.colors.borderLight,
-              },
-            ]}
-            accessibilityLabel="Share destination"
+            style={styles.circleBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Share business"
           >
-            <AppIcon
-              name="share-2"
-              size={16}
-              color={theme.colors.textInverse}
-            />
+            <AppIcon name="share-2" size={16} color="#FFFFFF" />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -163,64 +166,41 @@ export function BusinessHeroGallery({
               haptics.light();
               onReport();
             }}
-            style={[
-              styles.glassCircleBtn,
-              {
-                backgroundColor: theme.colors.overlay,
-                borderColor: theme.colors.borderLight,
-              },
-            ]}
+            style={styles.circleBtn}
+            accessibilityRole="button"
             accessibilityLabel="Report business"
           >
-            <AppIcon name="flag" size={16} color={theme.colors.danger} />
+            <AppIcon name="flag" size={16} color="#FCA5A5" />
           </TouchableOpacity>
         </View>
       </View>
 
-      {/* Bottom Gallery Overlays */}
-      <View style={styles.bottomOverlayRow}>
-        <View
-          style={[
-            styles.luxuryPill,
-            {
-              backgroundColor: theme.colors.overlay,
-              borderColor: theme.colors.borderLight,
-            },
-          ]}
-        >
-          <AppIcon name="shield" size={12} color={theme.colors.warning} />
-          <Typography
-            variant="caption"
-            weight="bold"
-            style={{
-              color: theme.colors.textInverse,
-              fontSize: 11,
-              letterSpacing: 0.8,
-            }}
-          >
-            LUXURY SANCTUARY
-          </Typography>
-        </View>
+      {/* Bottom Carousel Dots & Photo Counter */}
+      <View style={styles.bottomRow} pointerEvents="none">
+        {photos.length > 1 ? (
+          <View style={styles.dotsRow}>
+            {photos.slice(0, 6).map((_, i) => (
+              <View
+                key={i}
+                style={[
+                  styles.dot,
+                  i === activeIndex ? styles.dotActive : styles.dotInactive,
+                ]}
+              />
+            ))}
+          </View>
+        ) : (
+          <View />
+        )}
 
-        <View
-          style={[
-            styles.photoCountBadge,
-            {
-              backgroundColor: theme.colors.overlay,
-              borderColor: theme.colors.borderLight,
-            },
-          ]}
-        >
-          <AppIcon name="image" size={12} color={theme.colors.textInverse} />
+        <View style={styles.photoCountBadge}>
+          <AppIcon name="image" size={12} color="#FFFFFF" />
           <Typography
             variant="caption"
             weight="semibold"
-            style={{
-              color: theme.colors.textInverse,
-              fontSize: 11,
-            }}
+            style={{ color: '#FFFFFF', fontSize: 11 }}
           >
-            {mediaCount} {mediaCount === 1 ? 'Photo' : 'Photos'}
+            {activeIndex + 1} / {photos.length}
           </Typography>
         </View>
       </View>
@@ -231,19 +211,18 @@ export function BusinessHeroGallery({
 const styles = StyleSheet.create({
   container: {
     width: '100%',
-    height: 300,
+    height: 280,
     position: 'relative',
   },
   heroImage: {
-    width: '100%',
-    height: '100%',
+    height: 280,
   },
   topGradient: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
-    height: 110,
+    height: 100,
     zIndex: 1,
   },
   bottomGradient: {
@@ -251,7 +230,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    height: 90,
+    height: 70,
     zIndex: 1,
   },
   topFloatingBar: {
@@ -267,26 +246,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 8,
   },
-  glassCircleBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  circleBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     borderWidth: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.56)',
+    borderColor: 'rgba(255, 255, 255, 0.24)',
     alignItems: 'center',
     justifyContent: 'center',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.25,
-        shadowRadius: 4,
-      },
-      android: {
-        elevation: 4,
-      },
-    }),
   },
-  bottomOverlayRow: {
+  bottomRow: {
     position: 'absolute',
     bottom: 14,
     left: 16,
@@ -296,26 +266,36 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     zIndex: 2,
   },
-  luxuryPill: {
+  dotsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 14,
-    borderWidth: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.75)',
-    borderColor: 'rgba(255, 255, 255, 0.2)',
+    gap: 5,
+    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  dot: {
+    height: 6,
+    borderRadius: 3,
+  },
+  dotActive: {
+    width: 14,
+    backgroundColor: '#FFFFFF',
+  },
+  dotInactive: {
+    width: 6,
+    backgroundColor: 'rgba(255, 255, 255, 0.45)',
   },
   photoCountBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
     borderWidth: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.75)',
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
     borderColor: 'rgba(255, 255, 255, 0.2)',
   },
 });

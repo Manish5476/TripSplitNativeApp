@@ -3,12 +3,22 @@ import { View, StyleSheet } from 'react-native';
 import { useTheme } from '../../../../../providers/ThemeProvider';
 import { Typography } from '../../../../../components/ui/Typography';
 import { Badge } from '../../../../../components/ui/Badge';
-import { GlassCard } from '../../../../../components/ui/GlassCard';
 import AppIcon from '../../../../../components/common/AppIcon';
 import { BusinessOffer } from '../../../../../types/local.types';
 
 interface BusinessOffersSectionProps {
   offers: BusinessOffer[];
+}
+
+function getOfferBadgeLabel(offer: BusinessOffer): string {
+  const dtype = String(offer.discountType || '').toUpperCase();
+  if (dtype === 'PERCENTAGE' && offer.discountValue) {
+    return `${offer.discountValue}% OFF`;
+  }
+  if ((dtype === 'FIXED' || dtype === 'FLAT') && offer.discountValue) {
+    return `₹${offer.discountValue} OFF`;
+  }
+  return 'SPECIAL OFFER';
 }
 
 export function BusinessOffersSection({ offers }: BusinessOffersSectionProps) {
@@ -19,40 +29,38 @@ export function BusinessOffersSection({ offers }: BusinessOffersSectionProps) {
   return (
     <View style={styles.container}>
       <View style={styles.headerRow}>
-        <AppIcon name="tag" size={16} color={theme.colors.warning} />
+        <AppIcon name="tag" size={16} color={theme.colors.accent} />
         <Typography
           variant="body"
           weight="bold"
           style={{
-            color: theme.isDark ? '#F8FAFC' : '#0F172A',
+            color: theme.colors.textPrimary,
             fontSize: 17,
             letterSpacing: -0.2,
           }}
         >
-          Curated Deals & Privileges
+          Deals & Offers
         </Typography>
       </View>
 
       {offers.map(offer => (
-        <GlassCard
+        <View
           key={offer.id}
-          variant="prominent"
-          padding="md"
           style={[
             styles.offerCard,
             {
-              borderColor: theme.colors.borderLight,
+              borderColor: theme.colors.border,
               backgroundColor: theme.colors.card,
             },
           ]}
         >
           <View style={styles.offerHeader}>
-            <Badge label="EXCLUSIVE PRIVILEGE" variant="warning" />
+            <Badge label={getOfferBadgeLabel(offer)} variant="warning" />
             <Typography
               variant="caption"
               style={{ color: theme.colors.textTertiary, fontSize: 11 }}
             >
-              Valid: {offer.endAt?.split('T')[0] || 'Limited Availability'}
+              Valid till {offer.endAt?.split('T')[0] || 'Limited period'}
             </Typography>
           </View>
 
@@ -60,7 +68,7 @@ export function BusinessOffersSection({ offers }: BusinessOffersSectionProps) {
             variant="body"
             weight="bold"
             style={{
-              color: theme.isDark ? '#F8FAFC' : '#0F172A',
+              color: theme.colors.textPrimary,
               marginTop: 8,
               fontSize: 15,
             }}
@@ -80,7 +88,7 @@ export function BusinessOffersSection({ offers }: BusinessOffersSectionProps) {
               {offer.description}
             </Typography>
           )}
-        </GlassCard>
+        </View>
       ))}
     </View>
   );
@@ -88,7 +96,7 @@ export function BusinessOffersSection({ offers }: BusinessOffersSectionProps) {
 
 const styles = StyleSheet.create({
   container: {
-    marginTop: 20,
+    marginTop: 16,
   },
   headerRow: {
     flexDirection: 'row',
@@ -99,6 +107,7 @@ const styles = StyleSheet.create({
   offerCard: {
     borderRadius: 14,
     borderWidth: 1,
+    padding: 14,
     marginBottom: 10,
   },
   offerHeader: {

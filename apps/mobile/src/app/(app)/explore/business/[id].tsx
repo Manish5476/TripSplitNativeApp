@@ -1,10 +1,8 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, ScrollView, Image, Linking } from 'react-native';
+import { View, StyleSheet, ScrollView, Linking } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useTheme } from '../../../../providers/ThemeProvider';
-import { Typography } from '../../../../components/ui/Typography';
-import { GlobalBackground } from '../../../../components/ui/GlobalBackground';
 import GlobalLoader from '../../../../components/common/GlobalLoader';
 import { appAlert } from '../../../../utils/dialog';
 import { haptics } from '../../../../utils/haptics';
@@ -103,7 +101,7 @@ export default function BusinessDetailScreen() {
   const { data: summary } = useReviewsSummary(id);
 
   if (isLoadingBusiness || !business) {
-    return <GlobalLoader message="Loading luxury sanctuary..." />;
+    return <GlobalLoader message="Loading business details..." />;
   }
 
   // Concierge & Navigation Handlers
@@ -218,19 +216,18 @@ export default function BusinessDetailScreen() {
       : business.priceMinor;
 
   return (
-    <View style={styles.container}>
-      <View style={StyleSheet.absoluteFill} pointerEvents="none">
-        <GlobalBackground />
-      </View>
+    <View
+      style={[styles.container, { backgroundColor: theme.colors.background }]}
+    >
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: insets.bottom + 140 },
+          { paddingBottom: insets.bottom + 110 },
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* 1. Immersive Hero Gallery with Floating Transparent Controls */}
+        {/* 1. Swipeable Hero Photo Carousel */}
         <BusinessHeroGallery
           business={business}
           media={business.media || []}
@@ -240,7 +237,7 @@ export default function BusinessDetailScreen() {
           onReport={() => setReportModalVisible(true)}
         />
 
-        {/* 2. Editorial Header Overview & Monogram Crest */}
+        {/* 2. Property / Business Header Overview */}
         <BusinessHeaderOverview
           business={business}
           onDirections={handleDirections}
@@ -250,53 +247,14 @@ export default function BusinessDetailScreen() {
           onManageListing={handleManageListing}
         />
 
-        {/* 3. Curated Luxury Hospitality Amenities Strip */}
-        <BusinessHighlightsStrip />
+        {/* 3. Real Amenities / Highlights Strip */}
+        <BusinessHighlightsStrip business={business} />
 
         <View style={styles.mainContentPadding}>
-          {/* 4. Storefront & Property Photo Gallery (if multiple images) */}
-          {business.media && business.media.length > 1 && (
-            <View style={styles.sectionBlock}>
-              <Typography
-                variant="body"
-                weight="bold"
-                style={{
-                  color: theme.isDark ? '#F8FAFC' : '#0F172A',
-                  fontSize: 17,
-                  letterSpacing: -0.2,
-                  marginBottom: 10,
-                }}
-              >
-                Sanctuary Gallery ({business.media.length})
-              </Typography>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: 10 }}
-              >
-                {business.media.map(m => (
-                  <View
-                    key={m.id}
-                    style={[
-                      styles.galleryThumbnail,
-                      { borderColor: theme.colors.borderLight },
-                    ]}
-                  >
-                    <Image
-                      source={{ uri: m.url }}
-                      style={styles.galleryImage}
-                      resizeMode="cover"
-                    />
-                  </View>
-                ))}
-              </ScrollView>
-            </View>
-          )}
-
-          {/* 5. Curated Deals & Privileges */}
+          {/* 4. Deals & Offers */}
           <BusinessOffersSection offers={offers} />
 
-          {/* 6. Available Stays & Services List View (Primary user request) */}
+          {/* 5. Rooms & Services */}
           <BusinessServicesListView
             services={services}
             reviews={reviews}
@@ -305,7 +263,7 @@ export default function BusinessDetailScreen() {
             onBook={handleBookService}
           />
 
-          {/* 7. Venue Location & Neighborhood Map */}
+          {/* 6. Location & Map */}
           <View style={styles.sectionBlock}>
             <VenueLocationMapCard
               venueName={business.businessName}
@@ -319,7 +277,7 @@ export default function BusinessDetailScreen() {
               phone={business.phone}
               rating={business.rating}
               reviewCount={business.reviewCount}
-              cardTitle="Sanctuary Location & Surroundings"
+              cardTitle="Location"
             />
           </View>
 

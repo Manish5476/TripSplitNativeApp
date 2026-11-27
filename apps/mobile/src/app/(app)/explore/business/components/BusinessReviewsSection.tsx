@@ -100,11 +100,11 @@ export function BusinessReviewsSection({
             weight="bold"
             style={{
               color: theme.colors.textPrimary,
-              fontSize: 18,
+              fontSize: 17,
               letterSpacing: -0.2,
             }}
           >
-            Traveler Impressions ({reviews.length})
+            Reviews ({reviews.length})
           </Typography>
           <Typography
             variant="caption"
@@ -113,7 +113,7 @@ export function BusinessReviewsSection({
               marginTop: 2,
             }}
           >
-            Direct authenticated reviews for services & stays
+            Verified traveler reviews
           </Typography>
         </View>
 

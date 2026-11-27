@@ -85,12 +85,10 @@ export function BusinessServicesListView({
   });
 
   const filterTabs = [
-    { key: 'all', label: `All Stays & Services (${services.length})` },
-    ...(hasRoomServices ? [{ key: 'rooms', label: '🛏️ Rooms & Suites' }] : []),
-    ...(hasDiningServices ? [{ key: 'dining', label: '🍽️ Fine Dining' }] : []),
-    ...(hasPackageServices
-      ? [{ key: 'packages', label: '🎒 Curated Tours' }]
-      : []),
+    { key: 'all', label: `All (${services.length})` },
+    ...(hasRoomServices ? [{ key: 'rooms', label: 'Rooms' }] : []),
+    ...(hasDiningServices ? [{ key: 'dining', label: 'Dining' }] : []),
+    ...(hasPackageServices ? [{ key: 'packages', label: 'Packages' }] : []),
   ];
 
   return (
@@ -102,22 +100,21 @@ export function BusinessServicesListView({
             variant="body"
             weight="bold"
             style={{
-              color: theme.isDark ? '#F8FAFC' : '#0F172A',
-              fontSize: 18,
-              letterSpacing: -0.3,
+              color: theme.colors.textPrimary,
+              fontSize: 17,
+              letterSpacing: -0.2,
             }}
           >
-            Available Stays & Experiences
+            Rooms & Services
           </Typography>
           <Typography
             variant="caption"
             style={{
-              color: theme.isDark ? '#94A3B8' : '#64748B',
+              color: theme.colors.textSecondary,
               marginTop: 2,
             }}
           >
-            Select an option below to view complete room specifications and
-            reserve
+            Select an option to view details or book
           </Typography>
         </View>
       </View>

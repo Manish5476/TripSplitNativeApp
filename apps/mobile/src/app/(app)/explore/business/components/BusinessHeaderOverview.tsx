@@ -1,11 +1,5 @@
 import React from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  Platform,
-} from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useTheme } from '../../../../../providers/ThemeProvider';
 import { Typography } from '../../../../../components/ui/Typography';
 import AppIcon from '../../../../../components/common/AppIcon';
@@ -20,6 +14,14 @@ interface BusinessHeaderOverviewProps {
   onManageListing?: () => void;
 }
 
+function getRatingLabel(rating: number): string {
+  if (rating >= 4.5) return 'Excellent';
+  if (rating >= 4.0) return 'Very Good';
+  if (rating >= 3.5) return 'Good';
+  if (rating > 0) return 'Rated';
+  return 'New';
+}
+
 export function BusinessHeaderOverview({
   business,
   onDirections,
@@ -31,77 +33,68 @@ export function BusinessHeaderOverview({
   const theme = useTheme();
 
   const isVerified = business.verificationStatus?.toUpperCase() === 'VERIFIED';
-  const categoryLabel = business.category?.toUpperCase() || 'LUXURY RETREAT';
-  const initial = business.businessName?.charAt(0).toUpperCase() || 'W';
-  const restOfName = business.businessName?.slice(1) || 'akeru Sanctuary';
+  const categoryLabel = (business.category || 'Stay')
+    .replace(/_/g, ' ')
+    .toUpperCase();
+  const ratingValue = typeof business.rating === 'number' ? business.rating : 0;
+  const reviewCount = business.reviewCount || 0;
+
+  const cleanAddress =
+    !business.address ||
+    /^[0-9a-fA-F]{6,32}$/.test(business.address.trim()) ||
+    business.address.length < 8
+      ? `${business.city || ''}${business.country ? `, ${business.country}` : ''}`
+      : `${business.address}${business.city ? `, ${business.city}` : ''}`;
 
   return (
     <View
       style={[
         styles.container,
         {
-          backgroundColor: theme.colors.card,
-          borderColor: theme.colors.borderLight,
+          backgroundColor: theme.colors.background,
+          borderBottomColor: theme.colors.border,
         },
       ]}
     >
       {isOwnListing ? (
         <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: 8,
-            paddingHorizontal: 12,
-            paddingVertical: 10,
-            borderRadius: 12,
-            borderWidth: 1,
-            marginBottom: 12,
-            backgroundColor: theme.colors.surface,
-            borderColor: theme.colors.borderLight,
-          }}
+          style={[
+            styles.ownerBanner,
+            {
+              backgroundColor: theme.colors.card,
+              borderColor: theme.colors.border,
+            },
+          ]}
         >
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 6,
-              flex: 1,
-              minWidth: 150,
-            }}
-          >
-            <AppIcon name="shield" size={14} color={theme.colors.primary} />
+          <View style={styles.ownerBannerLeft}>
+            <AppIcon name="shield" size={14} color={theme.colors.accent} />
             <Typography
               variant="caption"
               weight="semibold"
               style={{ color: theme.colors.textPrimary, fontSize: 12 }}
             >
               {isPreviewAsCustomer
-                ? 'Customer Preview · Booking disabled'
+                ? 'Customer preview · Booking disabled'
                 : 'This is your business'}
             </Typography>
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={styles.ownerBannerActions}>
             {onTogglePreview ? (
               <TouchableOpacity
                 activeOpacity={0.8}
                 onPress={onTogglePreview}
-                style={{
-                  paddingHorizontal: 10,
-                  paddingVertical: 6,
-                  borderRadius: 10,
-                  backgroundColor: theme.colors.primary,
-                }}
+                style={[
+                  styles.ownerBtnPrimary,
+                  { backgroundColor: theme.colors.accent },
+                ]}
               >
                 <Text
-                  style={{
-                    color: theme.colors.textInverse,
-                    fontSize: 11,
-                    fontWeight: '700',
-                  }}
+                  style={[
+                    styles.ownerBtnText,
+                    { color: theme.colors.accentOn },
+                  ]}
                 >
-                  {isPreviewAsCustomer ? 'Exit Preview' : 'Preview as customer'}
+                  {isPreviewAsCustomer ? 'Exit Preview' : 'Preview'}
                 </Text>
               </TouchableOpacity>
             ) : null}
@@ -109,21 +102,19 @@ export function BusinessHeaderOverview({
               <TouchableOpacity
                 activeOpacity={0.8}
                 onPress={onManageListing}
-                style={{
-                  paddingHorizontal: 10,
-                  paddingVertical: 6,
-                  borderRadius: 10,
-                  borderWidth: 1,
-                  borderColor: theme.colors.borderLight,
-                  backgroundColor: theme.colors.card,
-                }}
+                style={[
+                  styles.ownerBtnSecondary,
+                  {
+                    borderColor: theme.colors.border,
+                    backgroundColor: theme.colors.surface,
+                  },
+                ]}
               >
                 <Text
-                  style={{
-                    color: theme.colors.textPrimary,
-                    fontSize: 11,
-                    fontWeight: '700',
-                  }}
+                  style={[
+                    styles.ownerBtnText,
+                    { color: theme.colors.textPrimary },
+                  ]}
                 >
                   Manage
                 </Text>
@@ -133,206 +124,147 @@ export function BusinessHeaderOverview({
         </View>
       ) : null}
 
-      {/* Top Monogram and Title Row */}
-      <View style={styles.headerRow}>
-        <View style={styles.titleContainer}>
-          <View style={styles.monogramRow}>
-            <View
-              style={[
-                styles.monogramBox,
-                {
-                  backgroundColor: theme.colors.surface,
-                  borderColor: theme.colors.borderLight,
-                },
-              ]}
-            >
-              <Text
-                style={[styles.monogramText, { color: theme.colors.primary }]}
-              >
-                {initial}
-              </Text>
-            </View>
-
-            <View style={styles.titleWrap}>
-              <View style={styles.badgeRow}>
-                <View
-                  style={[
-                    styles.categoryBadge,
-                    {
-                      backgroundColor: theme.colors.surface,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.categoryBadgeText,
-                      { color: theme.colors.textSecondary },
-                    ]}
-                  >
-                    {categoryLabel}
-                  </Text>
-                </View>
-
-                {isVerified && (
-                  <View
-                    style={[
-                      styles.verifiedBadge,
-                      { backgroundColor: theme.colors.successLight },
-                    ]}
-                  >
-                    <AppIcon
-                      name="check"
-                      size={11}
-                      color={theme.colors.success}
-                    />
-                    <Text
-                      style={[
-                        styles.verifiedBadgeText,
-                        { color: theme.colors.success },
-                      ]}
-                    >
-                      Verified Host
-                    </Text>
-                  </View>
-                )}
-
-                {business.isSponsored && (
-                  <View
-                    style={[
-                      styles.sponsoredBadge,
-                      { backgroundColor: theme.colors.warningLight },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.sponsoredBadgeText,
-                        { color: theme.colors.warning },
-                      ]}
-                    >
-                      ★ Curated Spot
-                    </Text>
-                  </View>
-                )}
-              </View>
-
-              <Text
-                style={[
-                  styles.headingText,
-                  {
-                    color: theme.isDark ? '#F8FAFC' : '#0F172A',
-                    fontWeight: '800',
-                  },
-                ]}
-                numberOfLines={2}
-              >
-                {initial}
-                {restOfName}
-              </Text>
-            </View>
-          </View>
+      {/* Category & Verification Pills */}
+      <View style={styles.badgeRow}>
+        <View
+          style={[
+            styles.pill,
+            {
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.border,
+            },
+          ]}
+        >
+          <Text
+            style={[styles.pillText, { color: theme.colors.textSecondary }]}
+          >
+            {categoryLabel}
+          </Text>
         </View>
+
+        {isVerified && (
+          <View
+            style={[
+              styles.verifiedPill,
+              {
+                backgroundColor: theme.colors.successLight,
+                borderColor: theme.colors.successBorder,
+              },
+            ]}
+          >
+            <AppIcon
+              name="check-circle"
+              size={11}
+              color={theme.colors.success}
+            />
+            <Text style={[styles.pillText, { color: theme.colors.success }]}>
+              Verified
+            </Text>
+          </View>
+        )}
+
+        {business.isSponsored && (
+          <View
+            style={[
+              styles.pill,
+              {
+                backgroundColor: theme.colors.warningLight,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            <Text style={[styles.pillText, { color: theme.colors.warning }]}>
+              Featured
+            </Text>
+          </View>
+        )}
       </View>
 
-      {/* Location Breadcrumb & Directions */}
+      {/* Business Name */}
+      <Text
+        style={[styles.title, { color: theme.colors.textPrimary }]}
+        numberOfLines={2}
+      >
+        {business.businessName || 'Business'}
+      </Text>
+
+      {/* Ixigo-style Rating + Location Row */}
+      <View style={styles.metaRow}>
+        <View
+          style={[
+            styles.ratingBadge,
+            {
+              backgroundColor:
+                ratingValue > 0 ? theme.colors.positive : theme.colors.surface,
+            },
+          ]}
+        >
+          <AppIcon
+            name="star"
+            size={12}
+            color={ratingValue > 0 ? theme.colors.white : theme.colors.warning}
+          />
+          <Text
+            style={[
+              styles.ratingScore,
+              {
+                color:
+                  ratingValue > 0
+                    ? theme.colors.white
+                    : theme.colors.textPrimary,
+              },
+            ]}
+          >
+            {ratingValue > 0 ? ratingValue.toFixed(1) : 'New'}
+          </Text>
+        </View>
+
+        <Text style={[styles.ratingLabel, { color: theme.colors.textPrimary }]}>
+          {getRatingLabel(ratingValue)}
+        </Text>
+        <Text
+          style={[
+            styles.reviewCountText,
+            { color: theme.colors.textSecondary },
+          ]}
+        >
+          · {reviewCount} {reviewCount === 1 ? 'review' : 'reviews'}
+        </Text>
+      </View>
+
+      {/* Location Row */}
       <TouchableOpacity
         activeOpacity={0.7}
         onPress={onDirections}
         style={styles.locationRow}
       >
-        <AppIcon name="map-pin" size={14} color={theme.colors.primary} />
-        <Typography
-          variant="caption"
-          style={{
-            color: theme.colors.textSecondary,
-            flex: 1,
-            fontSize: 13,
-            marginLeft: 2,
-          }}
+        <AppIcon name="map-pin" size={14} color={theme.colors.accent} />
+        <Text
+          style={[styles.addressText, { color: theme.colors.textSecondary }]}
           numberOfLines={1}
         >
-          {!business.address ||
-          /^[0-9a-fA-F]{6,32}$/.test(business.address.trim()) ||
-          business.address.length < 8
-            ? `${business.city || 'Surat'}, ${business.country || 'India'}`
-            : `${business.address}, ${business.city || ''}`.replace(
-                /,\s*$/,
-                '',
-              )}
-        </Typography>
+          {cleanAddress}
+        </Text>
         <View style={styles.directionsAction}>
-          <Typography
-            variant="caption"
-            weight="bold"
-            style={{ color: '#059669', fontSize: 12 }}
-          >
-            Directions
-          </Typography>
-          <AppIcon name="arrow-up-right" size={12} color="#059669" />
+          <Text style={[styles.directionsText, { color: theme.colors.accent }]}>
+            Map
+          </Text>
+          <AppIcon
+            name="arrow-up-right"
+            size={12}
+            color={theme.colors.accent}
+          />
         </View>
       </TouchableOpacity>
 
-      {/* Luxury Rating Banner */}
-      {business.rating !== undefined && (
-        <View
-          style={[
-            styles.ratingBanner,
-            {
-              backgroundColor: theme.colors.surface,
-              borderColor: theme.colors.borderLight,
-            },
-          ]}
-        >
-          <View style={styles.ratingNumber}>
-            <AppIcon name="star" size={18} color={theme.colors.warning} />
-            <Text
-              style={[styles.ratingScore, { color: theme.colors.textPrimary }]}
-            >
-              {business.rating.toFixed(1)}
-            </Text>
-          </View>
-
-          <View
-            style={[
-              styles.ratingDivider,
-              { backgroundColor: theme.colors.borderLight },
-            ]}
-          />
-
-          <View style={styles.ratingDetails}>
-            <Typography
-              variant="body"
-              weight="bold"
-              style={{ color: theme.colors.textPrimary, fontSize: 13 }}
-            >
-              Exceptional Sanctuary
-            </Typography>
-            <Typography
-              variant="caption"
-              style={{ color: theme.colors.textTertiary, fontSize: 11 }}
-            >
-              {business.reviewCount || 0} Authenticated Guest Reviews
-            </Typography>
-          </View>
-        </View>
-      )}
-
-      {/* Editorial Description */}
+      {/* Plain Description */}
       {Boolean(business.description) && (
-        <View
-          style={[
-            styles.quoteBox,
-            {
-              backgroundColor: theme.colors.surface,
-              borderLeftColor: theme.colors.primary,
-            },
-          ]}
+        <Text
+          style={[styles.description, { color: theme.colors.textSecondary }]}
+          numberOfLines={4}
         >
-          <Text
-            style={[styles.quoteText, { color: theme.colors.textSecondary }]}
-          >
-            {business.description}
-          </Text>
-        </View>
+          {business.description}
+        </Text>
       )}
     </View>
   );
@@ -340,145 +272,133 @@ export function BusinessHeaderOverview({
 
 const styles = StyleSheet.create({
   container: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 20,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 16,
     borderBottomWidth: 1,
   },
-  headerRow: {
+  ownerBanner: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-  },
-  titleContainer: {
-    flex: 1,
-  },
-  monogramRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-  },
-  monogramBox: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    borderWidth: 1,
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 14,
   },
-  monogramText: {
-    fontSize: 26,
-    fontWeight: '900',
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-  },
-  titleWrap: {
+  ownerBannerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     flex: 1,
+    minWidth: 140,
+  },
+  ownerBannerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  ownerBtnPrimary: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  ownerBtnSecondary: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  ownerBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
   badgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: 6,
-    marginBottom: 6,
+    marginBottom: 8,
   },
-  categoryBadge: {
+  pill: {
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 8,
+    borderRadius: 6,
+    borderWidth: 1,
   },
-  categoryBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-  },
-  verifiedBadge: {
+  verifiedPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 8,
+    borderRadius: 6,
+    borderWidth: 1,
   },
-  verifiedBadgeText: {
+  pillText: {
     fontSize: 10,
     fontWeight: '700',
+    letterSpacing: 0.6,
   },
-  sponsoredBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-  },
-  sponsoredBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  headingText: {
+  title: {
     fontSize: 22,
     fontWeight: '800',
     letterSpacing: -0.3,
     lineHeight: 28,
   },
-  locationRow: {
+  metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 14,
-    paddingVertical: 4,
+    gap: 8,
+    marginTop: 10,
   },
-  directionsAction: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    paddingLeft: 6,
-  },
-  ratingBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 14,
-    borderWidth: 1,
-    gap: 12,
-  },
-  ratingNumber: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  ratingScore: {
-    fontSize: 18,
-    fontWeight: '800',
-  },
-  ratingDivider: {
-    width: 1,
-    height: 24,
-  },
-  ratingDetails: {
-    flex: 1,
-  },
-  ecoPill: {
+  ratingBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 10,
+    borderRadius: 6,
   },
-  ecoPillText: {
-    fontSize: 10,
+  ratingScore: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  ratingLabel: {
+    fontSize: 13,
     fontWeight: '700',
   },
-  quoteBox: {
-    marginTop: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 12,
-    borderLeftWidth: 3,
-  },
-  quoteText: {
+  reviewCountText: {
     fontSize: 13,
-    fontStyle: 'italic',
+    fontWeight: '500',
+  },
+  locationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 12,
+    paddingVertical: 4,
+  },
+  addressText: {
+    flex: 1,
+    fontSize: 13,
+  },
+  directionsAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingLeft: 8,
+  },
+  directionsText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  description: {
+    marginTop: 12,
+    fontSize: 13.5,
     lineHeight: 20,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
   },
 });

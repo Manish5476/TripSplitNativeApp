@@ -48,12 +48,11 @@ export function BusinessBottomBar({
   return (
     <View
       style={[
-        styles.floatingContainer,
+        styles.dockedContainer,
         {
-          bottom:
-            Math.max(insetsBottom, 16) + (Platform.OS === 'ios' ? 14 : 12),
+          paddingBottom: Math.max(insetsBottom, 12),
           backgroundColor: theme.colors.card,
-          borderColor: theme.colors.borderLight,
+          borderTopColor: theme.colors.border,
         },
       ]}
     >
@@ -220,7 +219,7 @@ export function BusinessBottomBar({
             }}
             style={styles.reserveCtaBtn}
           >
-            <Text style={styles.reserveCtaText}>Reserve Stay</Text>
+            <Text style={styles.reserveCtaText}>Book Now</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -229,29 +228,18 @@ export function BusinessBottomBar({
 }
 
 const styles = StyleSheet.create({
-  floatingContainer: {
+  dockedContainer: {
     position: 'absolute',
-    left: 16,
-    right: 16,
+    bottom: 0,
+    left: 0,
+    right: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: 36,
-    borderWidth: 1,
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    borderTopWidth: 1,
     zIndex: 100,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.16,
-        shadowRadius: 16,
-      },
-      android: {
-        elevation: 8,
-      },
-    }),
   },
   quickActions: {
     flexDirection: 'row',

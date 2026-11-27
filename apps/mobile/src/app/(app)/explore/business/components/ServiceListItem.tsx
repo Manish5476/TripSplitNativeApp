@@ -111,21 +111,19 @@ export function ServiceListItem({
     specsList.length > 0
       ? specsList.join(' · ')
       : service.description
-        ? service.description.slice(0, 50) + '...'
-        : 'Premium curated experience with verified guest amenities';
+        ? service.description
+        : '';
 
-  // Highlight key perk
+  // Highlight key perk only when backed by real attributes
   const perkTag = isRoom
     ? attrs.breakfastIncluded
-      ? 'Free Gourmet Breakfast Included'
+      ? 'Breakfast included'
       : attrs.cancellationPolicy === 'flexible'
-        ? 'Free Cancellation'
-        : 'Sanctuary Suite with Luxury Amenities'
-    : isDining
-      ? attrs.chefSpecial
-        ? "Chef's Signature Recipe"
-        : 'Fresh Locally Sourced'
-      : 'Instant Guaranteed Confirmation';
+        ? 'Free cancellation'
+        : null
+    : isDining && attrs.chefSpecial
+      ? "Chef's special"
+      : null;
 
   return (
     <TouchableOpacity
@@ -138,12 +136,12 @@ export function ServiceListItem({
         styles.cardContainer,
         {
           backgroundColor: theme.colors.card,
-          borderColor: theme.colors.borderLight,
+          borderColor: theme.colors.border,
         },
       ]}
     >
       <View style={styles.topRow}>
-        {/* Left: High-res Thumbnail */}
+        {/* Left: Clean Thumbnail (no unreadable overlay text) */}
         <View
           style={[
             styles.thumbnailWrapper,
@@ -156,27 +154,6 @@ export function ServiceListItem({
             resizeMode="cover"
             onError={() => setImageError(true)}
           />
-          <View
-            style={[
-              styles.badgeOverlay,
-              { backgroundColor: theme.colors.overlay },
-            ]}
-          >
-            <Text
-              style={[
-                styles.badgeOverlayText,
-                { color: theme.colors.textInverse },
-              ]}
-            >
-              {isRoom
-                ? attrs.roomType?.slice(0, 14) || 'ROOM'
-                : isDining
-                  ? 'DINING'
-                  : isRental
-                    ? 'RENTAL'
-                    : 'EXPERIENCE'}
-            </Text>
-          </View>
         </View>
 
         {/* Right: Info Column */}
@@ -186,8 +163,8 @@ export function ServiceListItem({
               style={[
                 styles.serviceTitle,
                 {
-                  color: theme.isDark ? '#F8FAFC' : '#0F172A',
-                  fontWeight: '800',
+                  color: theme.colors.textPrimary,
+                  fontWeight: '700',
                 },
               ]}
               numberOfLines={1}
@@ -196,28 +173,32 @@ export function ServiceListItem({
             </Text>
             {roomRating ? (
               <View style={styles.roomRatingPill}>
-                <AppIcon name="star" size={10} color="#F59E0B" />
+                <AppIcon name="star" size={10} color={theme.colors.warning} />
                 <Text style={styles.roomRatingText}>{roomRating}</Text>
               </View>
             ) : null}
           </View>
 
-          <Text
-            style={[styles.specsText, { color: theme.colors.textSecondary }]}
-            numberOfLines={1}
-          >
-            {specsText}
-          </Text>
-
-          <View style={styles.perkBadge}>
-            <AppIcon name="check" size={11} color={theme.colors.success} />
+          {specsText ? (
             <Text
-              style={[styles.perkText, { color: theme.colors.success }]}
-              numberOfLines={1}
+              style={[styles.specsText, { color: theme.colors.textSecondary }]}
+              numberOfLines={2}
             >
-              {perkTag}
+              {specsText}
             </Text>
-          </View>
+          ) : null}
+
+          {perkTag ? (
+            <View style={styles.perkBadge}>
+              <AppIcon name="check" size={11} color={theme.colors.success} />
+              <Text
+                style={[styles.perkText, { color: theme.colors.success }]}
+                numberOfLines={1}
+              >
+                {perkTag}
+              </Text>
+            </View>
+          ) : null}
 
           {/* Pricing Row */}
           <View style={styles.priceRow}>
@@ -226,7 +207,7 @@ export function ServiceListItem({
                 style={[
                   styles.priceValue,
                   {
-                    color: theme.isDark ? '#F8FAFC' : '#0F172A',
+                    color: theme.colors.textPrimary,
                     fontWeight: '800',
                   },
                 ]}
@@ -235,7 +216,7 @@ export function ServiceListItem({
                 <Text
                   style={[
                     styles.priceUnit,
-                    { color: theme.isDark ? '#94A3B8' : '#64748B' },
+                    { color: theme.colors.textSecondary },
                   ]}
                 >
                   {' '}
@@ -245,7 +226,9 @@ export function ServiceListItem({
               <Text
                 style={[styles.taxesText, { color: theme.colors.textTertiary }]}
               >
-                Taxes included
+                {(service as any).taxesIncluded === false
+                  ? 'Plus applicable taxes'
+                  : 'Taxes included'}
               </Text>
             </View>
           </View>
