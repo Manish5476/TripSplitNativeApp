@@ -53,15 +53,43 @@ function hydrateUserWithPersistedMode(user: IUser): IUser {
   return user;
 }
 
-try {
-  GoogleSignin.configure({
-    webClientId:
-      config.GOOGLE_WEB_CLIENT_ID ||
-      '160556151707-fec35bma6jit6l91d6r3k7fimsuoer39.apps.googleusercontent.com',
-    offlineAccess: false,
+let googleSignInConfigured = false;
+function ensureGoogleSignInConfigured(): void {
+  if (googleSignInConfigured) return;
+  try {
+    GoogleSignin.configure({
+      webClientId:
+        config.GOOGLE_WEB_CLIENT_ID ||
+        '160556151707-fec35bma6jit6l91d6r3k7fimsuoer39.apps.googleusercontent.com',
+      offlineAccess: false,
+    });
+    googleSignInConfigured = true;
+  } catch (e) {
+    console.warn('GoogleSignin configure warning:', e);
+  }
+}
+ensureGoogleSignInConfigured();
+
+function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  label: string,
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`${label} timed out. Please try again.`));
+    }, ms);
+    promise.then(
+      val => {
+        clearTimeout(timer);
+        resolve(val);
+      },
+      err => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
   });
-} catch (e) {
-  console.warn('GoogleSignin configure warning:', e);
 }
 
 const fetchAndApplyPreferences = async () => {
@@ -509,11 +537,24 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     try {
       set({ isLoading: true, error: null });
 
-      await GoogleSignin.hasPlayServices();
-      const signInResult = await GoogleSignin.signIn();
+      ensureGoogleSignInConfigured();
+      await withTimeout(
+        GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true }),
+        8000,
+        'Google Play Services check',
+      );
+      const signInResult = await withTimeout(
+        GoogleSignin.signIn(),
+        60000,
+        'Google Sign-In',
+      );
       const googleTokens =
         typeof GoogleSignin.getTokens === 'function'
-          ? await GoogleSignin.getTokens().catch(() => null)
+          ? await withTimeout(
+              GoogleSignin.getTokens(),
+              8000,
+              'Google token fetch',
+            ).catch(() => null)
           : null;
       const idToken =
         (signInResult as any)?.data?.idToken ||
@@ -758,11 +799,24 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
 
   reauthenticateWithGoogle: async () => {
     try {
-      await GoogleSignin.hasPlayServices();
-      const signInResult = await GoogleSignin.signIn();
+      ensureGoogleSignInConfigured();
+      await withTimeout(
+        GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true }),
+        8000,
+        'Google Play Services check',
+      );
+      const signInResult = await withTimeout(
+        GoogleSignin.signIn(),
+        60000,
+        'Google Sign-In',
+      );
       const googleTokens =
         typeof GoogleSignin.getTokens === 'function'
-          ? await GoogleSignin.getTokens().catch(() => null)
+          ? await withTimeout(
+              GoogleSignin.getTokens(),
+              8000,
+              'Google token fetch',
+            ).catch(() => null)
           : null;
       const googleIdToken =
         (signInResult as any)?.data?.idToken ||
