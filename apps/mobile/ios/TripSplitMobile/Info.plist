@@ -50,7 +50,7 @@
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Allow Wakeru to access your location to automatically tag trip stops and local expenses.</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Allow Wakeru to protect your account with Face ID.</string>
+	<string>Allow TripSplit to use Face ID to unlock and protect your account.</string>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIRequiredDeviceCapabilities</key>

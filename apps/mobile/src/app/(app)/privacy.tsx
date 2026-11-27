@@ -18,7 +18,15 @@ import { LinearGradient } from 'expo-linear-gradient';
 
 import { useTheme } from '../../providers/ThemeProvider';
 import { useAuthStore } from '../../stores/auth.store';
-import { biometricAuth } from '../../services/biometrics/biometricAuth';
+import {
+  biometricAuth,
+  BIOMETRIC_TIMEOUT_OPTIONS,
+  type BiometricCapabilities,
+  type BiometricSecurityReason,
+} from '../../services/biometrics/biometricAuth';
+import { SecureStorage } from '../../core/storage';
+import { Button } from '../../components/ui/Button';
+import { showToast } from '../../utils/toast';
 import { GlobalBackground } from '../../components/ui/GlobalBackground';
 import { GlassCard } from '../../components/ui/GlassCard';
 import { Avatar } from '../../components/ui/Avatar';
@@ -75,11 +83,11 @@ function SettingToggle({
         onValueChange={onToggle}
         disabled={disabled}
         trackColor={{
-          false: theme.colors.borderLight,
-          true: theme.colors.primary,
+          false: theme.colors.borderStrong,
+          true: theme.colors.accent,
         }}
         thumbColor="#FFFFFF"
-        ios_backgroundColor={theme.colors.borderLight}
+        ios_backgroundColor={theme.colors.borderStrong}
       />
     </View>
   );
@@ -198,33 +206,89 @@ export default function PrivacyScreen() {
   const [biometricEnabled, setBiometricEnabled] = useState(
     biometricAuth.isEnabled(),
   );
-  const [biometricAvailable, setBiometricAvailable] = useState(false);
+  const [capabilities, setCapabilities] = useState<BiometricCapabilities>({
+    available: false,
+    biometryType: null,
+    label: 'Biometrics',
+    supportedTypes: [],
+    passcodeAvailable: false,
+    canCheckAuthentication: false,
+  });
+  const [lockTimeoutMs, setLockTimeoutMs] = useState(
+    biometricAuth.getLockTimeoutMs(),
+  );
+  const [reaskReason, setReaskReason] = useState<
+    BiometricSecurityReason | undefined
+  >(biometricAuth.getReaskReason());
+  const [biometricMessage, setBiometricMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+
+  const syncBiometricState = useCallback(async () => {
+    const caps = await biometricAuth.getCapabilities();
+    setCapabilities(caps);
+    setBiometricEnabled(biometricAuth.isEnabled());
+    setLockTimeoutMs(biometricAuth.getLockTimeoutMs());
+    setReaskReason(biometricAuth.getReaskReason());
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
-      setBiometricEnabled(biometricAuth.isEnabled());
+      void syncBiometricState();
       void refreshProfile();
-    }, [refreshProfile]),
+    }, [refreshProfile, syncBiometricState]),
   );
 
   useEffect(() => {
-    biometricAuth.isAvailable().then(setBiometricAvailable);
-  }, []);
+    void syncBiometricState();
+  }, [syncBiometricState]);
 
   const handleBiometricToggle = async (value: boolean) => {
+    setBiometricMessage(null);
     if (value) {
       setIsLoading(true);
-      const success = await biometricAuth.authenticate();
-      setIsLoading(false);
-      if (success) {
-        biometricAuth.enable();
-        setBiometricEnabled(true);
+      try {
+        const tokens = await SecureStorage.getTokens();
+        const result = await biometricAuth.enableWithSession(
+          tokens?.accessToken
+            ? {
+                accessToken: tokens.accessToken,
+                refreshToken: tokens.refreshToken,
+                userId: user?._id || user?.firebaseUid,
+              }
+            : undefined,
+        );
+        if (result.success) {
+          setBiometricEnabled(true);
+          setReaskReason(undefined);
+          showToast.success(
+            `${capabilities.label} Enabled`,
+            'TripSplit will lock automatically when you leave the app.',
+          );
+        } else {
+          setBiometricEnabled(false);
+          setBiometricMessage(result.message || 'Could not enable biometrics.');
+          showToast.warning(
+            'Biometric Setup Incomplete',
+            result.message || 'Please try again.',
+          );
+        }
+      } finally {
+        setIsLoading(false);
       }
     } else {
-      biometricAuth.disable();
+      await biometricAuth.disableForSecurityChange('logout');
       setBiometricEnabled(false);
+      showToast.info(
+        `${capabilities.label} Disabled`,
+        'Biometric app lock has been turned off.',
+      );
     }
+  };
+
+  const handleSelectTimeout = (timeoutMs: number) => {
+    haptics.light();
+    biometricAuth.setLockTimeoutMs(timeoutMs);
+    setLockTimeoutMs(timeoutMs);
   };
 
   const handleClearCache = useCallback(async () => {
@@ -393,15 +457,177 @@ export default function PrivacyScreen() {
                 style={styles.bentoCardPanel}
                 intensity={theme.isDark ? 18 : 30}
               >
-                {biometricAvailable && (
-                  <SettingToggle
-                    icon="shield-check"
-                    title="Biometric App Lock"
-                    description="Protect app entry using FaceID or Fingerprint authentication"
-                    value={biometricEnabled}
-                    onToggle={handleBiometricToggle}
-                    disabled={isLoading}
-                  />
+                {reaskReason && capabilities.available && !biometricEnabled ? (
+                  <View
+                    style={[
+                      styles.biometricNoticeBox,
+                      {
+                        backgroundColor: theme.colors.surfaceElevated,
+                        borderColor: theme.colors.accent,
+                      },
+                    ]}
+                    testID="privacy-biometric-reask-banner"
+                  >
+                    <View style={styles.biometricNoticeTextWrap}>
+                      <Text
+                        style={[
+                          styles.biometricNoticeTitle,
+                          { color: theme.colors.textPrimary },
+                        ]}
+                      >
+                        Re-enable {capabilities.label}?
+                      </Text>
+                      <Text
+                        style={[
+                          styles.biometricNoticeDesc,
+                          { color: theme.colors.textSecondary },
+                        ]}
+                      >
+                        {reaskReason === 'password_changed'
+                          ? 'Biometric unlock was turned off because your password changed.'
+                          : reaskReason === 'two_factor_changed'
+                            ? 'Biometric unlock was turned off because 2FA settings changed.'
+                            : 'Biometrics changed on this device. Re-verify to turn unlock back on.'}
+                      </Text>
+                    </View>
+                    <Button
+                      title="Re-enable"
+                      size="sm"
+                      onPress={() => void handleBiometricToggle(true)}
+                      disabled={isLoading}
+                      testID="privacy-biometric-reenable-btn"
+                    />
+                  </View>
+                ) : null}
+
+                {capabilities.available ? (
+                  <>
+                    <SettingToggle
+                      icon="shield-check"
+                      title={`${capabilities.label} App Lock`}
+                      description={`Protect app launch and resume using ${capabilities.label}`}
+                      value={biometricEnabled}
+                      onToggle={val => void handleBiometricToggle(val)}
+                      disabled={isLoading}
+                    />
+                    {biometricMessage ? (
+                      <View style={styles.biometricInlineMessage}>
+                        <Text
+                          style={[
+                            styles.biometricInlineText,
+                            { color: theme.colors.negative },
+                          ]}
+                          testID="privacy-biometric-error"
+                        >
+                          {biometricMessage}
+                        </Text>
+                      </View>
+                    ) : null}
+                    {biometricEnabled ? (
+                      <View
+                        style={[
+                          styles.timeoutSection,
+                          { borderBottomColor: theme.colors.border },
+                        ]}
+                        testID="privacy-biometric-timeout-section"
+                      >
+                        <Text
+                          style={[
+                            styles.timeoutLabel,
+                            { color: theme.colors.textSecondary },
+                          ]}
+                        >
+                          Auto-lock when leaving app
+                        </Text>
+                        <View style={styles.timeoutChipsRow}>
+                          {BIOMETRIC_TIMEOUT_OPTIONS.map(opt => {
+                            const selected = lockTimeoutMs === opt.valueMs;
+                            return (
+                              <Pressable
+                                key={opt.id}
+                                onPress={() => handleSelectTimeout(opt.valueMs)}
+                                style={[
+                                  styles.timeoutChip,
+                                  {
+                                    backgroundColor: selected
+                                      ? theme.colors.accent
+                                      : theme.colors.surfaceElevated,
+                                    borderColor: selected
+                                      ? theme.colors.accent
+                                      : theme.colors.border,
+                                  },
+                                ]}
+                                testID={`privacy-timeout-${opt.id}`}
+                              >
+                                <Text
+                                  style={[
+                                    styles.timeoutChipText,
+                                    {
+                                      color: selected
+                                        ? theme.colors.accentOn
+                                        : theme.colors.textPrimary,
+                                    },
+                                  ]}
+                                >
+                                  {opt.label}
+                                </Text>
+                              </Pressable>
+                            );
+                          })}
+                        </View>
+                      </View>
+                    ) : null}
+                  </>
+                ) : (
+                  <View
+                    style={[
+                      styles.settingRow,
+                      { borderBottomColor: theme.colors.border },
+                    ]}
+                    testID="privacy-biometric-not-enrolled"
+                  >
+                    <View style={styles.settingLeft}>
+                      <View
+                        style={[
+                          styles.settingIconAura,
+                          { backgroundColor: theme.colors.surfaceElevated },
+                        ]}
+                      >
+                        <AppIcon
+                          name="shield"
+                          size={16}
+                          color={theme.colors.textTertiary}
+                        />
+                      </View>
+                      <View style={styles.settingInfo}>
+                        <Text
+                          style={[
+                            styles.settingTitle,
+                            { color: theme.colors.textPrimary },
+                          ]}
+                        >
+                          Biometric App Lock
+                        </Text>
+                        <Text
+                          style={[
+                            styles.settingDesc,
+                            { color: theme.colors.textSecondary },
+                          ]}
+                        >
+                          No Face ID or fingerprint is enrolled on this device.
+                        </Text>
+                      </View>
+                    </View>
+                    <Button
+                      title="Settings"
+                      variant="secondary"
+                      size="sm"
+                      onPress={() =>
+                        void biometricAuth.openDeviceSecuritySettings()
+                      }
+                      testID="privacy-biometric-settings-btn"
+                    />
+                  </View>
                 )}
 
                 <SettingButton
@@ -734,6 +960,62 @@ function createStyles(theme: Theme) {
     },
     rightText: {
       fontSize: 11,
+      fontWeight: '600',
+    },
+    biometricNoticeBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      padding: 14,
+      margin: 12,
+      borderRadius: 14,
+      borderWidth: 1,
+      gap: 12,
+    },
+    biometricNoticeTextWrap: {
+      flex: 1,
+      gap: 2,
+    },
+    biometricNoticeTitle: {
+      fontSize: 13,
+      fontWeight: '700',
+    },
+    biometricNoticeDesc: {
+      fontSize: 12,
+      lineHeight: 16,
+    },
+    biometricInlineMessage: {
+      paddingHorizontal: 16,
+      paddingBottom: 10,
+    },
+    biometricInlineText: {
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    timeoutSection: {
+      paddingHorizontal: 16,
+      paddingTop: 10,
+      paddingBottom: 14,
+      borderBottomWidth: 1,
+      gap: 10,
+    },
+    timeoutLabel: {
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    timeoutChipsRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    timeoutChip: {
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 999,
+      borderWidth: 1,
+    },
+    timeoutChipText: {
+      fontSize: 12,
       fontWeight: '600',
     },
 
