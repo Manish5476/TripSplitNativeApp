@@ -1,7 +1,129 @@
-import axios, { AxiosInstance, AxiosRequestConfig, AxiosError } from 'axios';
+import axios, {
+  AxiosInstance,
+  AxiosRequestConfig,
+  AxiosError,
+  AxiosResponse,
+} from 'axios';
 import config from '../../config';
 import { storage } from '../../utils/storage';
 import { appLogger } from '../logger/appLogger';
+
+/**
+ * Native fetch()-backed Axios adapter for React Native (Android OkHttp / iOS NSURLSession).
+ * Avoids axios XHR adapter issues on RN 0.86 while preserving interceptors, timeouts, and AxiosError shape.
+ */
+async function reactNativeFetchAdapter(
+  reqConfig: AxiosRequestConfig,
+): Promise<AxiosResponse> {
+  const fullUrl = axios.getUri(reqConfig);
+  const method = (reqConfig.method ?? 'GET').toUpperCase();
+  const timeoutMs = reqConfig.timeout ?? 45000;
+
+  const headers: Record<string, string> = {};
+  const rawHeaders =
+    reqConfig.headers && typeof (reqConfig.headers as any).toJSON === 'function'
+      ? (reqConfig.headers as any).toJSON()
+      : (reqConfig.headers as Record<string, any> | undefined);
+
+  if (rawHeaders) {
+    for (const [key, val] of Object.entries(rawHeaders)) {
+      if (val !== undefined && val !== null) {
+        headers[key] = String(val);
+      }
+    }
+  }
+
+  let body: any = undefined;
+  if (reqConfig.data !== undefined && !['GET', 'HEAD'].includes(method)) {
+    if (typeof FormData !== 'undefined' && reqConfig.data instanceof FormData) {
+      body = reqConfig.data;
+      delete headers['Content-Type'];
+      delete headers['content-type'];
+    } else if (typeof reqConfig.data === 'string') {
+      body = reqConfig.data;
+    } else {
+      body = JSON.stringify(reqConfig.data);
+    }
+  }
+
+  const controller =
+    typeof AbortController !== 'undefined' ? new AbortController() : null;
+  let timedOut = false;
+  const timer =
+    controller && timeoutMs > 0
+      ? setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, timeoutMs)
+      : null;
+
+  try {
+    const res = await fetch(fullUrl, {
+      method,
+      headers,
+      body,
+      signal: controller?.signal,
+    });
+
+    const rawText = await res.text();
+    let parsedData: any = rawText;
+    if (rawText) {
+      try {
+        parsedData = JSON.parse(rawText);
+      } catch {
+        parsedData = rawText;
+      }
+    } else {
+      parsedData = {};
+    }
+
+    const resHeaders: Record<string, string> = {};
+    res.headers?.forEach?.((value: string, key: string) => {
+      resHeaders[key] = value;
+    });
+
+    const axiosRes: AxiosResponse = {
+      data: parsedData,
+      status: res.status,
+      statusText: res.statusText || '',
+      headers: resHeaders,
+      config: reqConfig as any,
+      request: null,
+    };
+
+    if (res.status < 200 || res.status >= 300) {
+      throw new AxiosError(
+        `Request failed with status code ${res.status}`,
+        res.status >= 500
+          ? AxiosError.ERR_BAD_RESPONSE
+          : AxiosError.ERR_BAD_REQUEST,
+        reqConfig as any,
+        null,
+        axiosRes,
+      );
+    }
+
+    return axiosRes;
+  } catch (err: any) {
+    if (err instanceof AxiosError) {
+      throw err;
+    }
+    if (timedOut || err?.name === 'AbortError') {
+      throw new AxiosError(
+        `timeout of ${timeoutMs}ms exceeded`,
+        AxiosError.ECONNABORTED,
+        reqConfig as any,
+      );
+    }
+    throw new AxiosError(
+      err?.message || 'Network Error',
+      AxiosError.ERR_NETWORK,
+      reqConfig as any,
+    );
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
 // Lazy getter to avoid circular dependency: client.ts ↔ auth.store.ts ↔ api/index.ts
 const getAuthStore = () => require('../../stores/auth.store').useAuthStore;
@@ -77,6 +199,10 @@ class ApiClient {
   private readonly maxTransientRetries = 2;
 
   constructor() {
+    const isJest =
+      typeof process !== 'undefined' && Boolean(process.env?.JEST_WORKER_ID);
+    const useFetchAdapter = typeof fetch === 'function' && !isJest;
+
     this.client = axios.create({
       baseURL: config.API_URL,
       timeout: config.API_TIMEOUT,
@@ -84,6 +210,7 @@ class ApiClient {
         'Content-Type': 'application/json',
         Accept: 'application/json',
       },
+      ...(useFetchAdapter ? { adapter: reactNativeFetchAdapter } : {}),
     });
 
     this.setupInterceptors();
@@ -316,6 +443,8 @@ class ApiClient {
             {
               durationMs,
               baseURL: originalRequest?.baseURL,
+              rawCode: (error as any)?.code,
+              rawMessage: (error as any)?.message,
             },
             reqId,
           );
