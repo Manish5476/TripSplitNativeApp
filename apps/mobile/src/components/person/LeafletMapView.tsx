@@ -30,7 +30,7 @@ interface LeafletMapViewProps {
 const CATEGORY_COLORS: Record<string, string> = {
   food: '#F59E0B',
   stay: '#8B5CF6',
-  transport: '#3B82F6',
+  transport: '#06B6D4',
   activity: '#10B981',
   shopping: '#EC4899',
   health: '#EF4444',
@@ -578,10 +578,8 @@ export function LeafletMapView({ markers, height = 320 }: LeafletMapViewProps) {
           styles.emptyMap,
           {
             height,
-            backgroundColor: theme.isDark
-              ? 'rgba(255,255,255,0.04)'
-              : 'rgba(0,0,0,0.04)',
-            borderColor: theme.colors.borderLight,
+            backgroundColor: theme.colors.surfaceElevated,
+            borderColor: theme.colors.border,
           },
         ]}
       >

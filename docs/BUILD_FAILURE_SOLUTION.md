@@ -3,15 +3,17 @@
 ## ❌ The Problem
 
 Your build is failing with this error:
+
 ```
 Failed to apply plugin 'com.facebook.react.rootproject'.
 A problem occurred configuring project ':app'.
 Failed to notify project evaluation listener.
-/home/runner/work/WakeruApp/WakeruApp/apps/mobile/node_modules/react-native/ReactAndroid/gradle.properties 
+/home/runner/work/WakeruApp/WakeruApp/apps/mobile/node_modules/react-native/ReactAndroid/gradle.properties
 (No such file or directory)
 ```
 
 ### What's Happening?
+
 The React Native Gradle plugin is looking for `ReactAndroid/gradle.properties` inside the `node_modules/react-native` folder, but it doesn't exist. This happens because:
 
 1. **`node_modules` is not being installed properly** in the GitHub Actions workflow
@@ -127,13 +129,13 @@ buildscript {
         // ADD: Pin React Native version
         reactNativeVersion = "0.76.0" // Update to your actual version
     }
-    
+
     repositories {
         google()
         mavenCentral()
         maven { url("https://www.jitpack.io") }
     }
-    
+
     dependencies {
         classpath("com.android.tools.build:gradle:8.2.0")
         classpath("com.facebook.react:react-native-gradle-plugin")
@@ -202,14 +204,14 @@ cd apps/mobile/android
 
 ## 🔍 Why These Changes Work
 
-| Change | Purpose |
-|--------|---------|
-| `--frozen-lockfile` | Ensures exact same dependencies installed in CI as locally |
-| `gradle clean` | Removes corrupted build cache that causes cascading errors |
-| `-Xmx4096m` | Allocates more memory to Gradle JVM (prevents OOM errors) |
-| Build reports upload | Helps debug future failures with detailed logs |
-| Pinned versions | Prevents breaking changes from dependency updates |
-| `ReactAndroid/gradle.properties` fix | React Native plugin finds all required files |
+| Change                               | Purpose                                                    |
+| ------------------------------------ | ---------------------------------------------------------- |
+| `--frozen-lockfile`                  | Ensures exact same dependencies installed in CI as locally |
+| `gradle clean`                       | Removes corrupted build cache that causes cascading errors |
+| `-Xmx4096m`                          | Allocates more memory to Gradle JVM (prevents OOM errors)  |
+| Build reports upload                 | Helps debug future failures with detailed logs             |
+| Pinned versions                      | Prevents breaking changes from dependency updates          |
+| `ReactAndroid/gradle.properties` fix | React Native plugin finds all required files               |
 
 ---
 

@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { useTheme } from '../../../providers/ThemeProvider';
 import AppIcon from '../../common/AppIcon';
-import { GlassCard } from '../../ui';
+import { Card } from '../../ui';
 import { LocationPreviewUI } from './PresentationModels';
 import { LeafletMap } from '../../map/LeafletMap';
 import * as Clipboard from 'expo-clipboard';
@@ -82,12 +82,7 @@ export function MiniMapCard({ data, onPressMap, onPressNavigate }: Props) {
         )}
       </View>
 
-      <GlassCard
-        variant="prominent"
-        padding="none"
-        style={styles.card}
-        intensity={theme.isDark ? 35 : 55}
-      >
+      <Card variant="outlined" padding={0} style={styles.card}>
         {/* Live Embedded Mini Map */}
         <View style={styles.mapContainer}>
           <LeafletMap
@@ -182,7 +177,7 @@ export function MiniMapCard({ data, onPressMap, onPressNavigate }: Props) {
             </View>
           </View>
         </View>
-      </GlassCard>
+      </Card>
     </Animated.View>
   );
 }
@@ -272,8 +267,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 999,
-    backgroundColor: 'rgba(15, 23, 42, 0.85)',
-    backdropFilter: 'blur(12px)',
+    backgroundColor: 'rgba(11, 11, 12, 0.88)',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.15)',
     gap: 5,

@@ -9,7 +9,7 @@ import Animated, {
   runOnJS,
 } from 'react-native-reanimated';
 import { useTheme } from '../../providers/ThemeProvider';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { Typography } from '../ui/Typography';
 import { InteractiveWrapper } from '../ui/InteractiveWrapper';
 import { haptics } from '../../utils/haptics';
@@ -82,7 +82,7 @@ export function UndoToast({
     default: {
       icon: iconName,
       iconColor: theme.colors.textTertiary,
-      progressColor: theme.colors.primary,
+      progressColor: theme.colors.accent,
       backgroundColor: theme.colors.surface,
     },
     success: {
@@ -197,15 +197,17 @@ export function UndoToast({
         onTouchEnd: handleSwipe,
       })}
     >
-      <GlassCard
-        variant="prominent"
-        padding="md"
-        intensity={theme.isDark ? 30 : 50}
+      <Card
+        variant="outlined"
+        padding={14}
         style={[
           styles.container,
           {
+            backgroundColor: theme.colors.surfaceElevated,
             borderColor:
-              variant !== 'default' ? config.iconColor : theme.colors.border,
+              variant !== 'default'
+                ? config.iconColor
+                : theme.colors.borderStrong,
             borderWidth: variant !== 'default' ? 1.5 : 1,
           },
         ]}
@@ -246,17 +248,16 @@ export function UndoToast({
                   style={[
                     styles.actionButton,
                     {
-                      backgroundColor:
-                        variant === 'default'
-                          ? theme.colors.primaryBg
-                          : `${config.iconColor}15`,
+                      backgroundColor: theme.colors.surface,
+                      borderWidth: 1,
+                      borderColor: theme.colors.border,
                     },
                   ]}
                 >
                   <Typography
                     variant="caption"
                     weight="bold"
-                    color={variant === 'default' ? 'primary' : 'textSecondary'}
+                    color={variant === 'default' ? 'accent' : 'textSecondary'}
                     style={styles.actionText}
                   >
                     {action.label}
@@ -269,18 +270,22 @@ export function UndoToast({
               <View
                 style={[
                   styles.undoButton,
-                  { backgroundColor: theme.colors.primaryBg },
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderWidth: 1,
+                    borderColor: theme.colors.border,
+                  },
                 ]}
               >
                 <AppIcon
                   name="refresh-cw"
                   size={14}
-                  color={theme.colors.primary}
+                  color={theme.colors.accent}
                 />
                 <Typography
                   variant="caption"
                   weight="bold"
-                  color="primary"
+                  color="accent"
                   style={styles.undoText}
                 >
                   {undoText}
@@ -296,9 +301,7 @@ export function UndoToast({
             style={[
               styles.progressTrack,
               {
-                backgroundColor: theme.isDark
-                  ? 'rgba(255,255,255,0.06)'
-                  : 'rgba(0,0,0,0.06)',
+                backgroundColor: theme.colors.border,
                 marginTop: theme.spacing.sm,
               },
             ]}
@@ -314,7 +317,7 @@ export function UndoToast({
             />
           </View>
         )}
-      </GlassCard>
+      </Card>
     </Animated.View>
   );
 }

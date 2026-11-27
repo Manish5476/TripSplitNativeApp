@@ -10,7 +10,7 @@ import {
 import { router } from 'expo-router';
 import { useTheme } from '../../providers/ThemeProvider';
 import { Typography } from '../ui/Typography';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { InteractiveWrapper } from '../ui/InteractiveWrapper';
 import { haptics } from '../../utils/haptics';
 import AppIcon from './AppIcon';
@@ -162,12 +162,12 @@ export function ScreenHeader({
       case 'glass':
         return {
           ...baseStyle,
-          backgroundColor: 'transparent',
+          backgroundColor: theme.colors.surface,
           marginHorizontal: theme.spacing.md,
           marginTop: theme.spacing.md,
           borderRadius: theme.borderRadius.xl,
           borderWidth: 1,
-          borderColor: theme.glass.borderTopColor,
+          borderColor: theme.colors.border,
           ...(elevation !== 'none' &&
             theme.shadows[elevation as keyof typeof theme.shadows]),
         };
@@ -223,20 +223,16 @@ export function ScreenHeader({
               width: sizeConfig.backSize,
               height: sizeConfig.backSize,
               borderRadius: sizeConfig.backSize / 2,
-              backgroundColor: isGlass
-                ? 'rgba(255,255,255,0.15)'
-                : theme.colors.primaryBg,
-              borderWidth: isGlass ? 1 : 0,
-              borderColor: isGlass ? 'rgba(255,255,255,0.2)' : 'transparent',
+              backgroundColor: theme.colors.surfaceElevated,
+              borderWidth: 1,
+              borderColor: theme.colors.border,
             },
           ]}
         >
           <AppIcon
             name="chevron-left"
             size={sizeConfig.iconSize}
-            color={
-              isGlass ? theme.colors.textInverse : theme.colors.textPrimary
-            }
+            color={theme.colors.textPrimary}
           />
         </View>
       </InteractiveWrapper>
@@ -246,7 +242,6 @@ export function ScreenHeader({
   // --- Render right actions ---
   const renderRightActions = () => {
     const actions = rightActions || (rightAction ? [rightAction] : []);
-    const isGlass = variant === 'glass';
 
     if (actions.length === 0 && !rightComponent) return null;
 
@@ -268,40 +263,31 @@ export function ScreenHeader({
                   width: sizeConfig.backSize,
                   height: sizeConfig.backSize,
                   borderRadius: sizeConfig.backSize / 2,
-                  backgroundColor: isGlass
-                    ? 'rgba(255,255,255,0.15)'
-                    : theme.colors.primaryBg,
-                  borderWidth: isGlass ? 1 : 0,
-                  borderColor: isGlass
-                    ? 'rgba(255,255,255,0.2)'
-                    : 'transparent',
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
                 },
               ]}
             >
               <AppIcon
                 name={action.icon}
                 size={sizeConfig.iconSize}
-                color={
-                  isGlass ? theme.colors.textInverse : theme.colors.textPrimary
-                }
+                color={theme.colors.textPrimary}
               />
               {action.badge && action.badge > 0 && (
                 <View
                   style={[
                     styles.badge,
                     {
-                      backgroundColor: theme.colors.danger,
-                      borderColor: isGlass
-                        ? 'rgba(255,255,255,0.2)'
-                        : theme.colors.surface,
+                      backgroundColor: theme.colors.negative,
+                      borderColor: theme.colors.surface,
                     },
                   ]}
                 >
                   <Typography
                     variant="caption"
                     weight="bold"
-                    color="textInverse"
-                    style={styles.badgeText}
+                    style={[styles.badgeText, { color: '#FFFFFF' }]}
                   >
                     {action.badge > 99 ? '99+' : action.badge}
                   </Typography>
@@ -317,12 +303,10 @@ export function ScreenHeader({
 
   // --- Text color based on variant ---
   const getTextColor = () => {
-    if (variant === 'glass') return 'textInverse';
-    return 'textPrimary';
+    return 'textPrimary' as const;
   };
 
   const getSubtitleColor = () => {
-    if (variant === 'glass') return 'textInverse' as const;
     return 'textSecondary' as const;
   };
 
@@ -375,14 +359,13 @@ export function ScreenHeader({
   if (variant === 'glass') {
     return (
       <View style={[stickyStyle, style]}>
-        <GlassCard
-          variant="medium"
-          padding="none"
-          intensity={theme.isDark ? 30 : 40}
+        <Card
+          variant="outlined"
+          padding={0}
           style={[styles.glassWrapper, variantStyle]}
         >
           {renderHeaderContent()}
-        </GlassCard>
+        </Card>
       </View>
     );
   }

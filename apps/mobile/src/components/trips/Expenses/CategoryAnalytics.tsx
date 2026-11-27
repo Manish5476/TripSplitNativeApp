@@ -4,7 +4,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import Svg, { Circle, G } from 'react-native-svg';
-import { GlassCard } from '../../ui/GlassCard';
+import { Card } from '../../ui/Card';
 import { useTheme } from '../../../providers/ThemeProvider';
 import { CategoryAnalyticsItemUI } from './PresentationModels';
 
@@ -27,7 +27,7 @@ export function CategoryAnalytics({ analytics }: CategoryAnalyticsProps) {
 
   return (
     <Animated.View entering={FadeInDown.delay(200).duration(600).springify()}>
-      <GlassCard style={styles.container} intensity={theme.isDark ? 15 : 10}>
+      <Card variant="outlined" padding={16} style={styles.container}>
         <Text
           style={[styles.sectionTitle, { color: theme.colors.textPrimary }]}
         >
@@ -140,7 +140,7 @@ export function CategoryAnalytics({ analytics }: CategoryAnalyticsProps) {
             ))}
           </View>
         </View>
-      </GlassCard>
+      </Card>
     </Animated.View>
   );
 }

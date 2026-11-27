@@ -12,7 +12,7 @@ import { useLocalSearchParams, router } from 'expo-router';
 import { useTheme } from '../../../../providers/ThemeProvider';
 import { Typography } from '../../../../components/ui/Typography';
 import { Button } from '../../../../components/ui/Button';
-import { GlobalBackground } from '../../../../components/ui/GlobalBackground';
+import { BusinessThemeScope } from '@tripsplit/design-system';
 import GlobalLoader from '../../../../components/common/GlobalLoader';
 import AppIcon from '../../../../components/common/AppIcon';
 import { useVendorBusinessController } from './hooks/useVendorBusinessController';
@@ -20,13 +20,15 @@ import {
   BusinessManageHeader,
   BusinessManageTabs,
   OverviewTab,
+  ProfileTab,
   ServicesTab,
   OffersTab,
   PhotosTab,
+  AvailabilityTab,
   ReviewsTab,
   BookingsTab,
-  ReservationsTab,
   LeadsTab,
+  SettingsTab,
   EditBusinessProfileModal,
   ServiceFormModal,
   AddPhotoModal,
@@ -35,6 +37,14 @@ import {
 } from './components';
 
 export default function VendorBusinessManageScreen() {
+  return (
+    <BusinessThemeScope>
+      <VendorBusinessManageInner />
+    </BusinessThemeScope>
+  );
+}
+
+function VendorBusinessManageInner() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -46,7 +56,9 @@ export default function VendorBusinessManageScreen() {
 
   if (!c.business) {
     return (
-      <GlobalBackground>
+      <View
+        style={[styles.container, { backgroundColor: theme.colors.background }]}
+      >
         <View
           style={[
             styles.notFoundContainer,
@@ -80,7 +92,9 @@ export default function VendorBusinessManageScreen() {
               weight="bold"
               style={{ color: theme.colors.textPrimary, marginBottom: 8 }}
             >
-              Business Not Found
+              {c.businessError
+                ? 'Could Not Load Business'
+                : 'Business Not Found'}
             </Typography>
             <Typography
               variant="caption"
@@ -90,21 +104,34 @@ export default function VendorBusinessManageScreen() {
                 textAlign: 'center',
               }}
             >
-              This listing may have been removed or is currently unavailable.
+              {c.businessError
+                ? (c.businessError as any)?.message ||
+                  'Please check your connection and try again.'
+                : 'This business may have been removed or is currently unavailable.'}
             </Typography>
-            <Button
-              title="Go Back"
-              variant="outline"
-              onPress={() => router.back()}
-            />
+            {c.businessError ? (
+              <Button
+                title="Retry"
+                variant="primary"
+                onPress={c.handleRefresh}
+              />
+            ) : (
+              <Button
+                title="Go Back"
+                variant="outline"
+                onPress={() => router.back()}
+              />
+            )}
           </View>
         </View>
-      </GlobalBackground>
+      </View>
     );
   }
 
   return (
-    <GlobalBackground>
+    <View
+      style={[styles.container, { backgroundColor: theme.colors.background }]}
+    >
       <View
         style={[
           styles.container,
@@ -116,115 +143,169 @@ export default function VendorBusinessManageScreen() {
           },
         ]}
       >
-        {/* Navigation & Venue Header */}
+        {/* Control Center Header */}
         <BusinessManageHeader
-          businessName={c.business.businessName}
-          category={c.business.category as string}
-          onEdit={() => c.setIsEditProfileModalOpen(true)}
+          business={c.business}
+          isOpen={c.isOpen}
+          isTogglingOpen={c.isTogglingOpen}
+          onToggleOpen={() => c.handleToggleOpen()}
+          onPreview={() => {
+            if (c.business?.id) {
+              router.push(`/explore/business/${c.business.id}` as any);
+            }
+          }}
         />
 
-        {/* Tab Selection Strip */}
+        {/* Scrollable Tab Selection Strip + More Sheet */}
         <BusinessManageTabs
           activeTab={c.activeTab}
           onSelectTab={c.setActiveTab}
           counts={c.counts}
+          onPreviewAsTraveler={() => {
+            if (c.business?.id) {
+              router.push(`/explore/business/${c.business.id}` as any);
+            }
+          }}
         />
 
-        {/* Main Tab Content View */}
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={[
-            styles.scrollContent,
-            { paddingBottom: insets.bottom + 40 },
-          ]}
-          refreshControl={
-            <RefreshControl
-              refreshing={c.refreshing}
-              onRefresh={c.handleRefresh}
-              tintColor={theme.colors.primary}
-              colors={[theme.colors.primary]}
-            />
-          }
-        >
-          {c.activeTab === 'OVERVIEW' && (
-            <OverviewTab
-              business={c.business}
-              media={c.media}
-              services={c.services}
-              offers={c.offers}
-              reviews={c.reviews}
-              completeness={c.completeness}
-              isUploadingCover={c.isUploadingQuickCover}
-              onQuickChangeCover={() => c.handleQuickChangeCover(false)}
-              onOpenEditProfile={() => c.setIsEditProfileModalOpen(true)}
-              onRequestVerification={c.handleRequestVerification}
-              isRequestingVerification={c.isRequestingVerification}
-              onNavigateTab={c.setActiveTab}
-              onAddService={() => c.setIsAddServiceModalOpen(true)}
-              onAddOffer={() => c.setIsAddOfferModalOpen(true)}
-              onAddPhoto={() => c.setIsAddMediaModalOpen(true)}
-            />
-          )}
-
-          {c.activeTab === 'SERVICES' && (
-            <ServicesTab
-              services={c.services}
-              businessRating={c.business.rating}
-              onAddService={() => c.setIsAddServiceModalOpen(true)}
-              onEditService={c.handleOpenEditServiceModal}
-              onDeleteService={serviceId => {
-                const s = c.services.find((x: any) => x.id === serviceId);
-                c.handleDeleteService(
-                  serviceId,
-                  s?.serviceName || (s as any)?.name || 'Service',
-                );
-              }}
-            />
-          )}
-
-          {c.activeTab === 'OFFERS' && (
-            <OffersTab
-              offers={c.offers}
-              onAddOffer={() => c.setIsAddOfferModalOpen(true)}
-              onToggleStatus={c.handleToggleOfferStatus}
-              onDeleteOffer={c.handleDeleteOffer}
-            />
-          )}
-
-          {c.activeTab === 'PHOTOS' && (
+        {/* Photos Tab uses DraggableFlatList natively & Bookings Tab uses FlatList (avoids ScrollView nesting) */}
+        {c.activeTab === 'PHOTOS' ? (
+          <View style={{ flex: 1 }}>
             <PhotosTab
               media={c.media}
               onAddPhoto={() => c.setIsAddMediaModalOpen(true)}
               onSetCover={c.handleSetCover}
               onDeletePhoto={c.handleDeleteMedia}
+              onReorderPhotos={c.handleReorderPhotos}
+              uploadError={c.photoUploadError}
+              onRetryUpload={() => c.setIsAddMediaModalOpen(true)}
+              refreshing={c.refreshing}
+              onRefresh={c.handleRefresh}
+              bottomInset={insets.bottom}
             />
-          )}
-
-          {c.activeTab === 'REVIEWS' && (
-            <ReviewsTab reviews={c.reviews} onReply={c.handleOpenReplyModal} />
-          )}
-
-          {c.activeTab === 'BOOKINGS' && (
+          </View>
+        ) : c.activeTab === 'BOOKINGS' ? (
+          <View style={{ flex: 1 }}>
             <BookingsTab
+              businessId={c.business?.id || id}
               bookingRequests={c.bookingRequests}
               onAccept={reqId => c.handleBookingAction(reqId, 'ACCEPTED')}
               onDecline={(reqId, reason) =>
                 c.handleBookingAction(reqId, 'DECLINED', reason)
               }
+              onAction={c.handleBookingAction}
               isUpdatingStatus={c.isUpdatingBooking}
             />
-          )}
+          </View>
+        ) : (
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={[
+              styles.scrollContent,
+              { paddingBottom: insets.bottom + 40 },
+            ]}
+            refreshControl={
+              <RefreshControl
+                refreshing={c.refreshing}
+                onRefresh={c.handleRefresh}
+                tintColor={theme.colors.primary}
+                colors={[theme.colors.primary]}
+              />
+            }
+          >
+            {c.activeTab === 'OVERVIEW' && (
+              <OverviewTab
+                business={c.business}
+                media={c.media}
+                services={c.services}
+                offers={c.offers}
+                reviews={c.reviews}
+                completeness={c.completeness}
+                isUploadingCover={c.isUploadingQuickCover}
+                coverUploadError={c.coverUploadError}
+                onQuickChangeCover={() => c.handleQuickChangeCover(false)}
+                onOpenEditProfile={() => c.setActiveTab('PROFILE')}
+                onRequestVerification={c.handleRequestVerification}
+                isRequestingVerification={c.isRequestingVerification}
+                onNavigateTab={c.setActiveTab}
+                onAddService={() => c.setIsAddServiceModalOpen(true)}
+                onAddOffer={() => c.setIsAddOfferModalOpen(true)}
+                onAddPhoto={() => c.setIsAddMediaModalOpen(true)}
+              />
+            )}
 
-          {c.activeTab === 'RESERVATIONS' && (
-            <ReservationsTab
-              reservations={c.reservations}
-              onCompleteReservation={c.handleCompleteReservation}
-              isCompleting={c.isCompletingReservation}
-            />
-          )}
+            {c.activeTab === 'PROFILE' && (
+              <ProfileTab
+                business={c.business}
+                onAutoSave={c.handleAutoSaveProfile}
+              />
+            )}
 
-          {c.activeTab === 'LEADS' && <LeadsTab leads={c.leads} />}
-        </ScrollView>
+            {c.activeTab === 'SERVICES' && (
+              <ServicesTab
+                services={c.services}
+                businessRating={c.business.rating}
+                onAddService={() => c.setIsAddServiceModalOpen(true)}
+                onEditService={c.handleOpenEditServiceModal}
+                onDuplicateService={c.handleDuplicateService}
+                onToggleServiceStatus={c.handleToggleServiceStatus}
+                onArchiveService={serviceId => {
+                  const s = c.services.find((x: any) => x.id === serviceId);
+                  c.handleArchiveService(
+                    serviceId,
+                    s?.serviceName || (s as any)?.name || 'Service',
+                  );
+                }}
+                onDeleteService={serviceId => {
+                  const s = c.services.find((x: any) => x.id === serviceId);
+                  c.handleArchiveService(
+                    serviceId,
+                    s?.serviceName || (s as any)?.name || 'Service',
+                  );
+                }}
+              />
+            )}
+
+            {c.activeTab === 'OFFERS' && (
+              <OffersTab
+                offers={c.offers}
+                onAddOffer={() => c.setIsAddOfferModalOpen(true)}
+                onToggleStatus={c.handleToggleOfferStatus}
+                onDeleteOffer={c.handleDeleteOffer}
+              />
+            )}
+
+            {c.activeTab === 'AVAILABILITY' && (
+              <AvailabilityTab
+                businessId={c.business.id}
+                services={c.services}
+                currency={c.business.currency || 'INR'}
+              />
+            )}
+
+            {c.activeTab === 'REVIEWS' && (
+              <ReviewsTab
+                reviews={c.reviews}
+                onReply={c.handleOpenReplyModal}
+              />
+            )}
+
+            {c.activeTab === 'LEADS' && <LeadsTab leads={c.leads} />}
+
+            {c.activeTab === 'SETTINGS' && (
+              <SettingsTab
+                business={c.business}
+                isOpen={c.isOpen}
+                onToggleOpen={val => c.handleToggleOpen(val)}
+                onToggleBusinessActive={c.handleToggleBusinessActive}
+                onRequestVerification={c.handleRequestVerification}
+                isUpdating={c.isUpdatingBusiness || c.isTogglingOpen}
+                isRequestingVerification={c.isRequestingVerification}
+              />
+            )}
+          </ScrollView>
+        )}
 
         {/* Modal Dialogs */}
         <EditBusinessProfileModal
@@ -251,6 +332,8 @@ export default function VendorBusinessManageScreen() {
           setServiceDescription={c.setServiceDescription}
           serviceAttributes={c.serviceAttributes}
           setServiceAttributes={c.setServiceAttributes}
+          serviceStatus={c.serviceStatus}
+          setServiceStatus={c.setServiceStatus}
           businessMedia={c.media}
           onSubmit={c.handleAddService}
           loading={c.isSubmittingService}
@@ -274,6 +357,8 @@ export default function VendorBusinessManageScreen() {
           setServiceDescription={c.setEditServiceDescription}
           serviceAttributes={c.editServiceAttributes}
           setServiceAttributes={c.setEditServiceAttributes}
+          serviceStatus={c.editServiceStatus}
+          setServiceStatus={c.setEditServiceStatus}
           businessMedia={c.media}
           onSubmit={c.handleUpdateService}
           loading={c.isSubmittingEditService}
@@ -321,7 +406,7 @@ export default function VendorBusinessManageScreen() {
           loading={c.isSubmittingReply}
         />
       </View>
-    </GlobalBackground>
+    </View>
   );
 }
 

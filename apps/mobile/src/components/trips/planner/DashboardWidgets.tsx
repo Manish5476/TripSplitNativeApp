@@ -54,12 +54,21 @@ function StatPill({
         styles.statPill,
         {
           backgroundColor: theme.colors.surface,
-          borderColor: theme.isDark ? 'rgba(255,255,255,0.08)' : '#F1F5F9',
+          borderColor: theme.colors.border,
         },
         animatedStyle,
       ]}
     >
-      <View style={[styles.iconBadge, { backgroundColor: bg }]}>
+      <View
+        style={[
+          styles.iconBadge,
+          {
+            backgroundColor: theme.colors.surfaceElevated,
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+          },
+        ]}
+      >
         <AppIcon name={icon as any} size={18} color={color} />
       </View>
       <View style={styles.statContent}>
@@ -75,38 +84,39 @@ function StatPill({
 }
 
 export function DashboardWidgets({ plan }: DashboardWidgetsProps) {
+  const theme = useTheme();
   const stats = [
     {
       id: 'flights',
       label: 'Flights',
       value: plan?.flightDetails?.length || 0,
       icon: 'airplane',
-      color: '#2563EB',
-      bg: '#EFF6FF',
+      color: theme.colors.accent,
+      bg: theme.colors.surfaceElevated,
     },
     {
       id: 'hotels',
       label: 'Hotels',
       value: plan?.accommodationDetails?.length || 0,
       icon: 'bed',
-      color: '#EA580C',
-      bg: '#FFF7ED',
+      color: theme.colors.warning,
+      bg: theme.colors.surfaceElevated,
     },
     {
       id: 'transport',
       label: 'Transport',
       value: plan?.transportDetails?.length || 0,
       icon: 'train',
-      color: '#059669',
-      bg: '#ECFDF5',
+      color: theme.colors.positive,
+      bg: theme.colors.surfaceElevated,
     },
     {
       id: 'activities',
       label: 'Itinerary Days',
       value: plan?.itinerary?.length || 0,
       icon: 'map',
-      color: '#7C3AED',
-      bg: '#F5F3FF',
+      color: '#8B5CF6',
+      bg: theme.colors.surfaceElevated,
     },
   ];
 

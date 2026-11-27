@@ -10,6 +10,7 @@ import { QueryProvider } from '../providers/QueryProvider';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useAuthStore } from '../stores/auth.store';
+import { useThemeStore } from '../stores/theme.store';
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
@@ -21,6 +22,9 @@ export default function RootLayout() {
   });
 
   const { initialize } = useAuthStore();
+  const themeMode = useThemeStore(s => s.mode);
+  const fontPreset = useThemeStore(s => s.fontPreset);
+  const fontColor = useThemeStore(s => s.fontColor);
 
   useEffect(() => {
     initialize();
@@ -43,7 +47,11 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <QueryProvider>
-        <ThemeProvider>
+        <ThemeProvider
+          mode={themeMode}
+          fontPreset={fontPreset as any}
+          fontColor={fontColor ?? undefined}
+        >
           <BottomSheetModalProvider>
             <Stack
               screenOptions={{

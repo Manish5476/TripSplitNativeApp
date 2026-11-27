@@ -95,6 +95,8 @@ export function mapPathToRoute(
     return { name: 'ForgotPassword', params: queryParams };
   if (cleanPath === '(auth)/set-password' || cleanPath === 'set-password')
     return { name: 'SetPassword', params: queryParams };
+  if (cleanPath === '(auth)/two-factor' || cleanPath === 'two-factor')
+    return { name: 'TwoFactorChallenge', params: queryParams };
   if (cleanPath === '(auth)/onboarding' || cleanPath === 'onboarding')
     return { name: 'Onboarding', params: queryParams };
 
@@ -115,6 +117,12 @@ export function mapPathToRoute(
     return { name: 'Invitations', params: queryParams };
   if (cleanPath === 'privacy' || cleanPath === '(app)/privacy')
     return { name: 'Privacy', params: queryParams };
+  if (
+    cleanPath === 'profile/two-factor' ||
+    cleanPath === '(app)/profile/two-factor' ||
+    cleanPath === 'two-factor-settings'
+  )
+    return { name: 'TwoFactorSettings', params: queryParams };
   if (cleanPath === 'quick-actions' || cleanPath === '(app)/quick-actions')
     return { name: 'QuickActions', params: queryParams };
   if (cleanPath === 'reminders' || cleanPath === '(app)/reminders')
@@ -400,10 +408,70 @@ export function mapPathToRoute(
       params: { id: reservationDetailMatch[1], ...queryParams },
     };
 
+  // Business Mode tabs
+  if (
+    cleanPath === '(app)/(business-tabs)/home' ||
+    cleanPath === '(business-tabs)/home' ||
+    cleanPath === '(app)/(business-tabs)'
+  ) {
+    return {
+      name: 'BusinessTabs',
+      params: { screen: 'BusinessHome', ...queryParams },
+    };
+  }
+  if (
+    cleanPath === '(app)/(business-tabs)/bookings' ||
+    cleanPath === '(business-tabs)/bookings'
+  ) {
+    return {
+      name: 'BusinessTabs',
+      params: { screen: 'BusinessBookings', ...queryParams },
+    };
+  }
+  if (
+    cleanPath === '(app)/(business-tabs)/businesses' ||
+    cleanPath === '(business-tabs)/businesses'
+  ) {
+    return {
+      name: 'BusinessTabs',
+      params: { screen: 'BusinessBusinesses', ...queryParams },
+    };
+  }
+  if (
+    cleanPath === '(app)/(business-tabs)/inbox' ||
+    cleanPath === '(business-tabs)/inbox'
+  ) {
+    return {
+      name: 'BusinessTabs',
+      params: { screen: 'BusinessInbox', ...queryParams },
+    };
+  }
+  if (
+    cleanPath === '(app)/(business-tabs)/account' ||
+    cleanPath === '(business-tabs)/account'
+  ) {
+    return {
+      name: 'BusinessTabs',
+      params: { screen: 'BusinessAccount', ...queryParams },
+    };
+  }
+
+  // Vendor sub-routes
   if (cleanPath === 'vendor' || cleanPath === '(app)/vendor')
     return { name: 'VendorHub', params: queryParams };
   if (cleanPath === 'vendor/bookings' || cleanPath === '(app)/vendor/bookings')
     return { name: 'VendorBookings', params: queryParams };
+  if (cleanPath === 'vendor/payouts' || cleanPath === '(app)/vendor/payouts')
+    return { name: 'VendorPayouts', params: queryParams };
+  const inboxThreadMatch = cleanPath.match(
+    /^(?:\(app\)\/)?vendor\/inbox\/([^/]+)$/,
+  );
+  if (inboxThreadMatch) {
+    return {
+      name: 'BusinessConversationThread',
+      params: { id: inboxThreadMatch[1], ...queryParams },
+    };
+  }
   if (
     cleanPath === 'vendor/business/create' ||
     cleanPath === '(app)/vendor/business/create'

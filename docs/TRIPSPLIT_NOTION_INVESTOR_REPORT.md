@@ -215,7 +215,7 @@ TripSplit bridges local hospitality entrepreneurs directly with incoming travele
 - **Achievements & Travel Milestones**: Gamified passport progression engine rewarding travelers with badges ("Summit Seeker", "Master Splitter", "Zero Debt") as they complete trips.
 - **Activity Recommendation Radar**: Geolocation-based discovery feed surfacing trending activities, hidden vista points, and authentic local eateries within 15 km of the group.
 - **Admin Inspection & Verification Hub**: Full-featured admin suite (`/admin/businesses`) enabling platform moderators to inspect merchant documents, review photo assets, and manage approvals.
-- **Ambient Video Canvas**: Dynamic streaming video background support in app settings for an immersive travel feel.
+- **Ambient Video Canvas**: Dynamic live video background support in app settings for an immersive travel feel.
 - **Analytics & Spending Visualizer**: Charting dashboard breaking down expenses by category (Stay, Food, Transport, Fun) and displaying personal vs group spending velocity.
 - **Appliance Photo Filtering Engine**: Smart image filtering that removes mundane appliance photos (e.g. washing machines, heaters) from accommodation hero galleries, keeping only scenic views.
 

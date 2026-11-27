@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../providers/ThemeProvider';
 import { Typography } from '../ui/Typography';
 import { Badge } from '../ui/Badge';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import AppIcon from '../common/AppIcon';
 import { Business } from '../../types/local.types';
 import { formatAmount } from '../../utils/formatters';
@@ -221,15 +221,13 @@ function BusinessCardComponent({
       onPress={handlePress}
       style={styles.touchable}
     >
-      <GlassCard
-        variant="medium"
-        padding="none"
+      <Card
+        variant="outlined"
+        padding={0}
         style={[
           styles.card,
           {
-            borderColor: theme.isDark
-              ? 'rgba(255,255,255,0.12)'
-              : 'rgba(0,0,0,0.08)',
+            borderColor: theme.colors.border,
           },
         ]}
       >
@@ -335,14 +333,14 @@ function BusinessCardComponent({
                 style={[
                   styles.pricePill,
                   {
-                    backgroundColor: theme.colors.primary,
+                    backgroundColor: theme.colors.accent,
                   },
                 ]}
               >
                 <Typography
                   variant="caption"
                   weight="bold"
-                  style={{ color: theme.colors.textInverse, fontSize: 12 }}
+                  style={{ color: theme.colors.accentOn, fontSize: 12 }}
                 >
                   {formatAmount(
                     displayPriceMinor / 100,
@@ -351,7 +349,7 @@ function BusinessCardComponent({
                   <Typography
                     variant="caption"
                     style={{
-                      color: 'rgba(255,255,255,0.85)',
+                      color: theme.colors.accentOn,
                       fontSize: 10,
                       fontWeight: 'normal',
                     }}
@@ -445,12 +443,12 @@ function BusinessCardComponent({
             <View style={styles.trailMetaDot} />
 
             <View style={styles.trailMetaItem}>
-              <AppIcon name="shield" size={12} color={theme.colors.primary} />
+              <AppIcon name="shield" size={12} color={theme.colors.accent} />
               <Typography
                 variant="caption"
                 weight="bold"
                 style={{
-                  color: theme.colors.primary,
+                  color: theme.colors.accent,
                   fontSize: 11,
                   marginLeft: 4,
                 }}
@@ -522,13 +520,15 @@ function BusinessCardComponent({
               style={[
                 styles.detailsBtn,
                 {
-                  backgroundColor: `${theme.colors.primary}15`,
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
                 },
               ]}
             >
               <Text
                 style={{
-                  color: theme.colors.primary,
+                  color: theme.colors.accent,
                   fontSize: 12,
                   fontWeight: '700',
                   marginRight: 4,
@@ -539,12 +539,12 @@ function BusinessCardComponent({
               <AppIcon
                 name="arrow-right"
                 size={12}
-                color={theme.colors.primary}
+                color={theme.colors.accent}
               />
             </View>
           </View>
         </View>
-      </GlassCard>
+      </Card>
     </TouchableOpacity>
   );
 }
@@ -564,7 +564,7 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 180,
     position: 'relative',
-    backgroundColor: '#1E293B',
+    backgroundColor: '#141416',
   },
   image: {
     width: '100%',

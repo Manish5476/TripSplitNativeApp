@@ -13,7 +13,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BlurView } from 'expo-blur';
+import { typeScale } from '@tripsplit/design-system';
 
 import { useUnreadCount } from '../../../hooks';
 import { useTheme } from '../../../providers/ThemeProvider';
@@ -83,27 +83,12 @@ function CustomBottomTabBar({
   // Hide on desktop — sidebar handles navigation there
   if (isWebDesktop) return null;
 
-  const bottomInset =
-    Platform.OS === 'android'
-      ? Math.max(insets.bottom, 12)
-      : Math.max(insets.bottom, 18);
+  const bottomInset = Math.max(insets.bottom, 8);
   const styles = tabStyles(theme, bottomInset);
 
-  const showAllLabels = width >= 520;
-
   return (
-    <View style={styles.floatingWrapper} pointerEvents="box-none">
+    <View style={styles.barWrapper}>
       <View style={styles.barContainer}>
-        {/* Glass blur (iOS only) */}
-        {Platform.OS === 'ios' && (
-          <BlurView
-            tint={theme.isDark ? 'dark' : 'light'}
-            intensity={theme.glass.blur || 35}
-            style={StyleSheet.absoluteFill}
-          />
-        )}
-        <View style={styles.glassTint} />
-
         {/* ── Hamburger / Menu button ── */}
         {onMenuPress && (
           <TouchableOpacity
@@ -118,14 +103,14 @@ function CustomBottomTabBar({
             <View style={styles.menuBtnInner}>
               <AppIcon
                 name="menu"
-                size={18}
+                size={20}
                 color={theme.colors.textSecondary}
               />
             </View>
           </TouchableOpacity>
         )}
 
-        {/* ── Tab pills ── */}
+        {/* ── Tab items ── */}
         <View style={styles.tabsRow}>
           {BOTTOM_NAV_ITEMS.map(item => {
             const isExternal = item.isExternalRoute;
@@ -161,16 +146,13 @@ function CustomBottomTabBar({
               }
             };
 
-            const shouldShowLabel = isFocused || showAllLabels;
-
             return (
               <Pressable
                 key={item.key}
                 onPress={onPress}
                 style={({ pressed }) => [
-                  styles.tabPill,
-                  isFocused && styles.tabPillActive,
-                  pressed && styles.tabPillPressed,
+                  styles.tabItem,
+                  pressed && styles.tabItemPressed,
                 ]}
                 accessibilityRole="button"
                 accessibilityState={{ selected: isFocused }}
@@ -179,11 +161,11 @@ function CustomBottomTabBar({
                 <View style={styles.iconWrap}>
                   <AppIcon
                     name={item.icon}
-                    size={17}
+                    size={22}
                     color={
                       isFocused
-                        ? theme.colors.textInverse
-                        : theme.colors.textSecondary
+                        ? theme.colors.accent
+                        : theme.colors.textTertiary
                     }
                   />
                   {badge !== undefined && (
@@ -194,17 +176,15 @@ function CustomBottomTabBar({
                     </View>
                   )}
                 </View>
-                {shouldShowLabel && (
-                  <Text
-                    style={[
-                      styles.tabText,
-                      isFocused ? styles.tabTextActive : styles.tabTextInactive,
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {item.label}
-                  </Text>
-                )}
+                <Text
+                  style={[
+                    styles.tabText,
+                    isFocused ? styles.tabTextActive : styles.tabTextInactive,
+                  ]}
+                  numberOfLines={1}
+                >
+                  {item.label}
+                </Text>
               </Pressable>
             );
           })}
@@ -294,60 +274,28 @@ export default function TabLayout() {
 
 function tabStyles(theme: Theme, bottomInset: number) {
   return StyleSheet.create({
-    floatingWrapper: {
-      position: 'absolute',
-      bottom: bottomInset,
-      left: 0,
-      right: 0,
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 1000,
-      paddingHorizontal: 14,
+    barWrapper: {
+      backgroundColor: theme.colors.background,
+      borderTopWidth: 1,
+      borderTopColor: theme.colors.border,
+      paddingBottom: bottomInset,
     },
     barContainer: {
       width: '100%',
-      maxWidth: 580,
       height: 58,
-      borderRadius: 30,
-      overflow: 'hidden',
       flexDirection: 'row',
       alignItems: 'center',
-      borderWidth: 1,
-      borderColor: theme.isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.06)',
-      ...theme.shadows.lg,
-      shadowColor: '#000',
-      shadowOpacity: theme.isDark ? 0.35 : 0.1,
-      shadowOffset: { width: 0, height: 6 },
-      shadowRadius: 16,
-      ...(Platform.OS === 'android' ? {} : { elevation: 12 }),
-    },
-    glassTint: {
-      ...StyleSheet.absoluteFill,
-      backgroundColor: theme.isDark
-        ? Platform.OS === 'android'
-          ? 'rgba(15, 23, 42, 0.65)'
-          : 'rgba(22,22,28,0.75)'
-        : Platform.OS === 'android'
-          ? 'rgba(255,255,255,0.72)'
-          : 'rgba(255,255,255,0.80)',
-      ...(Platform.OS === 'web'
-        ? { backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)' }
-        : {}),
+      paddingHorizontal: 8,
     },
     menuBtn: {
-      paddingLeft: 10,
-      paddingRight: 2,
+      paddingHorizontal: 6,
       height: '100%',
       justifyContent: 'center',
-      zIndex: 10,
     },
     menuBtnInner: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-      backgroundColor: theme.isDark
-        ? 'rgba(255,255,255,0.08)'
-        : 'rgba(0,0,0,0.05)',
+      width: 44,
+      height: 44,
+      borderRadius: 12,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -356,28 +304,17 @@ function tabStyles(theme: Theme, bottomInset: number) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-around',
-      paddingHorizontal: 4,
       height: '100%',
     },
-    tabPill: {
-      flexDirection: 'row',
+    tabItem: {
+      flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
-      paddingHorizontal: 11,
-      paddingVertical: 7,
-      borderRadius: 22,
-      gap: 5,
-      minHeight: 38,
+      minHeight: 44,
+      gap: 3,
     },
-    tabPillActive: {
-      backgroundColor: theme.colors.primary,
-      ...theme.shadows.sm,
-      shadowColor: theme.colors.primary,
-      shadowOpacity: 0.3,
-    },
-    tabPillPressed: {
-      opacity: 0.8,
-      transform: [{ scale: 0.97 }],
+    tabItemPressed: {
+      opacity: 0.72,
     },
     iconWrap: {
       position: 'relative',
@@ -385,35 +322,34 @@ function tabStyles(theme: Theme, bottomInset: number) {
       justifyContent: 'center',
     },
     tabText: {
-      fontSize: 11.5,
-      letterSpacing: -0.2,
+      ...typeScale.micro,
     },
     tabTextActive: {
-      color: theme.colors.textInverse,
-      fontWeight: '700',
+      color: theme.colors.accent,
+      fontWeight: '600',
     },
     tabTextInactive: {
-      color: theme.colors.textSecondary,
+      color: theme.colors.textTertiary,
       fontWeight: '500',
     },
     badge: {
       position: 'absolute',
-      top: -5,
+      top: -4,
       right: -8,
       minWidth: 16,
       height: 16,
       borderRadius: 8,
-      backgroundColor: theme.colors.danger,
+      backgroundColor: theme.colors.negative,
       alignItems: 'center',
       justifyContent: 'center',
       paddingHorizontal: 3,
       borderWidth: 1.5,
-      borderColor: theme.colors.surface,
+      borderColor: theme.colors.background,
     },
     badgeText: {
       color: '#FFFFFF',
-      fontSize: 8,
-      fontWeight: '800',
+      fontSize: 9,
+      fontWeight: '700',
     },
   });
 }

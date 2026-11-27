@@ -59,7 +59,9 @@ export async function launchImageLibraryAsync(options?: any) {
   const result = await launchImageLibrary({
     mediaType:
       options?.mediaTypes === MediaTypeOptions.Videos ? 'video' : 'photo',
-    quality: options?.quality ?? 0.8,
+    quality: options?.quality ?? 0.78,
+    maxWidth: options?.maxWidth ?? 1600,
+    maxHeight: options?.maxHeight ?? 1600,
     selectionLimit: options?.allowsMultipleSelection ? 0 : 1,
   });
 
@@ -85,7 +87,9 @@ export async function launchCameraAsync(options?: any) {
   const result = await launchCamera({
     mediaType:
       options?.mediaTypes === MediaTypeOptions.Videos ? 'video' : 'photo',
-    quality: options?.quality ?? 0.8,
+    quality: options?.quality ?? 0.78,
+    maxWidth: options?.maxWidth ?? 1600,
+    maxHeight: options?.maxHeight ?? 1600,
   });
 
   if (result.didCancel || !result.assets) {

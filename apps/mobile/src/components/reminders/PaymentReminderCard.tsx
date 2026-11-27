@@ -20,7 +20,7 @@ import AppIcon from '../common/AppIcon';
 import { Badge } from '../ui/Badge';
 import { Typography } from '../ui/Typography';
 import { haptics } from '../../utils/haptics';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import type { Theme } from '../../theme';
 
 interface PaymentReminderCardProps {
@@ -52,9 +52,10 @@ export const PaymentReminderCard = React.memo(
       (reminder as any).amount,
     );
 
-    let color = theme.colors.primary;
-    if (reminder.status === 'completed') color = theme.colors.success;
-    if (isOverdue) color = theme.colors.danger;
+    let color = theme.colors.accent;
+    if (reminder.status === 'completed') color = theme.colors.positive;
+    if (isOverdue) color = theme.colors.negative;
+    const btnTextColor = isOverdue ? '#FFFFFF' : theme.colors.accentOn;
 
     const toggleExpand = () => {
       haptics.light();
@@ -75,7 +76,7 @@ export const PaymentReminderCard = React.memo(
         <Pressable
           style={[
             styles.swipeAction,
-            { backgroundColor: theme.colors.success },
+            { backgroundColor: theme.colors.positive },
           ]}
           onPress={() => {
             haptics.success();
@@ -85,12 +86,12 @@ export const PaymentReminderCard = React.memo(
           <AppIcon
             name="check-circle"
             size={24}
-            color={theme.colors.textInverse}
+            color={theme.colors.accentOn}
           />
           <Typography
             variant="caption"
             weight="bold"
-            color="textInverse"
+            color="accentOn"
             style={{ marginTop: theme.spacing[1] }}
           >
             Settled
@@ -116,7 +117,7 @@ export const PaymentReminderCard = React.memo(
               Platform.OS === 'web' && hovered && styles.cardHover,
             ]}
           >
-            <GlassCard variant="medium" padding="none" style={styles.card}>
+            <Card variant="outlined" padding={0} style={styles.card}>
               <View style={styles.content}>
                 {/* Header Row */}
                 <View style={styles.headerRow}>
@@ -144,7 +145,7 @@ export const PaymentReminderCard = React.memo(
                         ? 'danger'
                         : reminder.status === 'completed'
                           ? 'success'
-                          : 'primary'
+                          : 'accent'
                     }
                   />
                 </View>
@@ -165,14 +166,17 @@ export const PaymentReminderCard = React.memo(
                     <View
                       style={[
                         styles.avatar,
-                        { backgroundColor: theme.colors.primaryBg },
+                        {
+                          backgroundColor: theme.colors.surfaceElevated,
+                          borderWidth: 1,
+                          borderColor: theme.colors.border,
+                        },
                       ]}
                     >
                       <Typography
                         variant="caption"
                         weight="black"
-                        color="primary"
-                        style={{ fontSize: 10 }}
+                        style={{ color: theme.colors.accent, fontSize: 10 }}
                       >
                         {getInitials(reminder.targetUserName)}
                       </Typography>
@@ -201,9 +205,8 @@ export const PaymentReminderCard = React.memo(
                   <Typography
                     variant="caption"
                     weight="semibold"
-                    color="primary"
                     numberOfLines={1}
-                    style={styles.tripName}
+                    style={[styles.tripName, { color: theme.colors.accent }]}
                   >
                     🧳 {reminder.tripName}
                   </Typography>
@@ -219,15 +222,11 @@ export const PaymentReminderCard = React.memo(
                         onPing?.();
                       }}
                     >
-                      <AppIcon
-                        name="send"
-                        size={14}
-                        color={theme.colors.textInverse}
-                      />
+                      <AppIcon name="send" size={14} color={btnTextColor} />
                       <Typography
                         variant="bodySm"
                         weight="bold"
-                        color="textInverse"
+                        style={{ color: btnTextColor }}
                       >
                         Send Again
                       </Typography>
@@ -313,7 +312,7 @@ export const PaymentReminderCard = React.memo(
                   </View>
                 </Animated.View>
               </View>
-            </GlassCard>
+            </Card>
           </AnimatedPressable>
         </Swipeable>
       </Animated.View>

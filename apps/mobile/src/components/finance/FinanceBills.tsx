@@ -17,7 +17,7 @@ import {
   useDeleteBill,
 } from '../../hooks/useFinance';
 
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { Typography } from '../ui/Typography';
 import { Badge } from '../ui/Badge';
 import { SearchBar } from '../ui/SearchBar';
@@ -28,7 +28,6 @@ import { format, differenceInDays } from 'date-fns';
 import type { Theme } from '../../theme';
 
 const WEB = Platform.OS === 'web' && typeof window !== 'undefined';
-const BRAND = '#2563EB';
 
 const CATEGORY_MAP: Record<
   string,
@@ -77,14 +76,18 @@ function KpiCard({
   isDark: boolean;
 }) {
   return (
-    <GlassCard
-      variant="prominent"
-      padding="md"
-      style={styles.kpiCard}
-      intensity={isDark ? 30 : 60}
-    >
+    <Card variant="outlined" padding={18} style={styles.kpiCard}>
       <View style={styles.kpiTopRow}>
-        <View style={[styles.kpiIconBubble, { backgroundColor: `${tint}1F` }]}>
+        <View
+          style={[
+            styles.kpiIconBubble,
+            {
+              backgroundColor: 'transparent',
+              borderWidth: 1,
+              borderColor: 'rgba(128,128,128,0.22)',
+            },
+          ]}
+        >
           <AppIcon name={icon as any} size={16} color={tint} />
         </View>
         <Typography variant="bodySm" weight="semibold" color="textSecondary">
@@ -101,7 +104,7 @@ function KpiCard({
       <Typography variant="caption" color="textTertiary">
         {caption}
       </Typography>
-    </GlassCard>
+    </Card>
   );
 }
 
@@ -111,9 +114,9 @@ export function FinanceBills() {
   const { isDesktop } = useResponsive();
 
   // Headings were rendering in the accent colour; pin ink explicitly.
-  const ink = theme.isDark ? '#F4F4F5' : '#0F172A';
-  const hairline = theme.isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
-  const softFill = theme.isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)';
+  const ink = theme.colors.textPrimary;
+  const hairline = theme.colors.border;
+  const softFill = theme.colors.surfaceElevated;
 
   const [isAddModalVisible, setIsAddModalVisible] = useState(false);
   const [statusFilter, setStatusFilter] = useState<'all' | 'upcoming' | 'paid'>(
@@ -294,7 +297,7 @@ export function FinanceBills() {
         <GlobalLoader
           variant="inline"
           size="large"
-          color={theme.colors.primary}
+          color={theme.colors.accent}
         />
         <Typography
           variant="bodySm"
@@ -364,15 +367,16 @@ export function FinanceBills() {
                 }}
                 style={[
                   styles.segmentBtn,
-                  isActive && styles.brandShadow,
-                  isActive && { backgroundColor: BRAND },
+                  isActive && { backgroundColor: theme.colors.accent },
                 ]}
               >
                 <Typography
                   variant="caption"
                   weight={isActive ? 'bold' : 'semibold'}
                   style={{
-                    color: isActive ? '#FFFFFF' : theme.colors.textSecondary,
+                    color: isActive
+                      ? theme.colors.accentOn
+                      : theme.colors.textSecondary,
                   }}
                 >
                   {st === 'all'
@@ -388,17 +392,13 @@ export function FinanceBills() {
 
         <Pressable
           onPress={handleAdd}
-          style={[
-            styles.addBtn,
-            styles.brandShadow,
-            { backgroundColor: BRAND },
-          ]}
+          style={[styles.addBtn, { backgroundColor: theme.colors.accent }]}
         >
-          <AppIcon name="plus" size={15} color="#FFF" />
+          <AppIcon name="plus" size={15} color={theme.colors.accentOn} />
           <Typography
             variant="caption"
             weight="bold"
-            style={{ color: '#FFFFFF' }}
+            style={{ color: theme.colors.accentOn }}
           >
             Add bill
           </Typography>
@@ -424,7 +424,10 @@ export function FinanceBills() {
               style={[
                 styles.categoryChip,
                 selected
-                  ? { backgroundColor: BRAND, borderColor: BRAND }
+                  ? {
+                      backgroundColor: theme.colors.accent,
+                      borderColor: theme.colors.accent,
+                    }
                   : { backgroundColor: softFill, borderColor: hairline },
               ]}
             >
@@ -432,14 +435,16 @@ export function FinanceBills() {
                 <AppIcon
                   name={meta.icon as any}
                   size={12}
-                  color={selected ? '#FFFFFF' : meta.color}
+                  color={selected ? theme.colors.accentOn : meta.color}
                 />
               )}
               <Typography
                 variant="caption"
                 weight={selected ? 'bold' : 'semibold'}
                 style={{
-                  color: selected ? '#FFFFFF' : theme.colors.textSecondary,
+                  color: selected
+                    ? theme.colors.accentOn
+                    : theme.colors.textSecondary,
                 }}
               >
                 {cat}
@@ -460,11 +465,20 @@ export function FinanceBills() {
       {/* ── 5. Bills ── */}
       {bills.length === 0 ? (
         <View style={[styles.emptyCard, { borderColor: hairline }]}>
-          <View style={[styles.emptyIcon, { backgroundColor: `${BRAND}14` }]}>
+          <View
+            style={[
+              styles.emptyIcon,
+              {
+                backgroundColor: theme.colors.surfaceElevated,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
             <AppIcon
               name={hasActiveFilters ? 'search' : 'file-text'}
               size={26}
-              color={BRAND}
+              color={theme.colors.accent}
             />
           </View>
           <Typography
@@ -485,21 +499,17 @@ export function FinanceBills() {
           </Typography>
           <Pressable
             onPress={hasActiveFilters ? clearFilters : handleAdd}
-            style={[
-              styles.emptyBtn,
-              styles.brandShadow,
-              { backgroundColor: BRAND },
-            ]}
+            style={[styles.emptyBtn, { backgroundColor: theme.colors.accent }]}
           >
             <AppIcon
               name={hasActiveFilters ? 'x' : 'plus'}
               size={15}
-              color="#FFF"
+              color={theme.colors.accentOn}
             />
             <Typography
               variant="bodySm"
               weight="bold"
-              style={{ color: '#FFFFFF' }}
+              style={{ color: theme.colors.accentOn }}
             >
               {hasActiveFilters ? 'Clear filters' : 'Add your first bill'}
             </Typography>
@@ -546,12 +556,7 @@ export function FinanceBills() {
                   { flexBasis: isDesktop ? '48%' : '100%' },
                 ]}
               >
-                <GlassCard
-                  variant="prominent"
-                  padding="none"
-                  style={styles.billCard}
-                  intensity={theme.isDark ? 30 : 60}
-                >
+                <Card variant="outlined" padding={0} style={styles.billCard}>
                   <View style={styles.billCardInner}>
                     <View style={styles.billTopRow}>
                       <View style={styles.billTitleWrap}>
@@ -559,8 +564,8 @@ export function FinanceBills() {
                           style={[
                             styles.billIconBox,
                             {
-                              backgroundColor: `${meta.color}18`,
-                              borderColor: `${meta.color}35`,
+                              backgroundColor: theme.colors.surfaceElevated,
+                              borderColor: theme.colors.border,
                             },
                           ]}
                         >
@@ -640,13 +645,20 @@ export function FinanceBills() {
                         {!bill.isPaid && (
                           <Pressable
                             onPress={() => handlePay(bill._id, bill.title)}
-                            style={[styles.payBtn, { backgroundColor: BRAND }]}
+                            style={[
+                              styles.payBtn,
+                              { backgroundColor: theme.colors.accent },
+                            ]}
                           >
-                            <AppIcon name="check" size={13} color="#FFF" />
+                            <AppIcon
+                              name="check"
+                              size={13}
+                              color={theme.colors.accentOn}
+                            />
                             <Typography
                               variant="caption"
                               weight="bold"
-                              style={{ color: '#FFFFFF' }}
+                              style={{ color: theme.colors.accentOn }}
                             >
                               Mark paid
                             </Typography>
@@ -657,7 +669,11 @@ export function FinanceBills() {
                           onPress={() => handleEdit(bill)}
                           style={[
                             styles.iconActionBtn,
-                            { backgroundColor: softFill },
+                            {
+                              backgroundColor: softFill,
+                              borderWidth: 1,
+                              borderColor: hairline,
+                            },
                           ]}
                           hitSlop={8}
                         >
@@ -672,16 +688,24 @@ export function FinanceBills() {
                           onPress={() => handleDelete(bill._id, bill.title)}
                           style={[
                             styles.iconActionBtn,
-                            { backgroundColor: 'rgba(244, 63, 94, 0.12)' },
+                            {
+                              backgroundColor: softFill,
+                              borderWidth: 1,
+                              borderColor: hairline,
+                            },
                           ]}
                           hitSlop={8}
                         >
-                          <AppIcon name="trash-2" size={13} color="#F43F5E" />
+                          <AppIcon
+                            name="trash-2"
+                            size={13}
+                            color={theme.colors.negative}
+                          />
                         </Pressable>
                       </View>
                     </View>
                   </View>
-                </GlassCard>
+                </Card>
               </Animated.View>
             );
           })}
@@ -784,7 +808,7 @@ function billStyles(theme: Theme) {
       borderRadius: theme.borderRadius.md,
     },
     brandShadow: {
-      shadowColor: BRAND,
+      shadowColor: theme.colors.accent,
       shadowOffset: { width: 0, height: 2 },
       shadowOpacity: 0.25,
       shadowRadius: 4,
@@ -856,9 +880,7 @@ function billStyles(theme: Theme) {
       borderRadius: theme.borderRadius['2xl'],
       overflow: 'hidden',
       borderWidth: 1,
-      borderColor: theme.isDark
-        ? 'rgba(255,255,255,0.08)'
-        : 'rgba(255,255,255,0.2)',
+      borderColor: theme.colors.border,
     },
     billCardInner: {
       padding: theme.spacing[4],

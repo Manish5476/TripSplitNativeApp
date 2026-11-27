@@ -16,7 +16,6 @@ import {
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useMyTrips, useUploadReceipt } from '../../../hooks';
 import { useAuthStore } from '../../../stores/auth.store';
@@ -400,6 +399,8 @@ export default function UploadReceiptScreen() {
                   disabled={!activeImageUri}
                   style={({ hovered, pressed }: WebPressableState) => [
                     styles.uploadBtn,
+                    styles.uploadGrad,
+                    { backgroundColor: theme.colors.accent },
                     !activeImageUri && { opacity: 0.5 },
                     Platform.OS === 'web' &&
                       hovered &&
@@ -408,17 +409,19 @@ export default function UploadReceiptScreen() {
                     pressed && activeImageUri && styles.pressedState,
                   ]}
                 >
-                  <LinearGradient
-                    colors={theme.gradients.primary || ['#3B82F6', '#1D4ED8']}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={styles.uploadGrad}
+                  <AppIcon
+                    name="camera"
+                    size={20}
+                    color={theme.colors.accentOn}
+                  />
+                  <Text
+                    style={[
+                      styles.uploadBtnText,
+                      { color: theme.colors.accentOn },
+                    ]}
                   >
-                    <AppIcon name="camera" size={20} color="#FFF" />
-                    <Text style={styles.uploadBtnText}>
-                      Scan & Extract Receipt
-                    </Text>
-                  </LinearGradient>
+                    Scan & Extract Receipt
+                  </Text>
                 </Pressable>
 
                 <View style={styles.hintContainer}>
@@ -657,22 +660,25 @@ export default function UploadReceiptScreen() {
                   onPress={handleDone}
                   style={({ hovered, pressed }: WebPressableState) => [
                     styles.doneBtn,
+                    styles.doneGrad,
+                    { backgroundColor: theme.colors.accent },
                     Platform.OS === 'web' && hovered && styles.hoverLift,
                     pressed && styles.pressedState,
                   ]}
                 >
-                  <LinearGradient
-                    colors={[
-                      theme.colors.success,
-                      theme.colors.successBg || '#047857',
+                  <AppIcon
+                    name="check"
+                    size={18}
+                    color={theme.colors.accentOn}
+                  />
+                  <Text
+                    style={[
+                      styles.doneBtnText,
+                      { color: theme.colors.accentOn },
                     ]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={styles.doneGrad}
                   >
-                    <AppIcon name="check" size={18} color="#FFF" />
-                    <Text style={styles.doneBtnText}>Create Expense</Text>
-                  </LinearGradient>
+                    Create Expense
+                  </Text>
                 </Pressable>
               </GlassCard>
             )}

@@ -25,8 +25,7 @@ import {
 import { useTheme } from '../../providers/ThemeProvider';
 import { haptics } from '../../utils/haptics';
 import AppIcon from '../common/AppIcon';
-import { GlassCard } from '../ui/GlassCard';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Card } from '../ui/Card';
 
 export interface TripCompletionData {
   tripTitle: string;
@@ -232,15 +231,15 @@ export function TripCompletionSheet({
             },
           ]}
         >
-          <GlassCard style={styles.card} intensity={theme.isDark ? 30 : 20}>
+          <Card variant="outlined" padding={24} style={styles.card}>
             {/* Close button */}
             <Pressable
               style={[
                 styles.closeBtn,
                 {
-                  backgroundColor: theme.isDark
-                    ? 'rgba(255,255,255,0.08)'
-                    : 'rgba(0,0,0,0.06)',
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
                 },
               ]}
               onPress={onClose}
@@ -253,14 +252,18 @@ export function TripCompletionSheet({
             {/* Celebration icon */}
             <View style={styles.iconArea}>
               <Animated.View style={{ transform: [{ scale: pulseAnim }] }}>
-                <LinearGradient
-                  colors={[theme.colors.accent, theme.colors.primary]}
-                  style={styles.celebIcon}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
+                <View
+                  style={[
+                    styles.celebIcon,
+                    {
+                      backgroundColor: theme.colors.surfaceElevated,
+                      borderWidth: 1,
+                      borderColor: theme.colors.border,
+                    },
+                  ]}
                 >
                   <Text style={styles.celebEmoji}>🎉</Text>
-                </LinearGradient>
+                </View>
               </Animated.View>
             </View>
 
@@ -276,10 +279,7 @@ export function TripCompletionSheet({
 
             {/* Stats grid */}
             <View
-              style={[
-                styles.statsGrid,
-                { borderColor: theme.colors.borderLight },
-              ]}
+              style={[styles.statsGrid, { borderColor: theme.colors.border }]}
             >
               <StatCell
                 label="Total Spent"
@@ -292,7 +292,7 @@ export function TripCompletionSheet({
                 label="Travelers"
                 value={`${data.memberCount}`}
                 icon="users"
-                color={theme.colors.primary}
+                color={theme.colors.accent}
                 theme={theme}
               />
               <StatCell
@@ -317,8 +317,8 @@ export function TripCompletionSheet({
                 style={[
                   styles.btnSecondary,
                   {
-                    borderColor: theme.colors.borderLight,
-                    backgroundColor: theme.colors.card,
+                    borderColor: theme.colors.border,
+                    backgroundColor: theme.colors.surfaceElevated,
                   },
                 ]}
                 onPress={handleShare}
@@ -346,15 +346,26 @@ export function TripCompletionSheet({
                 accessibilityRole="button"
                 accessibilityLabel="View full trip report"
               >
-                <LinearGradient
-                  colors={[theme.colors.accent, theme.colors.primary]}
-                  style={styles.btnPrimaryInner}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
+                <View
+                  style={[
+                    styles.btnPrimaryInner,
+                    { backgroundColor: theme.colors.accent },
+                  ]}
                 >
-                  <AppIcon name="bar-chart-2" size={16} color="#FFF" />
-                  <Text style={styles.btnPrimaryText}>View Report</Text>
-                </LinearGradient>
+                  <AppIcon
+                    name="bar-chart-2"
+                    size={16}
+                    color={theme.colors.accentOn}
+                  />
+                  <Text
+                    style={[
+                      styles.btnPrimaryText,
+                      { color: theme.colors.accentOn },
+                    ]}
+                  >
+                    View Report
+                  </Text>
+                </View>
               </Pressable>
             </View>
 
@@ -364,7 +375,7 @@ export function TripCompletionSheet({
             >
               Settle remaining balances to close the trip ✓
             </Text>
-          </GlassCard>
+          </Card>
         </Animated.View>
       </View>
     </Modal>

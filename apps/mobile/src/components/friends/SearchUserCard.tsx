@@ -121,13 +121,11 @@ export function SearchUserCard({
         style={({ pressed }) => [
           styles.actionBtn,
           buttonConfig.isPrimary
-            ? { backgroundColor: theme.colors.primary }
+            ? { backgroundColor: theme.colors.accent }
             : {
-                backgroundColor: theme.colors.background,
+                backgroundColor: theme.colors.surfaceElevated,
                 borderWidth: 1,
-                borderColor: theme.isDark
-                  ? 'rgba(255,255,255,0.08)'
-                  : 'rgba(0,0,0,0.06)',
+                borderColor: theme.colors.border,
               },
           pressed &&
             !buttonConfig.disabled && {
@@ -137,14 +135,24 @@ export function SearchUserCard({
         ]}
       >
         {isPending ? (
-          <GlobalLoader variant="inline" size="small" color="#FFFFFF" />
+          <GlobalLoader
+            variant="inline"
+            size="small"
+            color={
+              buttonConfig.isPrimary
+                ? theme.colors.accentOn
+                : theme.colors.textSecondary
+            }
+          />
         ) : (
           <>
             <AppIcon
               name={buttonConfig.icon as any}
               size={13}
               color={
-                buttonConfig.isPrimary ? '#FFFFFF' : theme.colors.textSecondary
+                buttonConfig.isPrimary
+                  ? theme.colors.accentOn
+                  : theme.colors.textSecondary
               }
             />
             <Text
@@ -152,7 +160,7 @@ export function SearchUserCard({
                 styles.actionBtnText,
                 {
                   color: buttonConfig.isPrimary
-                    ? '#FFFFFF'
+                    ? theme.colors.accentOn
                     : theme.colors.textSecondary,
                 },
               ]}
@@ -174,9 +182,7 @@ function createStyles(theme: Theme) {
       padding: 12,
       borderRadius: 18,
       borderWidth: 1,
-      borderColor: theme.isDark
-        ? 'rgba(255,255,255,0.06)'
-        : 'rgba(15,23,42,0.05)',
+      borderColor: theme.colors.border,
       gap: 12,
 
       ...Platform.select({

@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useTheme } from '../../../providers/ThemeProvider';
-import { GlassCard } from '../../ui/GlassCard';
+import { Card } from '../../ui/Card';
 import { LeaderboardHeroUI } from './PresentationModels';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
@@ -14,10 +14,10 @@ export function LeaderboardHero({ data }: Props) {
 
   return (
     <Animated.View entering={FadeInDown.duration(400).springify()}>
-      <GlassCard style={styles.container} intensity={theme.isDark ? 15 : 20}>
+      <Card variant="outlined" padding={20} style={styles.container}>
         <View style={styles.headerRow}>
           <View>
-            <Text style={[styles.superTitle, { color: theme.colors.primary }]}>
+            <Text style={[styles.superTitle, { color: theme.colors.accent }]}>
               🏆 LEADERBOARD
             </Text>
             <Text style={[styles.title, { color: theme.colors.textPrimary }]}>
@@ -87,7 +87,7 @@ export function LeaderboardHero({ data }: Props) {
             </Text>
           </View>
         </View>
-      </GlassCard>
+      </Card>
     </Animated.View>
   );
 }

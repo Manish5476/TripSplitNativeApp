@@ -5,6 +5,7 @@ import LoginScreen from '../app/(auth)/login';
 import RegisterScreen from '../app/(auth)/register';
 import ForgotPasswordScreen from '../app/(auth)/forgot-password';
 import SetPasswordScreen from '../app/(auth)/set-password';
+import TwoFactorChallengeScreen from '../app/(auth)/two-factor';
 import OnboardingScreen from '../app/(auth)/onboarding';
 import VerifyEmailScreen from '../app/(auth)/verify-email';
 import { GlobalBackground } from '../components/ui/GlobalBackground';
@@ -29,6 +30,10 @@ export function GuestNavigator() {
         <Stack.Screen name="Register" component={RegisterScreen} />
         <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
         <Stack.Screen name="SetPassword" component={SetPasswordScreen} />
+        <Stack.Screen
+          name="TwoFactorChallenge"
+          component={TwoFactorChallengeScreen}
+        />
         <Stack.Screen name="Onboarding" component={OnboardingScreen} />
         <Stack.Screen name="VerifyEmail" component={VerifyEmailScreen} />
       </Stack.Navigator>

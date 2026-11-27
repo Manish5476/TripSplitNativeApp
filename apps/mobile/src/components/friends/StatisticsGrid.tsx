@@ -60,9 +60,7 @@ function createStyles(theme: Theme) {
       padding: 14,
       borderRadius: 18,
       borderWidth: 1,
-      borderColor: theme.isDark
-        ? 'rgba(255,255,255,0.06)'
-        : 'rgba(15,23,42,0.05)',
+      borderColor: theme.colors.border,
 
       ...Platform.select({
         web: {

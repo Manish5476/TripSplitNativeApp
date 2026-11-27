@@ -11,7 +11,7 @@ import {
 
 import { LeafletMap } from './LeafletMap';
 import { useTheme } from '../../providers/ThemeProvider';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import AppIcon from '../common/AppIcon';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -74,7 +74,7 @@ export function TripMap({
       borderRadius: theme.borderRadius.full,
       borderWidth: 1,
       borderColor: 'rgba(255,255,255,0.2)',
-      backgroundColor: 'rgba(15,23,42,0.8)',
+      backgroundColor: 'rgba(11,11,12,0.88)',
     },
     statsText: {
       fontSize: 11,
@@ -94,7 +94,7 @@ export function TripMap({
     stopList: {
       maxHeight: 80,
       borderRadius: theme.borderRadius.lg,
-      backgroundColor: 'rgba(15,23,42,0.85)',
+      backgroundColor: 'rgba(11,11,12,0.88)',
       padding: 8,
       borderWidth: 1,
       borderColor: 'rgba(255,255,255,0.08)',
@@ -111,18 +111,18 @@ export function TripMap({
       borderRadius: theme.borderRadius.md,
     },
     stopItemActive: {
-      backgroundColor: 'rgba(234, 88, 12, 0.15)',
+      backgroundColor: `${theme.colors.accent}22`,
     },
     stopIndex: {
       width: 22,
       height: 22,
       borderRadius: 11,
-      backgroundColor: theme.colors.primary,
+      backgroundColor: theme.colors.accent,
       alignItems: 'center',
       justifyContent: 'center',
     },
     stopIndexText: {
-      color: '#FFFFFF',
+      color: theme.colors.accentOn,
       fontSize: 10,
       fontWeight: '800',
     },
@@ -171,16 +171,13 @@ export function TripMap({
 
   if (stopsWithLocation.length === 0) {
     return (
-      <GlassCard
-        style={styles.emptyContainer}
-        intensity={theme.isDark ? 10 : 5}
-      >
+      <Card variant="outlined" padding={20} style={styles.emptyContainer}>
         <AppIcon name="map-pin" size={48} color={theme.colors.textTertiary} />
         <Text style={styles.emptyTitle}>No Locations Yet</Text>
         <Text style={styles.emptyText}>
           Add locations to stops to see them on the map
         </Text>
-      </GlassCard>
+      </Card>
     );
   }
 

@@ -25,7 +25,7 @@ import { useTheme } from '../../providers/ThemeProvider';
 import { haptics } from '../../utils/haptics';
 import { locationApi } from '../../services/api/location.api';
 import AppIcon from '../common/AppIcon';
-import { GlassCard, Typography, Badge } from '../ui';
+import { Card, Typography, Badge } from '../ui';
 
 // --- Types ---
 interface LocationData {
@@ -74,7 +74,7 @@ const LocationSkeleton = () => {
   }));
 
   return (
-    <GlassCard variant="medium" padding="md" style={styles.skeletonCard}>
+    <Card variant="outlined" padding={16} style={styles.skeletonCard}>
       <View style={styles.skeletonRow}>
         <View
           style={[
@@ -106,7 +106,7 @@ const LocationSkeleton = () => {
           />
         </View>
       </View>
-    </GlassCard>
+    </Card>
   );
 };
 
@@ -313,13 +313,10 @@ export function LocationPrompt({
   if (error) {
     return (
       <Animated.View style={styles.container}>
-        <GlassCard
-          variant="medium"
-          padding="md"
-          style={[
-            styles.errorCard,
-            { borderColor: theme.colors.danger + '30' },
-          ]}
+        <Card
+          variant="outlined"
+          padding={16}
+          style={[styles.errorCard, { borderColor: theme.colors.negative }]}
         >
           <View style={styles.errorContent}>
             <View
@@ -346,7 +343,7 @@ export function LocationPrompt({
               style={[
                 styles.retryButton,
                 {
-                  backgroundColor: theme.colors.primary,
+                  backgroundColor: theme.colors.accent,
                   paddingHorizontal: 16,
                   paddingVertical: 8,
                   borderRadius: 8,
@@ -354,16 +351,12 @@ export function LocationPrompt({
               ]}
               onPress={handleRetry}
             >
-              <Typography
-                variant="caption"
-                weight="semibold"
-                color="textInverse"
-              >
+              <Typography variant="caption" weight="semibold" color="accentOn">
                 Retry
               </Typography>
             </TouchableOpacity>
           </View>
-        </GlassCard>
+        </Card>
       </Animated.View>
     );
   }
@@ -377,16 +370,12 @@ export function LocationPrompt({
           disabled={loading}
           activeOpacity={0.8}
         >
-          <GlassCard
-            variant="prominent"
-            padding="none"
-            style={styles.promptCard}
-          >
-            <LinearGradient
-              colors={theme.gradients.primary}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.promptGradient}
+          <Card variant="outlined" padding={0} style={styles.promptCard}>
+            <View
+              style={[
+                styles.promptGradient,
+                { backgroundColor: theme.colors.accent },
+              ]}
             >
               <View
                 style={[
@@ -395,13 +384,21 @@ export function LocationPrompt({
                     width: currentConfig.iconSize,
                     height: currentConfig.iconSize,
                     borderRadius: currentConfig.iconSize / 2,
+                    backgroundColor: 'rgba(0,0,0,0.12)',
                   },
                 ]}
               >
                 {loading ? (
-                  <ActivityIndicator color="#FFF" size="small" />
+                  <ActivityIndicator
+                    color={theme.colors.accentOn}
+                    size="small"
+                  />
                 ) : (
-                  <AppIcon name="map-pin" size={20} color="#FFF" />
+                  <AppIcon
+                    name="map-pin"
+                    size={20}
+                    color={theme.colors.accentOn}
+                  />
                 )}
               </View>
 
@@ -409,13 +406,13 @@ export function LocationPrompt({
                 <Typography
                   variant={currentConfig.titleVariant}
                   weight="semibold"
-                  color="textInverse"
+                  color="accentOn"
                 >
                   {loading ? 'Detecting Location...' : title}
                 </Typography>
                 <Typography
                   variant={currentConfig.subtitleVariant}
-                  color="textInverse"
+                  color="accentOn"
                   style={styles.promptSub}
                   opacity={0.8}
                 >
@@ -427,11 +424,11 @@ export function LocationPrompt({
                 <AppIcon
                   name="chevron-right"
                   size={18}
-                  color="rgba(255,255,255,0.5)"
+                  color={theme.colors.accentOn}
                 />
               )}
-            </LinearGradient>
-          </GlassCard>
+            </View>
+          </Card>
         </TouchableOpacity>
       </View>
     );
@@ -442,7 +439,7 @@ export function LocationPrompt({
 
   return (
     <Animated.View style={[styles.container, cardStyle]}>
-      <GlassCard variant="prominent" padding="md" style={styles.locationCard}>
+      <Card variant="outlined" padding={16} style={styles.locationCard}>
         <View style={styles.locationContent}>
           {/* Emoji */}
           <Animated.View style={[styles.locationEmojiWrap, pulseStyle]}>
@@ -495,16 +492,12 @@ export function LocationPrompt({
             <TouchableOpacity
               style={[
                 styles.createBtn,
-                { backgroundColor: theme.colors.primary },
+                { backgroundColor: theme.colors.accent },
               ]}
               onPress={handleCreateStop}
             >
-              <AppIcon name="plus" size={14} color="#FFF" />
-              <Typography
-                variant="caption"
-                weight="semibold"
-                color="textInverse"
-              >
+              <AppIcon name="plus" size={14} color={theme.colors.accentOn} />
+              <Typography variant="caption" weight="semibold" color="accentOn">
                 Create
               </Typography>
             </TouchableOpacity>
@@ -525,10 +518,10 @@ export function LocationPrompt({
               },
             ]}
           >
-            <ActivityIndicator color={theme.colors.primary} size="large" />
+            <ActivityIndicator color={theme.colors.accent} size="large" />
           </View>
         )}
-      </GlassCard>
+      </Card>
     </Animated.View>
   );
 }

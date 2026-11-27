@@ -115,7 +115,7 @@ export function RequestCard({
             url={senderPhoto}
             fallback={senderName.charAt(0).toUpperCase()}
             size="md"
-            ringColor={!isIncoming ? theme.colors.primary : undefined}
+            ringColor={!isIncoming ? theme.colors.accent : undefined}
           />
           <Text
             style={[styles.nodeName, { color: theme.colors.textPrimary }]}
@@ -130,9 +130,7 @@ export function RequestCard({
             style={[
               styles.connectorLine,
               {
-                backgroundColor: theme.isDark
-                  ? 'rgba(255,255,255,0.1)'
-                  : 'rgba(0,0,0,0.06)',
+                backgroundColor: theme.colors.border,
               },
             ]}
           />
@@ -146,7 +144,7 @@ export function RequestCard({
             <AppIcon
               name="chevron-right"
               size={13}
-              color={theme.colors.primary}
+              color={theme.colors.accent}
             />
           </Animated.View>
         </View>
@@ -156,7 +154,7 @@ export function RequestCard({
             url={receiverPhoto}
             fallback={receiverName.charAt(0).toUpperCase()}
             size="md"
-            ringColor={isIncoming ? theme.colors.primary : undefined}
+            ringColor={isIncoming ? theme.colors.accent : undefined}
           />
           <Text
             style={[styles.nodeName, { color: theme.colors.textPrimary }]}
@@ -265,9 +263,7 @@ function createStyles(theme: Theme) {
       borderRadius: 20,
       padding: 16,
       borderWidth: 1,
-      borderColor: theme.isDark
-        ? 'rgba(255,255,255,0.06)'
-        : 'rgba(15,23,42,0.05)',
+      borderColor: theme.colors.border,
       gap: 12,
 
       ...Platform.select({
@@ -381,10 +377,10 @@ function createStyles(theme: Theme) {
     },
     acceptBtn: {
       flex: 1.4,
-      backgroundColor: '#2563EB',
+      backgroundColor: theme.colors.accent,
     },
     acceptBtnText: {
-      color: '#FFFFFF',
+      color: theme.colors.accentOn,
       fontSize: 12,
       fontWeight: '800',
     },

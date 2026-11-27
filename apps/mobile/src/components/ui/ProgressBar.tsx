@@ -50,10 +50,10 @@ export function ProgressBar({
   }));
 
   const variantColors = {
-    default: theme.colors.primary,
-    success: theme.colors.success,
+    default: theme.colors.accent,
+    success: theme.colors.positive,
     warning: theme.colors.warning,
-    danger: theme.colors.danger,
+    danger: theme.colors.negative,
     accent: theme.colors.accent,
   };
 
@@ -85,9 +85,7 @@ export function ProgressBar({
           styles.track,
           {
             height,
-            backgroundColor: theme.isDark
-              ? 'rgba(255,255,255,0.08)'
-              : 'rgba(0,0,0,0.06)',
+            backgroundColor: theme.colors.surfaceElevated,
             borderRadius: height / 2,
           },
         ]}

@@ -1,15 +1,23 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   View,
   StyleSheet,
   TouchableOpacity,
   Text,
   Image,
-  Platform,
+  RefreshControl,
 } from 'react-native';
+import DraggableFlatList, {
+  RenderItemParams,
+  ScaleDecorator,
+} from 'react-native-draggable-flatlist';
 import { useTheme } from '../../../../../providers/ThemeProvider';
 import AppIcon from '../../../../../components/common/AppIcon';
-import { EmptyState } from '../../../../../components/ui/EmptyState';
+import {
+  EmptyState,
+  RetryErrorState,
+  StatusChip,
+} from '../../../../../components/ui';
 import { haptics } from '../../../../../utils/haptics';
 
 interface PhotosTabProps {
@@ -17,6 +25,12 @@ interface PhotosTabProps {
   onAddPhoto: () => void;
   onSetCover: (mediaId: string) => void;
   onDeletePhoto: (mediaId: string) => void;
+  onReorderPhotos?: (orderedMedia: any[]) => void;
+  uploadError?: string | null;
+  onRetryUpload?: () => void;
+  refreshing?: boolean;
+  onRefresh?: () => void;
+  bottomInset?: number;
 }
 
 export function PhotosTab({
@@ -24,29 +38,50 @@ export function PhotosTab({
   onAddPhoto,
   onSetCover,
   onDeletePhoto,
+  onReorderPhotos,
+  uploadError,
+  onRetryUpload,
+  refreshing = false,
+  onRefresh,
+  bottomInset = 32,
 }: PhotosTabProps) {
   const theme = useTheme();
 
-  const safeMedia: any[] = Array.isArray(media)
-    ? media
-    : Array.isArray((media as any)?.media)
-      ? (media as any).media
-      : Array.isArray((media as any)?.data)
-        ? (media as any).data
-        : [];
+  const safeMedia = useMemo(() => {
+    const list = Array.isArray(media)
+      ? media
+      : Array.isArray((media as any)?.media)
+        ? (media as any).media
+        : Array.isArray((media as any)?.data)
+          ? (media as any).data
+          : [];
+    return [...list].sort(
+      (a, b) => (Number(a?.sortOrder) || 0) - (Number(b?.sortOrder) || 0),
+    );
+  }, [media]);
 
-  return (
-    <View style={styles.container}>
-      {/* Header Row */}
+  const moveItem = (index: number, delta: -1 | 1) => {
+    if (!onReorderPhotos) return;
+    const nextIdx = index + delta;
+    if (nextIdx < 0 || nextIdx >= safeMedia.length) return;
+    const next = [...safeMedia];
+    const [moved] = next.splice(index, 1);
+    next.splice(nextIdx, 0, moved);
+    haptics.selection();
+    onReorderPhotos(next);
+  };
+
+  const renderHeader = () => (
+    <View style={styles.headerSection}>
       <View style={styles.headerRow}>
-        <View>
+        <View style={{ flex: 1, marginRight: 8 }}>
           <Text style={[styles.title, { color: theme.colors.textPrimary }]}>
-            Photos & Storefront ({safeMedia.length})
+            Business Photos ({safeMedia.length})
           </Text>
           <Text
             style={[styles.subtitle, { color: theme.colors.textSecondary }]}
           >
-            High-resolution property images, rooms, and dining atmosphere
+            Hold and drag photos (or use arrows) to reorder gallery display
           </Text>
         </View>
 
@@ -67,55 +102,115 @@ export function PhotosTab({
         </TouchableOpacity>
       </View>
 
-      {/* Photos Grid */}
-      {media.length === 0 ? (
+      {uploadError ? (
+        <RetryErrorState
+          title="Photo upload failed"
+          message={uploadError}
+          onRetry={onRetryUpload || onAddPhoto}
+          retryLabel="Retry Upload"
+        />
+      ) : null}
+    </View>
+  );
+
+  if (safeMedia.length === 0) {
+    return (
+      <View style={styles.emptyWrap}>
+        {renderHeader()}
         <EmptyState
           icon="image"
-          title="No storefront photos yet"
-          description="Upload attractive photos of your rooms, grounds, and dining facilities to build traveler trust."
+          title="No business photos yet"
+          description="Upload photos of your rooms, dining space, or exterior. Photos are compressed before upload."
           actionLabel="Upload First Photo"
           onAction={onAddPhoto}
         />
-      ) : (
-        <View style={styles.grid}>
-          {media.map((item: any) => {
-            const isCover = item.mediaType === 'cover' || item.isCover;
-            return (
-              <View
-                key={item.id}
-                style={[
-                  styles.photoCard,
-                  {
-                    backgroundColor: theme.colors.card,
-                    borderColor: theme.colors.borderLight,
-                  },
-                ]}
-              >
-                <Image
-                  source={{ uri: item.url }}
-                  style={styles.photoThumb}
-                  resizeMode="cover"
-                />
+      </View>
+    );
+  }
 
-                {isCover && (
-                  <View
+  return (
+    <DraggableFlatList
+      data={safeMedia}
+      keyExtractor={(item, idx) => item?.id || String(idx)}
+      onDragEnd={({ data }) => {
+        haptics.selection();
+        onReorderPhotos?.(data);
+      }}
+      ListHeaderComponent={renderHeader}
+      contentContainerStyle={{
+        paddingHorizontal: 16,
+        paddingTop: 12,
+        paddingBottom: bottomInset + 24,
+      }}
+      refreshControl={
+        onRefresh ? (
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={theme.colors.primary}
+            colors={[theme.colors.primary]}
+          />
+        ) : undefined
+      }
+      renderItem={({
+        item,
+        drag,
+        isActive,
+        getIndex,
+      }: RenderItemParams<any>) => {
+        const index = getIndex?.() ?? 0;
+        const isCover = item.mediaType === 'cover' || item.isCover;
+
+        return (
+          <ScaleDecorator>
+            <View
+              style={[
+                styles.photoRowCard,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: isActive
+                    ? theme.colors.businessAccent
+                    : theme.colors.border,
+                },
+              ]}
+            >
+              <TouchableOpacity
+                onLongPress={drag}
+                disabled={isActive}
+                accessibilityLabel="Drag to reorder photo"
+                style={styles.dragHandle}
+              >
+                <AppIcon
+                  name="grip-vertical"
+                  size={18}
+                  color={theme.colors.textSecondary}
+                />
+              </TouchableOpacity>
+
+              <Image
+                source={{ uri: item.url }}
+                style={styles.thumb}
+                resizeMode="cover"
+              />
+
+              <View style={styles.metaCol}>
+                <View style={styles.badgeRow}>
+                  <Text
                     style={[
-                      styles.coverBadge,
-                      { backgroundColor: theme.colors.primary },
+                      styles.orderLabel,
+                      { color: theme.colors.textPrimary },
                     ]}
                   >
-                    <Text
-                      style={[
-                        styles.coverBadgeText,
-                        { color: theme.colors.textInverse },
-                      ]}
-                    >
-                      ★ COVER
-                    </Text>
-                  </View>
-                )}
+                    #{index + 1}
+                  </Text>
+                  {isCover ? (
+                    <StatusChip variant="verified" label="Cover Photo" />
+                  ) : (
+                    <StatusChip variant="neutral" label="Gallery" />
+                  )}
+                </View>
 
-                <View style={styles.cardActions}>
+                <View style={styles.actionsRow}>
                   {!isCover && (
                     <TouchableOpacity
                       onPress={() => {
@@ -123,16 +218,16 @@ export function PhotosTab({
                         onSetCover(item.id);
                       }}
                       style={[
-                        styles.setCoverBtn,
+                        styles.smallBtn,
                         {
-                          backgroundColor: theme.colors.primaryBg,
-                          borderColor: theme.colors.borderLight,
+                          backgroundColor: theme.colors.surfaceElevated,
+                          borderColor: theme.colors.border,
                         },
                       ]}
                     >
                       <Text
                         style={[
-                          styles.setCoverText,
+                          styles.smallBtnText,
                           { color: theme.colors.textPrimary },
                         ]}
                       >
@@ -141,38 +236,90 @@ export function PhotosTab({
                     </TouchableOpacity>
                   )}
 
+                  {index > 0 && (
+                    <TouchableOpacity
+                      onPress={() => moveItem(index, -1)}
+                      accessibilityLabel="Move photo up"
+                      style={[
+                        styles.iconActionBtn,
+                        {
+                          backgroundColor: theme.colors.surfaceElevated,
+                          borderColor: theme.colors.border,
+                        },
+                      ]}
+                    >
+                      <AppIcon
+                        name="arrow-up"
+                        size={14}
+                        color={theme.colors.textPrimary}
+                      />
+                    </TouchableOpacity>
+                  )}
+
+                  {index < safeMedia.length - 1 && (
+                    <TouchableOpacity
+                      onPress={() => moveItem(index, 1)}
+                      accessibilityLabel="Move photo down"
+                      style={[
+                        styles.iconActionBtn,
+                        {
+                          backgroundColor: theme.colors.surfaceElevated,
+                          borderColor: theme.colors.border,
+                        },
+                      ]}
+                    >
+                      <AppIcon
+                        name="arrow-down"
+                        size={14}
+                        color={theme.colors.textPrimary}
+                      />
+                    </TouchableOpacity>
+                  )}
+
                   <TouchableOpacity
                     onPress={() => {
                       haptics.light();
                       onDeletePhoto(item.id);
                     }}
-                    style={styles.deletePhotoBtn}
+                    accessibilityLabel="Delete photo"
+                    style={[
+                      styles.iconActionBtn,
+                      {
+                        backgroundColor: theme.colors.surfaceElevated,
+                        borderColor: `${theme.colors.negative}55`,
+                      },
+                    ]}
                   >
                     <AppIcon
                       name="trash-2"
                       size={14}
-                      color={theme.colors.danger}
+                      color={theme.colors.negative}
                     />
                   </TouchableOpacity>
                 </View>
               </View>
-            );
-          })}
-        </View>
-      )}
-    </View>
+            </View>
+          </ScaleDecorator>
+        );
+      }}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  emptyWrap: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
     gap: 12,
+  },
+  headerSection: {
+    gap: 12,
+    marginBottom: 12,
   },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 6,
   },
   title: {
     fontSize: 16,
@@ -188,70 +335,66 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 9,
+    paddingVertical: 8,
+    borderRadius: 10,
   },
   addBtnText: {
     fontSize: 12,
     fontWeight: '700',
   },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  photoCard: {
-    width: '48%',
-    borderRadius: 14,
-    borderWidth: 1,
-    overflow: 'hidden',
-    position: 'relative',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 5,
-      },
-      android: {
-        elevation: 2,
-      },
-    }),
-  },
-  photoThumb: {
-    width: '100%',
-    height: 120,
-  },
-  coverBadge: {
-    position: 'absolute',
-    top: 8,
-    left: 8,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  coverBadgeText: {
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  cardActions: {
+  photoRowCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 8,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 10,
+    marginBottom: 10,
+    gap: 10,
   },
-  setCoverBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
+  dragHandle: {
+    paddingHorizontal: 4,
+    paddingVertical: 14,
+  },
+  thumb: {
+    width: 78,
+    height: 78,
+    borderRadius: 12,
+  },
+  metaCol: {
+    flex: 1,
+    gap: 10,
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  orderLabel: {
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  actionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  smallBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
     borderWidth: 1,
   },
-  setCoverText: {
-    fontSize: 10,
+  smallBtnText: {
+    fontSize: 11,
     fontWeight: '700',
   },
-  deletePhotoBtn: {
-    padding: 4,
+  iconActionBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

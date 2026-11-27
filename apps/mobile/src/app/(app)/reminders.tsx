@@ -14,7 +14,7 @@ import {
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { LinearGradient } from 'expo-linear-gradient';
+import { typeScale, radius } from '@tripsplit/design-system';
 
 import { remindersApi } from '../../services/api/reminders.api';
 import { useIncomingReminders } from '../../hooks/useReminders';
@@ -24,7 +24,8 @@ import { haptics } from '../../utils/haptics';
 import AppIcon from '../../components/common/AppIcon';
 import GlobalLoader from '../../components/common/GlobalLoader';
 import { GlobalBackground } from '../../components/ui/GlobalBackground';
-import { GlassCard } from '../../components/ui/GlassCard';
+import { Card } from '../../components/ui/Card';
+import { TripTabs } from '../../components/ui/TripTabs';
 
 import {
   ReminderAPIModel,
@@ -370,7 +371,11 @@ export default function RemindersScreen() {
                   }}
                   style={styles.desktopCreateBtn}
                 >
-                  <AppIcon name="plus" size={15} color="#FFFFFF" />
+                  <AppIcon
+                    name="plus"
+                    size={15}
+                    color={theme.colors.accentOn}
+                  />
                   <Text style={styles.desktopCreateText}>New Reminder</Text>
                 </Pressable>
               )}
@@ -390,8 +395,8 @@ export default function RemindersScreen() {
             <RefreshControl
               refreshing={isLoading || isLoadingIncoming}
               onRefresh={handleRefetch}
-              tintColor={theme.colors.primary}
-              colors={[theme.colors.primary]}
+              tintColor={theme.colors.accent}
+              colors={[theme.colors.accent]}
             />
           }
         >
@@ -400,11 +405,10 @@ export default function RemindersScreen() {
             <View
               style={[styles.heroBentoRow, !isDesktop && styles.stackLayout]}
             >
-              {/* Tile 1: Command Center Overview (Gradient Hero) */}
-              <LinearGradient
-                colors={['#0F172A', '#1E1B4B', '#1E293B']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
+              {/* Tile 1: Execution Overview */}
+              <Card
+                variant="outlined"
+                padding={18}
                 style={[styles.heroCard, isDesktop && { flex: 1.5 }]}
               >
                 <View style={styles.heroTopRow}>
@@ -416,9 +420,26 @@ export default function RemindersScreen() {
                     </Text>
                   </View>
 
-                  <View style={styles.resolutionPill}>
-                    <AppIcon name="check-circle" size={14} color="#34D399" />
-                    <Text style={styles.resolutionRateText}>
+                  <View
+                    style={[
+                      styles.resolutionPill,
+                      {
+                        backgroundColor: `${theme.colors.positive}1A`,
+                        borderColor: `${theme.colors.positive}33`,
+                      },
+                    ]}
+                  >
+                    <AppIcon
+                      name="check-circle"
+                      size={14}
+                      color={theme.colors.positive}
+                    />
+                    <Text
+                      style={[
+                        styles.resolutionRateText,
+                        { color: theme.colors.positive },
+                      ]}
+                    >
                       {completionRate.toFixed(0)}% Resolved
                     </Text>
                   </View>
@@ -426,46 +447,72 @@ export default function RemindersScreen() {
 
                 <View style={styles.heroStatsStrip}>
                   <View style={styles.heroStatItem}>
-                    <Text style={[styles.heroStatValue, { color: '#38BDF8' }]}>
+                    <Text
+                      style={[
+                        styles.heroStatValue,
+                        { color: theme.colors.accent },
+                      ]}
+                    >
                       {activeCount}
                     </Text>
                     <Text style={styles.heroStatLabel}>ACTIVE</Text>
                   </View>
                   <View style={styles.heroDivider} />
                   <View style={styles.heroStatItem}>
-                    <Text style={[styles.heroStatValue, { color: '#F87171' }]}>
+                    <Text
+                      style={[
+                        styles.heroStatValue,
+                        { color: theme.colors.negative },
+                      ]}
+                    >
                       {overdueCount}
                     </Text>
                     <Text style={styles.heroStatLabel}>OVERDUE</Text>
                   </View>
                   <View style={styles.heroDivider} />
                   <View style={styles.heroStatItem}>
-                    <Text style={[styles.heroStatValue, { color: '#34D399' }]}>
+                    <Text
+                      style={[
+                        styles.heroStatValue,
+                        { color: theme.colors.positive },
+                      ]}
+                    >
                       {completedCount}
                     </Text>
                     <Text style={styles.heroStatLabel}>DONE</Text>
                   </View>
                 </View>
-              </LinearGradient>
+              </Card>
 
               {/* Tile 2: Action Focus Tile (Payment Pings & Settlements) */}
-              <View
-                style={[
-                  styles.actionFocusTile,
-                  { backgroundColor: theme.colors.surface },
-                  isDesktop && { flex: 1 },
-                ]}
+              <Card
+                variant="outlined"
+                padding={18}
+                style={[styles.actionFocusTile, isDesktop && { flex: 1 }]}
               >
                 <View style={styles.focusHeader}>
                   <View
                     style={[
                       styles.focusIconWrap,
-                      { backgroundColor: '#ECFDF5' },
+                      {
+                        backgroundColor: theme.colors.surfaceElevated,
+                        borderWidth: 1,
+                        borderColor: theme.colors.border,
+                      },
                     ]}
                   >
-                    <AppIcon name="dollar-sign" size={16} color="#10B981" />
+                    <AppIcon
+                      name="dollar-sign"
+                      size={15}
+                      color={theme.colors.accent}
+                    />
                   </View>
-                  <Text style={[styles.focusTag, { color: '#10B981' }]}>
+                  <Text
+                    style={[
+                      styles.focusTag,
+                      { color: theme.colors.textSecondary },
+                    ]}
+                  >
                     PAYMENT SETTLEMENTS
                   </Text>
                 </View>
@@ -496,7 +543,7 @@ export default function RemindersScreen() {
                   <Text
                     style={[
                       styles.focusActionText,
-                      { color: theme.colors.primary },
+                      { color: theme.colors.accent },
                     ]}
                   >
                     View Payment Pings
@@ -504,22 +551,18 @@ export default function RemindersScreen() {
                   <AppIcon
                     name="arrow-right"
                     size={13}
-                    color={theme.colors.primary}
+                    color={theme.colors.accent}
                   />
                 </Pressable>
-              </View>
+              </Card>
             </View>
 
-            {/* ── SLEEK SEARCH & FILTER TOOLBAR ── */}
-            <GlassCard
-              style={styles.toolbarContainer}
-              intensity={theme.isDark ? 15 : 10}
-            >
-              {/* Search Bar */}
+            {/* ── SEARCH & FILTER TOOLBAR ── */}
+            <View style={styles.toolbarContainer}>
               <View
                 style={[
                   styles.searchBox,
-                  { backgroundColor: theme.colors.background },
+                  { backgroundColor: theme.colors.surface },
                 ]}
               >
                 <AppIcon
@@ -548,59 +591,19 @@ export default function RemindersScreen() {
                 )}
               </View>
 
-              {/* Horizontal Pill Filters */}
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={{ marginHorizontal: -4 }}
-                contentContainerStyle={[
-                  styles.filterPillsRow,
-                  { paddingHorizontal: 4, paddingRight: 16 },
-                ]}
-              >
-                {FILTER_PILLS.map(pill => {
-                  const isActive = activeFilter === pill.key;
-                  return (
-                    <Pressable
-                      key={pill.key}
-                      onPress={() => {
-                        haptics.light();
-                        setActiveFilter(pill.key);
-                      }}
-                      style={[
-                        styles.filterPill,
-                        isActive
-                          ? { backgroundColor: theme.colors.primary }
-                          : { backgroundColor: theme.colors.background },
-                      ]}
-                    >
-                      <AppIcon
-                        name={pill.icon as any}
-                        size={12}
-                        color={
-                          isActive
-                            ? theme.colors.textInverse
-                            : theme.colors.textSecondary
-                        }
-                      />
-                      <Text
-                        style={[
-                          styles.filterPillText,
-                          {
-                            color: isActive
-                              ? theme.colors.textInverse
-                              : theme.colors.textSecondary,
-                            fontWeight: isActive ? '800' : '600',
-                          },
-                        ]}
-                      >
-                        {pill.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            </GlassCard>
+              <TripTabs
+                tabs={FILTER_PILLS.map(p => ({
+                  id: p.key,
+                  label: p.label,
+                  icon: p.icon,
+                }))}
+                activeTab={activeFilter}
+                onChange={setActiveFilter}
+                variant="segmented"
+                size="sm"
+                scrollable
+              />
+            </View>
 
             {/* ── TIMELINE SECTIONS & BALANCED GRID ── */}
             {sections.length === 0 ? (
@@ -616,11 +619,11 @@ export default function RemindersScreen() {
                           {
                             backgroundColor:
                               section.title === 'Overdue'
-                                ? '#EF4444'
+                                ? theme.colors.negative
                                 : section.title === 'Today'
-                                  ? '#2563EB'
+                                  ? theme.colors.accent
                                   : section.title === 'Completed'
-                                    ? '#10B981'
+                                    ? theme.colors.positive
                                     : theme.colors.textTertiary,
                           },
                         ]}
@@ -701,17 +704,9 @@ function createStyles(theme: Theme) {
     headerBar: {
       paddingHorizontal: 16,
       paddingBottom: 12,
-      backgroundColor: theme.isDark
-        ? 'rgba(15, 23, 42, 0.88)'
-        : 'rgba(255, 255, 255, 0.90)',
       borderBottomWidth: 1,
-      borderBottomColor: theme.isDark
-        ? 'rgba(255,255,255,0.08)'
-        : 'rgba(0,0,0,0.05)',
+      borderBottomColor: theme.colors.border,
       zIndex: 50,
-      ...(Platform.OS === 'web'
-        ? { backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)' }
-        : {}),
     },
     headerInner: {
       flexDirection: 'row',
@@ -729,25 +724,22 @@ function createStyles(theme: Theme) {
       gap: 12,
     },
     backBtn: {
-      width: 36,
-      height: 36,
+      width: 38,
+      height: 38,
       borderRadius: 12,
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1,
-      borderColor: theme.isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)',
-      backgroundColor: theme.isDark
-        ? 'rgba(255,255,255,0.06)'
-        : 'rgba(0,0,0,0.04)',
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.surface,
     },
     headerTitle: {
-      fontSize: 18,
-      fontWeight: '900',
-      letterSpacing: -0.4,
+      ...typeScale.title,
+      fontSize: 20,
+      fontWeight: '700',
     },
     headerSub: {
-      fontSize: 12,
-      fontWeight: '500',
+      ...typeScale.caption,
       marginTop: 1,
     },
     headerActions: {
@@ -756,35 +748,33 @@ function createStyles(theme: Theme) {
       gap: 8,
     },
     actionBtn: {
-      width: 36,
-      height: 36,
+      width: 38,
+      height: 38,
       borderRadius: 12,
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1,
-      borderColor: theme.isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)',
-      backgroundColor: theme.isDark
-        ? 'rgba(255,255,255,0.06)'
-        : 'rgba(0,0,0,0.04)',
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.surface,
     },
     desktopCreateBtn: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
-      backgroundColor: theme.colors.primary,
+      backgroundColor: theme.colors.accent,
       paddingHorizontal: 14,
-      paddingVertical: 8,
-      borderRadius: 12,
+      paddingVertical: 9,
+      borderRadius: 999,
     },
     desktopCreateText: {
-      color: '#FFFFFF',
+      color: theme.colors.accentOn,
       fontSize: 12,
-      fontWeight: '800',
+      fontWeight: '700',
     },
 
     // Content Wrapper
     listContent: {
-      paddingTop: 16,
+      paddingTop: 14,
       paddingHorizontal: 16,
     },
     desktopListContent: {
@@ -794,43 +784,21 @@ function createStyles(theme: Theme) {
       paddingHorizontal: 24,
     },
     mainWrapper: {
-      gap: 16,
+      gap: 14,
     },
 
     // Bento Hero Top Cluster
     heroBentoRow: {
       flexDirection: 'row',
-      gap: 14,
+      gap: 12,
       alignItems: 'stretch',
     },
     stackLayout: {
       flexDirection: 'column',
     },
     heroCard: {
-      borderRadius: 22,
-      padding: 20,
       justifyContent: 'space-between',
-
-      ...Platform.select({
-        web: {
-          boxShadow: '0 8px 30px rgba(15, 23, 42, 0.15)',
-        } as any,
-
-        default: {
-          shadowColor: '#000',
-
-          shadowOffset: {
-            width: 0,
-            height: 4,
-          },
-
-          shadowOpacity: 0.1,
-          shadowRadius: 10,
-          elevation: 4,
-        },
-      }),
-
-      gap: 16,
+      gap: 14,
     },
     heroTopRow: {
       flexDirection: 'row',
@@ -841,41 +809,37 @@ function createStyles(theme: Theme) {
       gap: 3,
     },
     heroLabel: {
-      fontSize: 10,
-      fontWeight: '800',
-      color: 'rgba(255,255,255,0.6)',
+      ...typeScale.micro,
+      fontWeight: '700',
+      color: theme.colors.textTertiary,
       letterSpacing: 0.8,
     },
     heroTitle: {
-      fontSize: 22,
-      fontWeight: '900',
-      color: '#FFFFFF',
-      letterSpacing: -0.5,
+      ...typeScale.title,
+      color: theme.colors.textPrimary,
+      fontWeight: '700',
     },
     resolutionPill: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
-      backgroundColor: 'rgba(16, 185, 129, 0.2)',
       paddingHorizontal: 10,
       paddingVertical: 5,
       borderRadius: 999,
       borderWidth: 1,
-      borderColor: 'rgba(16, 185, 129, 0.3)',
     },
     resolutionRateText: {
       fontSize: 11,
-      fontWeight: '800',
-      color: '#34D399',
+      fontWeight: '700',
     },
     heroStatsStrip: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: 'rgba(255,255,255,0.06)',
-      borderRadius: 16,
+      backgroundColor: theme.colors.surfaceElevated,
+      borderRadius: 14,
       padding: 12,
       borderWidth: 1,
-      borderColor: 'rgba(255,255,255,0.08)',
+      borderColor: theme.colors.border,
     },
     heroStatItem: {
       flex: 1,
@@ -883,47 +847,23 @@ function createStyles(theme: Theme) {
     },
     heroStatValue: {
       fontSize: 18,
-      fontWeight: '900',
+      fontWeight: '800',
     },
     heroStatLabel: {
-      fontSize: 9,
-      fontWeight: '800',
-      color: 'rgba(255,255,255,0.6)',
+      fontSize: 9.5,
+      fontWeight: '700',
+      color: theme.colors.textTertiary,
       letterSpacing: 0.6,
       marginTop: 2,
     },
     heroDivider: {
       width: 1,
       height: 24,
-      backgroundColor: 'rgba(255,255,255,0.12)',
+      backgroundColor: theme.colors.border,
     },
 
     // Action Focus Tile
     actionFocusTile: {
-      borderRadius: 22,
-      padding: 20,
-      borderWidth: 1,
-      borderColor: theme.isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
-
-      ...Platform.select({
-        web: {
-          boxShadow: '0 4px 16px rgba(0,0,0,0.02)',
-        } as any,
-
-        default: {
-          shadowColor: '#000',
-
-          shadowOffset: {
-            width: 0,
-            height: 4,
-          },
-
-          shadowOpacity: 0.1,
-          shadowRadius: 10,
-          elevation: 4,
-        },
-      }),
-
       justifyContent: 'space-between',
       gap: 8,
     },
@@ -933,26 +873,24 @@ function createStyles(theme: Theme) {
       gap: 8,
     },
     focusIconWrap: {
-      width: 28,
-      height: 28,
+      width: 30,
+      height: 30,
       borderRadius: 9,
       alignItems: 'center',
       justifyContent: 'center',
     },
     focusTag: {
-      fontSize: 10,
-      fontWeight: '800',
+      ...typeScale.micro,
+      fontWeight: '700',
       letterSpacing: 0.6,
     },
     focusValue: {
-      fontSize: 17,
-      fontWeight: '900',
-      letterSpacing: -0.3,
+      ...typeScale.heading,
+      fontWeight: '700',
     },
     focusSub: {
-      fontSize: 11,
-      fontWeight: '500',
-      lineHeight: 16,
+      ...typeScale.caption,
+      lineHeight: 17,
     },
     focusActionLink: {
       flexDirection: 'row',
@@ -961,69 +899,29 @@ function createStyles(theme: Theme) {
       marginTop: 4,
     },
     focusActionText: {
-      fontSize: 12,
-      fontWeight: '800',
+      ...typeScale.caption,
+      fontWeight: '700',
     },
 
     // Toolbar
     toolbarContainer: {
-      borderRadius: 20,
-      padding: 12,
-      borderWidth: 1,
-      borderColor: theme.isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
       gap: 10,
-
-      ...Platform.select({
-        web: {
-          boxShadow: '0 4px 16px rgba(0,0,0,0.02)',
-        } as any,
-
-        default: {
-          shadowColor: '#000',
-
-          shadowOffset: {
-            width: 0,
-            height: 4,
-          },
-
-          shadowOpacity: 0.1,
-          shadowRadius: 10,
-          elevation: 4,
-        },
-      }),
     },
     searchBox: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 10,
-      paddingHorizontal: 12,
-      paddingVertical: 9,
-      borderRadius: 14,
+      paddingHorizontal: 14,
+      height: 44,
+      borderRadius: radius.input,
       borderWidth: 1,
-      borderColor: theme.isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
+      borderColor: theme.colors.border,
     },
     searchInput: {
       flex: 1,
-      fontSize: 13,
+      fontSize: 14,
       fontWeight: '500',
       padding: 0,
-    },
-    filterPillsRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-    },
-    filterPill: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      paddingHorizontal: 12,
-      paddingVertical: 7,
-      borderRadius: 999,
-      flexShrink: 0,
-    },
-    filterPillText: {
-      fontSize: 12,
     },
 
     // Timeline Sections
@@ -1048,21 +946,20 @@ function createStyles(theme: Theme) {
       borderRadius: 4,
     },
     sectionTitle: {
-      fontSize: 15,
-      fontWeight: '800',
-      letterSpacing: -0.3,
+      ...typeScale.body,
+      fontWeight: '700',
     },
     sectionBadge: {
-      backgroundColor: theme.isDark
-        ? 'rgba(255,255,255,0.08)'
-        : 'rgba(0,0,0,0.05)',
+      backgroundColor: theme.colors.surfaceElevated,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
       paddingHorizontal: 8,
       paddingVertical: 2,
       borderRadius: 999,
     },
     sectionBadgeText: {
       fontSize: 11,
-      fontWeight: '800',
+      fontWeight: '700',
     },
 
     // Adaptive Cards Grid

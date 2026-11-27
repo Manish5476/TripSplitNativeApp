@@ -25,9 +25,12 @@ import { useTheme } from '../../providers/ThemeProvider';
 import { GlobalBackground } from '../../components/ui/GlobalBackground';
 import { ImageRepositionModal } from '../../components/ui/ImageRepositionModal';
 import { GlassCard } from '../../components/ui/GlassCard';
+import { Card } from '../../components/ui/Card';
+import { AmountText } from '../../components/ui/AmountText';
+import { Chip } from '../../components/ui/Chip';
 import AppIcon from '../../components/common/AppIcon';
 import { haptics } from '../../utils/haptics';
-import { fontFamilies, FontPreset, type Theme } from '../../theme';
+import { fontFamilies, FontPreset, radius, type Theme } from '../../theme';
 import { ThemePreset } from '../../theme/presets';
 import { TripTabs } from '../../components/ui/TripTabs';
 
@@ -121,6 +124,15 @@ interface PaletteItem {
 const THEME_PALETTES: PaletteItem[] = [
   // ── Dark Themes (OLED & Low Fatigue) ──────────────────────────
   {
+    id: 'dark',
+    label: 'AMOLED Mint',
+    sub: 'Pure #000000 black with crisp emerald-mint accent',
+    accentColor: '#00E0A1',
+    surfaceColor: '#0B0B0C',
+    bgColor: '#000000',
+    isDark: true,
+  },
+  {
     id: 'obsidian',
     label: 'Obsidian Gold',
     sub: 'Stealth OLED black with champagne gold',
@@ -156,14 +168,16 @@ const THEME_PALETTES: PaletteItem[] = [
     bgColor: '#080612',
     isDark: true,
   },
+
+  // ── Light Themes (Crisp & High Contrast) ──────────────────────
   {
-    id: 'dark',
-    label: 'Classic Dark',
-    sub: 'Balanced carbon dark interface',
-    accentColor: '#F59E0B',
-    surfaceColor: '#18181B',
-    bgColor: '#121214',
-    isDark: true,
+    id: 'light',
+    label: 'Clean Light',
+    sub: 'Pure #FFFFFF canvas with crisp emerald accent',
+    accentColor: '#00B37E',
+    surfaceColor: '#FFFFFF',
+    bgColor: '#FFFFFF',
+    isDark: false,
   },
 
   // ── Light Themes (Crisp & High Contrast) ──────────────────────
@@ -477,218 +491,118 @@ export default function AppearanceScreen() {
   };
 
   // ─── Live Frame Mockup ──────────────────────────────────────
-  const renderPreviewFrame = () => (
-    <View
-      style={[
-        styles.phoneFrame,
-        {
-          borderColor: theme.isDark
-            ? 'rgba(255,255,255,0.12)'
-            : 'rgba(15,23,42,0.1)',
-        },
-      ]}
-    >
-      {isImageMode && previewUri ? (
-        <ImageBackground
-          source={{ uri: previewUri }}
-          style={styles.mockBackground}
-          blurRadius={Math.round((backgroundBlur / 100) * 20)}
-          resizeMode="cover"
+  const renderPreviewFrame = () => {
+    const scrimColor = theme.isDark
+      ? 'rgba(0, 0, 0, 0.52)'
+      : 'rgba(255, 255, 255, 0.55)';
+
+    const sampleCard = (
+      <View style={styles.mockContent}>
+        <Card
+          variant="outlined"
+          padding={16}
+          style={{
+            backgroundColor: theme.colors.surface,
+            borderColor: theme.colors.border,
+            borderRadius: radius.card,
+          }}
         >
-          <LinearGradient
-            colors={
-              theme.isDark
-                ? ['rgba(0,0,0,0.4)', 'rgba(0,0,0,0.2)', 'rgba(0,0,0,0.75)']
-                : ['rgba(255,255,255,0.3)', 'transparent', 'rgba(0,0,0,0.4)']
-            }
-            style={StyleSheet.absoluteFill}
-          />
-
-          <View style={styles.mockTopRow}>
-            <View style={styles.mockLivePill}>
-              <AppIcon name="sparkles" size={12} color="#FFFFFF" />
-              <Text style={styles.mockLiveText}>Live Preview</Text>
-            </View>
-
-            <Pressable
-              onPress={() => setIsRepositionVisible(true)}
-              style={styles.mockRepositionBtn}
-            >
-              <AppIcon name="crop" size={12} color="#FFFFFF" />
-              <Text style={styles.mockRepositionText}>Adjust</Text>
-            </Pressable>
-          </View>
-
-          {/* Sample Card */}
-          <View style={styles.mockContent}>
-            <GlassCard
-              intensity={cardStyle === 'glass' ? 30 : 0}
+          <View style={styles.mockCardHeader}>
+            <Text
+              numberOfLines={1}
               style={[
-                styles.mockCard,
-                {
-                  backgroundColor:
-                    cardStyle === 'solid'
-                      ? theme.colors.card
-                      : theme.isDark
-                        ? 'rgba(255,255,255,0.12)'
-                        : 'rgba(255,255,255,0.85)',
-                  borderColor: theme.colors.borderLight,
-                },
+                styles.mockCardTitle,
+                { color: theme.colors.textPrimary, flex: 1, marginRight: 8 },
               ]}
             >
-              <View style={styles.mockCardHeader}>
-                <Text
-                  style={[
-                    styles.mockCardTitle,
-                    {
-                      color:
-                        cardStyle === 'solid'
-                          ? theme.colors.textPrimary
-                          : theme.isDark
-                            ? '#FFFFFF'
-                            : '#0F172A',
-                    },
-                  ]}
-                >
-                  🌴 Tokyo & Kyoto Expedition
-                </Text>
-                <Text
-                  style={[
-                    styles.mockCardAmount,
-                    { color: theme.colors.primary },
-                  ]}
-                >
-                  $2,450.00
-                </Text>
-              </View>
-              <View style={styles.mockTagRow}>
-                <View
-                  style={[
-                    styles.mockTag,
-                    {
-                      backgroundColor: theme.isDark
-                        ? 'rgba(255,255,255,0.18)'
-                        : 'rgba(0,0,0,0.06)',
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.mockTagText,
-                      {
-                        color: theme.isDark
-                          ? '#FFFFFF'
-                          : theme.colors.textPrimary,
-                      },
-                    ]}
-                  >
-                    4 Travelers
-                  </Text>
-                </View>
-                <View
-                  style={[
-                    styles.mockTag,
-                    { backgroundColor: `${theme.colors.success}25` },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.mockTagText,
-                      { color: theme.colors.success },
-                    ]}
-                  >
-                    Confirmed
-                  </Text>
-                </View>
-              </View>
-            </GlassCard>
+              🌴 Tokyo & Kyoto
+            </Text>
+            <AmountText
+              amount={2450}
+              currency="USD"
+              polarity="positive"
+              variant="heading"
+            />
           </View>
-        </ImageBackground>
-      ) : (
-        <View
-          style={[
-            styles.mockBackground,
-            { backgroundColor: backgroundColor || theme.colors.background },
-          ]}
-        >
-          <View style={styles.mockTopRow}>
-            <View style={styles.mockLivePill}>
-              <AppIcon name="palette" size={12} color="#FFFFFF" />
-              <Text style={styles.mockLiveText}>Solid Canvas</Text>
-            </View>
+          <View style={[styles.mockTagRow, { marginTop: 10 }]}>
+            <Chip label="4 Travelers" tone="neutral" />
+            <Chip label="Settled" tone="positive" />
           </View>
+        </Card>
+      </View>
+    );
 
-          <View style={styles.mockContent}>
-            <GlassCard
-              intensity={cardStyle === 'glass' ? 30 : 0}
-              style={[
-                styles.mockCard,
-                {
-                  backgroundColor: theme.colors.card,
-                  borderColor: theme.colors.borderLight,
-                },
-              ]}
-            >
-              <View style={styles.mockCardHeader}>
+    return (
+      <View style={[styles.phoneFrame, { borderColor: theme.colors.border }]}>
+        {isImageMode && previewUri ? (
+          <ImageBackground
+            source={{ uri: previewUri }}
+            style={styles.mockBackground}
+            blurRadius={Math.round((backgroundBlur / 100) * 24)}
+            resizeMode="cover"
+          >
+            <View
+              style={[StyleSheet.absoluteFill, { backgroundColor: scrimColor }]}
+            />
+            <View style={styles.mockTopRow}>
+              <View style={styles.mockLivePill}>
+                <AppIcon name="sparkles" size={12} color="#FFFFFF" />
+                <Text style={styles.mockLiveText}>Live Preview</Text>
+              </View>
+
+              <Pressable
+                onPress={() => setIsRepositionVisible(true)}
+                style={styles.mockRepositionBtn}
+              >
+                <AppIcon name="crop" size={12} color="#FFFFFF" />
+                <Text style={styles.mockRepositionText}>Adjust</Text>
+              </Pressable>
+            </View>
+            {sampleCard}
+          </ImageBackground>
+        ) : (
+          <View
+            style={[
+              styles.mockBackground,
+              { backgroundColor: backgroundColor || theme.colors.background },
+            ]}
+          >
+            <View style={styles.mockTopRow}>
+              <View
+                style={[
+                  styles.mockLivePill,
+                  {
+                    backgroundColor: theme.isDark
+                      ? theme.colors.surfaceElevated
+                      : theme.colors.surfaceMuted,
+                    borderWidth: 1,
+                    borderColor: theme.colors.border,
+                  },
+                ]}
+              >
+                <AppIcon
+                  name={backgroundType === 'video' ? 'video' : 'palette'}
+                  size={12}
+                  color={theme.colors.accent}
+                />
                 <Text
                   style={[
-                    styles.mockCardTitle,
+                    styles.mockLiveText,
                     { color: theme.colors.textPrimary },
                   ]}
                 >
-                  🌴 Tokyo & Kyoto Expedition
-                </Text>
-                <Text
-                  style={[
-                    styles.mockCardAmount,
-                    { color: theme.colors.primary },
-                  ]}
-                >
-                  $2,450.00
+                  {backgroundType === 'video'
+                    ? 'Video Backdrop'
+                    : 'Solid Canvas'}
                 </Text>
               </View>
-              <View style={styles.mockTagRow}>
-                <View
-                  style={[
-                    styles.mockTag,
-                    {
-                      backgroundColor: theme.isDark
-                        ? 'rgba(255,255,255,0.12)'
-                        : 'rgba(0,0,0,0.06)',
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.mockTagText,
-                      { color: theme.colors.textPrimary },
-                    ]}
-                  >
-                    4 Travelers
-                  </Text>
-                </View>
-                <View
-                  style={[
-                    styles.mockTag,
-                    { backgroundColor: `${theme.colors.success}25` },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.mockTagText,
-                      { color: theme.colors.success },
-                    ]}
-                  >
-                    Confirmed
-                  </Text>
-                </View>
-              </View>
-            </GlassCard>
+            </View>
+            {sampleCard}
           </View>
-        </View>
-      )}
-    </View>
-  );
+        )}
+      </View>
+    );
+  };
 
   // ─── Reusable Card Panel ───────────────────────────────────
   const AppearancePanel = ({
@@ -698,33 +612,74 @@ export default function AppearanceScreen() {
     children: React.ReactNode;
     style?: any;
   }) => (
-    <GlassCard
-      intensity={theme.isDark ? 16 : 24}
+    <Card
+      variant="outlined"
+      padding={18}
       style={[
         styles.panelCard,
         {
-          backgroundColor: theme.isDark
-            ? 'rgba(20, 20, 26, 0.75)'
-            : 'rgba(255, 255, 255, 0.85)',
-          borderColor: theme.colors.borderLight,
+          backgroundColor: theme.colors.surface,
+          borderColor: theme.colors.border,
         },
         style,
       ]}
     >
       {children}
-    </GlassCard>
+    </Card>
   );
 
   // ─── Control Panels ─────────────────────────────────────────
   const renderControlPanels = () => (
     <View style={styles.controlsStack}>
+      {/* ── Always-visible Quick Mode Switcher ── */}
+      <AppearancePanel>
+        <View style={styles.panelHeader}>
+          <View
+            style={[
+              styles.panelIconAura,
+              {
+                backgroundColor: theme.isDark
+                  ? theme.colors.surfaceElevated
+                  : theme.colors.surfaceMuted,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            <AppIcon name="sun" size={16} color={theme.colors.accent} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text
+              style={[styles.panelTitle, { color: theme.colors.textPrimary }]}
+            >
+              Interface Mode
+            </Text>
+            <Text
+              style={[styles.panelSub, { color: theme.colors.textSecondary }]}
+            >
+              Light, AMOLED dark, or follow system
+            </Text>
+          </View>
+        </View>
+
+        <BentoSegmentControl
+          activeValue={mode}
+          onChange={setMode}
+          options={[
+            { label: 'Light', value: 'light', icon: 'sun' },
+            { label: 'Dark', value: 'dark', icon: 'moon' },
+            { label: 'System', value: 'system', icon: 'smartphone' },
+          ]}
+        />
+      </AppearancePanel>
+
       {/* ── Top Category Tabs ── */}
       <View style={styles.categoryTabsWrap}>
         <TripTabs<'theme' | 'canvas' | 'typography'>
           tabs={[
-            { id: 'theme', label: 'Theme & Accents', icon: 'sparkles' },
-            { id: 'typography', label: 'Typography & Cards', icon: 'type' },
-            { id: 'canvas', label: 'Canvas Wallpaper', icon: 'image' },
+            { id: 'theme', label: 'Themes', icon: 'sparkles' },
+            { id: 'typography', label: 'Style', icon: 'type' },
+            { id: 'canvas', label: 'Backdrop', icon: 'image' },
           ]}
           activeTab={activeCategory}
           onChange={tab => {
@@ -742,52 +697,6 @@ export default function AppearanceScreen() {
           entering={FadeInDown.duration(200)}
           style={styles.categoryStack}
         >
-          {/* Surface Mode Switcher */}
-          <AppearancePanel>
-            <View style={styles.panelHeader}>
-              <View
-                style={[
-                  styles.panelIconAura,
-                  { backgroundColor: `${theme.colors.primary}18` },
-                ]}
-              >
-                <AppIcon name="sun" size={16} color={theme.colors.primary} />
-              </View>
-              <View>
-                <Text
-                  style={[
-                    styles.panelTitle,
-                    { color: theme.colors.textPrimary },
-                  ]}
-                >
-                  Interface Mode
-                </Text>
-                <Text
-                  style={[
-                    styles.panelSub,
-                    { color: theme.colors.textTertiary },
-                  ]}
-                >
-                  Choose daylight, OLED dark, or system matching
-                </Text>
-              </View>
-            </View>
-
-            <BentoSegmentControl
-              activeValue={mode}
-              onChange={setMode}
-              options={[
-                { label: 'Light', value: 'light', icon: 'sun' },
-                { label: 'Dark', value: 'dark', icon: 'moon' },
-                {
-                  label: 'System',
-                  value: 'system',
-                  icon: 'smartphone',
-                },
-              ]}
-            />
-          </AppearancePanel>
-
           {/* Curated Theme Palettes */}
           <AppearancePanel>
             <View style={styles.panelHeader}>
@@ -852,14 +761,12 @@ export default function AppearanceScreen() {
                         {
                           backgroundColor: isSelected
                             ? theme.isDark
-                              ? 'rgba(255,255,255,0.08)'
-                              : 'rgba(15,23,42,0.05)'
-                            : theme.isDark
-                              ? 'rgba(255,255,255,0.03)'
-                              : 'rgba(0,0,0,0.02)',
+                              ? theme.colors.surfaceElevated
+                              : theme.colors.surfaceMuted
+                            : theme.colors.surface,
                           borderColor: isSelected
                             ? pal.accentColor
-                            : theme.colors.borderLight,
+                            : theme.colors.border,
                           borderWidth: isSelected ? 2 : 1,
                         },
                       ]}
@@ -970,14 +877,12 @@ export default function AppearanceScreen() {
                         {
                           backgroundColor: isSelected
                             ? theme.isDark
-                              ? 'rgba(255,255,255,0.08)'
-                              : 'rgba(15,23,42,0.05)'
-                            : theme.isDark
-                              ? 'rgba(255,255,255,0.03)'
-                              : 'rgba(0,0,0,0.02)',
+                              ? theme.colors.surfaceElevated
+                              : theme.colors.surfaceMuted
+                            : theme.colors.surface,
                           borderColor: isSelected
                             ? pal.accentColor
-                            : theme.colors.borderLight,
+                            : theme.colors.border,
                           borderWidth: isSelected ? 2 : 1,
                         },
                       ]}
@@ -1655,9 +1560,9 @@ export default function AppearanceScreen() {
                       {
                         color: theme.colors.textPrimary,
                         backgroundColor: theme.isDark
-                          ? 'rgba(255,255,255,0.04)'
-                          : 'rgba(0,0,0,0.03)',
-                        borderColor: theme.colors.borderLight,
+                          ? theme.colors.surfaceElevated
+                          : theme.colors.surfaceMuted,
+                        borderColor: theme.colors.border,
                       },
                     ]}
                     value={customHex}
@@ -1666,18 +1571,23 @@ export default function AppearanceScreen() {
                       if (/^#[0-9A-F]{6}$/i.test(t)) setBackgroundColor(t);
                     }}
                     maxLength={7}
-                    placeholder="#0F172A"
+                    placeholder="#000000"
                     placeholderTextColor={theme.colors.textTertiary}
+                    keyboardAppearance={theme.isDark ? 'dark' : 'light'}
                     autoCapitalize="characters"
                   />
                   <Pressable
                     onPress={() => saveCustomColor(customHex)}
                     style={[
                       styles.applyBtn,
-                      { backgroundColor: theme.colors.primary },
+                      { backgroundColor: theme.colors.accent },
                     ]}
                   >
-                    <AppIcon name="check" size={16} color="#FFFFFF" />
+                    <AppIcon
+                      name="check"
+                      size={16}
+                      color={theme.colors.accentOn}
+                    />
                   </Pressable>
                 </View>
               </AppearancePanel>

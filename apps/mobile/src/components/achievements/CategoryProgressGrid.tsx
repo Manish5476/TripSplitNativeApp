@@ -61,17 +61,11 @@ export function CategoryProgressGrid({
             styles.catPill,
             {
               backgroundColor: !selectedCategoryId
-                ? theme.isDark
-                  ? '#EA580C'
-                  : '#EA580C'
-                : theme.isDark
-                  ? 'rgba(30, 41, 59, 0.8)'
-                  : '#FFFFFF',
+                ? theme.colors.accent
+                : theme.colors.surface,
               borderColor: !selectedCategoryId
-                ? '#EA580C'
-                : theme.isDark
-                  ? 'rgba(255,255,255,0.08)'
-                  : 'rgba(0,0,0,0.06)',
+                ? theme.colors.accent
+                : theme.colors.border,
             },
             Platform.OS === 'web' &&
               hovered &&
@@ -84,10 +78,8 @@ export function CategoryProgressGrid({
               styles.iconBubble,
               {
                 backgroundColor: !selectedCategoryId
-                  ? 'rgba(255,255,255,0.2)'
-                  : theme.isDark
-                    ? 'rgba(255,255,255,0.06)'
-                    : '#F1F5F9',
+                  ? 'rgba(0,0,0,0.12)'
+                  : theme.colors.surfaceElevated,
               },
             ]}
           >
@@ -95,7 +87,9 @@ export function CategoryProgressGrid({
               name="award"
               size={14}
               color={
-                !selectedCategoryId ? '#FFFFFF' : theme.colors.textSecondary
+                !selectedCategoryId
+                  ? theme.colors.accentOn
+                  : theme.colors.textSecondary
               }
             />
           </View>
@@ -105,7 +99,7 @@ export function CategoryProgressGrid({
                 styles.pillTitle,
                 {
                   color: !selectedCategoryId
-                    ? '#FFFFFF'
+                    ? theme.colors.accentOn
                     : theme.colors.textPrimary,
                 },
               ]}
@@ -117,7 +111,7 @@ export function CategoryProgressGrid({
                 styles.pillCount,
                 {
                   color: !selectedCategoryId
-                    ? 'rgba(255,255,255,0.85)'
+                    ? theme.colors.accentOn
                     : theme.colors.textTertiary,
                 },
               ]}
@@ -146,15 +140,11 @@ export function CategoryProgressGrid({
                   styles.catPill,
                   {
                     backgroundColor: isSelected
-                      ? '#EA580C'
-                      : theme.isDark
-                        ? 'rgba(30, 41, 59, 0.8)'
-                        : '#FFFFFF',
+                      ? theme.colors.accent
+                      : theme.colors.surface,
                     borderColor: isSelected
-                      ? '#EA580C'
-                      : theme.isDark
-                        ? 'rgba(255,255,255,0.08)'
-                        : 'rgba(0,0,0,0.06)',
+                      ? theme.colors.accent
+                      : theme.colors.border,
                   },
                   Platform.OS === 'web' &&
                     hovered &&
@@ -168,13 +158,11 @@ export function CategoryProgressGrid({
                     {
                       backgroundColor: isSelected
                         ? 'rgba(255,255,255,0.2)'
-                        : isCompleted
-                          ? theme.isDark
-                            ? 'rgba(16, 185, 129, 0.15)'
-                            : '#ECFDF5'
-                          : theme.isDark
-                            ? 'rgba(255,255,255,0.06)'
-                            : '#F1F5F9',
+                        : theme.colors.surfaceElevated,
+                      borderWidth: isSelected ? 0 : 1,
+                      borderColor: isCompleted
+                        ? theme.colors.positive
+                        : theme.colors.border,
                     },
                   ]}
                 >
@@ -198,9 +186,9 @@ export function CategoryProgressGrid({
                       styles.pillCount,
                       {
                         color: isSelected
-                          ? 'rgba(255,255,255,0.85)'
+                          ? theme.colors.accentOn
                           : isCompleted
-                            ? theme.colors.success
+                            ? theme.colors.positive
                             : theme.colors.textTertiary,
                       },
                     ]}

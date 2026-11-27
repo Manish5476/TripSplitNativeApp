@@ -11,7 +11,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, Stack } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 
 import {
   useQuickStats,
@@ -26,7 +25,9 @@ import AppIcon from '../../components/common/AppIcon';
 import GlobalLoader from '../../components/common/GlobalLoader';
 import { GlobalBackground } from '../../components/ui/GlobalBackground';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { GlassCard } from '../../components/ui/GlassCard';
+import { Card } from '../../components/ui/Card';
+import { TripTabs } from '../../components/ui/TripTabs';
+import { typeScale } from '@tripsplit/design-system';
 import { useAds } from '../../hooks/useAds';
 import { useAdPlacement } from '../../hooks/useAdPlacement';
 import { TravelAffiliateCard } from '../../components/ads/TravelAffiliateCard';
@@ -304,10 +305,7 @@ export default function AnalyticsScreen() {
       >
         <View style={styles.mainWrapper}>
           {/* Timeframe Filter Pills */}
-          <GlassCard
-            style={styles.filterBarCard}
-            intensity={theme.isDark ? 16 : 24}
-          >
+          <Card variant="outlined" padding={12} style={styles.filterBarCard}>
             <Text
               style={[
                 styles.filterBarLabel,
@@ -316,45 +314,20 @@ export default function AnalyticsScreen() {
             >
               TIMEFRAME
             </Text>
-            <View style={styles.filterPillsRow}>
-              {(['1M', '3M', '6M', '1Y', 'ALL'] as const).map(range => {
-                const isActive = timeRange === range;
-                return (
-                  <Pressable
-                    key={range}
-                    onPress={() => {
-                      haptics.light();
-                      setTimeRange(range);
-                    }}
-                    style={[
-                      styles.filterPill,
-                      isActive
-                        ? { backgroundColor: theme.colors.primary }
-                        : {
-                            backgroundColor: theme.isDark
-                              ? 'rgba(255,255,255,0.06)'
-                              : 'rgba(0,0,0,0.04)',
-                          },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.filterPillText,
-                        {
-                          color: isActive
-                            ? theme.colors.textInverse
-                            : theme.colors.textSecondary,
-                          fontWeight: isActive ? '800' : '600',
-                        },
-                      ]}
-                    >
-                      {range}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </GlassCard>
+            <TripTabs<'1M' | '3M' | '6M' | '1Y' | 'ALL'>
+              tabs={[
+                { id: '1M', label: '1M' },
+                { id: '3M', label: '3M' },
+                { id: '6M', label: '6M' },
+                { id: '1Y', label: '1Y' },
+                { id: 'ALL', label: 'ALL' },
+              ]}
+              activeTab={timeRange}
+              onChange={setTimeRange}
+              variant="segmented"
+              size="sm"
+            />
+          </Card>
 
           {/* AdMob Banner Slot for Free Users */}
           {!isAdFree && (
@@ -383,20 +356,34 @@ export default function AnalyticsScreen() {
               >
                 <View style={styles.metricsRow}>
                   {/* Tile 1: Total Spent */}
-                  <GlassCard
+                  <Card
+                    variant="outlined"
+                    padding={14}
                     style={styles.metricTile}
-                    intensity={theme.isDark ? 16 : 24}
                   >
                     <View style={styles.metricHeaderRow}>
                       <View
                         style={[
                           styles.iconAura,
-                          { backgroundColor: '#FEE2E2' },
+                          {
+                            backgroundColor: theme.colors.surfaceElevated,
+                            borderColor: theme.colors.border,
+                            borderWidth: 1,
+                          },
                         ]}
                       >
-                        <AppIcon name="credit-card" size={15} color="#EF4444" />
+                        <AppIcon
+                          name="credit-card"
+                          size={14}
+                          color={theme.colors.negative}
+                        />
                       </View>
-                      <Text style={[styles.metricTag, { color: '#EF4444' }]}>
+                      <Text
+                        style={[
+                          styles.metricTag,
+                          { color: theme.colors.textSecondary },
+                        ]}
+                      >
                         TOTAL OUTFLOW
                       </Text>
                     </View>
@@ -416,27 +403,46 @@ export default function AnalyticsScreen() {
                     >
                       {totalTransactions} total entries
                     </Text>
-                  </GlassCard>
+                  </Card>
 
                   {/* Tile 2: Daily Burn Rate */}
-                  <GlassCard
+                  <Card
+                    variant="outlined"
+                    padding={14}
                     style={styles.metricTile}
-                    intensity={theme.isDark ? 16 : 24}
                   >
                     <View style={styles.metricHeaderRow}>
                       <View
                         style={[
                           styles.iconAura,
-                          { backgroundColor: '#ECFDF5' },
+                          {
+                            backgroundColor: theme.colors.surfaceElevated,
+                            borderColor: theme.colors.border,
+                            borderWidth: 1,
+                          },
                         ]}
                       >
-                        <AppIcon name="activity" size={15} color="#10B981" />
+                        <AppIcon
+                          name="activity"
+                          size={14}
+                          color={theme.colors.positive}
+                        />
                       </View>
-                      <Text style={[styles.metricTag, { color: '#10B981' }]}>
+                      <Text
+                        style={[
+                          styles.metricTag,
+                          { color: theme.colors.textSecondary },
+                        ]}
+                      >
                         BURN RATE / DAY
                       </Text>
                     </View>
-                    <Text style={[styles.metricValue, { color: '#10B981' }]}>
+                    <Text
+                      style={[
+                        styles.metricValue,
+                        { color: theme.colors.positive },
+                      ]}
+                    >
                       ₹{Math.round(avgPerDay).toLocaleString('en-IN')}
                     </Text>
                     <Text
@@ -447,29 +453,39 @@ export default function AnalyticsScreen() {
                     >
                       Daily average
                     </Text>
-                  </GlassCard>
+                  </Card>
                 </View>
 
                 <View style={styles.metricsRow}>
                   {/* Tile 3: Peak Single Expense */}
-                  <GlassCard
+                  <Card
+                    variant="outlined"
+                    padding={14}
                     style={styles.metricTile}
-                    intensity={theme.isDark ? 16 : 24}
                   >
                     <View style={styles.metricHeaderRow}>
                       <View
                         style={[
                           styles.iconAura,
-                          { backgroundColor: '#EFF6FF' },
+                          {
+                            backgroundColor: theme.colors.surfaceElevated,
+                            borderColor: theme.colors.border,
+                            borderWidth: 1,
+                          },
                         ]}
                       >
                         <AppIcon
                           name="arrow-up-right"
-                          size={15}
-                          color="#2563EB"
+                          size={14}
+                          color={theme.colors.accent}
                         />
                       </View>
-                      <Text style={[styles.metricTag, { color: '#2563EB' }]}>
+                      <Text
+                        style={[
+                          styles.metricTag,
+                          { color: theme.colors.textSecondary },
+                        ]}
+                      >
                         PEAK SINGLE COST
                       </Text>
                     </View>
@@ -494,27 +510,37 @@ export default function AnalyticsScreen() {
                     >
                       {highestExpense?.title || 'No single peak recorded'}
                     </Text>
-                  </GlassCard>
+                  </Card>
 
                   {/* Tile 4: Lowest Transaction */}
-                  <GlassCard
+                  <Card
+                    variant="outlined"
+                    padding={14}
                     style={styles.metricTile}
-                    intensity={theme.isDark ? 16 : 24}
                   >
                     <View style={styles.metricHeaderRow}>
                       <View
                         style={[
                           styles.iconAura,
-                          { backgroundColor: '#FEF3C7' },
+                          {
+                            backgroundColor: theme.colors.surfaceElevated,
+                            borderColor: theme.colors.border,
+                            borderWidth: 1,
+                          },
                         ]}
                       >
                         <AppIcon
                           name="arrow-down-left"
-                          size={15}
-                          color="#D97706"
+                          size={14}
+                          color={theme.colors.warning}
                         />
                       </View>
-                      <Text style={[styles.metricTag, { color: '#D97706' }]}>
+                      <Text
+                        style={[
+                          styles.metricTag,
+                          { color: theme.colors.textSecondary },
+                        ]}
+                      >
                         MIN TRANSACTION
                       </Text>
                     </View>
@@ -537,7 +563,7 @@ export default function AnalyticsScreen() {
                     >
                       {lowestExpense?.title || 'Base entry'}
                     </Text>
-                  </GlassCard>
+                  </Card>
                 </View>
               </View>
 
@@ -549,18 +575,27 @@ export default function AnalyticsScreen() {
                 <View style={[styles.bentoColumn, isDesktop && { flex: 1.25 }]}>
                   {/* Category Breakdown Panel */}
                   {categories.length > 0 && (
-                    <GlassCard
+                    <Card
+                      variant="outlined"
+                      padding={18}
                       style={styles.panelCard}
-                      intensity={theme.isDark ? 18 : 30}
                     >
                       <View style={styles.panelHeader}>
                         <View
                           style={[
                             styles.panelIconWrap,
-                            { backgroundColor: '#EDE9FE' },
+                            {
+                              backgroundColor: theme.colors.surfaceElevated,
+                              borderColor: theme.colors.border,
+                              borderWidth: 1,
+                            },
                           ]}
                         >
-                          <AppIcon name="pie-chart" size={16} color="#8B5CF6" />
+                          <AppIcon
+                            name="pie-chart"
+                            size={16}
+                            color={theme.colors.accent}
+                          />
                         </View>
                         <View style={{ flex: 1 }}>
                           <Text
@@ -596,13 +631,18 @@ export default function AnalyticsScreen() {
                                   <View
                                     style={[
                                       styles.catIconWrap,
-                                      { backgroundColor: `${config.color}15` },
+                                      {
+                                        backgroundColor:
+                                          theme.colors.surfaceElevated,
+                                        borderColor: theme.colors.border,
+                                        borderWidth: 1,
+                                      },
                                     ]}
                                   >
                                     <AppIcon
                                       name={config.icon as any}
                                       size={14}
-                                      color={config.color}
+                                      color={theme.colors.accent}
                                     />
                                   </View>
                                   <Text
@@ -638,7 +678,7 @@ export default function AnalyticsScreen() {
                                   <Text
                                     style={[
                                       styles.categoryPercent,
-                                      { color: config.color },
+                                      { color: theme.colors.accent },
                                     ]}
                                   >
                                     {percent.toFixed(1)}%
@@ -651,9 +691,8 @@ export default function AnalyticsScreen() {
                                 style={[
                                   styles.progressTrack,
                                   {
-                                    backgroundColor: theme.isDark
-                                      ? 'rgba(255,255,255,0.06)'
-                                      : 'rgba(0,0,0,0.05)',
+                                    backgroundColor:
+                                      theme.colors.surfaceElevated,
                                   },
                                 ]}
                               >
@@ -662,7 +701,7 @@ export default function AnalyticsScreen() {
                                     styles.progressFill,
                                     {
                                       width: `${Math.max(percent, 2)}%`,
-                                      backgroundColor: config.color,
+                                      backgroundColor: theme.colors.accent,
                                     },
                                   ]}
                                 />
@@ -671,26 +710,31 @@ export default function AnalyticsScreen() {
                           );
                         })}
                       </View>
-                    </GlassCard>
+                    </Card>
                   )}
 
-                  {/* Monthly Outflow Rhythm (Custom Flex Bars) */}
+                  {/* Monthly Outflow Rhythm */}
                   {monthlySpending.length > 0 && (
-                    <GlassCard
+                    <Card
+                      variant="outlined"
+                      padding={18}
                       style={styles.panelCard}
-                      intensity={theme.isDark ? 18 : 30}
                     >
                       <View style={styles.panelHeader}>
                         <View
                           style={[
                             styles.panelIconWrap,
-                            { backgroundColor: '#EFF6FF' },
+                            {
+                              backgroundColor: theme.colors.surfaceElevated,
+                              borderColor: theme.colors.border,
+                              borderWidth: 1,
+                            },
                           ]}
                         >
                           <AppIcon
                             name="bar-chart-2"
                             size={16}
-                            color="#2563EB"
+                            color={theme.colors.accent}
                           />
                         </View>
                         <View style={{ flex: 1 }}>
@@ -738,19 +782,18 @@ export default function AnalyticsScreen() {
                                 style={[
                                   styles.barTrack,
                                   {
-                                    backgroundColor: theme.isDark
-                                      ? 'rgba(255,255,255,0.06)'
-                                      : 'rgba(0,0,0,0.05)',
+                                    backgroundColor:
+                                      theme.colors.surfaceElevated,
                                   },
                                 ]}
                               >
-                                <LinearGradient
-                                  colors={['#38BDF8', '#2563EB']}
-                                  start={{ x: 0, y: 0 }}
-                                  end={{ x: 0, y: 1 }}
+                                <View
                                   style={[
                                     styles.barFill,
-                                    { height: `${heightPct}%` },
+                                    {
+                                      height: `${heightPct}%`,
+                                      backgroundColor: theme.colors.accent,
+                                    },
                                   ]}
                                 />
                               </View>
@@ -769,7 +812,7 @@ export default function AnalyticsScreen() {
                           );
                         })}
                       </View>
-                    </GlassCard>
+                    </Card>
                   )}
                 </View>
 
@@ -777,18 +820,27 @@ export default function AnalyticsScreen() {
                 <View style={[styles.bentoColumn, isDesktop && { flex: 1 }]}>
                   {/* Trip Breakdown Panel */}
                   {tripBreakdown.length > 0 && (
-                    <GlassCard
+                    <Card
+                      variant="outlined"
+                      padding={18}
                       style={styles.panelCard}
-                      intensity={theme.isDark ? 18 : 30}
                     >
                       <View style={styles.panelHeader}>
                         <View
                           style={[
                             styles.panelIconWrap,
-                            { backgroundColor: '#ECFDF5' },
+                            {
+                              backgroundColor: theme.colors.surfaceElevated,
+                              borderColor: theme.colors.border,
+                              borderWidth: 1,
+                            },
                           ]}
                         >
-                          <AppIcon name="map" size={16} color="#10B981" />
+                          <AppIcon
+                            name="map"
+                            size={16}
+                            color={theme.colors.positive}
+                          />
                         </View>
                         <View style={{ flex: 1 }}>
                           <Text
@@ -820,9 +872,8 @@ export default function AnalyticsScreen() {
                             style={[
                               styles.tripItem,
                               {
-                                backgroundColor: theme.isDark
-                                  ? 'rgba(255,255,255,0.04)'
-                                  : 'rgba(0,0,0,0.03)',
+                                backgroundColor: theme.colors.surfaceElevated,
+                                borderColor: theme.colors.border,
                               },
                             ]}
                           >
@@ -862,7 +913,7 @@ export default function AnalyticsScreen() {
                               <Text
                                 style={[
                                   styles.tripPercent,
-                                  { color: theme.colors.primary },
+                                  { color: theme.colors.accent },
                                 ]}
                               >
                                 {Number(t.percentage || 0).toFixed(0)}% of total
@@ -871,23 +922,32 @@ export default function AnalyticsScreen() {
                           </Pressable>
                         ))}
                       </View>
-                    </GlassCard>
+                    </Card>
                   )}
 
                   {/* Day of Week Habits */}
                   {dayPattern.length > 0 && (
-                    <GlassCard
+                    <Card
+                      variant="outlined"
+                      padding={18}
                       style={styles.panelCard}
-                      intensity={theme.isDark ? 18 : 30}
                     >
                       <View style={styles.panelHeader}>
                         <View
                           style={[
                             styles.panelIconWrap,
-                            { backgroundColor: '#FEF3C7' },
+                            {
+                              backgroundColor: theme.colors.surfaceElevated,
+                              borderColor: theme.colors.border,
+                              borderWidth: 1,
+                            },
                           ]}
                         >
-                          <AppIcon name="calendar" size={16} color="#D97706" />
+                          <AppIcon
+                            name="calendar"
+                            size={16}
+                            color={theme.colors.accent}
+                          />
                         </View>
                         <View style={{ flex: 1 }}>
                           <Text
@@ -923,9 +983,8 @@ export default function AnalyticsScreen() {
                                 style={[
                                   styles.dayBarTrack,
                                   {
-                                    backgroundColor: theme.isDark
-                                      ? 'rgba(255,255,255,0.06)'
-                                      : 'rgba(0,0,0,0.05)',
+                                    backgroundColor:
+                                      theme.colors.surfaceElevated,
                                   },
                                 ]}
                               >
@@ -936,8 +995,8 @@ export default function AnalyticsScreen() {
                                       height: `${heightPct}%`,
                                       backgroundColor:
                                         val > 0
-                                          ? '#F59E0B'
-                                          : theme.colors.borderLight,
+                                          ? theme.colors.accent
+                                          : theme.colors.border,
                                     },
                                   ]}
                                 />
@@ -954,26 +1013,31 @@ export default function AnalyticsScreen() {
                           );
                         })}
                       </View>
-                    </GlassCard>
+                    </Card>
                   )}
 
                   {/* Year-over-Year Delta Tile */}
                   {yearly?.yearOverYear && (
-                    <GlassCard
+                    <Card
+                      variant="outlined"
+                      padding={18}
                       style={styles.panelCard}
-                      intensity={theme.isDark ? 18 : 30}
                     >
                       <View style={styles.panelHeader}>
                         <View
                           style={[
                             styles.panelIconWrap,
-                            { backgroundColor: '#EFF6FF' },
+                            {
+                              backgroundColor: theme.colors.surfaceElevated,
+                              borderColor: theme.colors.border,
+                              borderWidth: 1,
+                            },
                           ]}
                         >
                           <AppIcon
                             name="trending-up"
                             size={16}
-                            color="#2563EB"
+                            color={theme.colors.accent}
                           />
                         </View>
                         <View style={{ flex: 1 }}>
@@ -999,7 +1063,10 @@ export default function AnalyticsScreen() {
                       <View style={styles.yoyBlock}>
                         <View style={styles.yoyDeltaRow}>
                           <Text
-                            style={[styles.yoyDeltaValue, { color: '#10B981' }]}
+                            style={[
+                              styles.yoyDeltaValue,
+                              { color: theme.colors.positive },
+                            ]}
                           >
                             {yearly.yearOverYear.trend === 'up' ? '↑' : '↓'}
                             {yearly.yearOverYear.changePercent}%
@@ -1014,7 +1081,7 @@ export default function AnalyticsScreen() {
                           </Text>
                         </View>
                       </View>
-                    </GlassCard>
+                    </Card>
                   )}
 
                   {/* Contextual Affiliate Banner & Pro Upgrade for Free Users */}
@@ -1026,9 +1093,10 @@ export default function AnalyticsScreen() {
                       />
                       <TravelAffiliateCard compact />
 
-                      <GlassCard
-                        style={{ marginTop: 14, padding: 16, borderRadius: 16 }}
-                        intensity={theme.isDark ? 20 : 30}
+                      <Card
+                        variant="outlined"
+                        padding={16}
+                        style={{ marginTop: 14 }}
                       >
                         <View
                           style={{
@@ -1051,13 +1119,13 @@ export default function AnalyticsScreen() {
                               <AppIcon
                                 name="sparkles"
                                 size={14}
-                                color="#8B5CF6"
+                                color={theme.colors.accent}
                               />
                               <Text
                                 style={{
                                   fontSize: 13,
-                                  fontWeight: '800',
-                                  color: '#8B5CF6',
+                                  fontWeight: '700',
+                                  color: theme.colors.accent,
                                 }}
                               >
                                 TRIPSPLIT PRO
@@ -1090,14 +1158,14 @@ export default function AnalyticsScreen() {
                                 paddingVertical: 10,
                                 paddingHorizontal: 16,
                                 borderRadius: 12,
-                                backgroundColor: theme.colors.primary,
+                                backgroundColor: theme.colors.accent,
                                 opacity: pressed ? 0.85 : 1,
                               },
                             ]}
                           >
                             <Text
                               style={{
-                                color: theme.colors.textInverse,
+                                color: theme.colors.accentOn,
                                 fontWeight: '700',
                                 fontSize: 13,
                               }}
@@ -1106,7 +1174,7 @@ export default function AnalyticsScreen() {
                             </Text>
                           </Pressable>
                         </View>
-                      </GlassCard>
+                      </Card>
                     </View>
                   )}
                 </View>
@@ -1149,9 +1217,7 @@ function createStyles(theme: Theme, isDesktop: boolean) {
       paddingHorizontal: 16,
       paddingBottom: 12,
       borderBottomWidth: 1,
-      borderBottomColor: theme.isDark
-        ? 'rgba(255,255,255,0.06)'
-        : 'rgba(15,23,42,0.05)',
+      borderBottomColor: theme.colors.border,
       zIndex: 10,
     },
     headerInner: {
@@ -1168,58 +1234,32 @@ function createStyles(theme: Theme, isDesktop: boolean) {
       gap: 12,
     },
     iconBtn: {
-      width: 36,
-      height: 36,
+      width: 38,
+      height: 38,
       borderRadius: 12,
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1,
-      borderColor: theme.isDark
-        ? 'rgba(255,255,255,0.06)'
-        : 'rgba(15,23,42,0.05)',
+      borderColor: theme.colors.border,
     },
     headerTitle: {
-      fontSize: 18,
-      fontWeight: '900',
-      letterSpacing: -0.4,
+      ...typeScale.title,
+      fontSize: 20,
+      fontWeight: '700',
     },
     headerSub: {
-      fontSize: 12,
-      fontWeight: '500',
+      ...typeScale.caption,
       marginTop: 1,
     },
 
     // Timeframe Filter Bar
     filterBarCard: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 14,
-      paddingVertical: 10,
-      borderRadius: 18,
-      borderWidth: 1,
-      borderColor: theme.isDark
-        ? 'rgba(255,255,255,0.06)'
-        : 'rgba(15,23,42,0.05)',
       gap: 10,
     },
     filterBarLabel: {
-      fontSize: 9.5,
-      fontWeight: '800',
+      fontSize: 10,
+      fontWeight: '700',
       letterSpacing: 0.8,
-    },
-    filterPillsRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-    },
-    filterPill: {
-      paddingHorizontal: 12,
-      paddingVertical: 6,
-      borderRadius: 999,
-    },
-    filterPillText: {
-      fontSize: 11.5,
     },
 
     // Bento Top Strip (4-Tile)
@@ -1236,27 +1276,6 @@ function createStyles(theme: Theme, isDesktop: boolean) {
     },
     metricTile: {
       flex: 1,
-      padding: 12,
-      borderRadius: 18,
-      borderWidth: 1,
-      borderColor: theme.isDark
-        ? 'rgba(255,255,255,0.06)'
-        : 'rgba(15,23,42,0.05)',
-
-      ...Platform.select({
-        web: {
-          boxShadow: '0 4px 16px rgba(0,0,0,0.02)',
-        } as any,
-
-        default: {
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.1,
-          shadowRadius: 10,
-          elevation: 4,
-        },
-      }),
-
       justifyContent: 'space-between',
       gap: 4,
     },
@@ -1274,61 +1293,34 @@ function createStyles(theme: Theme, isDesktop: boolean) {
       justifyContent: 'center',
     },
     metricTag: {
-      fontSize: 9,
-      fontWeight: '800',
-      letterSpacing: 0.6,
+      fontSize: 9.5,
+      fontWeight: '700',
+      letterSpacing: 0.5,
     },
     metricValue: {
-      fontSize: 18,
-      fontWeight: '900',
-      letterSpacing: -0.4,
+      ...typeScale.title,
+      fontSize: 20,
+      fontWeight: '700',
     },
     metricSub: {
-      fontSize: 10,
-      fontWeight: '500',
+      ...typeScale.micro,
     },
 
     // Bento Split Layout
     bentoSplit: {
-      gap: 16,
+      gap: 14,
     },
     desktopSplit: {
       flexDirection: 'row',
       alignItems: 'flex-start',
     },
     bentoColumn: {
-      gap: 16,
+      gap: 14,
       width: '100%',
     },
 
     // Panels
     panelCard: {
-      borderRadius: 22,
-      padding: 18,
-      borderWidth: 1,
-      borderColor: theme.isDark
-        ? 'rgba(255,255,255,0.06)'
-        : 'rgba(15,23,42,0.05)',
-
-      ...Platform.select({
-        web: {
-          boxShadow: '0 4px 16px rgba(0,0,0,0.02)',
-        } as any,
-
-        default: {
-          shadowColor: '#000',
-
-          shadowOffset: {
-            width: 0,
-            height: 4,
-          },
-
-          shadowOpacity: 0.1,
-          shadowRadius: 10,
-          elevation: 4,
-        },
-      }),
-
       gap: 14,
     },
     panelHeader: {

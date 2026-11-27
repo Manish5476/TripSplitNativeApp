@@ -99,7 +99,7 @@ const NUM_CONFETTI = 36;
 const CONFETTI_COLORS = [
   '#F59E0B',
   '#EC4899',
-  '#3B82F6',
+  '#0EA5E9',
   '#10B981',
   '#8B5CF6',
   '#EF4444',
@@ -284,7 +284,7 @@ export function AchievementPopup({
         onLayout={e => setDimensions(e.nativeEvent.layout)}
       >
         <LinearGradient
-          colors={['#0F172A', '#1E1B4B', '#1E293B']}
+          colors={['#141416', '#0B0B0C', '#141416']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={[styles.card, { borderColor: `${accentColor}40` }]}
@@ -531,7 +531,7 @@ function createStyles(theme: Theme) {
       alignItems: 'center',
       zIndex: 99999,
       padding: 16,
-      backgroundColor: 'rgba(15, 23, 42, 0.75)',
+      backgroundColor: 'rgba(0, 0, 0, 0.72)',
     },
     container: {
       width: '100%',

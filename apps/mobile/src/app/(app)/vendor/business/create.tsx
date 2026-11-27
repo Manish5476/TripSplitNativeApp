@@ -1,45 +1,54 @@
-// src/app/(app)/vendor/business/create.tsx
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
+  Text,
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
+  Pressable,
   Alert,
   TextInput,
   Platform,
   KeyboardAvoidingView,
   Modal,
   Image,
+  ActivityIndicator,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
+import { BusinessThemeScope } from '@tripsplit/design-system';
 import { useTheme } from '../../../../providers/ThemeProvider';
-import { Typography } from '../../../../components/ui/Typography';
-import { GlassCard } from '../../../../components/ui/GlassCard';
-import { Button } from '../../../../components/ui/Button';
-import { Badge } from '../../../../components/ui/Badge';
-import { GlobalBackground } from '../../../../components/ui/GlobalBackground';
-import AppIcon from '../../../../components/common/AppIcon';
 import { useCreateVendorBusiness } from '../../../../hooks/useLocal';
 import { LeafletMap } from '../../../../components/map/LeafletMap';
 import { localMasterApi } from '../../../../services/api/local/master.api';
 import { localVendorApi } from '../../../../services/api/local/vendor.api';
 import { usersApi } from '../../../../services/api/users.api';
-import type { BusinessCategory } from '../../../../types/local.types';
 import { ServiceFacilityForm } from '../../../../components/vendor/ServiceFacilityForm';
-import { ServiceBadges } from '../../../../components/vendor/ServiceBadges';
-
-interface DraftService {
-  id: string;
-  serviceName: string;
-  serviceType: string;
-  price: string;
-  priceUnit: string;
-  description: string;
-  attributes?: Record<string, any>;
-}
+import {
+  Card,
+  ChecklistRow,
+  RetryErrorState,
+  SectionHeader,
+  StatusChip,
+} from '../../../../components/ui';
+import AppIcon from '../../../../components/common/AppIcon';
+import {
+  businessServiceFormSchema,
+  extractZodFieldErrors,
+} from '../../../../utils/businessValidation';
+import {
+  clearOnboardingWizardDraft,
+  createEmptyOnboardingDraft,
+  loadOnboardingWizardDraft,
+  OnboardingWizardDraft,
+  saveOnboardingWizardDraft,
+  validateWizardStep,
+  WIZARD_STEPS,
+  WizardDraftService,
+} from '../../../../utils/onboardingWizard';
+import { normalizeApiError } from '../../../../utils/error';
+import { haptics } from '../../../../utils/haptics';
+import { showToast } from '../../../../utils/toast';
 
 interface CategoryOption {
   key: string;
@@ -49,1575 +58,2166 @@ interface CategoryOption {
 
 const DEFAULT_CATEGORIES: CategoryOption[] = [
   { key: 'hotel', label: 'Hotel', icon: 'hotel' },
-  { key: 'resort', label: 'Resort', icon: 'umbrella-beach' },
+  { key: 'resort', label: 'Resort', icon: 'sun' },
   { key: 'homestay', label: 'Homestay', icon: 'home' },
   { key: 'hostel', label: 'Hostel', icon: 'bed' },
   { key: 'restaurant', label: 'Restaurant', icon: 'utensils' },
   { key: 'cafe', label: 'Cafe', icon: 'coffee' },
-  { key: 'bakery', label: 'Bakery', icon: 'bread-slice' },
-  { key: 'cab', label: 'Cab / Taxi', icon: 'taxi' },
-  { key: 'bike_rental', label: 'Bike Rental', icon: 'motorcycle' },
+  { key: 'bakery', label: 'Bakery', icon: 'utensils' },
+  { key: 'cab', label: 'Cab / Taxi', icon: 'car' },
+  { key: 'bike_rental', label: 'Bike Rental', icon: 'navigation' },
   { key: 'car_rental', label: 'Car Rental', icon: 'car' },
-  { key: 'tour_guide', label: 'Tour Guide', icon: 'user-check' },
+  { key: 'tour_guide', label: 'Tour Guide', icon: 'compass' },
   { key: 'tour_operator', label: 'Tour Operator', icon: 'map' },
   { key: 'activity_provider', label: 'Activity Provider', icon: 'compass' },
-  { key: 'shop', label: 'Shop / Store', icon: 'shopping-bag' },
-  { key: 'travel_agent', label: 'Travel Agent', icon: 'plane' },
+  { key: 'shop', label: 'Retail & Craft', icon: 'shopping-bag' },
+  { key: 'travel_agent', label: 'Travel Agent', icon: 'globe' },
   { key: 'photographer', label: 'Photographer', icon: 'camera' },
 ];
 
-const CUISINE_OPTIONS = [
-  'North Indian',
-  'South Indian',
-  'Chinese',
-  'Continental',
-  'Italian',
-  'Coastal / Seafood',
-  'Mughlai',
-  'Pan-Asian',
-  'Bakery / Desserts',
-  'Beverages / Bar',
-  'Multi-Cuisine',
+const SERVICE_TYPE_OPTIONS = [
+  { label: 'Room / Stay', value: 'room', defaultUnit: 'per night' },
+  { label: 'Dining / Table', value: 'table', defaultUnit: 'per person' },
+  { label: 'Dish / Item', value: 'menu_item', defaultUnit: 'per plate' },
+  { label: 'Package', value: 'package', defaultUnit: 'per person' },
+  { label: 'Activity', value: 'activity', defaultUnit: 'per person' },
+  { label: 'Tour', value: 'tour', defaultUnit: 'per person' },
+  { label: 'Rental', value: 'rental_unit', defaultUnit: 'per day' },
+  { label: 'Other', value: 'other', defaultUnit: 'per item' },
 ];
-
-const DIETARY_OPTIONS = [
-  { key: 'veg', label: '🟢 Veg' },
-  { key: 'non_veg', label: '🔴 Non-Veg' },
-  { key: 'vegan', label: '🌱 Vegan' },
-  { key: 'none', label: 'Not Specified' },
-];
-
-const MEAL_PERIODS = ['Breakfast', 'Lunch', 'Dinner', 'All Day', 'Buffet'];
 
 function extractCoordsFromUrl(url?: string): { lat?: number; lng?: number } {
   if (!url || typeof url !== 'string') return {};
   const trimmed = url.trim();
-
-  // Pattern 1: /@15.2993,74.1240
-  const atMatch = trimmed.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
-  if (atMatch) {
-    const lat = parseFloat(atMatch[1]);
-    const lng = parseFloat(atMatch[2]);
-    if (!isNaN(lat) && !isNaN(lng)) return { lat, lng };
+  const patterns = [
+    /@(-?\d+\.\d+),(-?\d+\.\d+)/,
+    /[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/,
+    /[?&]ll=(-?\d+\.\d+),(-?\d+\.\d+)/,
+    /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,
+  ];
+  for (const re of patterns) {
+    const m = trimmed.match(re);
+    if (m) {
+      const lat = parseFloat(m[1]);
+      const lng = parseFloat(m[2]);
+      if (!isNaN(lat) && !isNaN(lng)) return { lat, lng };
+    }
   }
-
-  // Pattern 2: ?q=15.2993,74.1240 or &q=15.2993,74.1240
-  const qMatch = trimmed.match(/[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/);
-  if (qMatch) {
-    const lat = parseFloat(qMatch[1]);
-    const lng = parseFloat(qMatch[2]);
-    if (!isNaN(lat) && !isNaN(lng)) return { lat, lng };
-  }
-
-  // Pattern 3: ?ll=15.2993,74.1240 or &ll=15.2993,74.1240
-  const llMatch = trimmed.match(/[?&]ll=(-?\d+\.\d+),(-?\d+\.\d+)/);
-  if (llMatch) {
-    const lat = parseFloat(llMatch[1]);
-    const lng = parseFloat(llMatch[2]);
-    if (!isNaN(lat) && !isNaN(lng)) return { lat, lng };
-  }
-
-  // Pattern 4: !3d15.2993!4d74.1240
-  const embedMatch = trimmed.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
-  if (embedMatch) {
-    const lat = parseFloat(embedMatch[1]);
-    const lng = parseFloat(embedMatch[2]);
-    if (!isNaN(lat) && !isNaN(lng)) return { lat, lng };
-  }
-
   return {};
 }
 
 export default function CreateBusinessScreen() {
+  return (
+    <BusinessThemeScope>
+      <CreateBusinessWizardInner />
+    </BusinessThemeScope>
+  );
+}
+
+function CreateBusinessWizardInner() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const createBusiness = useCreateVendorBusiness();
 
+  const [draft, setDraft] = useState<OnboardingWizardDraft>(
+    () => loadOnboardingWizardDraft() || createEmptyOnboardingDraft(),
+  );
+  const [hadRestoredDraft] = useState(() =>
+    Boolean(
+      loadOnboardingWizardDraft()?.businessName ||
+      loadOnboardingWizardDraft()?.category,
+    ),
+  );
   const [categories, setCategories] =
     useState<CategoryOption[]>(DEFAULT_CATEGORIES);
-  const [businessName, setBusinessName] = useState('');
-  const [category, setCategory] = useState<BusinessCategory | null>(null);
-  const [subcategory, setSubcategory] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
-  useEffect(() => {
-    let isMounted = true;
-    localMasterApi
-      .getBusinessCategories()
-      .then(res => {
-        if (!isMounted) return;
-        const items =
-          (res.data as any)?.data ||
-          (res as any)?.data ||
-          (Array.isArray(res.data) ? res.data : []);
-        if (Array.isArray(items) && items.length > 0) {
-          const mapped: CategoryOption[] = items.map((item: any) => {
-            const code = (
-              item.slug ||
-              item.code ||
-              item.id ||
-              ''
-            ).toLowerCase();
-            const fallbackIcon =
-              DEFAULT_CATEGORIES.find(c => c.key === code)?.icon || 'store';
-            return {
-              key: code,
-              label: item.name || item.title || code,
-              icon: item.icon || item.metadata?.icon || fallbackIcon,
-            };
-          });
-          setCategories(mapped);
-        }
-      })
-      .catch(() => {
-        // Fallback to DEFAULT_CATEGORIES
-      });
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-  const [city, setCity] = useState('');
-  const [state, setState] = useState('');
-  const [country, setCountry] = useState('India');
-  const [postalCode, setPostalCode] = useState('');
-  const [address, setAddress] = useState('');
-  const [latitude, setLatitude] = useState('');
-  const [longitude, setLongitude] = useState('');
-  const [googleMapsUrl, setGoogleMapsUrl] = useState('');
-  const [coordsAutoDetected, setCoordsAutoDetected] = useState(false);
-  const [phone, setPhone] = useState('');
-  const [whatsapp, setWhatsapp] = useState('');
-  const [email, setEmail] = useState('');
-  const [websiteUrl, setWebsiteUrl] = useState('');
-  const [description, setDescription] = useState('');
-
-  // Initial Cover Photo
-  const [coverPhotoUrl, setCoverPhotoUrl] = useState('');
-  const [isUploadingCover, setIsUploadingCover] = useState(false);
-
-  const handlePickCoverPhoto = async () => {
-    try {
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        allowsEditing: true,
-        quality: 0.85,
-      });
-
-      if (!result.canceled && result.assets?.[0]?.uri) {
-        setIsUploadingCover(true);
-        const res = await usersApi.uploadProfilePicture(result.assets[0].uri);
-        const uploadedUrl = res.data?.photoURL || res.data?.url;
-        if (uploadedUrl) {
-          setCoverPhotoUrl(uploadedUrl);
-        }
-      }
-    } catch (err: any) {
-      Alert.alert(
-        'Upload Error',
-        err.message || 'Could not process selected image.',
-      );
-    } finally {
-      setIsUploadingCover(false);
-    }
-  };
-
-  // Initial Services to create alongside the business
-  const [initialServices, setInitialServices] = useState<DraftService[]>([]);
-  const [draftServiceName, setDraftServiceName] = useState('');
-  const [draftServiceType, setDraftServiceType] = useState('other');
-  const [draftServiceAttrs, setDraftServiceAttrs] = useState<
-    Record<string, any>
-  >({});
-  const [draftServicePrice, setDraftServicePrice] = useState('');
-  const [draftServiceUnit, setDraftServiceUnit] = useState('per person');
-  const [draftServiceDesc, setDraftServiceDesc] = useState('');
-  const [showAddServiceForm, setShowAddServiceForm] = useState(false);
-
-  const handleAddDraftService = () => {
-    if (!draftServiceName.trim()) {
-      Alert.alert('Required', 'Please enter a name for this service/package.');
-      return;
-    }
-    const p = parseFloat(draftServicePrice);
-    if (isNaN(p) || p < 0) {
-      Alert.alert('Invalid Price', 'Please enter a valid price in ₹ INR.');
-      return;
-    }
-
-    const newService: DraftService = {
-      id: Date.now().toString(),
-      serviceName: draftServiceName.trim(),
-      serviceType: draftServiceType || 'other',
-      price: draftServicePrice.trim(),
-      priceUnit: draftServiceUnit.trim() || 'per person',
-      description: draftServiceDesc.trim(),
-      attributes:
-        Object.keys(draftServiceAttrs).length > 0
-          ? draftServiceAttrs
-          : undefined,
-    };
-    setInitialServices(prev => [...prev, newService]);
-    setDraftServiceName('');
-    setDraftServicePrice('');
-    setDraftServiceDesc('');
-    setDraftServiceType('other');
-    setDraftServiceUnit('per person');
-    setDraftServiceAttrs({});
-    setShowAddServiceForm(false);
-  };
-
-  const removeInitialService = (idToRemove: string) => {
-    setInitialServices(prev => prev.filter(s => s.id !== idToRemove));
-  };
-
-  // Map Picker Modal State
+  // Location pickers & map state
   const [isMapModalVisible, setIsMapModalVisible] = useState(false);
-  const [tempCoord, setTempCoord] = useState<{
-    latitude: number;
-    longitude: number;
-  }>({
+  const [tempCoord, setTempCoord] = useState({
     latitude: 20.5937,
     longitude: 78.9629,
   });
   const [isLocating, setIsLocating] = useState(false);
 
-  const inputStyle = [
-    styles.input,
-    {
-      color: theme.colors.textPrimary,
-      borderColor: theme.colors.borderLight,
-      backgroundColor: theme.isDark
-        ? 'rgba(255,255,255,0.05)'
-        : 'rgba(0,0,0,0.04)',
-    },
-  ];
+  // Photo picker & upload states
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [galleryUrlInput, setGalleryUrlInput] = useState('');
+
+  // First Service draft form state
+  const [showServiceForm, setShowServiceForm] = useState(false);
+  const [svcName, setSvcName] = useState('');
+  const [svcType, setSvcType] = useState('room');
+  const [svcPrice, setSvcPrice] = useState('');
+  const [svcUnit, setSvcUnit] = useState('per night');
+  const [svcDesc, setSvcDesc] = useState('');
+  const [svcAttrs, setSvcAttrs] = useState<Record<string, any>>({});
+  const [svcError, setSvcError] = useState<string | null>(null);
+
+  // Submitted Under Review SLA state
+  const [submittedResult, setSubmittedResult] = useState<{
+    id: string;
+    businessName: string;
+    city: string;
+    servicesCreated: number;
+  } | null>(null);
+
+  // Load live categories
+  useEffect(() => {
+    let mounted = true;
+    localMasterApi
+      .getBusinessCategories()
+      .then(res => {
+        if (!mounted) return;
+        const items =
+          (res.data as any)?.data ||
+          (res as any)?.data ||
+          (Array.isArray(res.data) ? res.data : []);
+        if (Array.isArray(items) && items.length > 0) {
+          setCategories(
+            items.map((item: any) => {
+              const code = String(
+                item.slug || item.code || item.id || '',
+              ).toLowerCase();
+              const fallback = DEFAULT_CATEGORIES.find(c => c.key === code);
+              return {
+                key: code,
+                label: item.name || item.title || code,
+                icon:
+                  item.icon ||
+                  item.metadata?.icon ||
+                  fallback?.icon ||
+                  'business',
+              };
+            }),
+          );
+        }
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // Auto-save wizard draft cleanly to MMKV
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isFirstRender = useRef(true);
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+    if (submittedResult) return;
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      saveOnboardingWizardDraft(draft);
+    }, 400);
+    return () => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    };
+  }, [draft, submittedResult]);
+
+  const updateField = <K extends keyof OnboardingWizardDraft>(
+    key: K,
+    value: OnboardingWizardDraft[K],
+  ) => {
+    setFieldErrors(prev => {
+      if (!prev[key as string]) return prev;
+      const copy = { ...prev };
+      delete copy[key as string];
+      return copy;
+    });
+    setDraft(prev => ({ ...prev, [key]: value }));
+  };
+
+  const stepIndex = Math.max(
+    0,
+    Math.min(WIZARD_STEPS.length - 1, draft.stepIndex),
+  );
+  const currentStep = WIZARD_STEPS[stepIndex];
+  const progressPct = Math.round(((stepIndex + 1) / WIZARD_STEPS.length) * 100);
+
+  const estimatedCompleteness = useMemo(() => {
+    let score = 0;
+    if (draft.coverPhotoUrl || draft.galleryUrls.length > 0) score += 15;
+    if (draft.businessName && draft.city && draft.latitude && draft.longitude)
+      score += 15;
+    if (draft.description.trim().length >= 20) score += 10;
+    if (draft.phone.trim() || draft.whatsapp.trim()) score += 15;
+    if (draft.initialServices.length > 0) score += 15;
+    return score;
+  }, [draft]);
+
+  const handleNextStep = () => {
+    haptics.light();
+    const res = validateWizardStep(stepIndex, draft);
+    if (!res.valid) {
+      setFieldErrors(res.errors);
+      return;
+    }
+    setFieldErrors({});
+    if (stepIndex < WIZARD_STEPS.length - 1) {
+      updateField('stepIndex', stepIndex + 1);
+    }
+  };
+
+  const handleBack = () => {
+    haptics.light();
+    setFieldErrors({});
+    if (stepIndex > 0) {
+      updateField('stepIndex', stepIndex - 1);
+    } else {
+      router.back();
+    }
+  };
+
+  const handleResetDraft = () => {
+    Alert.alert(
+      'Reset Draft',
+      'Clear saved form progress and start from Step 1?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Clear',
+          style: 'destructive',
+          onPress: () => {
+            clearOnboardingWizardDraft();
+            setFieldErrors({});
+            setDraft(createEmptyOnboardingDraft());
+          },
+        },
+      ],
+    );
+  };
+
+  const handleUploadPickedImage = async (isCover: boolean) => {
+    setPhotoError(null);
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: isCover,
+        quality: 0.78,
+        maxWidth: 1600,
+        maxHeight: 1600,
+      });
+
+      if (!result.canceled && result.assets?.[0]?.uri) {
+        setIsUploadingPhoto(true);
+        const res = await usersApi.uploadProfilePicture(result.assets[0].uri);
+        const uploadedUrl = res.data?.photoURL || res.data?.url;
+        if (!uploadedUrl) {
+          throw new Error('Server did not return an uploaded image URL');
+        }
+        if (isCover) {
+          updateField('coverPhotoUrl', uploadedUrl);
+        } else {
+          updateField('galleryUrls', [...draft.galleryUrls, uploadedUrl]);
+        }
+        showToast.success(
+          isCover ? 'Cover photo uploaded' : 'Gallery photo added',
+        );
+      }
+    } catch (err: any) {
+      setPhotoError(
+        normalizeApiError(err).message || 'Could not upload photo.',
+      );
+    } finally {
+      setIsUploadingPhoto(false);
+    }
+  };
+
+  const handleAddGalleryUrl = () => {
+    const clean = galleryUrlInput.trim();
+    if (!clean) return;
+    updateField('galleryUrls', [...draft.galleryUrls, clean]);
+    setGalleryUrlInput('');
+  };
 
   const handleGoogleMapsUrlChange = (text: string) => {
-    setGoogleMapsUrl(text);
+    updateField('googleMapsUrl', text);
     const coords = extractCoordsFromUrl(text);
     if (coords.lat != null && coords.lng != null) {
-      setLatitude(coords.lat.toString());
-      setLongitude(coords.lng.toString());
-      setCoordsAutoDetected(true);
-    } else {
-      setCoordsAutoDetected(false);
+      updateField('latitude', coords.lat.toFixed(6));
+      updateField('longitude', coords.lng.toFixed(6));
     }
   };
 
-  const handleOpenMapPicker = () => {
-    const lat = parseFloat(latitude);
-    const lng = parseFloat(longitude);
-    if (!isNaN(lat) && !isNaN(lng) && lat !== 0 && lng !== 0) {
-      setTempCoord({ latitude: lat, longitude: lng });
-    } else {
-      setTempCoord({ latitude: 20.5937, longitude: 78.9629 });
-    }
-    setIsMapModalVisible(true);
-  };
-
-  const handleConfirmMapLocation = () => {
-    setLatitude(tempCoord.latitude.toFixed(6));
-    setLongitude(tempCoord.longitude.toFixed(6));
-    setCoordsAutoDetected(false);
-    setIsMapModalVisible(false);
-  };
-
-  const handleGetCurrentLocation = () => {
+  const handleDetectGps = () => {
     if (typeof navigator !== 'undefined' && navigator.geolocation) {
       setIsLocating(true);
       navigator.geolocation.getCurrentPosition(
         pos => {
           setIsLocating(false);
-          const lat = pos.coords.latitude;
-          const lng = pos.coords.longitude;
-          setLatitude(lat.toFixed(6));
-          setLongitude(lng.toFixed(6));
-          setCoordsAutoDetected(false);
-          Alert.alert(
-            'GPS Location Detected',
-            `Coordinates set to:\n${lat.toFixed(4)}, ${lng.toFixed(4)}`,
-          );
+          updateField('latitude', pos.coords.latitude.toFixed(6));
+          updateField('longitude', pos.coords.longitude.toFixed(6));
+          showToast.success('GPS coordinates pinned');
         },
         err => {
           setIsLocating(false);
           Alert.alert(
             'GPS Unavailable',
-            err.message ||
-              'Could not fetch device location. Please pin location on map.',
+            err.message || 'Use "Pin on Map" instead.',
           );
         },
         { enableHighAccuracy: true, timeout: 10000 },
       );
     } else {
-      Alert.alert(
-        'GPS Not Available',
-        'Please use the "Pin on Map" feature to mark your business location.',
-      );
+      Alert.alert('GPS Unavailable', 'Tap "Pin on Map" to choose location.');
     }
+  };
+
+  const handleOpenMapModal = () => {
+    const lat = parseFloat(draft.latitude);
+    const lng = parseFloat(draft.longitude);
+    setTempCoord(
+      !isNaN(lat) && !isNaN(lng) && (lat !== 0 || lng !== 0)
+        ? { latitude: lat, longitude: lng }
+        : { latitude: 20.5937, longitude: 78.9629 },
+    );
+    setIsMapModalVisible(true);
+  };
+
+  const handleAddService = () => {
+    setSvcError(null);
+    const priceMinor = Math.round((parseFloat(svcPrice) || 0) * 100);
+    const parsed = businessServiceFormSchema.safeParse({
+      serviceName: svcName,
+      serviceType: svcType,
+      description: svcDesc || undefined,
+      priceMinor: isNaN(priceMinor) ? -1 : priceMinor,
+      currency: 'INR',
+      priceUnit: svcUnit || 'per person',
+      totalInventory: 1,
+      status: 'published',
+    });
+
+    if (!parsed.success || !svcPrice.trim()) {
+      const errs = !svcPrice.trim()
+        ? { priceMinor: 'Enter a base price in INR' }
+        : extractZodFieldErrors(parsed as any);
+      setSvcError(Object.values(errs)[0] || 'Check service details');
+      return;
+    }
+
+    const nextSvc: WizardDraftService = {
+      id: `${Date.now()}`,
+      serviceName: parsed.data.serviceName,
+      serviceType: parsed.data.serviceType,
+      price: svcPrice.trim(),
+      priceUnit: svcUnit.trim() || 'per item',
+      description: svcDesc.trim(),
+      attributes: Object.keys(svcAttrs).length > 0 ? svcAttrs : undefined,
+    };
+
+    updateField('initialServices', [...draft.initialServices, nextSvc]);
+    setSvcName('');
+    setSvcPrice('');
+    setSvcDesc('');
+    setSvcAttrs({});
+    setShowServiceForm(false);
+    haptics.success();
   };
 
   const handleSubmit = async () => {
-    if (!businessName.trim() || businessName.trim().length < 2) {
+    const check = validateWizardStep(5, draft);
+    if (!check.valid) {
+      setFieldErrors(check.errors);
       Alert.alert(
-        'Missing Info',
-        'Please enter a valid business name (at least 2 characters).',
-      );
-      return;
-    }
-    if (!category) {
-      Alert.alert('Missing Info', 'Please select a business category.');
-      return;
-    }
-    if (!city.trim()) {
-      Alert.alert('Missing Info', 'Please enter your city.');
-      return;
-    }
-
-    if (!phone.trim()) {
-      Alert.alert('Missing Info', 'Mobile / phone number is required.');
-      return;
-    }
-    if (phone.trim().replace(/\D/g, '').length < 8) {
-      Alert.alert(
-        'Invalid Mobile Number',
-        'Please enter a valid mobile / phone number (at least 8 digits).',
+        'Review Incomplete',
+        Object.values(check.errors)[0] || 'Check required details.',
       );
       return;
     }
 
-    if (!email.trim()) {
-      Alert.alert('Missing Info', 'Business email address is required.');
-      return;
-    }
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email.trim())) {
-      Alert.alert('Invalid Email', 'Please enter a valid email address.');
-      return;
-    }
-
-    let latVal = 0;
-    let lngVal = 0;
-    if (latitude.trim()) {
-      latVal = parseFloat(latitude.trim());
-      if (isNaN(latVal) || latVal < -90 || latVal > 90) {
-        Alert.alert(
-          'Invalid Latitude',
-          'Latitude must be a valid number between -90 and 90.',
-        );
-        return;
-      }
-    }
-    if (longitude.trim()) {
-      lngVal = parseFloat(longitude.trim());
-      if (isNaN(lngVal) || lngVal < -180 || lngVal > 180) {
-        Alert.alert(
-          'Invalid Longitude',
-          'Longitude must be a valid number between -180 and 180.',
-        );
-        return;
-      }
-    }
-
-    let formattedWebsite: string | undefined = undefined;
-    if (websiteUrl.trim()) {
-      let web = websiteUrl.trim();
-      if (!/^https?:\/\//i.test(web)) {
-        web = `https://${web}`;
-      }
-      formattedWebsite = web;
-    }
-
+    haptics.medium();
     try {
-      const payload: any = {
-        businessName: businessName.trim(),
-        category: String(category).toLowerCase(),
-        city: city.trim(),
-        country: country.trim() || 'India',
-        address: address.trim() || city.trim(),
-        latitude: latVal,
-        longitude: lngVal,
+      let websiteFormatted: string | undefined;
+      if (draft.websiteUrl.trim()) {
+        const w = draft.websiteUrl.trim();
+        websiteFormatted = /^https?:\/\//i.test(w) ? w : `https://${w}`;
+      }
+
+      const payload: Record<string, any> = {
+        businessName: draft.businessName.trim(),
+        category: String(draft.category || 'other').toLowerCase(),
+        city: draft.city.trim(),
+        country: draft.country.trim() || 'India',
+        address: draft.address.trim() || draft.city.trim(),
+        phone: draft.phone.trim(),
+        email: draft.email.trim(),
       };
 
-      if (googleMapsUrl.trim()) payload.googleMapsUrl = googleMapsUrl.trim();
-      if (subcategory.trim()) payload.subcategory = subcategory.trim();
-      if (state.trim()) payload.state = state.trim();
-      if (postalCode.trim()) payload.postalCode = postalCode.trim();
-      if (phone.trim()) payload.phone = phone.trim();
-      if (whatsapp.trim()) payload.whatsappNumber = whatsapp.trim();
-      if (email.trim()) payload.email = email.trim();
-      if (formattedWebsite) payload.websiteUrl = formattedWebsite;
-      if (description.trim()) payload.description = description.trim();
+      if (draft.subcategory.trim())
+        payload.subcategory = draft.subcategory.trim();
+      if (draft.state.trim()) payload.state = draft.state.trim();
+      if (draft.postalCode.trim()) payload.postalCode = draft.postalCode.trim();
+      if (draft.whatsapp.trim()) payload.whatsappNumber = draft.whatsapp.trim();
+      if (websiteFormatted) payload.websiteUrl = websiteFormatted;
+      if (draft.description.trim())
+        payload.description = draft.description.trim();
+      if (draft.googleMapsUrl.trim())
+        payload.googleMapsUrl = draft.googleMapsUrl.trim();
+      if (draft.latitude.trim()) payload.latitude = parseFloat(draft.latitude);
+      if (draft.longitude.trim())
+        payload.longitude = parseFloat(draft.longitude);
 
-      const createdRes = await createBusiness.mutateAsync(payload);
+      const createdRes: any = await createBusiness.mutateAsync(payload);
       const newBizId =
-        (createdRes as any)?.data?.id ||
-        (createdRes as any)?.data?.business?.id ||
-        (createdRes as any)?.id;
+        createdRes?.data?.id ||
+        createdRes?.data?.business?.id ||
+        createdRes?.id;
 
-      if (newBizId && coverPhotoUrl.trim()) {
-        try {
-          await localVendorApi.uploadMedia(newBizId, {
-            url: coverPhotoUrl.trim(),
+      if (newBizId && draft.coverPhotoUrl.trim()) {
+        await localVendorApi
+          .uploadMedia(newBizId, {
+            url: draft.coverPhotoUrl.trim(),
             mediaType: 'cover',
             isCover: true,
             provider: 'url',
+          })
+          .catch(() => {});
+      }
+
+      for (const extraUrl of draft.galleryUrls) {
+        if (!newBizId || !extraUrl.trim()) continue;
+        await localVendorApi
+          .uploadMedia(newBizId, {
+            url: extraUrl.trim(),
+            mediaType: 'image',
+            provider: 'url',
+          })
+          .catch(() => {});
+      }
+
+      let createdServices = 0;
+      for (const s of draft.initialServices) {
+        if (!newBizId) continue;
+        try {
+          await localVendorApi.createService(newBizId, {
+            serviceName: s.serviceName,
+            serviceType: s.serviceType,
+            basePriceMinor: Math.round((parseFloat(s.price) || 0) * 100),
+            priceUnit: s.priceUnit,
+            description: s.description || undefined,
+            currency: 'INR',
+            status: 'published',
+            attributes: s.attributes,
           });
-        } catch (mediaErr) {
-          console.warn('Could not auto-upload cover photo:', mediaErr);
+          createdServices += 1;
+        } catch {
+          // Continue remaining initial services
         }
       }
 
-      if (newBizId && initialServices.length > 0) {
-        for (const s of initialServices) {
-          try {
-            await localVendorApi.createService(newBizId, {
-              serviceName: s.serviceName,
-              serviceType: s.serviceType,
-              basePriceMinor: Math.round(parseFloat(s.price) * 100),
-              priceUnit: s.priceUnit,
-              description: s.description || undefined,
-              currency: 'INR',
-              attributes: s.attributes,
-            });
-          } catch (svcErr) {
-            console.warn(
-              'Could not auto-create service:',
-              s.serviceName,
-              svcErr,
-            );
-          }
-        }
+      if (newBizId) {
+        await localVendorApi.requestVerification(newBizId, []).catch(() => {});
       }
 
+      clearOnboardingWizardDraft();
+      haptics.success();
+      setSubmittedResult({
+        id: newBizId || '',
+        businessName: draft.businessName.trim(),
+        city: draft.city.trim(),
+        servicesCreated: createdServices,
+      });
+    } catch (err: any) {
       Alert.alert(
-        '🎉 Business & Services Created!',
-        initialServices.length > 0
-          ? `Your business and ${initialServices.length} service(s) have been submitted for review.`
-          : "Your listing is under review. We'll notify you once verified.",
-        [{ text: 'OK', onPress: () => router.back() }],
+        'Submission Error',
+        normalizeApiError(err).message || 'Could not submit business.',
       );
-    } catch (e: any) {
-      const details =
-        e?.response?.data?.details || e?.response?.data?.error?.details;
-      let serverMsg =
-        'Failed to create business. Please check required fields.';
-      if (Array.isArray(details) && details.length > 0) {
-        serverMsg = details
-          .map((d: any) => d.message || JSON.stringify(d))
-          .join('\n');
-      } else if (e?.response?.data?.message) {
-        serverMsg = e.response.data.message;
-      } else if (e?.message) {
-        serverMsg = e.message;
-      }
-      Alert.alert('Submission Error', serverMsg);
     }
   };
 
-  return (
-    <GlobalBackground>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+  const inputStyle = [
+    styles.input,
+    {
+      backgroundColor: theme.colors.surface,
+      borderColor: theme.colors.border,
+      color: theme.colors.textPrimary,
+    },
+  ];
+
+  // Dedicated "Under review" SLA confirmation view
+  if (submittedResult) {
+    return (
+      <View
+        style={[styles.screen, { backgroundColor: theme.colors.background }]}
       >
-        <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
-          {/* Header */}
-          <View style={styles.header}>
-            <TouchableOpacity
-              onPress={() => router.back()}
-              style={styles.backBtn}
-            >
-              <AppIcon
-                name="arrow-left"
-                size={20}
-                color={theme.colors.textPrimary}
-              />
-            </TouchableOpacity>
-            <View style={{ flex: 1, marginLeft: 12 }}>
-              <Typography
-                variant="h2"
-                weight="bold"
-                style={{ color: theme.colors.textPrimary }}
-              >
-                Create Listing
-              </Typography>
-              <Typography
-                variant="caption"
-                style={{ color: theme.colors.textSecondary }}
-              >
-                Register your business or shop on Wakeru
-              </Typography>
-            </View>
+        <ScrollView
+          contentContainerStyle={[
+            styles.slaContainer,
+            {
+              paddingTop: Math.max(insets.top, 24) + 20,
+              paddingBottom: Math.max(insets.bottom, 24) + 24,
+            },
+          ]}
+        >
+          <View
+            style={[
+              styles.slaIconCircle,
+              {
+                backgroundColor: theme.colors.surfaceElevated,
+                borderColor: theme.colors.businessAccent,
+              },
+            ]}
+          >
+            <AppIcon
+              name="clock"
+              size={34}
+              color={theme.colors.businessAccent}
+            />
           </View>
 
-          <ScrollView
-            style={styles.content}
-            contentContainerStyle={[
-              styles.scrollBody,
-              { paddingBottom: insets.bottom + 60 },
-            ]}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
+          <StatusChip variant="under_review" label="Under review" />
+
+          <Text style={[styles.slaTitle, { color: theme.colors.textPrimary }]}>
+            {submittedResult.businessName} submitted
+          </Text>
+          <Text
+            style={[styles.slaSubtitle, { color: theme.colors.textSecondary }]}
           >
-            {/* Basic Info */}
-            <GlassCard variant="prominent" padding="md" style={styles.section}>
-              <Typography
-                variant="body"
-                weight="bold"
-                style={{ color: theme.colors.textPrimary, marginBottom: 12 }}
-              >
-                Basic Information
-              </Typography>
+            Estimated review SLA: 24–48 hours. We’ll notify you via push and
+            Inbox as soon as your business goes live.
+          </Text>
 
-              <Typography
-                variant="caption"
-                style={[styles.label, { color: theme.colors.textSecondary }]}
-              >
-                BUSINESS NAME *
-              </Typography>
-              <TextInput
-                style={inputStyle}
-                placeholder="e.g. The Mountain Nest"
-                placeholderTextColor={theme.colors.textTertiary}
-                value={businessName}
-                onChangeText={setBusinessName}
-                autoCapitalize="words"
-              />
+          <Card variant="outlined" padding={16} style={{ width: '100%' }}>
+            <SectionHeader title="What Happens Next" />
+            <ChecklistRow
+              completed
+              label="Business profile received"
+              subtitle={`${submittedResult.city} · ${submittedResult.servicesCreated} initial service(s) added`}
+              showDivider
+            />
+            <ChecklistRow
+              label="Trust & accuracy verification (24–48 hrs)"
+              subtitle="Our team confirms contact details, location pin & photos"
+              showDivider
+            />
+            <ChecklistRow
+              label="Go live to travelers on Explore"
+              subtitle="Meanwhile, add more photos, calendar rules & offers anytime"
+            />
+          </Card>
 
-              <Typography
-                variant="caption"
+          <View style={styles.slaActions}>
+            {submittedResult.id ? (
+              <Pressable
+                onPress={() =>
+                  router.replace(
+                    `/(app)/vendor/business/${submittedResult.id}` as any,
+                  )
+                }
                 style={[
-                  styles.label,
-                  { color: theme.colors.textSecondary, marginTop: 12 },
+                  styles.primaryBtn,
+                  { backgroundColor: theme.colors.businessAccent },
                 ]}
               >
-                DESCRIPTION
-              </Typography>
-              <TextInput
-                style={[inputStyle, styles.textarea]}
-                placeholder="Tell travelers about your business, facilities, and uniqueness..."
-                placeholderTextColor={theme.colors.textTertiary}
-                value={description}
-                onChangeText={setDescription}
-                multiline
-                numberOfLines={3}
-                textAlignVertical="top"
-              />
-            </GlassCard>
+                <Text
+                  style={[
+                    styles.primaryBtnText,
+                    { color: theme.colors.businessAccentOn },
+                  ]}
+                >
+                  Open Business Control Center
+                </Text>
+              </Pressable>
+            ) : null}
 
-            {/* Category */}
-            <GlassCard variant="subtle" padding="md" style={styles.section}>
-              <Typography
-                variant="body"
-                weight="bold"
-                style={{ color: theme.colors.textPrimary, marginBottom: 12 }}
+            <Pressable
+              onPress={() => router.back()}
+              style={[
+                styles.secondaryBtn,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.border,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.secondaryBtnText,
+                  { color: theme.colors.textPrimary },
+                ]}
               >
-                Category *
-              </Typography>
-              <View style={styles.categoryGrid}>
-                {categories.map(cat => {
-                  const isSelected = category === cat.key;
-                  return (
-                    <TouchableOpacity
-                      key={cat.key}
-                      onPress={() => setCategory(cat.key)}
+                Back to Businesses
+              </Text>
+            </Pressable>
+          </View>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  return (
+    <KeyboardAvoidingView
+      style={[styles.screen, { backgroundColor: theme.colors.background }]}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      {/* Top Wizard Header */}
+      <View
+        style={[
+          styles.header,
+          {
+            paddingTop: Math.max(insets.top, 12) + 4,
+            borderBottomColor: theme.colors.border,
+            backgroundColor: theme.colors.background,
+          },
+        ]}
+      >
+        <Pressable
+          onPress={handleBack}
+          hitSlop={10}
+          style={[
+            styles.headerBtn,
+            {
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.border,
+            },
+          ]}
+        >
+          <AppIcon
+            name="arrow-left"
+            size={18}
+            color={theme.colors.textPrimary}
+          />
+        </Pressable>
+
+        <View style={styles.headerCenter}>
+          <Text
+            style={[styles.headerTitle, { color: theme.colors.textPrimary }]}
+          >
+            Add Business
+          </Text>
+          <Text
+            style={[styles.headerSub, { color: theme.colors.textSecondary }]}
+          >
+            Step {stepIndex + 1} of {WIZARD_STEPS.length} · {currentStep.title}
+          </Text>
+        </View>
+
+        <Pressable onPress={handleResetDraft} hitSlop={8}>
+          <Text
+            style={[styles.resetText, { color: theme.colors.textSecondary }]}
+          >
+            Reset
+          </Text>
+        </Pressable>
+      </View>
+
+      {/* Progress Bar & Step Pills */}
+      <View
+        style={[
+          styles.progressWrap,
+          {
+            backgroundColor: theme.colors.background,
+            borderBottomColor: theme.colors.border,
+          },
+        ]}
+      >
+        <View
+          style={[
+            styles.progressTrack,
+            { backgroundColor: theme.colors.surfaceElevated },
+          ]}
+        >
+          <View
+            style={[
+              styles.progressFill,
+              {
+                width: `${progressPct}%`,
+                backgroundColor: theme.colors.businessAccent,
+              },
+            ]}
+          />
+        </View>
+        <View style={styles.stepDotsRow}>
+          {WIZARD_STEPS.map((st, i) => (
+            <Pressable
+              key={st.key}
+              onPress={() => {
+                if (i <= stepIndex) {
+                  setFieldErrors({});
+                  updateField('stepIndex', i);
+                }
+              }}
+              style={[
+                styles.stepDotPill,
+                {
+                  backgroundColor:
+                    i === stepIndex
+                      ? theme.colors.businessAccent
+                      : i < stepIndex
+                        ? theme.colors.surfaceElevated
+                        : 'transparent',
+                  borderColor:
+                    i <= stepIndex
+                      ? theme.colors.businessAccent
+                      : theme.colors.border,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.stepDotText,
+                  {
+                    color:
+                      i === stepIndex
+                        ? theme.colors.businessAccentOn
+                        : i < stepIndex
+                          ? theme.colors.textPrimary
+                          : theme.colors.textTertiary,
+                  },
+                ]}
+              >
+                {i + 1}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+
+      <ScrollView
+        style={styles.flexOne}
+        contentContainerStyle={[
+          styles.body,
+          { paddingBottom: Math.max(insets.bottom, 20) + 100 },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {hadRestoredDraft && stepIndex === 0 ? (
+          <Card variant="outlined" padding={12}>
+            <Text
+              style={[
+                styles.draftBanner,
+                { color: theme.colors.textSecondary },
+              ]}
+            >
+              Saved draft restored automatically on this device.
+            </Text>
+          </Card>
+        ) : null}
+
+        {/* STEP 1: TYPE */}
+        {stepIndex === 0 && (
+          <Card variant="outlined" padding={16}>
+            <SectionHeader
+              title="1. Business Type"
+              subtitle="What type of business is this?"
+            />
+            {fieldErrors.category ? (
+              <Text style={[styles.errText, { color: theme.colors.negative }]}>
+                {fieldErrors.category}
+              </Text>
+            ) : null}
+
+            <View style={styles.catGrid}>
+              {categories.map(cat => {
+                const selected = draft.category === cat.key;
+                return (
+                  <Pressable
+                    key={cat.key}
+                    onPress={() => {
+                      haptics.selection();
+                      updateField('category', cat.key);
+                    }}
+                    style={[
+                      styles.catChip,
+                      {
+                        backgroundColor: selected
+                          ? theme.colors.businessAccent
+                          : theme.colors.surface,
+                        borderColor: selected
+                          ? theme.colors.businessAccent
+                          : theme.colors.border,
+                      },
+                    ]}
+                  >
+                    <AppIcon
+                      name={cat.icon as any}
+                      size={15}
+                      color={
+                        selected
+                          ? theme.colors.businessAccentOn
+                          : theme.colors.textSecondary
+                      }
+                    />
+                    <Text
                       style={[
-                        styles.categoryChip,
+                        styles.catText,
                         {
-                          backgroundColor: isSelected
-                            ? theme.colors.primary
-                            : theme.isDark
-                              ? 'rgba(255,255,255,0.06)'
-                              : 'rgba(0,0,0,0.05)',
-                          borderColor: isSelected
-                            ? theme.colors.primary
-                            : theme.colors.borderLight,
+                          color: selected
+                            ? theme.colors.businessAccentOn
+                            : theme.colors.textPrimary,
                         },
                       ]}
                     >
-                      <AppIcon
-                        name={cat.icon as any}
-                        size={16}
-                        color={
-                          isSelected
-                            ? theme.colors.textInverse
-                            : theme.colors.textSecondary
-                        }
-                      />
-                      <Typography
-                        variant="caption"
-                        weight={isSelected ? 'bold' : 'normal'}
-                        style={{
-                          color: isSelected
-                            ? theme.colors.textInverse
-                            : theme.colors.textSecondary,
-                          marginLeft: 6,
-                        }}
-                      >
-                        {cat.label}
-                      </Typography>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+                      {cat.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
 
-              <Typography
-                variant="caption"
-                style={[
-                  styles.label,
-                  { color: theme.colors.textSecondary, marginTop: 12 },
-                ]}
-              >
-                SPECIFIC BUSINESS TYPE / SUBCATEGORY
-              </Typography>
-              <TextInput
-                style={inputStyle}
-                placeholder="e.g. Boutique Resort, Italian Cafe, Bike Rental"
-                placeholderTextColor={theme.colors.textTertiary}
-                value={subcategory}
-                onChangeText={setSubcategory}
-              />
-            </GlassCard>
-
-            {/* Location & Maps Section */}
-            <GlassCard variant="subtle" padding="md" style={styles.section}>
-              <Typography
-                variant="body"
-                weight="bold"
-                style={{ color: theme.colors.textPrimary, marginBottom: 12 }}
-              >
-                Location & Map Placement *
-              </Typography>
-
-              {/* Google Maps Link Field */}
-              <Typography
-                variant="caption"
+            <View style={[styles.fieldGroup, { marginTop: 14 }]}>
+              <Text
                 style={[styles.label, { color: theme.colors.textSecondary }]}
               >
-                GOOGLE MAPS LINK (OPTIONAL)
-              </Typography>
+                SUBCATEGORY / SPECIALTY (OPTIONAL)
+              </Text>
               <TextInput
                 style={inputStyle}
-                placeholder="https://maps.app.goo.gl/... or https://maps.google.com/?q=..."
+                value={draft.subcategory}
+                onChangeText={t => updateField('subcategory', t)}
+                placeholder="e.g. Boutique Heritage Stay, Specialty Coffee"
                 placeholderTextColor={theme.colors.textTertiary}
-                value={googleMapsUrl}
-                onChangeText={handleGoogleMapsUrlChange}
-                autoCapitalize="none"
-                keyboardType="url"
               />
-              {coordsAutoDetected && (
-                <View style={styles.autoDetectedBanner}>
-                  <AppIcon
-                    name="check-circle"
-                    size={14}
-                    color={theme.colors.success}
-                  />
-                  <Typography
-                    variant="caption"
-                    style={{ color: theme.colors.success, marginLeft: 6 }}
-                  >
-                    Coordinates auto-detected from Google Maps link!
-                  </Typography>
-                </View>
-              )}
+            </View>
+          </Card>
+        )}
 
-              {/* Coordinates & Map Picker Buttons */}
-              <View style={{ marginTop: 14, marginBottom: 8 }}>
-                <Typography
-                  variant="caption"
-                  style={[styles.label, { color: theme.colors.textSecondary }]}
+        {/* STEP 2: BASIC INFO */}
+        {stepIndex === 1 && (
+          <Card variant="outlined" padding={16}>
+            <SectionHeader
+              title="2. Basic Information"
+              subtitle="Verified contact details for travelers"
+            />
+
+            <View style={styles.fieldGroup}>
+              <Text
+                style={[styles.label, { color: theme.colors.textSecondary }]}
+              >
+                BUSINESS NAME *
+              </Text>
+              <TextInput
+                style={inputStyle}
+                value={draft.businessName}
+                onChangeText={t => updateField('businessName', t)}
+                placeholder="e.g. The Mountain Nest"
+                placeholderTextColor={theme.colors.textTertiary}
+              />
+              {fieldErrors.businessName ? (
+                <Text
+                  style={[styles.errText, { color: theme.colors.negative }]}
                 >
-                  GPS COORDINATES (LATITUDE & LONGITUDE)
-                </Typography>
-                <View style={{ flexDirection: 'row', gap: 10 }}>
-                  <View style={{ flex: 1 }}>
-                    <TextInput
-                      style={inputStyle}
-                      placeholder="Latitude (e.g. 15.4989)"
-                      placeholderTextColor={theme.colors.textTertiary}
-                      value={latitude}
-                      onChangeText={setLatitude}
-                      keyboardType="numeric"
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <TextInput
-                      style={inputStyle}
-                      placeholder="Longitude (e.g. 73.8278)"
-                      placeholderTextColor={theme.colors.textTertiary}
-                      value={longitude}
-                      onChangeText={setLongitude}
-                      keyboardType="numeric"
-                    />
-                  </View>
-                </View>
+                  {fieldErrors.businessName}
+                </Text>
+              ) : null}
+            </View>
 
-                {/* Map Action Buttons */}
-                <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-                  <TouchableOpacity
-                    onPress={handleOpenMapPicker}
-                    style={[
-                      styles.mapActionBtn,
-                      {
-                        backgroundColor: theme.colors.primary,
-                        borderColor: theme.colors.primary,
-                      },
-                    ]}
-                  >
-                    <AppIcon
-                      name="map-pin"
-                      size={15}
-                      color={theme.colors.textInverse}
-                    />
-                    <Typography
-                      variant="caption"
-                      weight="bold"
-                      style={{ color: theme.colors.textInverse, marginLeft: 6 }}
-                    >
-                      Pin on In-Built Map
-                    </Typography>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    onPress={handleGetCurrentLocation}
-                    style={[
-                      styles.mapActionBtn,
-                      {
-                        borderColor: theme.colors.borderLight,
-                        backgroundColor: theme.isDark
-                          ? 'rgba(255,255,255,0.06)'
-                          : 'rgba(0,0,0,0.04)',
-                      },
-                    ]}
-                  >
-                    <AppIcon
-                      name="crosshair"
-                      size={15}
-                      color={theme.colors.textSecondary}
-                    />
-                    <Typography
-                      variant="caption"
-                      weight="semibold"
-                      style={{
-                        color: theme.colors.textSecondary,
-                        marginLeft: 6,
-                      }}
-                    >
-                      {isLocating ? 'Locating...' : 'Current GPS'}
-                    </Typography>
-                  </TouchableOpacity>
-                </View>
-              </View>
-
-              <Typography
-                variant="caption"
-                style={[
-                  styles.label,
-                  { color: theme.colors.textSecondary, marginTop: 14 },
-                ]}
-              >
-                CITY *
-              </Typography>
-              <TextInput
-                style={inputStyle}
-                placeholder="e.g. Panaji"
-                placeholderTextColor={theme.colors.textTertiary}
-                value={city}
-                onChangeText={setCity}
-                autoCapitalize="words"
-              />
-
-              <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-                <View style={{ flex: 1 }}>
-                  <Typography
-                    variant="caption"
-                    style={[
-                      styles.label,
-                      { color: theme.colors.textSecondary },
-                    ]}
-                  >
-                    STATE / PROVINCE
-                  </Typography>
-                  <TextInput
-                    style={inputStyle}
-                    placeholder="e.g. Goa"
-                    placeholderTextColor={theme.colors.textTertiary}
-                    value={state}
-                    onChangeText={setState}
-                    autoCapitalize="words"
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Typography
-                    variant="caption"
-                    style={[
-                      styles.label,
-                      { color: theme.colors.textSecondary },
-                    ]}
-                  >
-                    PIN / POSTAL CODE
-                  </Typography>
-                  <TextInput
-                    style={inputStyle}
-                    placeholder="e.g. 403001"
-                    placeholderTextColor={theme.colors.textTertiary}
-                    value={postalCode}
-                    onChangeText={setPostalCode}
-                    keyboardType="numeric"
-                  />
-                </View>
-              </View>
-
-              <Typography
-                variant="caption"
-                style={[
-                  styles.label,
-                  { color: theme.colors.textSecondary, marginTop: 12 },
-                ]}
-              >
-                COUNTRY
-              </Typography>
-              <TextInput
-                style={inputStyle}
-                placeholder="e.g. India"
-                placeholderTextColor={theme.colors.textTertiary}
-                value={country}
-                onChangeText={setCountry}
-                autoCapitalize="words"
-              />
-
-              <Typography
-                variant="caption"
-                style={[
-                  styles.label,
-                  { color: theme.colors.textSecondary, marginTop: 12 },
-                ]}
-              >
-                ADDRESS / STREET / LANDMARK
-              </Typography>
-              <TextInput
-                style={inputStyle}
-                placeholder="Street address or nearest landmark"
-                placeholderTextColor={theme.colors.textTertiary}
-                value={address}
-                onChangeText={setAddress}
-              />
-            </GlassCard>
-
-            {/* Contact */}
-            <GlassCard variant="subtle" padding="md" style={styles.section}>
-              <Typography
-                variant="body"
-                weight="bold"
-                style={{ color: theme.colors.textPrimary, marginBottom: 12 }}
-              >
-                Direct Contact Channels * (Required)
-              </Typography>
-
-              <Typography
-                variant="caption"
+            <View style={styles.fieldGroup}>
+              <Text
                 style={[styles.label, { color: theme.colors.textSecondary }]}
               >
-                PHONE / MOBILE NUMBER *
-              </Typography>
+                PHONE NUMBER *
+              </Text>
               <TextInput
                 style={inputStyle}
+                value={draft.phone}
+                onChangeText={t => updateField('phone', t)}
+                keyboardType="phone-pad"
                 placeholder="+91 98765 43210"
                 placeholderTextColor={theme.colors.textTertiary}
-                value={phone}
-                onChangeText={setPhone}
-                keyboardType="phone-pad"
               />
+              {fieldErrors.phone ? (
+                <Text
+                  style={[styles.errText, { color: theme.colors.negative }]}
+                >
+                  {fieldErrors.phone}
+                </Text>
+              ) : null}
+            </View>
 
-              <Typography
-                variant="caption"
-                style={[
-                  styles.label,
-                  { color: theme.colors.textSecondary, marginTop: 12 },
-                ]}
+            <View style={styles.fieldGroup}>
+              <Text
+                style={[styles.label, { color: theme.colors.textSecondary }]}
               >
                 WHATSAPP NUMBER (OPTIONAL)
-              </Typography>
+              </Text>
               <TextInput
                 style={inputStyle}
-                placeholder="+91 98765 43210"
-                placeholderTextColor={theme.colors.textTertiary}
-                value={whatsapp}
-                onChangeText={setWhatsapp}
+                value={draft.whatsapp}
+                onChangeText={t => updateField('whatsapp', t)}
                 keyboardType="phone-pad"
+                placeholder="Same as phone if used"
+                placeholderTextColor={theme.colors.textTertiary}
               />
+            </View>
 
-              <Typography
-                variant="caption"
-                style={[
-                  styles.label,
-                  { color: theme.colors.textSecondary, marginTop: 12 },
-                ]}
+            <View style={styles.fieldGroup}>
+              <Text
+                style={[styles.label, { color: theme.colors.textSecondary }]}
               >
                 BUSINESS EMAIL *
-              </Typography>
+              </Text>
               <TextInput
                 style={inputStyle}
-                placeholder="contact@mybusiness.com"
-                placeholderTextColor={theme.colors.textTertiary}
-                value={email}
-                onChangeText={setEmail}
+                value={draft.email}
+                onChangeText={t => updateField('email', t)}
                 keyboardType="email-address"
                 autoCapitalize="none"
+                placeholder="bookings@yourbusiness.com"
+                placeholderTextColor={theme.colors.textTertiary}
               />
+              {fieldErrors.email ? (
+                <Text
+                  style={[styles.errText, { color: theme.colors.negative }]}
+                >
+                  {fieldErrors.email}
+                </Text>
+              ) : null}
+            </View>
 
-              <Typography
-                variant="caption"
-                style={[
-                  styles.label,
-                  { color: theme.colors.textSecondary, marginTop: 12 },
-                ]}
+            <View style={styles.fieldGroup}>
+              <Text
+                style={[styles.label, { color: theme.colors.textSecondary }]}
               >
-                WEBSITE URL
-              </Typography>
+                WEBSITE (OPTIONAL)
+              </Text>
               <TextInput
                 style={inputStyle}
-                placeholder="https://mybusiness.com"
-                placeholderTextColor={theme.colors.textTertiary}
-                value={websiteUrl}
-                onChangeText={setWebsiteUrl}
-                keyboardType="url"
+                value={draft.websiteUrl}
+                onChangeText={t => updateField('websiteUrl', t)}
                 autoCapitalize="none"
+                placeholder="https://yourbusiness.com"
+                placeholderTextColor={theme.colors.textTertiary}
               />
-            </GlassCard>
+            </View>
 
-            {/* Storefront / Cover Photo Section */}
-            <GlassCard variant="subtle" padding="md" style={styles.section}>
-              <View style={styles.rowBetween}>
-                <View style={{ flex: 1, marginRight: 8 }}>
-                  <Typography
-                    variant="body"
-                    weight="bold"
-                    style={{ color: theme.colors.textPrimary }}
+            <View style={styles.fieldGroup}>
+              <Text
+                style={[styles.label, { color: theme.colors.textSecondary }]}
+              >
+                DESCRIPTION
+              </Text>
+              <TextInput
+                style={[inputStyle, styles.textarea]}
+                value={draft.description}
+                onChangeText={t => updateField('description', t)}
+                multiline
+                placeholder="Highlight rooms, cuisine, atmosphere, or local experiences (20+ chars recommended)..."
+                placeholderTextColor={theme.colors.textTertiary}
+              />
+            </View>
+          </Card>
+        )}
+
+        {/* STEP 3: LOCATION */}
+        {stepIndex === 2 && (
+          <Card variant="outlined" padding={16}>
+            <SectionHeader
+              title="3. Location & Map Pin"
+              subtitle="Accurate coordinates improve nearby traveler discovery"
+            />
+
+            <View style={styles.twoCol}>
+              <View style={[styles.fieldGroup, { flex: 1 }]}>
+                <Text
+                  style={[styles.label, { color: theme.colors.textSecondary }]}
+                >
+                  CITY *
+                </Text>
+                <TextInput
+                  style={inputStyle}
+                  value={draft.city}
+                  onChangeText={t => updateField('city', t)}
+                  placeholder="e.g. Manali"
+                  placeholderTextColor={theme.colors.textTertiary}
+                />
+                {fieldErrors.city ? (
+                  <Text
+                    style={[styles.errText, { color: theme.colors.negative }]}
                   >
-                    Storefront Photo / Cover (Optional)
-                  </Typography>
-                  <Typography
-                    variant="caption"
-                    style={{ color: theme.colors.textSecondary, marginTop: 2 }}
-                  >
-                    Add a storefront or banner image to attract travelers
-                  </Typography>
-                </View>
-                <Button
-                  title={isUploadingCover ? 'Picking...' : 'Pick Photo'}
-                  variant="secondary"
-                  size="sm"
-                  onPress={handlePickCoverPhoto}
-                  disabled={isUploadingCover}
+                    {fieldErrors.city}
+                  </Text>
+                ) : null}
+              </View>
+              <View style={[styles.fieldGroup, { flex: 1 }]}>
+                <Text
+                  style={[styles.label, { color: theme.colors.textSecondary }]}
+                >
+                  STATE
+                </Text>
+                <TextInput
+                  style={inputStyle}
+                  value={draft.state}
+                  onChangeText={t => updateField('state', t)}
+                  placeholder="e.g. Himachal"
+                  placeholderTextColor={theme.colors.textTertiary}
                 />
               </View>
+            </View>
 
-              <Typography
-                variant="caption"
-                style={[
-                  styles.label,
-                  { color: theme.colors.textSecondary, marginTop: 12 },
-                ]}
+            <View style={styles.fieldGroup}>
+              <Text
+                style={[styles.label, { color: theme.colors.textSecondary }]}
               >
-                OR ENTER PHOTO URL
-              </Typography>
+                STREET ADDRESS
+              </Text>
               <TextInput
                 style={inputStyle}
-                placeholder="https://images.unsplash.com/... or image link"
+                value={draft.address}
+                onChangeText={t => updateField('address', t)}
+                placeholder="Street, area, landmark"
                 placeholderTextColor={theme.colors.textTertiary}
-                value={coverPhotoUrl}
-                onChangeText={setCoverPhotoUrl}
-                keyboardType="url"
-                autoCapitalize="none"
               />
+            </View>
 
-              {coverPhotoUrl.trim().length > 0 && (
-                <View style={{ marginTop: 10 }}>
-                  <Typography
-                    variant="caption"
-                    weight="bold"
-                    style={{
-                      color: theme.colors.textSecondary,
-                      marginBottom: 4,
-                    }}
-                  >
-                    PREVIEW
-                  </Typography>
-                  <View
-                    style={{
-                      height: 120,
-                      borderRadius: 12,
-                      overflow: 'hidden',
-                      borderWidth: 1,
-                      borderColor: theme.colors.borderLight,
-                    }}
-                  >
-                    <Image
-                      source={{ uri: coverPhotoUrl.trim() }}
-                      style={{ width: '100%', height: '100%' }}
-                      resizeMode="cover"
-                    />
-                  </View>
-                </View>
-              )}
-            </GlassCard>
+            <View style={styles.twoCol}>
+              <View style={[styles.fieldGroup, { flex: 1 }]}>
+                <Text
+                  style={[styles.label, { color: theme.colors.textSecondary }]}
+                >
+                  POSTAL CODE
+                </Text>
+                <TextInput
+                  style={inputStyle}
+                  value={draft.postalCode}
+                  onChangeText={t => updateField('postalCode', t)}
+                  placeholder="175131"
+                  placeholderTextColor={theme.colors.textTertiary}
+                />
+              </View>
+              <View style={[styles.fieldGroup, { flex: 1 }]}>
+                <Text
+                  style={[styles.label, { color: theme.colors.textSecondary }]}
+                >
+                  COUNTRY
+                </Text>
+                <TextInput
+                  style={inputStyle}
+                  value={draft.country}
+                  onChangeText={t => updateField('country', t)}
+                  placeholder="India"
+                  placeholderTextColor={theme.colors.textTertiary}
+                />
+              </View>
+            </View>
 
-            {/* Services You Provide Section */}
-            <GlassCard variant="subtle" padding="md" style={styles.section}>
-              <View style={styles.rowBetween}>
-                <View style={{ flex: 1 }}>
-                  <Typography
-                    variant="body"
-                    weight="bold"
-                    style={{ color: theme.colors.textPrimary }}
-                  >
-                    Services You Provide (Optional)
-                  </Typography>
-                  <Typography
-                    variant="caption"
-                    style={{ color: theme.colors.textSecondary, marginTop: 2 }}
-                  >
-                    Add rooms, meals, rentals, tours, or activities
-                  </Typography>
-                </View>
-                {!showAddServiceForm && (
-                  <Button
-                    title="+ Add Service"
-                    variant="secondary"
-                    size="sm"
-                    onPress={() => setShowAddServiceForm(true)}
+            <View style={styles.fieldGroup}>
+              <Text
+                style={[styles.label, { color: theme.colors.textSecondary }]}
+              >
+                GOOGLE MAPS SHARE LINK (AUTO-FILLS PIN)
+              </Text>
+              <TextInput
+                style={inputStyle}
+                value={draft.googleMapsUrl}
+                onChangeText={handleGoogleMapsUrlChange}
+                autoCapitalize="none"
+                placeholder="Paste Maps URL..."
+                placeholderTextColor={theme.colors.textTertiary}
+              />
+            </View>
+
+            <View style={styles.twoCol}>
+              <Pressable
+                onPress={handleOpenMapModal}
+                style={[
+                  styles.secondaryActionBtn,
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.businessAccent,
+                  },
+                ]}
+              >
+                <AppIcon
+                  name="map-pin"
+                  size={15}
+                  color={theme.colors.businessAccent}
+                />
+                <Text
+                  style={[
+                    styles.secondaryActionText,
+                    { color: theme.colors.businessAccent },
+                  ]}
+                >
+                  Pin on Map
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={handleDetectGps}
+                disabled={isLocating}
+                style={[
+                  styles.secondaryActionBtn,
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.border,
+                  },
+                ]}
+              >
+                {isLocating ? (
+                  <ActivityIndicator
+                    size="small"
+                    color={theme.colors.textPrimary}
+                  />
+                ) : (
+                  <AppIcon
+                    name="navigation"
+                    size={15}
+                    color={theme.colors.textPrimary}
                   />
                 )}
-              </View>
-
-              {/* Added Services List */}
-              {initialServices.length > 0 && (
-                <View style={{ gap: 8, marginTop: 12 }}>
-                  {initialServices.map(svc => (
-                    <View
-                      key={svc.id}
-                      style={{
-                        padding: 12,
-                        borderRadius: 12,
-                        borderWidth: 1,
-                        borderColor: theme.colors.borderLight,
-                        backgroundColor: theme.isDark
-                          ? 'rgba(255,255,255,0.04)'
-                          : 'rgba(0,0,0,0.03)',
-                        flexDirection: 'row',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                      }}
-                    >
-                      <View style={{ flex: 1, marginRight: 8 }}>
-                        <Typography
-                          variant="body"
-                          weight="bold"
-                          style={{ color: theme.colors.textPrimary }}
-                        >
-                          {svc.serviceName}
-                        </Typography>
-                        <View style={{ marginTop: 4 }}>
-                          <ServiceBadges
-                            serviceType={svc.serviceType}
-                            attributes={svc.attributes}
-                          />
-                        </View>
-                        {svc.description ? (
-                          <Typography
-                            variant="caption"
-                            style={{
-                              color: theme.colors.textSecondary,
-                              marginTop: 2,
-                            }}
-                            numberOfLines={1}
-                          >
-                            {svc.description}
-                          </Typography>
-                        ) : null}
-                      </View>
-                      <View style={{ alignItems: 'flex-end' }}>
-                        <Typography
-                          variant="body"
-                          weight="bold"
-                          style={{ color: theme.colors.primary }}
-                        >
-                          ₹{parseFloat(svc.price).toLocaleString('en-IN')}
-                        </Typography>
-                        <Typography
-                          variant="caption"
-                          style={{ color: theme.colors.textTertiary }}
-                        >
-                          {svc.priceUnit}
-                        </Typography>
-                        <TouchableOpacity
-                          onPress={() => removeInitialService(svc.id)}
-                          style={{ marginTop: 4 }}
-                        >
-                          <Typography
-                            variant="caption"
-                            style={{ color: '#EF4444' }}
-                          >
-                            Remove
-                          </Typography>
-                        </TouchableOpacity>
-                      </View>
-                    </View>
-                  ))}
-                </View>
-              )}
-
-              {/* In-Line Add Service Sub-Form */}
-              {showAddServiceForm && (
-                <View
-                  style={{
-                    marginTop: 14,
-                    padding: 12,
-                    borderRadius: 14,
-                    borderWidth: 1,
-                    borderColor: theme.colors.primary + '50',
-                    backgroundColor: theme.isDark
-                      ? 'rgba(255,255,255,0.03)'
-                      : 'rgba(0,0,0,0.02)',
-                  }}
+                <Text
+                  style={[
+                    styles.secondaryActionText,
+                    { color: theme.colors.textPrimary },
+                  ]}
                 >
-                  <Typography
-                    variant="caption"
-                    weight="bold"
+                  Use GPS
+                </Text>
+              </Pressable>
+            </View>
+
+            <View style={[styles.twoCol, { marginTop: 10 }]}>
+              <View style={[styles.fieldGroup, { flex: 1 }]}>
+                <Text
+                  style={[styles.label, { color: theme.colors.textSecondary }]}
+                >
+                  LATITUDE
+                </Text>
+                <TextInput
+                  style={inputStyle}
+                  value={draft.latitude}
+                  onChangeText={t => updateField('latitude', t)}
+                  keyboardType="numeric"
+                  placeholder="32.2396"
+                  placeholderTextColor={theme.colors.textTertiary}
+                />
+                {fieldErrors.latitude ? (
+                  <Text
+                    style={[styles.errText, { color: theme.colors.negative }]}
+                  >
+                    {fieldErrors.latitude}
+                  </Text>
+                ) : null}
+              </View>
+              <View style={[styles.fieldGroup, { flex: 1 }]}>
+                <Text
+                  style={[styles.label, { color: theme.colors.textSecondary }]}
+                >
+                  LONGITUDE
+                </Text>
+                <TextInput
+                  style={inputStyle}
+                  value={draft.longitude}
+                  onChangeText={t => updateField('longitude', t)}
+                  keyboardType="numeric"
+                  placeholder="77.1887"
+                  placeholderTextColor={theme.colors.textTertiary}
+                />
+                {fieldErrors.longitude ? (
+                  <Text
+                    style={[styles.errText, { color: theme.colors.negative }]}
+                  >
+                    {fieldErrors.longitude}
+                  </Text>
+                ) : null}
+              </View>
+            </View>
+          </Card>
+        )}
+
+        {/* STEP 4: PHOTOS */}
+        {stepIndex === 3 && (
+          <Card variant="outlined" padding={16}>
+            <SectionHeader
+              title="4. Cover & Gallery Photos"
+              subtitle="Businesses with photos get higher traveler engagement"
+            />
+
+            {photoError ? (
+              <View style={{ marginBottom: 12 }}>
+                <RetryErrorState
+                  title="Photo upload failed"
+                  message={photoError}
+                  onRetry={() => handleUploadPickedImage(true)}
+                />
+              </View>
+            ) : null}
+
+            {draft.coverPhotoUrl ? (
+              <View style={styles.coverPreviewWrap}>
+                <Image
+                  source={{ uri: draft.coverPhotoUrl }}
+                  style={styles.coverPreviewImg}
+                  resizeMode="cover"
+                />
+                <Pressable
+                  onPress={() => updateField('coverPhotoUrl', '')}
+                  style={[
+                    styles.removeCoverBtn,
+                    {
+                      backgroundColor: theme.colors.surface,
+                      borderColor: theme.colors.border,
+                    },
+                  ]}
+                >
+                  <AppIcon
+                    name="trash-2"
+                    size={14}
+                    color={theme.colors.negative}
+                  />
+                </Pressable>
+              </View>
+            ) : null}
+
+            <Pressable
+              onPress={() => handleUploadPickedImage(true)}
+              disabled={isUploadingPhoto}
+              style={[
+                styles.uploadBtn,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.businessAccent,
+                },
+              ]}
+            >
+              {isUploadingPhoto ? (
+                <ActivityIndicator
+                  size="small"
+                  color={theme.colors.businessAccent}
+                />
+              ) : (
+                <AppIcon
+                  name="camera"
+                  size={18}
+                  color={theme.colors.businessAccent}
+                />
+              )}
+              <Text
+                style={[
+                  styles.uploadBtnText,
+                  { color: theme.colors.businessAccent },
+                ]}
+              >
+                {draft.coverPhotoUrl
+                  ? 'Replace Cover Photo'
+                  : 'Upload Cover Photo'}
+              </Text>
+            </Pressable>
+
+            <View style={[styles.fieldGroup, { marginTop: 14 }]}>
+              <Text
+                style={[styles.label, { color: theme.colors.textSecondary }]}
+              >
+                OR PASTE COVER PHOTO URL
+              </Text>
+              <TextInput
+                style={inputStyle}
+                value={draft.coverPhotoUrl}
+                onChangeText={t => updateField('coverPhotoUrl', t)}
+                autoCapitalize="none"
+                placeholder="https://..."
+                placeholderTextColor={theme.colors.textTertiary}
+              />
+            </View>
+
+            <View style={styles.fieldGroup}>
+              <Text
+                style={[styles.label, { color: theme.colors.textSecondary }]}
+              >
+                ADDITIONAL GALLERY PHOTOS ({draft.galleryUrls.length})
+              </Text>
+              <View style={styles.twoCol}>
+                <TextInput
+                  style={[inputStyle, { flex: 1 }]}
+                  value={galleryUrlInput}
+                  onChangeText={setGalleryUrlInput}
+                  autoCapitalize="none"
+                  placeholder="Add extra image URL"
+                  placeholderTextColor={theme.colors.textTertiary}
+                />
+                <Pressable
+                  onPress={handleAddGalleryUrl}
+                  style={[
+                    styles.inlineAddBtn,
+                    {
+                      backgroundColor: theme.colors.surfaceElevated,
+                      borderColor: theme.colors.border,
+                    },
+                  ]}
+                >
+                  <Text
                     style={[
-                      styles.label,
+                      styles.inlineAddText,
+                      { color: theme.colors.textPrimary },
+                    ]}
+                  >
+                    Add
+                  </Text>
+                </Pressable>
+              </View>
+              <Pressable
+                onPress={() => handleUploadPickedImage(false)}
+                disabled={isUploadingPhoto}
+                style={[
+                  styles.secondarySmallBtn,
+                  { borderColor: theme.colors.border },
+                ]}
+              >
+                <AppIcon
+                  name="plus"
+                  size={14}
+                  color={theme.colors.textPrimary}
+                />
+                <Text
+                  style={[
+                    styles.secondarySmallText,
+                    { color: theme.colors.textPrimary },
+                  ]}
+                >
+                  Pick Extra Photo from Gallery
+                </Text>
+              </Pressable>
+            </View>
+
+            {draft.galleryUrls.map((url, idx) => (
+              <View
+                key={`${url}-${idx}`}
+                style={[
+                  styles.galleryRow,
+                  { borderColor: theme.colors.border },
+                ]}
+              >
+                <Image source={{ uri: url }} style={styles.thumbSmall} />
+                <Text
+                  style={[
+                    styles.galleryUrlText,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {url}
+                </Text>
+                <Pressable
+                  onPress={() =>
+                    updateField(
+                      'galleryUrls',
+                      draft.galleryUrls.filter((_, i) => i !== idx),
+                    )
+                  }
+                >
+                  <AppIcon
+                    name="trash-2"
+                    size={15}
+                    color={theme.colors.negative}
+                  />
+                </Pressable>
+              </View>
+            ))}
+          </Card>
+        )}
+
+        {/* STEP 5: FIRST SERVICE */}
+        {stepIndex === 4 && (
+          <Card variant="outlined" padding={16}>
+            <SectionHeader
+              title="5. First Service & Pricing"
+              subtitle="Add rooms, dishes, rentals, or tours (optional — can add later)"
+            />
+
+            {draft.initialServices.map(s => (
+              <View
+                key={s.id}
+                style={[
+                  styles.savedServiceRow,
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.border,
+                  },
+                ]}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={[
+                      styles.savedSvcName,
+                      { color: theme.colors.textPrimary },
+                    ]}
+                  >
+                    {s.serviceName}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.savedSvcSub,
                       { color: theme.colors.textSecondary },
                     ]}
                   >
-                    SERVICE / PACKAGE NAME *
-                  </Typography>
-                  <TextInput
-                    style={inputStyle}
-                    placeholder="e.g. Deluxe Room, Sunset Cruise, Bike Rental"
-                    placeholderTextColor={theme.colors.textTertiary}
-                    value={draftServiceName}
-                    onChangeText={setDraftServiceName}
+                    ₹{s.price} {s.priceUnit} · {s.serviceType}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() =>
+                    updateField(
+                      'initialServices',
+                      draft.initialServices.filter(item => item.id !== s.id),
+                    )
+                  }
+                >
+                  <AppIcon
+                    name="trash-2"
+                    size={16}
+                    color={theme.colors.negative}
                   />
+                </Pressable>
+              </View>
+            ))}
 
-                  <Typography
-                    variant="caption"
-                    weight="bold"
+            {!showServiceForm ? (
+              <Pressable
+                onPress={() => setShowServiceForm(true)}
+                style={[
+                  styles.uploadBtn,
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.businessAccent,
+                    marginTop: 6,
+                  },
+                ]}
+              >
+                <AppIcon
+                  name="plus"
+                  size={16}
+                  color={theme.colors.businessAccent}
+                />
+                <Text
+                  style={[
+                    styles.uploadBtnText,
+                    { color: theme.colors.businessAccent },
+                  ]}
+                >
+                  Add a Service / Room / Package
+                </Text>
+              </Pressable>
+            ) : (
+              <View style={styles.svcFormCard}>
+                <View style={styles.fieldGroup}>
+                  <Text
                     style={[
                       styles.label,
-                      { color: theme.colors.textSecondary, marginTop: 10 },
+                      { color: theme.colors.textSecondary },
                     ]}
                   >
                     SERVICE TYPE
-                  </Typography>
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      flexWrap: 'wrap',
-                      gap: 6,
-                      marginVertical: 6,
-                    }}
-                  >
-                    {[
-                      {
-                        label: 'Room / Stay',
-                        value: 'room',
-                        defaultUnit: 'per night',
-                      },
-                      {
-                        label: 'Dining / Meal Plan',
-                        value: 'table',
-                        defaultUnit: 'per person',
-                      },
-                      {
-                        label: 'Cuisine / Dish',
-                        value: 'menu_item',
-                        defaultUnit: 'per plate',
-                      },
-                      {
-                        label: 'Buffet / Package',
-                        value: 'package',
-                        defaultUnit: 'per person',
-                      },
-                      {
-                        label: 'Activity',
-                        value: 'activity',
-                        defaultUnit: 'per person',
-                      },
-                      {
-                        label: 'Tour',
-                        value: 'tour',
-                        defaultUnit: 'per person',
-                      },
-                      {
-                        label: 'Rental',
-                        value: 'rental_unit',
-                        defaultUnit: 'per day',
-                      },
-                      {
-                        label: 'Other',
-                        value: 'other',
-                        defaultUnit: 'per item',
-                      },
-                    ].map(type => {
-                      const isSel = draftServiceType === type.value;
+                  </Text>
+                  <View style={styles.catGrid}>
+                    {SERVICE_TYPE_OPTIONS.map(opt => {
+                      const active = svcType === opt.value;
                       return (
-                        <TouchableOpacity
-                          key={type.value}
+                        <Pressable
+                          key={opt.value}
                           onPress={() => {
-                            setDraftServiceType(type.value);
-                            if (
-                              !draftServiceUnit ||
-                              draftServiceUnit === 'per night' ||
-                              draftServiceUnit === 'per person'
-                            ) {
-                              setDraftServiceUnit(type.defaultUnit);
-                            }
+                            setSvcType(opt.value);
+                            setSvcUnit(opt.defaultUnit);
                           }}
-                          style={{
-                            paddingHorizontal: 10,
-                            paddingVertical: 5,
-                            borderRadius: 12,
-                            borderWidth: 1,
-                            borderColor: isSel
-                              ? theme.colors.primary
-                              : theme.colors.borderLight,
-                            backgroundColor: isSel
-                              ? theme.colors.primary
-                              : 'transparent',
-                          }}
+                          style={[
+                            styles.smallTypeChip,
+                            {
+                              backgroundColor: active
+                                ? theme.colors.businessAccent
+                                : theme.colors.surface,
+                              borderColor: active
+                                ? theme.colors.businessAccent
+                                : theme.colors.border,
+                            },
+                          ]}
                         >
-                          <Typography
-                            variant="caption"
-                            style={{
-                              color: isSel
-                                ? theme.colors.textInverse
-                                : theme.colors.textSecondary,
-                            }}
+                          <Text
+                            style={[
+                              styles.smallTypeText,
+                              {
+                                color: active
+                                  ? theme.colors.businessAccentOn
+                                  : theme.colors.textSecondary,
+                              },
+                            ]}
                           >
-                            {type.label}
-                          </Typography>
-                        </TouchableOpacity>
+                            {opt.label}
+                          </Text>
+                        </Pressable>
                       );
                     })}
                   </View>
+                </View>
 
-                  {/* Category-Specific Facilities & Configuration (Rooms, Dining, Rentals, Tours) */}
-                  <ServiceFacilityForm
-                    serviceType={draftServiceType}
-                    attributes={draftServiceAttrs}
-                    onChangeAttributes={setDraftServiceAttrs}
-                    onSelectPresetName={suggested => {
-                      if (!draftServiceName.trim())
-                        setDraftServiceName(suggested);
-                    }}
-                  />
+                <ServiceFacilityForm
+                  serviceType={svcType}
+                  attributes={svcAttrs}
+                  onChangeAttributes={setSvcAttrs}
+                  onSelectPresetName={suggested => {
+                    if (!svcName.trim()) setSvcName(suggested);
+                  }}
+                />
 
-                  <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
-                    <View style={{ flex: 1 }}>
-                      <Typography
-                        variant="caption"
-                        weight="bold"
-                        style={[
-                          styles.label,
-                          { color: theme.colors.textSecondary },
-                        ]}
-                      >
-                        PRICE (₹ INR) *
-                      </Typography>
-                      <TextInput
-                        style={inputStyle}
-                        placeholder="e.g. 1500"
-                        placeholderTextColor={theme.colors.textTertiary}
-                        value={draftServicePrice}
-                        onChangeText={setDraftServicePrice}
-                        keyboardType="numeric"
-                      />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Typography
-                        variant="caption"
-                        weight="bold"
-                        style={[
-                          styles.label,
-                          { color: theme.colors.textSecondary },
-                        ]}
-                      >
-                        UNIT
-                      </Typography>
-                      <TextInput
-                        style={inputStyle}
-                        placeholder="e.g. per night"
-                        placeholderTextColor={theme.colors.textTertiary}
-                        value={draftServiceUnit}
-                        onChangeText={setDraftServiceUnit}
-                      />
-                    </View>
-                  </View>
-
-                  <Typography
-                    variant="caption"
-                    weight="bold"
+                <View style={styles.fieldGroup}>
+                  <Text
                     style={[
                       styles.label,
-                      { color: theme.colors.textSecondary, marginTop: 10 },
+                      { color: theme.colors.textSecondary },
+                    ]}
+                  >
+                    SERVICE NAME *
+                  </Text>
+                  <TextInput
+                    style={inputStyle}
+                    value={svcName}
+                    onChangeText={setSvcName}
+                    placeholder="e.g. Deluxe Mountain View Room"
+                    placeholderTextColor={theme.colors.textTertiary}
+                  />
+                </View>
+
+                <View style={styles.twoCol}>
+                  <View style={[styles.fieldGroup, { flex: 1 }]}>
+                    <Text
+                      style={[
+                        styles.label,
+                        { color: theme.colors.textSecondary },
+                      ]}
+                    >
+                      PRICE (INR) *
+                    </Text>
+                    <TextInput
+                      style={inputStyle}
+                      value={svcPrice}
+                      onChangeText={setSvcPrice}
+                      keyboardType="numeric"
+                      placeholder="3500"
+                      placeholderTextColor={theme.colors.textTertiary}
+                    />
+                  </View>
+                  <View style={[styles.fieldGroup, { flex: 1 }]}>
+                    <Text
+                      style={[
+                        styles.label,
+                        { color: theme.colors.textSecondary },
+                      ]}
+                    >
+                      UNIT
+                    </Text>
+                    <TextInput
+                      style={inputStyle}
+                      value={svcUnit}
+                      onChangeText={setSvcUnit}
+                      placeholder="per night"
+                      placeholderTextColor={theme.colors.textTertiary}
+                    />
+                  </View>
+                </View>
+
+                <View style={styles.fieldGroup}>
+                  <Text
+                    style={[
+                      styles.label,
+                      { color: theme.colors.textSecondary },
                     ]}
                   >
                     DESCRIPTION
-                  </Typography>
+                  </Text>
                   <TextInput
-                    style={[inputStyle, { height: 60 }]}
-                    placeholder="Short description of this service"
-                    placeholderTextColor={theme.colors.textTertiary}
-                    value={draftServiceDesc}
-                    onChangeText={setDraftServiceDesc}
+                    style={[inputStyle, styles.textarea]}
+                    value={svcDesc}
+                    onChangeText={setSvcDesc}
                     multiline
+                    placeholder="What guests get with this option"
+                    placeholderTextColor={theme.colors.textTertiary}
                   />
-
-                  <View
-                    style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}
-                  >
-                    <Button
-                      title="Cancel"
-                      variant="secondary"
-                      size="sm"
-                      onPress={() => setShowAddServiceForm(false)}
-                      style={{ flex: 1 }}
-                    />
-                    <Button
-                      title="Add to Listing"
-                      variant="primary"
-                      size="sm"
-                      onPress={handleAddDraftService}
-                      style={{ flex: 1 }}
-                    />
-                  </View>
                 </View>
-              )}
-            </GlassCard>
 
-            <Button
-              title={
-                createBusiness.isPending ? 'Submitting...' : 'Submit for Review'
-              }
-              onPress={handleSubmit}
-              variant="primary"
-              loading={createBusiness.isPending}
-              style={{ marginTop: 8 }}
+                {svcError ? (
+                  <Text
+                    style={[styles.errText, { color: theme.colors.negative }]}
+                  >
+                    {svcError}
+                  </Text>
+                ) : null}
+
+                <View style={styles.twoCol}>
+                  <Pressable
+                    onPress={() => setShowServiceForm(false)}
+                    style={[
+                      styles.secondaryActionBtn,
+                      {
+                        backgroundColor: theme.colors.surface,
+                        borderColor: theme.colors.border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.secondaryActionText,
+                        { color: theme.colors.textPrimary },
+                      ]}
+                    >
+                      Cancel
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={handleAddService}
+                    style={[
+                      styles.secondaryActionBtn,
+                      {
+                        backgroundColor: theme.colors.businessAccent,
+                        borderColor: theme.colors.businessAccent,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.secondaryActionText,
+                        { color: theme.colors.businessAccentOn },
+                      ]}
+                    >
+                      Save Service
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+            )}
+          </Card>
+        )}
+
+        {/* STEP 6: REVIEW & SUBMIT */}
+        {stepIndex === 5 && (
+          <Card variant="outlined" padding={16}>
+            <SectionHeader
+              title="6. Review & Submit"
+              subtitle={`Estimated initial completeness: ${estimatedCompleteness}%`}
             />
-          </ScrollView>
-        </View>
 
-        {/* In-Built Leaflet Map Picker Modal */}
-        <Modal
-          visible={isMapModalVisible}
-          animationType="slide"
-          presentationStyle="fullScreen"
-          onRequestClose={() => setIsMapModalVisible(false)}
-        >
-          <GlobalBackground>
-            <View
-              style={[styles.modalContainer, { paddingTop: insets.top + 8 }]}
+            <ChecklistRow
+              completed={Boolean(draft.category)}
+              label={`Type: ${draft.category || 'Not selected'}`}
+              subtitle={draft.subcategory || 'Category'}
+              actionLabel="Edit"
+              onPress={() => updateField('stepIndex', 0)}
+              showDivider
+            />
+            <ChecklistRow
+              completed={Boolean(
+                draft.businessName && draft.phone && draft.email,
+              )}
+              label={draft.businessName || 'Unnamed business'}
+              subtitle={`${draft.phone} · ${draft.email}`}
+              actionLabel="Edit"
+              onPress={() => updateField('stepIndex', 1)}
+              showDivider
+            />
+            <ChecklistRow
+              completed={Boolean(draft.city)}
+              label={`Location: ${draft.city || 'Missing'}`}
+              subtitle={
+                draft.latitude && draft.longitude
+                  ? `Map pinned (${draft.latitude}, ${draft.longitude})`
+                  : draft.address || 'No map pin set yet'
+              }
+              actionLabel="Edit"
+              onPress={() => updateField('stepIndex', 2)}
+              showDivider
+            />
+            <ChecklistRow
+              completed={Boolean(
+                draft.coverPhotoUrl || draft.galleryUrls.length > 0,
+              )}
+              label={`Photos: ${(draft.coverPhotoUrl ? 1 : 0) + draft.galleryUrls.length} uploaded`}
+              subtitle={
+                draft.coverPhotoUrl
+                  ? 'Cover photo set'
+                  : 'Optional — can add later'
+              }
+              actionLabel="Edit"
+              onPress={() => updateField('stepIndex', 3)}
+              showDivider
+            />
+            <ChecklistRow
+              completed={draft.initialServices.length > 0}
+              label={`Initial Services: ${draft.initialServices.length}`}
+              subtitle={
+                draft.initialServices[0]?.serviceName ||
+                'Add rooms/packages later inside Business Detail'
+              }
+              actionLabel="Edit"
+              onPress={() => updateField('stepIndex', 4)}
+            />
+          </Card>
+        )}
+      </ScrollView>
+
+      {/* Bottom Sticky Wizard Footer */}
+      <View
+        style={[
+          styles.footer,
+          {
+            paddingBottom: Math.max(insets.bottom, 12),
+            backgroundColor: theme.colors.background,
+            borderTopColor: theme.colors.border,
+          },
+        ]}
+      >
+        {stepIndex > 0 ? (
+          <Pressable
+            onPress={handleBack}
+            style={[
+              styles.footerBackBtn,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.footerBackText,
+                { color: theme.colors.textPrimary },
+              ]}
             >
-              {/* Modal Header */}
-              <View style={styles.modalHeader}>
-                <View style={{ flex: 1 }}>
-                  <Typography
-                    variant="h3"
-                    weight="bold"
-                    style={{ color: theme.colors.textPrimary }}
-                  >
-                    Pin Shop Location
-                  </Typography>
-                  <Typography
-                    variant="caption"
-                    style={{ color: theme.colors.textSecondary, marginTop: 2 }}
-                  >
-                    Tap anywhere on the map to pinpoint your location
-                  </Typography>
-                </View>
-                <TouchableOpacity
-                  onPress={() => setIsMapModalVisible(false)}
-                  style={styles.modalCloseBtn}
-                >
-                  <AppIcon
-                    name="x"
-                    size={22}
-                    color={theme.colors.textPrimary}
-                  />
-                </TouchableOpacity>
-              </View>
+              Back
+            </Text>
+          </Pressable>
+        ) : null}
 
-              {/* Map Container */}
-              <View style={styles.mapWrapper}>
-                <LeafletMap
-                  interactive={true}
-                  initialRegion={{
-                    latitude: tempCoord.latitude,
-                    longitude: tempCoord.longitude,
-                  }}
-                  markers={[
-                    {
-                      id: 'selected-location-pin',
-                      latitude: tempCoord.latitude,
-                      longitude: tempCoord.longitude,
-                      name: businessName.trim() || 'My Business',
-                      emoji: '📍',
-                      subtitle: 'Selected Shop Location',
-                    },
-                  ]}
-                  onMapPress={coord => {
-                    setTempCoord({
-                      latitude: coord.latitude,
-                      longitude: coord.longitude,
-                    });
-                  }}
-                  showControls={true}
-                />
-              </View>
-
-              {/* Modal Bottom Controls */}
-              <GlassCard
-                variant="prominent"
-                padding="md"
+        {stepIndex < WIZARD_STEPS.length - 1 ? (
+          <Pressable
+            onPress={handleNextStep}
+            style={[
+              styles.footerNextBtn,
+              { backgroundColor: theme.colors.businessAccent },
+            ]}
+          >
+            <Text
+              style={[
+                styles.footerNextText,
+                { color: theme.colors.businessAccentOn },
+              ]}
+            >
+              {stepIndex === 3 || stepIndex === 4
+                ? 'Save & Continue'
+                : 'Continue'}
+            </Text>
+          </Pressable>
+        ) : (
+          <Pressable
+            onPress={handleSubmit}
+            disabled={createBusiness.isPending}
+            style={[
+              styles.footerNextBtn,
+              { backgroundColor: theme.colors.businessAccent },
+            ]}
+          >
+            {createBusiness.isPending ? (
+              <ActivityIndicator
+                size="small"
+                color={theme.colors.businessAccentOn}
+              />
+            ) : (
+              <Text
                 style={[
-                  styles.modalFooterCard,
-                  { paddingBottom: Math.max(insets.bottom, 16) },
+                  styles.footerNextText,
+                  { color: theme.colors.businessAccentOn },
                 ]}
               >
-                <View style={styles.coordDisplayRow}>
-                  <View style={{ flex: 1 }}>
-                    <Typography
-                      variant="caption"
-                      weight="bold"
-                      style={{ color: theme.colors.textSecondary }}
-                    >
-                      SELECTED COORDINATES
-                    </Typography>
-                    <Typography
-                      variant="body"
-                      weight="bold"
-                      style={{ color: theme.colors.primary, marginTop: 2 }}
-                    >
-                      {tempCoord.latitude.toFixed(6)},{' '}
-                      {tempCoord.longitude.toFixed(6)}
-                    </Typography>
-                  </View>
-                  <Badge label="Interactive Pin" variant="primary" />
-                </View>
+                Submit Business for Review
+              </Text>
+            )}
+          </Pressable>
+        )}
+      </View>
 
-                <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-                  <Button
-                    title="Cancel"
-                    variant="outline"
-                    onPress={() => setIsMapModalVisible(false)}
-                    style={{ flex: 1 }}
-                  />
-                  <Button
-                    title="Confirm Location"
-                    variant="primary"
-                    onPress={handleConfirmMapLocation}
-                    style={{ flex: 1 }}
-                  />
-                </View>
-              </GlassCard>
+      {/* Interactive Leaflet Map Picker Modal */}
+      <Modal
+        visible={isMapModalVisible}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={() => setIsMapModalVisible(false)}
+      >
+        <View
+          style={[styles.screen, { backgroundColor: theme.colors.background }]}
+        >
+          <View
+            style={[
+              styles.header,
+              {
+                paddingTop: Math.max(insets.top, 12) + 4,
+                borderBottomColor: theme.colors.border,
+              },
+            ]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text
+                style={[
+                  styles.headerTitle,
+                  { color: theme.colors.textPrimary },
+                ]}
+              >
+                Pin Business Location
+              </Text>
+              <Text
+                style={[
+                  styles.headerSub,
+                  { color: theme.colors.textSecondary },
+                ]}
+              >
+                Tap on the map to set exact coordinates
+              </Text>
             </View>
-          </GlobalBackground>
-        </Modal>
-      </KeyboardAvoidingView>
-    </GlobalBackground>
+            <Pressable
+              onPress={() => setIsMapModalVisible(false)}
+              style={[
+                styles.headerBtn,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.border,
+                },
+              ]}
+            >
+              <AppIcon name="x" size={18} color={theme.colors.textPrimary} />
+            </Pressable>
+          </View>
+
+          <View style={styles.flexOne}>
+            <LeafletMap
+              interactive={true}
+              initialRegion={{
+                latitude: tempCoord.latitude,
+                longitude: tempCoord.longitude,
+              }}
+              markers={[
+                {
+                  id: 'wizard-pin',
+                  latitude: tempCoord.latitude,
+                  longitude: tempCoord.longitude,
+                  name: draft.businessName || 'Your Business',
+                  emoji: '📍',
+                  subtitle: 'Selected Location',
+                },
+              ]}
+              onMapPress={coord =>
+                setTempCoord({
+                  latitude: coord.latitude,
+                  longitude: coord.longitude,
+                })
+              }
+              showControls={true}
+            />
+          </View>
+
+          <View
+            style={[
+              styles.mapFooter,
+              {
+                paddingBottom: Math.max(insets.bottom, 16),
+                backgroundColor: theme.colors.background,
+                borderTopColor: theme.colors.border,
+              },
+            ]}
+          >
+            <Text
+              style={[styles.coordSummary, { color: theme.colors.textPrimary }]}
+            >
+              {tempCoord.latitude.toFixed(6)}, {tempCoord.longitude.toFixed(6)}
+            </Text>
+            <Pressable
+              onPress={() => {
+                updateField('latitude', tempCoord.latitude.toFixed(6));
+                updateField('longitude', tempCoord.longitude.toFixed(6));
+                setIsMapModalVisible(false);
+              }}
+              style={[
+                styles.footerNextBtn,
+                { backgroundColor: theme.colors.businessAccent },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.footerNextText,
+                  { color: theme.colors.businessAccentOn },
+                ]}
+              >
+                Confirm Location
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  screen: { flex: 1 },
+  flexOne: { flex: 1 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 12,
     paddingHorizontal: 16,
-    marginBottom: 12,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
   },
-  backBtn: { padding: 6 },
-  content: { flex: 1 },
-  scrollBody: { paddingHorizontal: 16 },
-  section: { borderRadius: 20, marginBottom: 12 },
+  headerBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerCenter: { flex: 1 },
+  headerTitle: { fontSize: 17, fontWeight: '700' },
+  headerSub: { fontSize: 12, marginTop: 1 },
+  resetText: { fontSize: 13, fontWeight: '600' },
+  progressWrap: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    gap: 8,
+  },
+  progressTrack: {
+    height: 5,
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 3,
+  },
+  stepDotsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  stepDotPill: {
+    flex: 1,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepDotText: { fontSize: 12, fontWeight: '700' },
+  body: {
+    padding: 16,
+    gap: 12,
+  },
+  draftBanner: { fontSize: 12, fontWeight: '600' },
+  fieldGroup: {
+    marginBottom: 12,
+    gap: 6,
+  },
+  twoCol: {
+    flexDirection: 'row',
+    gap: 10,
+    alignItems: 'center',
+  },
   label: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
-    letterSpacing: 0.5,
-    marginBottom: 6,
+    letterSpacing: 0.4,
   },
   input: {
-    height: 44,
-    borderRadius: 12,
     borderWidth: 1,
-    paddingHorizontal: 14,
-    fontSize: 14,
+    borderRadius: 12,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    fontSize: 15,
   },
   textarea: {
-    height: 80,
-    paddingTop: 10,
+    minHeight: 84,
+    textAlignVertical: 'top',
   },
-  categoryGrid: {
+  errText: { fontSize: 12, fontWeight: '600' },
+  catGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
   },
-  categoryChip: {
+  catChip: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 6,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 9,
     borderRadius: 12,
     borderWidth: 1,
   },
-  autoDetectedBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 6,
-    paddingHorizontal: 4,
-  },
-  mapActionBtn: {
+  catText: { fontSize: 13, fontWeight: '600' },
+  secondaryActionBtn: {
     flex: 1,
+    minHeight: 42,
+    borderRadius: 12,
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 38,
+    gap: 6,
+  },
+  secondaryActionText: { fontSize: 13, fontWeight: '700' },
+  coverPreviewWrap: {
+    position: 'relative',
+    borderRadius: 14,
+    overflow: 'hidden',
+    marginBottom: 12,
+  },
+  coverPreviewImg: {
+    width: '100%',
+    height: 170,
+  },
+  removeCoverBtn: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  uploadBtn: {
+    minHeight: 46,
+    borderRadius: 12,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  uploadBtnText: { fontSize: 14, fontWeight: '700' },
+  inlineAddBtn: {
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  inlineAddText: { fontSize: 13, fontWeight: '700' },
+  secondarySmallBtn: {
+    marginTop: 8,
+    minHeight: 38,
     borderRadius: 10,
     borderWidth: 1,
-    paddingHorizontal: 8,
-  },
-  modalContainer: {
-    flex: 1,
-  },
-  modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  secondarySmallText: { fontSize: 12, fontWeight: '600' },
+  galleryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 8,
+    borderTopWidth: 1,
+  },
+  thumbSmall: {
+    width: 42,
+    height: 42,
+    borderRadius: 8,
+  },
+  galleryUrlText: { flex: 1, fontSize: 12 },
+  savedServiceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 8,
+  },
+  savedSvcName: { fontSize: 14, fontWeight: '700' },
+  savedSvcSub: { fontSize: 12, marginTop: 2 },
+  svcFormCard: { marginTop: 10, gap: 6 },
+  smallTypeChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  smallTypeText: { fontSize: 12, fontWeight: '600' },
+  footer: {
+    flexDirection: 'row',
+    gap: 10,
     paddingHorizontal: 16,
-    paddingBottom: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
   },
-  modalCloseBtn: {
-    padding: 8,
-    borderRadius: 20,
+  footerBackBtn: {
+    minWidth: 92,
+    minHeight: 48,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
   },
-  mapWrapper: {
+  footerBackText: { fontSize: 15, fontWeight: '700' },
+  footerNextBtn: {
     flex: 1,
+    minHeight: 48,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  footerNextText: { fontSize: 15, fontWeight: '700' },
+  mapFooter: {
+    padding: 16,
+    gap: 10,
+    borderTopWidth: 1,
+  },
+  coordSummary: {
+    fontSize: 13,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  slaContainer: {
+    padding: 20,
+    alignItems: 'center',
+    gap: 14,
+  },
+  slaIconCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  slaTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  slaSubtitle: {
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: 'center',
+    paddingHorizontal: 12,
+  },
+  slaActions: {
     width: '100%',
+    gap: 10,
+    marginTop: 8,
   },
-  modalFooterCard: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderBottomLeftRadius: 0,
-    borderBottomRightRadius: 0,
-    marginTop: -20,
-  },
-  coordDisplayRow: {
-    flexDirection: 'row',
+  primaryBtn: {
+    minHeight: 48,
+    borderRadius: 14,
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
   },
-  rowBetween: {
-    flexDirection: 'row',
+  primaryBtnText: { fontSize: 15, fontWeight: '700' },
+  secondaryBtn: {
+    minHeight: 48,
+    borderRadius: 14,
+    borderWidth: 1,
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
   },
+  secondaryBtnText: { fontSize: 15, fontWeight: '700' },
 });

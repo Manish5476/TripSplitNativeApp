@@ -1,5 +1,9 @@
 import apiClient from '../client';
 import {
+  buildVendorStatusUpdatePayload,
+  VendorStatusActionInput,
+} from '../../../utils/bookingHelpers';
+import {
   Business,
   BusinessMedia,
   BusinessOffer,
@@ -9,10 +13,20 @@ import {
   BusinessReview,
   BusinessLead,
   Campaign,
+  VendorDashboardData,
   VendorProfile,
+  BusinessConversation,
+  BusinessMessage,
+  VendorPayoutsResponse,
+  ServiceAvailabilityOverride,
 } from '../../../types/local.types';
 
 export const localVendorApi = {
+  getDashboard: () =>
+    apiClient.get<{ success: boolean; data: VendorDashboardData }>(
+      '/vendor/dashboard',
+    ),
+
   getSession: () =>
     apiClient.get<{
       success: boolean;
@@ -53,7 +67,7 @@ export const localVendorApi = {
     ),
 
   updateBusiness: (id: string, data: Partial<Business>) =>
-    apiClient.put<{ success: boolean; data: Business }>(
+    apiClient.patch<{ success: boolean; data: Business }>(
       `/vendor/businesses/${id}`,
       data,
     ),
@@ -159,6 +173,11 @@ export const localVendorApi = {
   deleteService: (serviceId: string) =>
     apiClient.delete<{ success: boolean }>(`/vendor/services/${serviceId}`),
 
+  duplicateService: (serviceId: string) =>
+    apiClient.post<{ success: boolean; data: BusinessService }>(
+      `/vendor/services/${serviceId}/duplicate`,
+    ),
+
   getLeads: (businessId: string) =>
     apiClient.get<{ success: boolean; data: BusinessLead[] }>(
       `/vendor/businesses/${businessId}/leads`,
@@ -169,17 +188,49 @@ export const localVendorApi = {
       status,
     }),
 
-  getBookingRequests: (businessId: string) =>
-    apiClient.get<{ success: boolean; data: BookingRequest[] }>(
+  getAllBookingRequests: (params?: {
+    statusGroup?: 'new' | 'accepted' | 'upcoming' | 'past' | 'all';
+    status?: string;
+    page?: number;
+    limit?: number;
+  }) =>
+    apiClient.get<{
+      success: boolean;
+      data: BookingRequest[];
+      requests?: BookingRequest[];
+      pagination?: {
+        page: number;
+        limit: number;
+        total: number;
+        totalPages: number;
+      };
+    }>('/vendor/booking-requests', { params }),
+
+  getBookingRequests: (
+    businessId: string,
+    params?: { status?: string; page?: number; limit?: number },
+  ) =>
+    apiClient.get<{
+      success: boolean;
+      data: BookingRequest[];
+      pagination?: any;
+    }>(
       `/vendor/businesses/${businessId}/booking-requests`,
+      params ? { params } : undefined,
+    ),
+
+  getBookingRequestDetail: (requestId: string) =>
+    apiClient.get<{ success: boolean; data: BookingRequest }>(
+      `/vendor/booking-requests/${requestId}`,
     ),
 
   updateBookingRequestStatus: (
     requestId: string,
-    status: 'ACCEPTED' | 'DECLINED' | 'REJECTED' | 'COMPLETED',
-    rejectionReason?: string,
+    status: VendorStatusActionInput,
+    reason?: string,
   ) => {
-    if (status.toUpperCase() === 'COMPLETED') {
+    const payload = buildVendorStatusUpdatePayload(status, reason);
+    if (payload.action === 'complete') {
       return apiClient
         .patch<{ success: boolean; data: any }>(
           `/vendor/reservations/${requestId}/complete`,
@@ -194,19 +245,10 @@ export const localVendorApi = {
           ),
         );
     }
+
     return apiClient.patch<{ success: boolean; data: BookingRequest }>(
       `/vendor/booking-requests/${requestId}`,
-      {
-        action:
-          status.toLowerCase() === 'accepted'
-            ? 'accept'
-            : status.toLowerCase() === 'rejected'
-              ? 'reject'
-              : 'decline',
-        status,
-        reason: rejectionReason,
-        rejectionReason,
-      },
+      payload,
     );
   },
 
@@ -252,5 +294,85 @@ export const localVendorApi = {
     apiClient.get<{ success: boolean; data: any }>(
       `/vendor/businesses/${businessId}/analytics`,
       { params: { timeframe } },
+    ),
+
+  getInboxConversations: (businessId?: string) =>
+    apiClient.get<{ success: boolean; data: BusinessConversation[] }>(
+      '/vendor/inbox/conversations',
+      businessId ? { params: { businessId } } : undefined,
+    ),
+
+  getConversationMessages: (conversationId: string) =>
+    apiClient.get<{
+      success: boolean;
+      data: { conversation: BusinessConversation; messages: BusinessMessage[] };
+    }>(`/vendor/inbox/conversations/${conversationId}/messages`),
+
+  sendConversationMessage: (
+    conversationId: string,
+    body: string,
+    bookingRequestId?: string,
+  ) =>
+    apiClient.post<{
+      success: boolean;
+      data: { conversation: BusinessConversation; message: BusinessMessage };
+    }>(`/vendor/inbox/conversations/${conversationId}/messages`, {
+      body,
+      ...(bookingRequestId ? { bookingRequestId } : {}),
+    }),
+
+  markConversationRead: (conversationId: string) =>
+    apiClient.patch<{ success: boolean }>(
+      `/vendor/inbox/conversations/${conversationId}/read`,
+    ),
+
+  getPayoutSettings: () =>
+    apiClient.get<{ success: boolean; data: VendorPayoutsResponse }>(
+      '/vendor/payouts',
+    ),
+
+  updatePayoutSettings: (data: {
+    accountHolderName: string;
+    upiId?: string;
+    bankName?: string;
+    accountNumber?: string;
+    ifscCode?: string;
+    payoutSchedule?: 'daily' | 'weekly' | 'monthly';
+  }) =>
+    apiClient.put<{ success: boolean; data: VendorPayoutsResponse }>(
+      '/vendor/payouts',
+      data,
+    ),
+
+  getAvailabilityOverrides: (
+    businessId: string,
+    params?: { serviceId?: string; from?: string; to?: string },
+  ) =>
+    apiClient.get<{ success: boolean; data: ServiceAvailabilityOverride[] }>(
+      `/vendor/businesses/${businessId}/availability-overrides`,
+      params ? { params } : undefined,
+    ),
+
+  upsertAvailabilityOverride: (
+    businessId: string,
+    data: {
+      serviceId?: string | null;
+      startDate: string;
+      endDate?: string;
+      inclusiveEnd?: boolean;
+      isBlocked?: boolean;
+      priceOverrideMinor?: number | null;
+      unitsAvailableOverride?: number | null;
+      note?: string | null;
+    },
+  ) =>
+    apiClient.post<{ success: boolean; data: ServiceAvailabilityOverride }>(
+      `/vendor/businesses/${businessId}/availability-overrides`,
+      data,
+    ),
+
+  deleteAvailabilityOverride: (overrideId: string) =>
+    apiClient.delete<{ success: boolean }>(
+      `/vendor/availability-overrides/${overrideId}`,
     ),
 };

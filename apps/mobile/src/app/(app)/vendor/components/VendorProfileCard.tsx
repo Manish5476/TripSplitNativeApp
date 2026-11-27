@@ -19,10 +19,10 @@ export function VendorProfileCard({
 }: VendorProfileCardProps) {
   const theme = useTheme();
 
-  const displayName = profile?.name || userName || 'Merchant Partner';
+  const displayName = profile?.name || userName || 'Business Partner';
   const displayEmail = profile?.email || userEmail || 'partner@wakeru.app';
   const isActive = (profile?.status || 'ACTIVE').toUpperCase() === 'ACTIVE';
-  const initial = displayName.charAt(0).toUpperCase() || 'M';
+  const initial = displayName.charAt(0).toUpperCase() || 'B';
 
   return (
     <View
@@ -67,13 +67,15 @@ export function VendorProfileCard({
             >
               {displayName}
             </Text>
-            <View style={styles.verifiedIconWrap}>
-              <AppIcon
-                name="check-circle"
-                size={14}
-                color={theme.colors.success}
-              />
-            </View>
+            {isActive ? (
+              <View style={styles.verifiedIconWrap}>
+                <AppIcon
+                  name="check-circle"
+                  size={14}
+                  color={theme.colors.success}
+                />
+              </View>
+            ) : null}
           </View>
 
           <Text
@@ -88,18 +90,26 @@ export function VendorProfileCard({
               style={[
                 styles.partnerPill,
                 {
-                  backgroundColor: theme.colors.successBg,
-                  borderColor: theme.colors.success,
+                  backgroundColor: !isActive
+                    ? theme.colors.dangerBg
+                    : theme.colors.primaryBg,
+                  borderColor: !isActive
+                    ? theme.colors.danger
+                    : theme.colors.primary,
                 },
               ]}
             >
               <Text
                 style={[
                   styles.partnerPillText,
-                  { color: theme.colors.success },
+                  {
+                    color: !isActive
+                      ? theme.colors.danger
+                      : theme.colors.primary,
+                  },
                 ]}
               >
-                VERIFIED MERCHANT
+                {!isActive ? 'Account Paused' : 'Partner Account'}
               </Text>
             </View>
             {profile?.createdAt ? (

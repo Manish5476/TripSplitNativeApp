@@ -309,10 +309,8 @@ export function OnboardingModal() {
                   {
                     backgroundColor:
                       i <= currentStep
-                        ? theme.colors.primary
-                        : theme.isDark
-                          ? 'rgba(255,255,255,0.1)'
-                          : 'rgba(0,0,0,0.08)',
+                        ? theme.colors.accent
+                        : theme.colors.border,
                   },
                 ]}
               />
@@ -330,20 +328,24 @@ export function OnboardingModal() {
             <View
               style={[
                 styles.iconAura,
-                { backgroundColor: theme.colors.primaryBg },
+                {
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
+                },
               ]}
             >
               <AppIcon
                 name={step.icon as any}
                 size={36}
-                color={theme.colors.primary}
+                color={theme.colors.accent}
               />
             </View>
 
             <Text style={[styles.title, { color: theme.colors.textPrimary }]}>
               {step.title}
             </Text>
-            <Text style={[styles.subtitle, { color: theme.colors.primary }]}>
+            <Text style={[styles.subtitle, { color: theme.colors.accent }]}>
               {step.subtitle}
             </Text>
             <Text
@@ -429,12 +431,23 @@ export function OnboardingModal() {
                   onPress={handleNext}
                   style={({ pressed }) => [
                     styles.primaryBtn,
-                    { backgroundColor: theme.colors.primary },
+                    { backgroundColor: theme.colors.accent },
                     pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] },
                   ]}
                 >
-                  <Text style={styles.primaryBtnText}>Next</Text>
-                  <AppIcon name="arrow-right" size={16} color="#FFFFFF" />
+                  <Text
+                    style={[
+                      styles.primaryBtnText,
+                      { color: theme.colors.accentOn },
+                    ]}
+                  >
+                    Next
+                  </Text>
+                  <AppIcon
+                    name="arrow-right"
+                    size={16}
+                    color={theme.colors.accentOn}
+                  />
                 </Pressable>
               </>
             )}
@@ -446,12 +459,23 @@ export function OnboardingModal() {
                   style={({ pressed }) => [
                     styles.primaryBtn,
                     styles.primaryBtnFull,
-                    { backgroundColor: theme.colors.primary },
+                    { backgroundColor: theme.colors.accent },
                     pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] },
                   ]}
                 >
-                  <Text style={styles.primaryBtnText}>Get Started</Text>
-                  <AppIcon name="arrow-right" size={16} color="#FFFFFF" />
+                  <Text
+                    style={[
+                      styles.primaryBtnText,
+                      { color: theme.colors.accentOn },
+                    ]}
+                  >
+                    Get Started
+                  </Text>
+                  <AppIcon
+                    name="arrow-right"
+                    size={16}
+                    color={theme.colors.accentOn}
+                  />
                 </Pressable>
                 <Pressable
                   onPress={() => handleFinish('/(app)/trips')}

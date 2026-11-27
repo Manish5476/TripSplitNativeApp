@@ -37,24 +37,23 @@ export function PremiumFriendCard({
         styles.card,
         {
           backgroundColor: isSelected
-            ? theme.isDark
-              ? 'rgba(37, 99, 235, 0.18)'
-              : '#F0F7FF'
-            : theme.isDark
-              ? 'rgba(30, 41, 59, 0.85)'
-              : '#FFFFFF',
-          borderColor: isSelected
-            ? '#3B82F6'
-            : theme.isDark
-              ? 'rgba(255, 255, 255, 0.08)'
-              : 'rgba(226, 232, 240, 0.9)',
+            ? theme.colors.surfaceElevated
+            : theme.colors.surface,
+          borderColor: isSelected ? theme.colors.accent : theme.colors.border,
         },
         isSelected && styles.cardSelected,
         pressed && { opacity: 0.9, transform: [{ scale: 0.985 }] },
       ]}
     >
       {/* Active Left Indicator Pill */}
-      {isSelected && <View style={styles.activeIndicator} />}
+      {isSelected && (
+        <View
+          style={[
+            styles.activeIndicator,
+            { backgroundColor: theme.colors.accent },
+          ]}
+        />
+      )}
 
       {/* Main Single-Row Compact Content */}
       <View style={styles.cardContent}>
@@ -72,7 +71,7 @@ export function PremiumFriendCard({
                 styles.nameText,
                 {
                   color: isSelected
-                    ? theme.colors.primary
+                    ? theme.colors.accent
                     : theme.colors.textPrimary,
                 },
               ]}
@@ -223,18 +222,17 @@ function createStyles(theme: Theme) {
       width: 3.5,
       borderTopRightRadius: 3,
       borderBottomRightRadius: 3,
-      backgroundColor: '#2563EB',
     },
     cardSelected: {
       borderWidth: 1.5,
 
       ...Platform.select({
         web: {
-          boxShadow: '0 4px 16px rgba(37,99,235,0.14)',
+          boxShadow: '0 4px 16px rgba(0,0,0,0.14)',
         } as any,
 
         default: {
-          shadowColor: '#2563EB',
+          shadowColor: '#000',
           shadowOffset: { width: 0, height: 2 },
           shadowOpacity: 0.12,
           shadowRadius: 6,

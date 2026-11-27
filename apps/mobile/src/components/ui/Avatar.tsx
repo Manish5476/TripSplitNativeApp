@@ -58,7 +58,7 @@ export function Avatar({
   const onlineDotSize = size === 'xl' ? 14 : size === 'lg' ? 12 : 10;
 
   const AVATAR_PALETTE = [
-    '#2563EB',
+    '#0EA5E9',
     '#7C3AED',
     '#059669',
     '#D97706',
@@ -68,10 +68,10 @@ export function Avatar({
     '#EA580C',
   ];
   const fallbackColor = useMemo(() => {
-    if (!fallback) return theme.colors.primary;
+    if (!fallback) return theme.colors.accent;
     const charCode = fallback.charCodeAt(0) || 0;
     return AVATAR_PALETTE[charCode % AVATAR_PALETTE.length];
-  }, [fallback, theme.colors.primary]);
+  }, [fallback, theme.colors.accent]);
 
   const openPreview = () => {
     if (!previewable || !url) return;
@@ -122,8 +122,10 @@ export function Avatar({
         <Typography
           variant={fontSize[size]}
           weight="extrabold"
-          color="textInverse"
-          style={{ letterSpacing: -0.3 }}
+          style={{
+            letterSpacing: -0.3,
+            color: fallback ? '#FFFFFF' : theme.colors.accentOn,
+          }}
         >
           {fallback}
         </Typography>

@@ -19,6 +19,8 @@ export type TypographyVariant =
 // Accept actual color keys from your Theme interface
 export type TypographyColor =
   | 'primary'
+  | 'accent'
+  | 'accentOn'
   | 'textPrimary'
   | 'textSecondary'
   | 'textTertiary'

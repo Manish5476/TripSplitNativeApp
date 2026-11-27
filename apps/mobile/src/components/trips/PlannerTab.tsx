@@ -19,7 +19,6 @@ import Animated, {
   LinearTransition,
   ZoomIn,
 } from 'react-native-reanimated';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
@@ -45,7 +44,7 @@ import { IContact, ITravelPlan } from '../../types/travelPlan.types';
 import { haptics } from '../../utils/haptics';
 import AppIcon from '../common/AppIcon';
 import GlobalLoader from '../common/GlobalLoader';
-import { Typography, Badge, GlassCard, IconButton, Button } from '../ui';
+import { Typography, Badge, Card, IconButton, Button } from '../ui';
 import { EmptyState } from '../ui/EmptyState';
 import { InteractiveWrapper } from '../ui/InteractiveWrapper';
 import { useAds } from '../../hooks/useAds';
@@ -73,7 +72,7 @@ interface WizardConfig {
 function getContactColor(type: string, theme: Theme): string {
   const map: Record<string, string> = {
     emergency: '#EF4444',
-    insurance: '#3B82F6',
+    insurance: '#06B6D4',
     hotel: '#F59E0B',
     embassy: '#8B5CF6',
     localEmergency: '#10B981',
@@ -105,7 +104,7 @@ function getContactTypeLabel(type: string): string {
 
 function getCategoryConfig(category: string): { color: string; icon: string } {
   const map: Record<string, { color: string; icon: string }> = {
-    Clothing: { color: '#3B82F6', icon: 'shirt' },
+    Clothing: { color: '#06B6D4', icon: 'shirt' },
     Toiletries: { color: '#06B6D4', icon: 'sparkles' },
     Electronics: { color: '#8B5CF6', icon: 'smartphone' },
     Documents: { color: '#F59E0B', icon: 'file-text' },
@@ -1246,7 +1245,7 @@ export default function PlannerTab({
         setWizardConfig({
           title: isEdit ? 'Edit Itinerary Day' : 'Add Itinerary Day',
           icon: 'calendar',
-          iconColor: theme.colors.primary,
+          iconColor: theme.colors.accent,
           fields: [
             {
               key: 'date',
@@ -1641,7 +1640,7 @@ export default function PlannerTab({
         <GlobalLoader
           variant="inline"
           size="large"
-          color={theme.colors.primary}
+          color={theme.colors.accent}
         />
         <Text
           style={[
@@ -1680,10 +1679,8 @@ export default function PlannerTab({
           style={[
             layoutStyles(theme).launchBanner,
             {
-              backgroundColor: theme.isDark
-                ? 'rgba(37, 99, 235, 0.12)'
-                : 'rgba(37, 99, 235, 0.08)',
-              borderColor: `${theme.colors.primary}24`,
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.border,
             },
           ]}
         >
@@ -1698,10 +1695,10 @@ export default function PlannerTab({
             <View
               style={[
                 layoutStyles(theme).launchIcon,
-                { backgroundColor: theme.colors.primary },
+                { backgroundColor: theme.colors.accent },
               ]}
             >
-              <AppIcon name="zap" size={16} color="#FFF" />
+              <AppIcon name="zap" size={16} color={theme.colors.accentOn} />
             </View>
             <View style={{ flex: 1 }}>
               <Text
@@ -1726,10 +1723,17 @@ export default function PlannerTab({
             onPress={() => setShowActivationModal(true)}
             style={[
               layoutStyles(theme).launchBtn,
-              { backgroundColor: theme.colors.primary },
+              { backgroundColor: theme.colors.accent },
             ]}
           >
-            <Text style={layoutStyles(theme).launchBtnText}>Activate Trip</Text>
+            <Text
+              style={[
+                layoutStyles(theme).launchBtnText,
+                { color: theme.colors.accentOn },
+              ]}
+            >
+              Activate Trip
+            </Text>
           </Pressable>
         </View>
       )}
@@ -1805,7 +1809,7 @@ export default function PlannerTab({
         <SectionHeader
           title="Trip Notepad"
           icon="file-text"
-          iconColor={theme.colors.primary}
+          iconColor={theme.colors.accent}
         />
         <View
           style={[
@@ -1942,12 +1946,12 @@ export default function PlannerTab({
             style={[
               layoutStyles(theme).tabIconBox,
               {
-                backgroundColor: `${theme.colors.primary}12`,
-                borderColor: `${theme.colors.primary}24`,
+                backgroundColor: theme.colors.surfaceElevated,
+                borderColor: theme.colors.border,
               },
             ]}
           >
-            <AppIcon name="calendar" size={15} color={theme.colors.primary} />
+            <AppIcon name="calendar" size={15} color={theme.colors.accent} />
           </View>
           <Text
             style={[
@@ -1961,13 +1965,17 @@ export default function PlannerTab({
             <View
               style={[
                 layoutStyles(theme).dayCountPill,
-                { backgroundColor: `${theme.colors.primary}12` },
+                {
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
+                },
               ]}
             >
               <Text
                 style={[
                   layoutStyles(theme).dayCountText,
-                  { color: theme.colors.primary },
+                  { color: theme.colors.accent },
                 ]}
               >
                 {itinerary.length} {itinerary.length === 1 ? 'DAY' : 'DAYS'}
@@ -1986,17 +1994,17 @@ export default function PlannerTab({
             style={({ pressed }) => [
               layoutStyles(theme).aiPlanBtn,
               {
-                borderColor: `${theme.colors.primary}30`,
-                backgroundColor: `${theme.colors.primary}10`,
+                borderColor: theme.colors.border,
+                backgroundColor: theme.colors.surfaceElevated,
                 opacity: pressed ? 0.8 : 1,
               },
             ]}
           >
-            <AppIcon name="sparkles" size={11} color={theme.colors.primary} />
+            <AppIcon name="sparkles" size={11} color={theme.colors.accent} />
             <Text
               style={[
                 layoutStyles(theme).aiPlanText,
-                { color: theme.colors.primary },
+                { color: theme.colors.accent },
               ]}
             >
               AI Plan
@@ -2008,13 +2016,20 @@ export default function PlannerTab({
             style={({ pressed }) => [
               layoutStyles(theme).addDayBtn,
               {
-                backgroundColor: theme.colors.primary,
+                backgroundColor: theme.colors.accent,
                 opacity: pressed ? 0.9 : 1,
               },
             ]}
           >
-            <AppIcon name="plus" size={12} color="#FFFFFF" />
-            <Text style={layoutStyles(theme).addDayBtnText}>Add Day</Text>
+            <AppIcon name="plus" size={12} color={theme.colors.accentOn} />
+            <Text
+              style={[
+                layoutStyles(theme).addDayBtnText,
+                { color: theme.colors.accentOn },
+              ]}
+            >
+              Add Day
+            </Text>
           </Pressable>
         </View>
       </View>
@@ -2032,14 +2047,12 @@ export default function PlannerTab({
               layoutStyles(theme).dayChip,
               selectedDayFilter === null
                 ? {
-                    backgroundColor: theme.colors.primary,
-                    borderColor: theme.colors.primary,
+                    backgroundColor: theme.colors.accent,
+                    borderColor: theme.colors.accent,
                   }
                 : {
                     backgroundColor: theme.colors.surface,
-                    borderColor: theme.isDark
-                      ? 'rgba(255, 255, 255, 0.08)'
-                      : 'rgba(0, 0, 0, 0.08)',
+                    borderColor: theme.colors.border,
                   },
             ]}
           >
@@ -2049,7 +2062,7 @@ export default function PlannerTab({
                 {
                   color:
                     selectedDayFilter === null
-                      ? '#FFFFFF'
+                      ? theme.colors.accentOn
                       : theme.colors.textSecondary,
                 },
               ]}
@@ -2072,8 +2085,8 @@ export default function PlannerTab({
                   layoutStyles(theme).dayChip,
                   isSelected
                     ? {
-                        backgroundColor: theme.colors.primary,
-                        borderColor: theme.colors.primary,
+                        backgroundColor: theme.colors.accent,
+                        borderColor: theme.colors.accent,
                       }
                     : {
                         backgroundColor: theme.colors.surface,
@@ -2088,7 +2101,7 @@ export default function PlannerTab({
                     layoutStyles(theme).dayChipText,
                     {
                       color: isSelected
-                        ? '#FFFFFF'
+                        ? theme.colors.accentOn
                         : theme.colors.textSecondary,
                     },
                   ]}
@@ -2191,20 +2204,13 @@ export default function PlannerTab({
                   entering={FadeInDown.delay(i * 30)}
                   key={b.id || i}
                 >
-                  <GlassCard
+                  <Card
+                    variant="outlined"
+                    padding={14}
                     style={{
-                      padding: 14,
                       borderRadius: 16,
-                      borderWidth: 1,
-                      borderColor: theme.isDark
-                        ? 'rgba(139, 92, 246, 0.28)'
-                        : 'rgba(139, 92, 246, 0.16)',
-                      backgroundColor: theme.isDark
-                        ? 'rgba(20, 24, 33, 0.8)'
-                        : '#FFFFFF',
+                      borderColor: theme.colors.border,
                     }}
-                    intensity={theme.isDark ? 16 : 8}
-                    pressable
                     onPress={() => {
                       haptics.light();
                       router.push(`/(app)/bookings/${b.id}`);
@@ -2387,7 +2393,7 @@ export default function PlannerTab({
                         {actionLabel}
                       </Text>
                     </View>
-                  </GlassCard>
+                  </Card>
                 </Animated.View>
               );
             })}
@@ -2574,13 +2580,13 @@ export default function PlannerTab({
                   },
                 ]}
               >
-                <LinearGradient
-                  colors={['#FF6B00', '#EA580C']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
+                <View
                   style={[
                     taskStyles(theme).progressFill,
-                    { width: `${Math.max(checkProgress, 4)}%` as any },
+                    {
+                      backgroundColor: theme.colors.warning,
+                      width: `${Math.max(checkProgress, 4)}%` as any,
+                    },
                   ]}
                 />
               </View>
@@ -2789,16 +2795,16 @@ export default function PlannerTab({
                 style={[
                   taskStyles(theme).topActionBtn,
                   {
-                    borderColor: `${theme.colors.primary}30`,
-                    backgroundColor: `${theme.colors.primary}12`,
+                    borderColor: theme.colors.border,
+                    backgroundColor: theme.colors.surfaceElevated,
                   },
                 ]}
               >
-                <AppIcon name="zap" size={11} color={theme.colors.primary} />
+                <AppIcon name="zap" size={11} color={theme.colors.accent} />
                 <Text
                   style={[
                     taskStyles(theme).topActionText,
-                    { color: theme.colors.primary },
+                    { color: theme.colors.accent },
                   ]}
                 >
                   Load Defaults
@@ -2893,13 +2899,13 @@ export default function PlannerTab({
                   },
                 ]}
               >
-                <LinearGradient
-                  colors={['#F43F5E', '#E11D48']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
+                <View
                   style={[
                     taskStyles(theme).progressFill,
-                    { width: `${Math.max(packProgress, 4)}%` as any },
+                    {
+                      backgroundColor: theme.colors.accent,
+                      width: `${Math.max(packProgress, 4)}%` as any,
+                    },
                   ]}
                 />
               </View>
@@ -3295,11 +3301,7 @@ export default function PlannerTab({
                 marginBottom: 6,
               }}
             >
-              <AppIcon
-                name="file-text"
-                size={12}
-                color={theme.colors.primary}
-              />
+              <AppIcon name="file-text" size={12} color={theme.colors.accent} />
               <Text
                 style={[
                   layoutStyles(theme).sideNotepadTitle,
@@ -3372,8 +3374,8 @@ export default function PlannerTab({
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor={theme.colors.primary}
-              colors={[theme.colors.primary]}
+              tintColor={theme.colors.accent}
+              colors={[theme.colors.accent]}
               progressBackgroundColor={theme.colors.surface}
             />
           }
@@ -3424,10 +3426,14 @@ export default function PlannerTab({
             <View
               style={[
                 modalStyles(theme).iconCircle,
-                { backgroundColor: `${theme.colors.primary}18` },
+                {
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
+                },
               ]}
             >
-              <AppIcon name="zap" size={26} color={theme.colors.primary} />
+              <AppIcon name="zap" size={26} color={theme.colors.accent} />
             </View>
             <Text
               style={[
@@ -3451,7 +3457,7 @@ export default function PlannerTab({
                 onPress={() => setShowActivationModal(false)}
                 style={[
                   modalStyles(theme).cancelBtn,
-                  { borderColor: theme.colors.borderLight },
+                  { borderColor: theme.colors.border },
                 ]}
               >
                 <Text
@@ -3471,11 +3477,16 @@ export default function PlannerTab({
                 }}
                 style={[
                   modalStyles(theme).confirmBtn,
-                  { backgroundColor: theme.colors.primary },
+                  { backgroundColor: theme.colors.accent },
                 ]}
               >
-                <AppIcon name="zap" size={14} color="#FFFFFF" />
-                <Text style={modalStyles(theme).confirmBtnText}>
+                <AppIcon name="zap" size={14} color={theme.colors.accentOn} />
+                <Text
+                  style={[
+                    modalStyles(theme).confirmBtnText,
+                    { color: theme.colors.accentOn },
+                  ]}
+                >
                   Activate Now
                 </Text>
               </Pressable>
@@ -3589,7 +3600,7 @@ function contactStyles(theme: Theme) {
     primaryText: {
       fontSize: 9,
       fontWeight: '800',
-      color: '#3B82F6',
+      color: theme.colors.accent,
       letterSpacing: 0.3,
     },
     typeRow: {

@@ -14,6 +14,7 @@ import { Button } from '../ui/Button';
 import AppIcon from '../common/AppIcon';
 import { useCreateReview } from '../../hooks/useLocal';
 import { showToast } from '../../utils/toast';
+import { normalizeApiError } from '../../utils/error';
 
 interface CreateReviewModalProps {
   visible: boolean;
@@ -79,7 +80,10 @@ export function CreateReviewModal({
       showToast.success('Thank you! Your review has been submitted.');
       onClose();
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to submit review.');
+      Alert.alert(
+        'Cannot Submit Review',
+        normalizeApiError(err).message || 'Failed to submit review.',
+      );
     }
   };
 
@@ -157,10 +161,10 @@ export function CreateReviewModal({
                     borderRadius: 14,
                     borderWidth: 1,
                     borderColor: !selectedServiceId
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : theme.colors.border,
                     backgroundColor: !selectedServiceId
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : 'transparent',
                   }}
                 >
@@ -169,7 +173,7 @@ export function CreateReviewModal({
                     weight={!selectedServiceId ? 'bold' : 'normal'}
                     style={{
                       color: !selectedServiceId
-                        ? theme.colors.textInverse
+                        ? theme.colors.accentOn
                         : theme.colors.textSecondary,
                       fontSize: 11,
                     }}
@@ -191,10 +195,10 @@ export function CreateReviewModal({
                         borderRadius: 14,
                         borderWidth: 1,
                         borderColor: isSelected
-                          ? theme.colors.primary
+                          ? theme.colors.accent
                           : theme.colors.border,
                         backgroundColor: isSelected
-                          ? theme.colors.primary
+                          ? theme.colors.accent
                           : 'transparent',
                       }}
                     >
@@ -203,7 +207,7 @@ export function CreateReviewModal({
                         weight={isSelected ? 'bold' : 'normal'}
                         style={{
                           color: isSelected
-                            ? theme.colors.textInverse
+                            ? theme.colors.accentOn
                             : theme.colors.textSecondary,
                           fontSize: 11,
                         }}

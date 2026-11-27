@@ -158,15 +158,16 @@ function resolveTheme(
 }
 
 // Load initial values from storage or set defaults
-const storedMode = (storage.getString('themeMode') as ThemeMode) || 'dark';
+const storedMode = (storage.getString('themeMode') as ThemeMode) || 'system';
 const storedPreset =
-  (storage.getString('themePreset') as ThemePreset) || 'obsidian';
+  (storage.getString('themePreset') as ThemePreset) ||
+  (resolveIsDark(storedMode) ? 'dark' : 'light');
 const storedFontPreset =
   (storage.getString('fontPreset') as FontPreset) || 'system';
 const storedCardStyle =
-  (storage.getString('cardStyle') as CardStyle) || 'glass';
+  (storage.getString('cardStyle') as CardStyle) || 'solid';
 const storedBackgroundType =
-  (storage.getString('backgroundType') as BackgroundType) || 'image';
+  (storage.getString('backgroundType') as BackgroundType) || 'color';
 const storedBackgroundColor = storage.getString('backgroundColor') || null;
 let storedFontColor = storage.getString('fontColor') || null;
 
@@ -243,12 +244,8 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
   setMode: (mode: ThemeMode) => {
     storage.setString('themeMode', mode);
     const isDark = resolveIsDark(mode);
-    let newPreset = get().preset;
-    const currentMeta = themeMeta[newPreset];
-    if (currentMeta && currentMeta.isDark !== isDark) {
-      newPreset = isDark ? 'obsidian' : 'light';
-      storage.setString('themePreset', newPreset);
-    }
+    const newPreset: ThemePreset = isDark ? 'dark' : 'light';
+    storage.setString('themePreset', newPreset);
     storage.delete('fontColor');
     set({
       mode,

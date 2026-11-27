@@ -9,9 +9,10 @@ import {
   Image,
 } from 'react-native';
 import { format, isToday, isYesterday, isThisYear } from 'date-fns';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import AppIcon from '../common/AppIcon';
 import { useTheme } from '../../providers/ThemeProvider';
+import { tabularNumbersStyle } from '@tripsplit/design-system';
 import type { Theme } from '../../theme';
 
 type WebPressableState = { hovered?: boolean; pressed?: boolean };
@@ -55,7 +56,6 @@ interface TransactionCardProps {
 
 const AMBER = '#F59E0B';
 const PINK = '#EC4899';
-const BLUE = '#2563EB';
 
 // ─── Helpers ─────────────────────────────────────────────────
 /** Alpha for #rgb / #rrggbb / rgb() colours; returns the input untouched otherwise. */
@@ -155,24 +155,23 @@ export function TransactionCard({
   // Accent drives the side bar, the leading badge and the status pill.
   const accent =
     isIncome || isRepayment
-      ? theme.colors.success
+      ? theme.colors.positive
       : isTrip
-        ? BLUE
+        ? theme.colors.accent
         : isLent
           ? AMBER
           : isBorrowed
             ? PINK
-            : theme.colors.primary;
+            : theme.colors.accent;
+  const isThemeAccent = !isIncome && !isRepayment && !isLent && !isBorrowed;
 
   // Amount pill: coloured for inflows / lent, neutral for everyday spending.
   const amountTone: string | null = isPositive
-    ? theme.colors.success
+    ? theme.colors.positive
     : isLent
       ? AMBER
       : null;
-  const neutralTint = theme.isDark
-    ? 'rgba(255,255,255,0.08)'
-    : 'rgba(15,23,42,0.06)';
+  const neutralTint = theme.colors.surfaceElevated;
 
   const showShare =
     isTrip &&
@@ -195,11 +194,7 @@ export function TransactionCard({
         style,
       ]}
     >
-      <GlassCard
-        style={styles.card}
-        intensity={theme.isDark ? 15 : 8}
-        padding="none"
-      >
+      <Card variant="outlined" padding={0} style={styles.card}>
         <View style={[styles.accentBar, { backgroundColor: accent }]} />
 
         <View style={styles.inner}>
@@ -217,14 +212,22 @@ export function TransactionCard({
                     },
                   ]}
                 >
-                  <AppIcon name={icon as any} size={11} color="#FFFFFF" />
+                  <AppIcon
+                    name={icon as any}
+                    size={11}
+                    color={isThemeAccent ? theme.colors.accentOn : '#FFFFFF'}
+                  />
                 </View>
               </>
             ) : (
               <View
                 style={[
                   styles.leadTile,
-                  { backgroundColor: withAlpha(accent, 0.13) },
+                  {
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderWidth: 1,
+                    borderColor: theme.colors.border,
+                  },
                 ]}
               >
                 <AppIcon name={icon as any} size={20} color={accent} />
@@ -272,6 +275,7 @@ export function TransactionCard({
                   <Text
                     style={[
                       styles.amount,
+                      tabularNumbersStyle,
                       { color: amountTone || theme.colors.textPrimary },
                     ]}
                     numberOfLines={1}
@@ -281,7 +285,11 @@ export function TransactionCard({
                 </View>
                 {showShare && (
                   <Text
-                    style={[styles.share, { color: theme.colors.textTertiary }]}
+                    style={[
+                      styles.share,
+                      tabularNumbersStyle,
+                      { color: theme.colors.textTertiary },
+                    ]}
                     numberOfLines={1}
                   >
                     Your share {symbol}
@@ -402,7 +410,7 @@ export function TransactionCard({
               <View
                 style={[
                   styles.notesRow,
-                  { borderTopColor: theme.colors.borderLight },
+                  { borderTopColor: theme.colors.border },
                 ]}
               >
                 <Text
@@ -415,17 +423,13 @@ export function TransactionCard({
             ) : null}
           </View>
         </View>
-      </GlassCard>
+      </Card>
     </Pressable>
   );
 }
 
 // ─── Styles ──────────────────────────────────────────────────
 function createStyles(theme: Theme) {
-  const hairline = theme.isDark
-    ? 'rgba(255,255,255,0.08)'
-    : 'rgba(15,23,42,0.07)';
-
   return StyleSheet.create({
     // Spacing between cards is handled by the grid that renders them.
     container: { width: '100%' },
@@ -438,7 +442,7 @@ function createStyles(theme: Theme) {
     card: {
       borderRadius: 20,
       borderWidth: 1,
-      borderColor: hairline,
+      borderColor: theme.colors.border,
       overflow: 'hidden',
       width: '100%',
     },

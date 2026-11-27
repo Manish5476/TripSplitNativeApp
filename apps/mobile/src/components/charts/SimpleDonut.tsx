@@ -43,8 +43,8 @@ export function SimpleDonut({
               width: size,
               height: size,
               borderRadius: size / 2,
-              backgroundColor: theme.colors.primaryBg,
-              borderColor: theme.colors.borderLight,
+              backgroundColor: theme.colors.surfaceElevated,
+              borderColor: theme.colors.border,
             },
           ]}
         >

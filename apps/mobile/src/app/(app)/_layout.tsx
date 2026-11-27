@@ -9,6 +9,7 @@ import {
 import { Stack, useSegments, usePathname, router } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
+import Animated from 'react-native-reanimated';
 
 import { useSocket } from '../../hooks/useSocket';
 import { usePushNotifications } from '../../hooks/usePushNotifications';
@@ -30,6 +31,10 @@ import { SidebarMenuContext } from './(tabs)/_layout';
 import { SEOHead } from '../../components/seo/SEOHead';
 import { OnboardingModal } from '../../components/onboarding/OnboardingModal';
 import { GlobalFloatingTabBar } from '../../components/navigation/GlobalFloatingTabBar';
+import {
+  ModeFlipProvider,
+  useModeFlip,
+} from '../../components/navigation/ModeSwitchContext';
 import { SyncStatusIndicator } from '../../components/ui/SyncStatusIndicator';
 
 // ─── Constants ───────────────────────────────────────────────
@@ -188,8 +193,14 @@ export default function AppLayout() {
   const currentPath = `${pathname} / ${joinedSegments}`;
 
   const isInsideTabs =
-    segmentsList[1] === '(tabs)' ||
+    segmentsList.includes('(tabs)') ||
+    segmentsList.includes('(business-tabs)') ||
     (!segmentsList[1] && pathname === '/');
+  const isBusinessRoute =
+    segmentsList.includes('(business-tabs)') ||
+    segmentsList.includes('vendor') ||
+    currentPath.includes('vendor/inbox') ||
+    currentPath.includes('vendor/payouts');
   const isModalRoute =
     currentPath.includes('/edit') ||
     currentPath.includes('/create') ||
@@ -213,364 +224,430 @@ export default function AppLayout() {
     <SidebarMenuContext.Provider
       value={{ onMenuPress: !isDesktop ? toggleSidebar : undefined }}
     >
-      <GlobalBackground>
+      <GlobalBackground disableWallpaper={isBusinessRoute}>
         <SEOHead title="Wakeru App" noindex nofollow />
         <GestureHandlerRootView style={{ flex: 1 }}>
           <BottomSheetModalProvider>
-            {/* ── Sidebar: Rendered first so it's behind header ── */}
-            <AppSidebar
-              open={sidebarOpen}
-              collapsed={sidebarCollapsed}
-              isDesktop={isDesktop}
-              onClose={closeSidebar}
-              onToggleCollapsed={toggleCollapsed}
-            />
-
-            {/* ── Main Layout Container ── */}
-            <View style={[styles.mainContainer, { marginLeft: sidebarMargin }]}>
-              {/* ── Offline & Sync Status Banner ── */}
-              <View
-                pointerEvents="box-none"
-                style={{
-                  position: 'absolute',
-                  top: insets.top + (Platform.OS === 'web' ? 8 : 4),
-                  left: 0,
-                  right: 0,
-                  zIndex: 9999,
-                  alignItems: 'center',
-                }}
-              >
-                <SyncStatusIndicator />
-              </View>
-              {/* ── Body Content: 100% Full Screen Canvas ── */}
-              <View style={styles.body}>
-                <Stack
-                  screenOptions={{
-                    headerShown: false,
-                    contentStyle: { backgroundColor: 'transparent' },
-                    animation: 'slide_from_right',
-                  }}
-                >
-                  <Stack.Screen
-                    name="(tabs)"
-                    options={{ headerShown: false }}
-                  />
-                  <Stack.Screen
-                    name="trips/[id]"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="trips/[id]/stops/[stopId]"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="trips/[id]/add-stop"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="trips/[id]/add-expense"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_bottom',
-                      presentation: 'modal',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="trips/[id]/expenses"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="trips/join"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_bottom',
-                      presentation: 'modal',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="expenses/[id]"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_bottom',
-                      presentation: 'modal',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="settlements/index"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="settlements/[tripId]"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="balances"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="profile/edit"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                      presentation: 'modal',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="create-trip"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_bottom',
-                      presentation: 'modal',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="requests"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="analytics"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="quick-actions"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_bottom',
-                      presentation: 'modal',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="reminders"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="insights"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="friends"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="privacy"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="receipts/upload"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_bottom',
-                      presentation: 'modal',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="finance/add"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_bottom',
-                      presentation: 'modal',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="finance/transactions"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="finance/transaction/create"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                      presentation: 'modal',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="finance/transaction/[id]"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="finance/transaction/edit/[id]"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                      presentation: 'modal',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="person/[userId]"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="trips/[id]/map"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="appearance"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="invitations"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="achievements"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
-                  {/* Wakeru Local Discovery & Marketplace */}
-                  <Stack.Screen
-                    name="explore/index"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="explore/business/[id]"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="explore/compare"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="bookings/index"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="bookings/[id]"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="reservations/[id]"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
-                  {/* Vendor Portal */}
-                  <Stack.Screen
-                    name="vendor/index"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="vendor/business/create"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="vendor/business/[id]"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
-                  {/* Admin Operations */}
-                  <Stack.Screen
-                    name="admin/businesses"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="admin/plans/index"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
-                  <Stack.Screen
-                    name="admin/plans/[id]"
-                    options={{
-                      headerShown: false,
-                      animation: 'slide_from_right',
-                    }}
-                  />
-                </Stack>
-                <OnboardingModal />
-                {shouldShowGlobalBottomBar && <GlobalFloatingTabBar />}
-              </View>
-            </View>
+            <ModeFlipProvider>
+              <AppShellContent
+                theme={theme}
+                styles={styles}
+                insets={insets}
+                sidebarOpen={sidebarOpen}
+                sidebarCollapsed={sidebarCollapsed}
+                sidebarMargin={sidebarMargin}
+                isDesktop={isDesktop}
+                closeSidebar={closeSidebar}
+                toggleCollapsed={toggleCollapsed}
+                shouldShowGlobalBottomBar={shouldShowGlobalBottomBar}
+              />
+            </ModeFlipProvider>
           </BottomSheetModalProvider>
         </GestureHandlerRootView>
       </GlobalBackground>
     </SidebarMenuContext.Provider>
+  );
+}
+
+function AppShellContent({
+  styles,
+  insets,
+  sidebarOpen,
+  sidebarCollapsed,
+  sidebarMargin,
+  isDesktop,
+  closeSidebar,
+  toggleCollapsed,
+  shouldShowGlobalBottomBar,
+}: {
+  theme: Theme;
+  styles: ReturnType<typeof layoutStyles>;
+  insets: ReturnType<typeof useSafeAreaInsets>;
+  sidebarOpen: boolean;
+  sidebarCollapsed: boolean;
+  sidebarMargin: number;
+  isDesktop: boolean;
+  closeSidebar: () => void;
+  toggleCollapsed: () => void;
+  shouldShowGlobalBottomBar: boolean;
+}) {
+  const { flipAnimatedStyle } = useModeFlip();
+
+  return (
+    <>
+      {/* ── Sidebar: Rendered first so it's behind header ── */}
+      <AppSidebar
+        open={sidebarOpen}
+        collapsed={sidebarCollapsed}
+        isDesktop={isDesktop}
+        onClose={closeSidebar}
+        onToggleCollapsed={toggleCollapsed}
+      />
+
+      {/* ── Main Layout Container ── */}
+      <View style={[styles.mainContainer, { marginLeft: sidebarMargin }]}>
+        {/* ── Offline & Sync Status Banner ── */}
+        <View
+          pointerEvents="box-none"
+          style={{
+            position: 'absolute',
+            top: insets.top + (Platform.OS === 'web' ? 8 : 4),
+            left: 0,
+            right: 0,
+            zIndex: 9999,
+            alignItems: 'center',
+          }}
+        >
+          <SyncStatusIndicator />
+        </View>
+        {/* ── Body Content: 100% Full Screen Canvas with 3D Mode Flip ── */}
+        <Animated.View style={[styles.body, flipAnimatedStyle]}>
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: 'transparent' },
+              animation: 'slide_from_right',
+            }}
+          >
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen
+              name="(business-tabs)"
+              options={{ headerShown: false }}
+            />
+            <Stack.Screen
+              name="trips/[id]"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="trips/[id]/stops/[stopId]"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="trips/[id]/add-stop"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="trips/[id]/add-expense"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_bottom',
+                presentation: 'modal',
+              }}
+            />
+            <Stack.Screen
+              name="trips/[id]/expenses"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="trips/join"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_bottom',
+                presentation: 'modal',
+              }}
+            />
+            <Stack.Screen
+              name="expenses/[id]"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_bottom',
+                presentation: 'modal',
+              }}
+            />
+            <Stack.Screen
+              name="settlements/index"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="settlements/[tripId]"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="balances"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="profile/edit"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+                presentation: 'modal',
+              }}
+            />
+            <Stack.Screen
+              name="create-trip"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_bottom',
+                presentation: 'modal',
+              }}
+            />
+            <Stack.Screen
+              name="requests"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="analytics"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="quick-actions"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_bottom',
+                presentation: 'modal',
+              }}
+            />
+            <Stack.Screen
+              name="reminders"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="insights"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="friends"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="privacy"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="receipts/upload"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_bottom',
+                presentation: 'modal',
+              }}
+            />
+            <Stack.Screen
+              name="finance/add"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_bottom',
+                presentation: 'modal',
+              }}
+            />
+            <Stack.Screen
+              name="finance/transactions"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="finance/transaction/create"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+                presentation: 'modal',
+              }}
+            />
+            <Stack.Screen
+              name="finance/transaction/[id]"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="finance/transaction/edit/[id]"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+                presentation: 'modal',
+              }}
+            />
+            <Stack.Screen
+              name="person/[userId]"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="trips/[id]/map"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="appearance"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="invitations"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="achievements"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            {/* Wakeru Local Discovery & Marketplace */}
+            <Stack.Screen
+              name="explore/index"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="explore/business/[id]"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="explore/compare"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="bookings/index"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="bookings/[id]"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="reservations/[id]"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            {/* Vendor Portal */}
+            <Stack.Screen
+              name="vendor/index"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="vendor/bookings"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="vendor/business/create"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="vendor/business/[id]"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="vendor/inbox/[id]"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="vendor/payouts"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            {/* Admin Operations */}
+            <Stack.Screen
+              name="admin/businesses"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="admin/plans/index"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="admin/plans/[id]"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+          </Stack>
+          <OnboardingModal />
+          {shouldShowGlobalBottomBar && <GlobalFloatingTabBar />}
+        </Animated.View>
+      </View>
+    </>
   );
 }
 

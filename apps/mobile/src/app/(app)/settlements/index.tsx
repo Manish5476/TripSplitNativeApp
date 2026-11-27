@@ -12,12 +12,14 @@ import {
 } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 
 import GlobalLoader from '../../../components/common/GlobalLoader';
 import AppIcon from '../../../components/common/AppIcon';
 import { GlobalBackground } from '../../../components/ui/GlobalBackground';
+import { Card } from '../../../components/ui/Card';
+import { TripTabs } from '../../../components/ui/TripTabs';
 import { EmptyState } from '../../../components/ui/EmptyState';
+import { typeScale } from '@tripsplit/design-system';
 import { useTheme } from '../../../providers/ThemeProvider';
 import { useAuthStore } from '../../../stores/auth.store';
 import { useMySettlements } from '../../../hooks';
@@ -281,11 +283,19 @@ function PremiumSettlementCard({
           <View
             style={[
               styles.txActionBtn,
-              { backgroundColor: theme.colors.primary },
+              { backgroundColor: theme.colors.accent },
             ]}
           >
-            <Text style={styles.txActionBtnText}>{ui.actionLabel}</Text>
-            <AppIcon name="arrow-right" size={14} color="#FFF" />
+            <Text
+              style={[styles.txActionBtnText, { color: theme.colors.accentOn }]}
+            >
+              {ui.actionLabel}
+            </Text>
+            <AppIcon
+              name="arrow-right"
+              size={14}
+              color={theme.colors.accentOn}
+            />
           </View>
         )}
       </View>
@@ -298,21 +308,24 @@ function NetPositionHero({ ui }: { ui: SummaryUI }) {
   const styles = useMemo(() => createStyles(theme, false), [theme]);
 
   return (
-    <LinearGradient
-      colors={['#0F172A', '#1E1B4B', '#1E293B']}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={styles.heroCard}
-    >
+    <Card variant="outlined" padding={18} style={styles.heroCard}>
       <View style={styles.heroTopRow}>
         <View
           style={[
             styles.heroPill,
-            { backgroundColor: 'rgba(56,189,248,0.15)' },
+            {
+              backgroundColor: theme.colors.surfaceElevated,
+              borderWidth: 1,
+              borderColor: theme.colors.border,
+            },
           ]}
         >
-          <AppIcon name="shield" size={12} color="#38BDF8" />
-          <Text style={styles.heroPillText}>EXECUTIVE SETTLEMENT</Text>
+          <AppIcon name="shield" size={12} color={theme.colors.accent} />
+          <Text
+            style={[styles.heroPillText, { color: theme.colors.textSecondary }]}
+          >
+            EXECUTIVE SETTLEMENT
+          </Text>
         </View>
       </View>
 
@@ -322,7 +335,11 @@ function NetPositionHero({ ui }: { ui: SummaryUI }) {
         <Text
           style={[
             styles.heroNetAmount,
-            { color: ui.isPositiveNet ? '#34D399' : '#F87171' },
+            {
+              color: ui.isPositiveNet
+                ? theme.colors.positive
+                : theme.colors.negative,
+            },
           ]}
         >
           {ui.isPositiveNet ? '+' : '−'}
@@ -335,14 +352,14 @@ function NetPositionHero({ ui }: { ui: SummaryUI }) {
       <View style={styles.heroMetricsRow}>
         <View style={styles.heroMetric}>
           <Text style={styles.metricLabel}>YOU'LL RECEIVE</Text>
-          <Text style={[styles.metricValue, { color: '#34D399' }]}>
+          <Text style={[styles.metricValue, { color: theme.colors.positive }]}>
             {ui.totalReceivableFormatted}
           </Text>
         </View>
         <View style={styles.metricDivider} />
         <View style={styles.heroMetric}>
           <Text style={styles.metricLabel}>YOU OWE</Text>
-          <Text style={[styles.metricValue, { color: '#F87171' }]}>
+          <Text style={[styles.metricValue, { color: theme.colors.negative }]}>
             {ui.totalPayableFormatted}
           </Text>
         </View>
@@ -350,14 +367,14 @@ function NetPositionHero({ ui }: { ui: SummaryUI }) {
 
       {ui.pendingCount > 0 && (
         <View style={styles.heroFooter}>
-          <AppIcon name="clock" size={13} color="#FBBF24" />
+          <AppIcon name="clock" size={13} color={theme.colors.accent} />
           <Text style={styles.heroFooterText}>
             {ui.pendingCount} Pending Settlement
             {ui.pendingCount !== 1 ? 's' : ''}
           </Text>
         </View>
       )}
-    </LinearGradient>
+    </Card>
   );
 }
 
@@ -368,65 +385,17 @@ function PremiumSegmentedControl({
   activeTab: TabType;
   onTabChange: (tab: TabType) => void;
 }) {
-  const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme, false), [theme]);
-
   return (
-    <View
-      style={[
-        styles.segmentContainer,
-        { backgroundColor: theme.colors.surface },
+    <TripTabs<TabType>
+      tabs={[
+        { id: 'receivable', label: 'To Receive' },
+        { id: 'payable', label: 'To Pay' },
       ]}
-    >
-      <Pressable
-        style={[
-          styles.segmentTab,
-          activeTab === 'receivable' && styles.segmentActive,
-        ]}
-        onPress={() => {
-          haptics.light();
-          onTabChange('receivable');
-        }}
-      >
-        <Text
-          style={[
-            styles.segmentText,
-            {
-              color:
-                activeTab === 'receivable'
-                  ? '#FFFFFF'
-                  : theme.colors.textSecondary,
-            },
-          ]}
-        >
-          To Receive
-        </Text>
-      </Pressable>
-      <Pressable
-        style={[
-          styles.segmentTab,
-          activeTab === 'payable' && styles.segmentActive,
-        ]}
-        onPress={() => {
-          haptics.light();
-          onTabChange('payable');
-        }}
-      >
-        <Text
-          style={[
-            styles.segmentText,
-            {
-              color:
-                activeTab === 'payable'
-                  ? '#FFFFFF'
-                  : theme.colors.textSecondary,
-            },
-          ]}
-        >
-          To Pay
-        </Text>
-      </Pressable>
-    </View>
+      activeTab={activeTab}
+      onChange={onTabChange}
+      variant="segmented"
+      size="sm"
+    />
   );
 }
 
@@ -772,9 +741,7 @@ function createStyles(theme: Theme, isDesktop: boolean) {
       paddingHorizontal: 16,
       paddingBottom: 12,
       borderBottomWidth: 1,
-      borderBottomColor: theme.isDark
-        ? 'rgba(255,255,255,0.06)'
-        : 'rgba(15,23,42,0.05)',
+      borderBottomColor: theme.colors.border,
       zIndex: 10,
     },
     headerInner: {
@@ -791,24 +758,21 @@ function createStyles(theme: Theme, isDesktop: boolean) {
       gap: 12,
     },
     iconBtn: {
-      width: 36,
-      height: 36,
+      width: 38,
+      height: 38,
       borderRadius: 12,
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1,
-      borderColor: theme.isDark
-        ? 'rgba(255,255,255,0.06)'
-        : 'rgba(15,23,42,0.05)',
+      borderColor: theme.colors.border,
     },
     headerTitle: {
-      fontSize: 18,
-      fontWeight: '900',
-      letterSpacing: -0.4,
+      ...typeScale.title,
+      fontSize: 20,
+      fontWeight: '700',
     },
     headerSub: {
-      fontSize: 12,
-      fontWeight: '500',
+      ...typeScale.caption,
       marginTop: 1,
     },
 
@@ -828,28 +792,7 @@ function createStyles(theme: Theme, isDesktop: boolean) {
 
     // Hero Net Position Card
     heroCard: {
-      borderRadius: 22,
-      padding: 20,
       gap: 14,
-
-      ...Platform.select({
-        web: {
-          boxShadow: '0 8px 30px rgba(15, 23, 42, 0.15)',
-        } as any,
-
-        default: {
-          shadowColor: '#000',
-
-          shadowOffset: {
-            width: 0,
-            height: 4,
-          },
-
-          shadowOpacity: 0.1,
-          shadowRadius: 10,
-          elevation: 4,
-        },
-      }),
     },
     heroTopRow: {
       flexDirection: 'row',
@@ -860,35 +803,33 @@ function createStyles(theme: Theme, isDesktop: boolean) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 5,
-      paddingHorizontal: 8,
+      paddingHorizontal: 9,
       paddingVertical: 4,
       borderRadius: 999,
     },
     heroPillText: {
-      color: '#38BDF8',
-      fontSize: 9.5,
-      fontWeight: '800',
+      fontSize: 10,
+      fontWeight: '700',
       letterSpacing: 0.6,
     },
     heroLabel: {
-      fontSize: 10,
-      fontWeight: '800',
+      fontSize: 11,
+      fontWeight: '700',
       letterSpacing: 0.8,
-      color: 'rgba(255,255,255,0.6)',
+      color: theme.colors.textTertiary,
     },
     heroAmountRow: {
       flexDirection: 'row',
       alignItems: 'baseline',
     },
     heroNetAmount: {
-      fontSize: 32,
-      fontWeight: '900',
-      letterSpacing: -0.8,
+      ...typeScale.display,
+      fontWeight: '800',
     },
     heroDivider: {
       height: 1,
       width: '100%',
-      backgroundColor: 'rgba(255,255,255,0.12)',
+      backgroundColor: theme.colors.border,
     },
     heroMetricsRow: {
       flexDirection: 'row',
@@ -903,96 +844,34 @@ function createStyles(theme: Theme, isDesktop: boolean) {
     metricDivider: {
       width: 1,
       height: 24,
-      backgroundColor: 'rgba(255,255,255,0.12)',
+      backgroundColor: theme.colors.border,
     },
     metricLabel: {
-      fontSize: 9,
-      fontWeight: '800',
-      color: 'rgba(255,255,255,0.6)',
+      fontSize: 10,
+      fontWeight: '700',
+      color: theme.colors.textTertiary,
       letterSpacing: 0.6,
     },
     metricValue: {
-      fontSize: 16,
-      fontWeight: '900',
+      ...typeScale.body,
+      fontWeight: '800',
     },
     heroFooter: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       gap: 6,
-      backgroundColor: 'rgba(245, 158, 11, 0.15)',
+      backgroundColor: `${theme.colors.accent}1A`,
       paddingVertical: 6,
       paddingHorizontal: 12,
       borderRadius: 999,
       borderWidth: 1,
-      borderColor: 'rgba(245, 158, 11, 0.3)',
+      borderColor: `${theme.colors.accent}33`,
     },
     heroFooterText: {
       fontSize: 11,
-      fontWeight: '800',
-      color: '#FBBF24',
-    },
-
-    // Segmented Control
-    segmentContainer: {
-      flexDirection: 'row',
-      borderRadius: 16,
-      padding: 4,
-      borderWidth: 1,
-      borderColor: theme.isDark
-        ? 'rgba(255,255,255,0.06)'
-        : 'rgba(15,23,42,0.05)',
-
-      ...Platform.select({
-        web: {
-          boxShadow: '0 2px 10px rgba(0,0,0,0.02)',
-        } as any,
-
-        default: {
-          shadowColor: '#000',
-
-          shadowOffset: {
-            width: 0,
-            height: 4,
-          },
-
-          shadowOpacity: 0.1,
-          shadowRadius: 10,
-          elevation: 4,
-        },
-      }),
-    },
-    segmentTab: {
-      flex: 1,
-      paddingVertical: 10,
-      alignItems: 'center',
-      borderRadius: 12,
-    },
-    segmentActive: {
-      backgroundColor: '#2563EB',
-
-      ...Platform.select({
-        web: {
-          boxShadow: '0 2px 8px rgba(37,99,235,0.3)',
-        } as any,
-
-        default: {
-          shadowColor: '#000',
-
-          shadowOffset: {
-            width: 0,
-            height: 4,
-          },
-
-          shadowOpacity: 0.1,
-          shadowRadius: 10,
-          elevation: 4,
-        },
-      }),
-    },
-    segmentText: {
-      fontSize: 13,
-      fontWeight: '800',
+      fontWeight: '700',
+      color: theme.colors.accent,
     },
 
     // Section Header
@@ -1004,20 +883,21 @@ function createStyles(theme: Theme, isDesktop: boolean) {
       paddingLeft: 2,
     },
     sectionTitle: {
-      fontSize: 15,
-      fontWeight: '900',
-      letterSpacing: -0.3,
+      ...typeScale.body,
+      fontWeight: '700',
     },
     countBadge: {
-      backgroundColor: theme.isDark ? 'rgba(37,99,235,0.15)' : '#EFF6FF',
+      backgroundColor: theme.colors.surfaceElevated,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
       paddingHorizontal: 8,
       paddingVertical: 3,
       borderRadius: 999,
     },
     countBadgeText: {
-      fontSize: 9.5,
-      fontWeight: '800',
-      color: '#2563EB',
+      fontSize: 10,
+      fontWeight: '700',
+      color: theme.colors.accent,
       letterSpacing: 0.5,
     },
 

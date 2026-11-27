@@ -174,7 +174,7 @@ export function CustomDatePickerModal({
                         weight="semibold"
                         color={
                           isSelected
-                            ? 'textInverse'
+                            ? 'accentOn'
                             : isCurrentMonth
                               ? 'textPrimary'
                               : 'textTertiary'
@@ -200,7 +200,7 @@ function overlayStyles(theme: Theme) {
   return StyleSheet.create({
     overlay: {
       flex: 1,
-      backgroundColor: 'rgba(0,0,0,0.4)',
+      backgroundColor: theme.colors.overlay,
       justifyContent: 'center',
       alignItems: 'center',
       padding: 24,
@@ -213,6 +213,8 @@ function containerStyles(theme: Theme) {
     container: {
       backgroundColor: theme.colors.surface,
       borderRadius: 24,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
       padding: 24,
       width: '100%',
       maxWidth: 340,
@@ -234,7 +236,9 @@ function navStyles(theme: Theme) {
       borderRadius: 18,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: theme.colors.primaryBg,
+      backgroundColor: theme.colors.surfaceElevated,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
     },
     daysOfWeekRow: {
       flexDirection: 'row',
@@ -252,7 +256,7 @@ function navStyles(theme: Theme) {
       margin: 2,
     },
     dayCellSelected: {
-      backgroundColor: theme.colors.primary,
+      backgroundColor: theme.colors.accent,
     },
   });
 }

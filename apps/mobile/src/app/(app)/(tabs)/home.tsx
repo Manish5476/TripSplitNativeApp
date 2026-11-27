@@ -27,6 +27,7 @@ import { usePendingInvitations } from '../../../hooks/useInvitations';
 import { useAdminJoinRequests } from '../../../hooks/useJoinRequests';
 import { useAuthStore } from '../../../stores/auth.store';
 import { useResponsive } from '../../../hooks/useResponsive';
+import { ModeSwitch } from '../../../components/navigation/ModeSwitch';
 import { haptics } from '../../../utils/haptics';
 import { safeFormatCurrency } from '../../../utils/formatters';
 
@@ -35,6 +36,7 @@ import { Avatar } from '../../../components/ui/Avatar';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import { Container } from '../../../components/ui/Container';
 import { Grid } from '../../../components/ui/Grid';
+import { Card } from '../../../components/ui/Card';
 import { TripCard } from '../../../components/ui/TripCard';
 import { SponsoredTripCard } from '../../../components/ads/SponsoredTripCard';
 import { AdMobBanner } from '../../../components/ads/AdMobBanner';
@@ -46,7 +48,6 @@ import {
 } from '../../../components/trips/SearchFilterModal';
 import { FinanceStreakCard } from '../../../components/finance/FinanceStreakCard';
 import AppIcon from '../../../components/common/AppIcon';
-import { GlassCard } from '../../../components/ui/GlassCard';
 import { TripTabs } from '../../../components/ui/TripTabs';
 import { ContextualHint } from '../../../components/common/ContextualHint';
 import { EmailVerificationBanner } from '../../../components/common/EmailVerificationBanner';
@@ -67,28 +68,24 @@ const QUICK_ACTIONS = [
     label: 'Split Bill',
     sub: 'Face-tap OCR',
     route: '/(app)/receipts/upload',
-    gradient: ['#EC4899', '#BE185D'],
   },
   {
     icon: 'plus',
     label: 'New Trip',
     sub: 'Plan adventure',
     route: '/create-trip',
-    gradient: ['#38BDF8', '#2563EB'],
   },
   {
     icon: 'ticket',
     label: '3D Passes',
     sub: 'Offline keycards',
     route: '/(app)/bookings',
-    gradient: ['#8B5CF6', '#6D28D9'],
   },
   {
     icon: 'credit-card',
     label: 'Settle Up',
     sub: 'Clear balances',
     route: '/(app)/settlements',
-    gradient: ['#34D399', '#059669'],
   },
 ];
 
@@ -180,9 +177,8 @@ function NotifButton({
       style={({ pressed }) => [
         notifStyles(theme).btn,
         {
-          backgroundColor: theme.isDark
-            ? 'rgba(255,255,255,0.10)'
-            : 'rgba(0,0,0,0.07)',
+          backgroundColor: theme.colors.surfaceElevated,
+          borderColor: theme.colors.border,
         },
         pressed && { opacity: 0.75, transform: [{ scale: 0.96 }] },
       ]}
@@ -340,26 +336,29 @@ function BentoQuickActions({ onOpenSearch }: { onOpenSearch: () => void }) {
       ]}
     >
       {QUICK_ACTIONS.map(action => (
-        <GlassCard
+        <Card
           key={action.label}
-          pressable
           onPress={() => {
             haptics.light();
             if ((action as any).action === 'openSearch') onOpenSearch();
             else router.push((action as any).route as any);
           }}
           style={bentoStyles(theme).actionCard}
-          intensity={theme.isDark ? 18 : 12}
-          padding="none"
+          variant="outlined"
+          padding={12}
         >
-          <LinearGradient
-            colors={action.gradient as [string, string]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={bentoStyles(theme).actionIconWrap}
+          <View
+            style={[
+              bentoStyles(theme).actionIconWrap,
+              { backgroundColor: theme.colors.accent },
+            ]}
           >
-            <AppIcon name={action.icon as any} size={18} color="#FFFFFF" />
-          </LinearGradient>
+            <AppIcon
+              name={action.icon as any}
+              size={18}
+              color={theme.colors.accentOn}
+            />
+          </View>
           <View
             style={[
               bentoStyles(theme).actionTextWrap,
@@ -383,7 +382,7 @@ function BentoQuickActions({ onOpenSearch }: { onOpenSearch: () => void }) {
               {action.sub}
             </Text>
           </View>
-        </GlassCard>
+        </Card>
       ))}
     </ScrollView>
   );
@@ -402,24 +401,21 @@ function BentoStatsCard({
   const statItems = [
     {
       icon: 'map-pin',
-      iconBg: '#EFF6FF',
-      iconColor: '#2563EB',
+      iconColor: theme.colors.accent,
       label: 'ACTIVE TRIPS',
       value: stripFloat(stats.activeTripsCount),
       sub: `${stats.totalCountries || 0} countr${stats.totalCountries === 1 ? 'y' : 'ies'}`,
     },
     {
       icon: 'credit-card',
-      iconBg: '#FEF2F2',
-      iconColor: '#EF4444',
+      iconColor: theme.colors.negative,
       label: 'TOTAL SPENT',
       value: `₹${stripFloat(stats.totalSpentBase).toLocaleString('en-IN')}`,
       sub: 'Across all trips',
     },
     {
       icon: 'users',
-      iconBg: '#ECFDF5',
-      iconColor: '#10B981',
+      iconColor: theme.colors.positive,
       label: 'TRAVEL CREW',
       value: stripFloat(stats.totalTravelers),
       sub: `In ${tripsCount} adventure${tripsCount !== 1 ? 's' : ''}`,
@@ -437,27 +433,34 @@ function BentoStatsCard({
       ]}
     >
       {statItems.map(item => (
-        <GlassCard
+        <Card
           key={item.label}
           style={bentoStyles(theme).statTile}
-          intensity={theme.isDark ? 18 : 12}
-          padding="none"
+          variant="outlined"
+          padding={14}
         >
           <View style={bentoStyles(theme).statTopRow}>
             <View
               style={[
                 bentoStyles(theme).statIconWrap,
-                { backgroundColor: item.iconBg },
+                {
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
+                },
               ]}
             >
               <AppIcon
                 name={item.icon as any}
-                size={15}
+                size={14}
                 color={item.iconColor}
               />
             </View>
             <Text
-              style={[bentoStyles(theme).statLabel, { color: item.iconColor }]}
+              style={[
+                bentoStyles(theme).statLabel,
+                { color: theme.colors.textSecondary },
+              ]}
             >
               {item.label}
             </Text>
@@ -478,7 +481,7 @@ function BentoStatsCard({
           >
             {item.sub}
           </Text>
-        </GlassCard>
+        </Card>
       ))}
     </ScrollView>
   );
@@ -708,9 +711,9 @@ function FeaturedRow({
                 paddingVertical: 6,
                 paddingHorizontal: 10,
                 borderRadius: 10,
-                backgroundColor: theme.isDark
-                  ? 'rgba(255,255,255,0.06)'
-                  : 'rgba(0,0,0,0.04)',
+                backgroundColor: theme.colors.surfaceElevated,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
               }}
             >
               <Text style={{ fontSize: 13 }}>🎴</Text>
@@ -741,9 +744,9 @@ function FeaturedRow({
                 paddingVertical: 6,
                 paddingHorizontal: 10,
                 borderRadius: 10,
-                backgroundColor: theme.isDark
-                  ? 'rgba(255,255,255,0.06)'
-                  : 'rgba(0,0,0,0.04)',
+                backgroundColor: theme.colors.surfaceElevated,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
               }}
             >
               <Text style={{ fontSize: 13 }}>🧾</Text>
@@ -771,9 +774,9 @@ function FeaturedRow({
                 paddingVertical: 6,
                 paddingHorizontal: 10,
                 borderRadius: 10,
-                backgroundColor: theme.isDark
-                  ? 'rgba(255,255,255,0.06)'
-                  : 'rgba(0,0,0,0.04)',
+                backgroundColor: theme.colors.surfaceElevated,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
               }}
             >
               <Text style={{ fontSize: 13 }}>🎫</Text>
@@ -781,7 +784,7 @@ function FeaturedRow({
                 style={{
                   fontSize: 12,
                   fontWeight: '700',
-                  color: '#8B5CF6',
+                  color: theme.colors.accent,
                 }}
               >
                 3D Passes
@@ -994,6 +997,11 @@ export default function HomeScreen() {
         <View style={[styles.mainWrapper, isDesktop && styles.desktopWrapper]}>
           <EmailVerificationBanner />
 
+          {/* ── PROMINENT TRAVELER / BUSINESS MODE SWITCH ── */}
+          <View style={{ alignItems: 'flex-end', marginBottom: 8 }}>
+            <ModeSwitch compact />
+          </View>
+
           {/* ── TOP HEADER ──────────────────────────── */}
           <View style={[styles.header, isLandscape && styles.headerLandscape]}>
             <View style={styles.headerLeft}>
@@ -1059,9 +1067,8 @@ export default function HomeScreen() {
                 style={({ pressed }) => [
                   notifStyles(theme).btn,
                   {
-                    backgroundColor: theme.isDark
-                      ? 'rgba(255,255,255,0.10)'
-                      : 'rgba(0,0,0,0.07)',
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderColor: theme.colors.border,
                   },
                   pressed && { opacity: 0.75, transform: [{ scale: 0.96 }] },
                 ]}
@@ -1540,29 +1547,6 @@ function bentoStyles(theme: Theme) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
-      padding: 12,
-      borderRadius: 18,
-      borderWidth: 1,
-      borderColor: theme.isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
-
-      ...Platform.select({
-        web: {
-          boxShadow: '0 4px 16px rgba(0,0,0,0.02)',
-        } as any,
-
-        default: {
-          shadowColor: '#000',
-
-          shadowOffset: {
-            width: 0,
-            height: 4,
-          },
-
-          shadowOpacity: 0.1,
-          shadowRadius: 10,
-          elevation: 4,
-        },
-      }),
     },
     actionIconWrap: {
       width: 38,
@@ -1591,32 +1575,8 @@ function bentoStyles(theme: Theme) {
       gap: 10,
     },
     statTile: {
-      width: 135,
-      minWidth: 135,
-      padding: 14,
-      borderRadius: 18,
-      borderWidth: 1,
-      borderColor: theme.isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
-
-      ...Platform.select({
-        web: {
-          boxShadow: '0 4px 16px rgba(0,0,0,0.02)',
-        } as any,
-
-        default: {
-          shadowColor: '#000',
-
-          shadowOffset: {
-            width: 0,
-            height: 4,
-          },
-
-          shadowOpacity: 0.1,
-          shadowRadius: 10,
-          elevation: 4,
-        },
-      }),
-
+      width: 140,
+      minWidth: 140,
       justifyContent: 'space-between',
     },
     statTopRow: {

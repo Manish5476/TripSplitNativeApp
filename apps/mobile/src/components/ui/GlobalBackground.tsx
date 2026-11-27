@@ -1,9 +1,9 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View, ImageBackground } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useTheme } from '../../providers/ThemeProvider';
 import { useThemeStore } from '../../stores/theme.store';
+import { useShellMode } from '@tripsplit/design-system';
 
 export const imageMap: Record<string, string> = {
   cover_1:
@@ -19,7 +19,7 @@ export const imageMap: Record<string, string> = {
   cover_6:
     'https://i.pinimg.com/1200x/2d/87/79/2d87790b9d4f16396c9bed95bf1343f8.jpg',
   cover_7:
-    'https://i.pinimg.com/736x/39/c8/06/39c8063590b12a1e8c27f35eb6b2c7f0.jpg',
+    'https://i.pinimg.com/736x/39/c8/06/39c8063590b212a1e8c27f35eb6b2c7f0.jpg',
   cover_8:
     'https://i.pinimg.com/736x/01/d4/40/01d440614ae962bbe5b54da051dfc27d.jpg',
   cover_9:
@@ -84,202 +84,127 @@ export const videoMap: Record<string, string> = {
 interface GlobalBackgroundProps {
   children?: React.ReactNode;
   intensity?: 'subtle' | 'medium' | 'strong';
+  disableWallpaper?: boolean;
 }
 
+/**
+ * Appearance-driven background:
+ * - Business Mode (shellMode === 'business') or disableWallpaper: strictly Pure AMOLED #000000 / Pure White #FFFFFF
+ * - Traveler Mode: 'color' solid bg, or user-selected 'image'/'video' wallpaper with contrast scrim
+ */
 export function GlobalBackground({
   children,
-  intensity = 'subtle',
+  disableWallpaper = false,
 }: GlobalBackgroundProps) {
   const theme = useTheme();
-  const isDark = theme.isDark;
+  const shellMode = useShellMode();
+  const isPureBusinessSurface = disableWallpaper || shellMode === 'business';
+  const backgroundType = useThemeStore(s => s.backgroundType);
+  const customBackgroundColor = useThemeStore(s => s.backgroundColor);
+  const backgroundImage = useThemeStore(s => s.backgroundImage);
+  const backgroundVideo = useThemeStore(s => s.backgroundVideo);
+  const backgroundBlur = useThemeStore(s => s.backgroundBlur);
+  const backgroundImagePosition = useThemeStore(s => s.backgroundImagePosition);
 
-  const {
-    preset,
-    backgroundType,
-    backgroundColor: customBackgroundColor,
-    backgroundImage,
-    backgroundVideo,
-    backgroundBlur,
-    backgroundImagePosition,
-  } = useThemeStore();
+  const resolvedImageUri = useMemo(() => {
+    if (
+      isPureBusinessSurface ||
+      backgroundType !== 'image' ||
+      !backgroundImage
+    ) {
+      return null;
+    }
+    return imageMap[backgroundImage] || backgroundImage;
+  }, [isPureBusinessSurface, backgroundType, backgroundImage]);
 
-  const videoUri = backgroundVideo
-    ? videoMap[backgroundVideo] || backgroundVideo
-    : null;
-  const player = useVideoPlayer(videoUri, player => {
+  const resolvedVideoUri = useMemo(() => {
+    if (
+      isPureBusinessSurface ||
+      backgroundType !== 'video' ||
+      !backgroundVideo
+    ) {
+      return null;
+    }
+    return videoMap[backgroundVideo] || backgroundVideo;
+  }, [isPureBusinessSurface, backgroundType, backgroundVideo]);
+
+  const videoPlayer = useVideoPlayer(resolvedVideoUri, player => {
     player.loop = true;
     player.muted = true;
     player.play();
   });
 
-  // ── Gradient Colors for Color Mode ──
-  const gradientColors = useMemo(() => {
-    const { gradients } = theme;
+  if (isPureBusinessSurface) {
+    return (
+      <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
+        {children}
+      </View>
+    );
+  }
 
-    const presetGradients: Record<
-      string,
-      readonly [string, string, ...string[]]
-    > = {
-      light: gradients?.aura ?? [
-        'rgba(212,160,60,0.08)',
-        'rgba(6,182,212,0.08)',
-      ],
-      dark: gradients?.aura ?? [
-        'rgba(212,160,60,0.15)',
-        'rgba(6,182,212,0.15)',
-      ],
-      midnight: ['#121218', '#1A1A24', '#242433'],
-      ocean: ['#EEF2F8', '#D3DFEE', '#A6C0DD'],
-      sunset: ['#FBF0E9', '#F3D7C2', '#E9AA9E'],
-      forest: ['#EEF6F1', '#D7EBDF', '#B0D7BF'],
-      monochrome: ['#FAFAFA', '#F2F2F3', '#E4E4E7'],
-    };
+  const solidBg =
+    backgroundType === 'color' && customBackgroundColor
+      ? customBackgroundColor
+      : theme.colors.background;
 
-    const FALLBACK_AURA = [
-      'rgba(212,160,60,0.08)',
-      'rgba(6,182,212,0.08)',
-    ] as readonly [string, string];
-    const presetGradient =
-      presetGradients[preset] || gradients?.aura || FALLBACK_AURA;
-    const opacityMap = {
-      subtle: isDark ? 0.3 : 0.2,
-      medium: isDark ? 0.5 : 0.4,
-      strong: isDark ? 0.8 : 0.7,
-    };
-    const opacity = opacityMap[intensity];
+  const scrimColor = theme.isDark
+    ? 'rgba(0, 0, 0, 0.52)'
+    : 'rgba(255, 255, 255, 0.55)';
 
-    return presetGradient.map(color => {
-      if (color.startsWith('rgba')) {
-        const match = color.match(
-          /rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/,
-        );
-        if (match) {
-          const [_, r, g, b, a] = match;
-          return `rgba(${r}, ${g}, ${b}, ${parseFloat(a) * opacity})`;
-        }
-      }
-      if (color.startsWith('#')) {
-        const hex = color.replace('#', '');
-        const r = parseInt(hex.substring(0, 2), 16);
-        const g = parseInt(hex.substring(2, 4), 16);
-        const b = parseInt(hex.substring(4, 6), 16);
-        return `rgba(${r}, ${g}, ${b}, ${opacity})`;
-      }
-      return color;
-    }) as unknown as readonly [string, string, ...string[]];
-  }, [theme, preset, isDark, intensity]);
-
-  const backgroundColor = useMemo(
-    () => customBackgroundColor || theme.colors.background,
-    [customBackgroundColor, theme.colors.background],
-  );
-
-  // ── Crystal Clear Image Background ──
-  const imageBackground = useMemo(() => {
-    if (!backgroundImage) return null;
-    const imageUri = imageMap[backgroundImage] || backgroundImage;
+  if (backgroundType === 'image' && resolvedImageUri) {
+    const blurRadius = Math.max(
+      0,
+      Math.round(((backgroundBlur ?? 30) / 100) * 24),
+    );
+    const scale = backgroundImagePosition?.scale ?? 1;
+    const translateX = backgroundImagePosition?.x ?? 0;
+    const translateY = backgroundImagePosition?.y ?? 0;
 
     return (
-      <View
-        style={[
-          StyleSheet.absoluteFill,
-          { overflow: 'hidden', backgroundColor: '#000' },
-        ]}
-      >
+      <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
         <ImageBackground
-          source={{ uri: imageUri }}
-          style={StyleSheet.absoluteFill}
-          imageStyle={{
-            transform: [
-              { translateX: backgroundImagePosition?.x || 0 },
-              { translateY: backgroundImagePosition?.y || 0 },
-              { scale: backgroundImagePosition?.scale || 1 },
-            ],
-          }}
-          blurRadius={
-            backgroundBlur ? Math.round((backgroundBlur / 100) * 20) : 0
-          }
+          source={{ uri: resolvedImageUri }}
           resizeMode="cover"
-        >
-          {/* Subtle natural vignette for dark mode depth only — NO milky white layer */}
-          {isDark && (
-            <LinearGradient
-              colors={['rgba(0,0,0,0.3)', 'transparent', 'rgba(0,0,0,0.5)']}
-              style={StyleSheet.absoluteFill}
-            />
-          )}
-        </ImageBackground>
+          blurRadius={blurRadius}
+          style={[
+            StyleSheet.absoluteFill,
+            { transform: [{ scale }, { translateX }, { translateY }] },
+          ]}
+        />
+        <View
+          style={[StyleSheet.absoluteFill, { backgroundColor: scrimColor }]}
+        />
+        {children}
       </View>
     );
-  }, [backgroundImage, backgroundBlur, backgroundImagePosition, isDark]);
+  }
 
-  // ── Video Background ──
-  const videoBackground = useMemo(() => {
-    if (!backgroundVideo) return null;
-
+  if (backgroundType === 'video' && resolvedVideoUri) {
     return (
-      <View
-        style={[
-          StyleSheet.absoluteFill,
-          { overflow: 'hidden', backgroundColor: '#000' },
-        ]}
-      >
+      <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
         <VideoView
-          player={player}
-          style={StyleSheet.absoluteFill}
+          player={videoPlayer}
           contentFit="cover"
+          nativeControls={false}
+          style={StyleSheet.absoluteFill}
         />
-        {isDark && (
-          <LinearGradient
-            colors={['rgba(0,0,0,0.3)', 'transparent', 'rgba(0,0,0,0.5)']}
-            style={StyleSheet.absoluteFill}
-          />
-        )}
+        <View
+          style={[StyleSheet.absoluteFill, { backgroundColor: scrimColor }]}
+        />
+        {children}
       </View>
     );
-  }, [backgroundVideo, player, isDark]);
-
-  // ── Solid Color Background ──
-  const colorBackground = (
-    <View style={StyleSheet.absoluteFill}>
-      <View
-        style={[
-          {
-            ...StyleSheet.absoluteFill,
-            backgroundColor,
-            pointerEvents: 'none' as const,
-          },
-        ]}
-      />
-      <View
-        style={[StyleSheet.absoluteFill, { pointerEvents: 'none' as const }]}
-      >
-        <LinearGradient
-          colors={gradientColors}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={StyleSheet.absoluteFill}
-        />
-      </View>
-    </View>
-  );
+  }
 
   return (
-    <View style={styles.container}>
-      {backgroundType === 'video' && backgroundVideo
-        ? videoBackground
-        : backgroundType === 'image' && backgroundImage
-          ? imageBackground
-          : colorBackground}
-      <View style={{ flex: 1 }}>{children}</View>
-    </View>
+    <View style={[styles.root, { backgroundColor: solidBg }]}>{children}</View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  root: {
     flex: 1,
-    position: 'relative',
-    backgroundColor: 'transparent',
   },
 });
+
+export default GlobalBackground;

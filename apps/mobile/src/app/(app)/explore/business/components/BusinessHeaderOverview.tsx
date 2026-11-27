@@ -14,11 +14,19 @@ import { Business } from '../../../../../types/local.types';
 interface BusinessHeaderOverviewProps {
   business: Business;
   onDirections: () => void;
+  isOwnListing?: boolean;
+  isPreviewAsCustomer?: boolean;
+  onTogglePreview?: () => void;
+  onManageListing?: () => void;
 }
 
 export function BusinessHeaderOverview({
   business,
   onDirections,
+  isOwnListing = false,
+  isPreviewAsCustomer = false,
+  onTogglePreview,
+  onManageListing,
 }: BusinessHeaderOverviewProps) {
   const theme = useTheme();
 
@@ -37,6 +45,94 @@ export function BusinessHeaderOverview({
         },
       ]}
     >
+      {isOwnListing ? (
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 8,
+            paddingHorizontal: 12,
+            paddingVertical: 10,
+            borderRadius: 12,
+            borderWidth: 1,
+            marginBottom: 12,
+            backgroundColor: theme.colors.surface,
+            borderColor: theme.colors.borderLight,
+          }}
+        >
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              flex: 1,
+              minWidth: 150,
+            }}
+          >
+            <AppIcon name="shield" size={14} color={theme.colors.primary} />
+            <Typography
+              variant="caption"
+              weight="semibold"
+              style={{ color: theme.colors.textPrimary, fontSize: 12 }}
+            >
+              {isPreviewAsCustomer
+                ? 'Customer Preview · Booking disabled'
+                : 'This is your business'}
+            </Typography>
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {onTogglePreview ? (
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={onTogglePreview}
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 10,
+                  backgroundColor: theme.colors.primary,
+                }}
+              >
+                <Text
+                  style={{
+                    color: theme.colors.textInverse,
+                    fontSize: 11,
+                    fontWeight: '700',
+                  }}
+                >
+                  {isPreviewAsCustomer ? 'Exit Preview' : 'Preview as customer'}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+            {onManageListing ? (
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={onManageListing}
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  borderColor: theme.colors.borderLight,
+                  backgroundColor: theme.colors.card,
+                }}
+              >
+                <Text
+                  style={{
+                    color: theme.colors.textPrimary,
+                    fontSize: 11,
+                    fontWeight: '700',
+                  }}
+                >
+                  Manage
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        </View>
+      ) : null}
+
       {/* Top Monogram and Title Row */}
       <View style={styles.headerRow}>
         <View style={styles.titleContainer}>

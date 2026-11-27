@@ -330,7 +330,7 @@ export function PremiumWizardForm({
                         size={13}
                         color={
                           isFocused
-                            ? theme.colors.primary
+                            ? theme.colors.accent
                             : theme.colors.textTertiary
                         }
                       />
@@ -531,8 +531,8 @@ const createStyles = (theme: Theme, isDesktop: boolean) =>
       paddingVertical: 8,
     },
     inputFocused: {
-      borderColor: theme.colors.primary,
-      backgroundColor: `${theme.colors.primary}06`,
+      borderColor: theme.colors.accent,
+      backgroundColor: theme.colors.surfaceElevated,
     },
     inputError: {
       borderColor: theme.colors.danger,
@@ -564,15 +564,13 @@ const createStyles = (theme: Theme, isDesktop: boolean) =>
       paddingHorizontal: 10,
       paddingVertical: 5,
       borderRadius: 6,
-      backgroundColor: theme.isDark
-        ? 'rgba(255, 255, 255, 0.04)'
-        : 'rgba(0, 0, 0, 0.04)',
+      backgroundColor: theme.colors.surfaceElevated,
       borderWidth: 1,
-      borderColor: 'transparent',
+      borderColor: theme.colors.border,
     },
     selectPillActive: {
-      backgroundColor: `${theme.colors.primary}12`,
-      borderColor: theme.colors.primary,
+      backgroundColor: theme.colors.surfaceElevated,
+      borderColor: theme.colors.accent,
     },
     selectPillText: {
       fontSize: 11,
@@ -581,7 +579,7 @@ const createStyles = (theme: Theme, isDesktop: boolean) =>
     },
     selectPillTextActive: {
       fontWeight: '600',
-      color: theme.colors.primary,
+      color: theme.colors.accent,
     },
 
     // Footer
@@ -593,17 +591,15 @@ const createStyles = (theme: Theme, isDesktop: boolean) =>
       paddingHorizontal: 16,
       paddingVertical: 12,
       borderTopWidth: 1,
-      borderTopColor: theme.isDark
-        ? 'rgba(255, 255, 255, 0.06)'
-        : 'rgba(0, 0, 0, 0.04)',
+      borderTopColor: theme.colors.border,
     },
     footerCancelBtn: {
       paddingHorizontal: 14,
       paddingVertical: 8,
       borderRadius: 8,
-      backgroundColor: theme.isDark
-        ? 'rgba(255, 255, 255, 0.05)'
-        : 'rgba(0, 0, 0, 0.04)',
+      backgroundColor: theme.colors.surfaceElevated,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
     },
     footerCancelText: {
       fontSize: 12,
@@ -614,13 +610,13 @@ const createStyles = (theme: Theme, isDesktop: boolean) =>
       paddingHorizontal: 16,
       paddingVertical: 8,
       borderRadius: 8,
-      backgroundColor: theme.colors.primary,
+      backgroundColor: theme.colors.accent,
       minWidth: 64,
       alignItems: 'center',
     },
     footerSaveText: {
       fontSize: 12,
       fontWeight: '600',
-      color: '#FFFFFF',
+      color: theme.colors.accentOn,
     },
   });

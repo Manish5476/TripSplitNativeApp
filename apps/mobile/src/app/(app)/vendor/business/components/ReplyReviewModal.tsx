@@ -165,7 +165,7 @@ export const ReplyReviewModal: React.FC<ReplyReviewModalProps> = ({
               }}
             >
               Your reply will be displayed publicly beneath this review on your
-              verified shop listing.
+              business profile.
             </Typography>
 
             {/* Modal Buttons */}

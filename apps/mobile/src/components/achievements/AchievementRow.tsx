@@ -55,20 +55,10 @@ export function AchievementRow({ achievement, index }: AchievementRowProps) {
           style={[
             styles.card,
             {
-              backgroundColor: theme.isDark
-                ? isUnlocked
-                  ? 'rgba(30, 41, 59, 0.85)'
-                  : 'rgba(15, 23, 42, 0.6)'
-                : isUnlocked
-                  ? '#FFFFFF'
-                  : 'rgba(241, 245, 249, 0.7)',
-              borderColor: isUnlocked
-                ? theme.isDark
-                  ? 'rgba(255, 255, 255, 0.12)'
-                  : 'rgba(0, 0, 0, 0.08)'
-                : theme.isDark
-                  ? 'rgba(255, 255, 255, 0.04)'
-                  : 'rgba(0, 0, 0, 0.04)',
+              backgroundColor: isUnlocked
+                ? theme.colors.surface
+                : theme.colors.surfaceElevated,
+              borderColor: theme.colors.border,
             },
             !isUnlocked && { opacity: 0.75 },
           ]}
@@ -201,18 +191,10 @@ export function AchievementRow({ achievement, index }: AchievementRowProps) {
                 style={[
                   styles.pointsBadge,
                   {
-                    backgroundColor: isUnlocked
-                      ? theme.isDark
-                        ? 'rgba(234, 88, 12, 0.18)'
-                        : '#FFF7ED'
-                      : theme.isDark
-                        ? 'rgba(255,255,255,0.05)'
-                        : '#F1F5F9',
+                    backgroundColor: theme.colors.surfaceElevated,
                     borderColor: isUnlocked
-                      ? 'rgba(234, 88, 12, 0.3)'
-                      : theme.isDark
-                        ? 'rgba(255,255,255,0.08)'
-                        : 'rgba(0,0,0,0.06)',
+                      ? theme.colors.accent
+                      : theme.colors.border,
                   },
                 ]}
               >

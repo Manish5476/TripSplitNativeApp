@@ -19,7 +19,7 @@ import {
 import AppIcon from '../common/AppIcon';
 import { Badge } from '../ui/Badge';
 import { haptics } from '../../utils/haptics';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { Typography } from '../ui/Typography';
 import type { Theme } from '../../theme';
 
@@ -44,7 +44,7 @@ const ESCALATION_CONFIG: Record<
   number,
   { emoji: string; label: string; color: string }
 > = {
-  0: { emoji: '💡', label: 'Gentle', color: '#3B82F6' },
+  0: { emoji: '💡', label: 'Gentle', color: '#0EA5E9' },
   1: { emoji: '📣', label: 'Firm', color: '#F59E0B' },
   2: { emoji: '⚠️', label: 'Urgent', color: '#EF4444' },
   3: { emoji: '🚨', label: 'Critical', color: '#991B1B' },
@@ -82,12 +82,12 @@ export const ReminderCard = React.memo(
       ESCALATION_CONFIG[reminder.escalationLevel] || ESCALATION_CONFIG[0];
     const freqIcon = FREQUENCY_ICONS[reminder.frequency] || 'repeat';
 
-    let accentColor = theme.colors.info;
-    if (reminder.status === 'completed') accentColor = theme.colors.success;
+    let accentColor = theme.colors.accent;
+    if (reminder.status === 'completed') accentColor = theme.colors.positive;
     else if (isPaused) accentColor = theme.colors.warning;
     else if (reminder.status === 'cancelled')
       accentColor = theme.colors.textTertiary;
-    else if (isOverdue) accentColor = theme.colors.danger;
+    else if (isOverdue) accentColor = theme.colors.negative;
 
     const toggleExpand = () => {
       haptics.light();
@@ -111,7 +111,7 @@ export const ReminderCard = React.memo(
             {
               backgroundColor: isActive
                 ? theme.colors.warning
-                : theme.colors.success,
+                : theme.colors.positive,
             },
           ]}
           onPress={() => {
@@ -119,11 +119,15 @@ export const ReminderCard = React.memo(
             isActive ? onPause?.() : onResume?.();
           }}
         >
-          <AppIcon name={isActive ? 'pause' : 'play'} size={24} color="#FFF" />
+          <AppIcon
+            name={isActive ? 'pause' : 'play'}
+            size={24}
+            color={theme.colors.accentOn}
+          />
           <Typography
             variant="caption"
             weight="bold"
-            color="textInverse"
+            color="accentOn"
             style={{ marginTop: 4 }}
           >
             {isActive ? 'Pause' : 'Resume'}
@@ -139,18 +143,22 @@ export const ReminderCard = React.memo(
           style={[
             styles.swipeAction,
             styles.swipeLeftAction,
-            { backgroundColor: theme.colors.success },
+            { backgroundColor: theme.colors.positive },
           ]}
           onPress={() => {
             haptics.success();
             onDone();
           }}
         >
-          <AppIcon name="check-circle" size={24} color="#FFF" />
+          <AppIcon
+            name="check-circle"
+            size={24}
+            color={theme.colors.accentOn}
+          />
           <Typography
             variant="caption"
             weight="bold"
-            color="textInverse"
+            color="accentOn"
             style={{ marginTop: 4 }}
           >
             Done
@@ -180,7 +188,7 @@ export const ReminderCard = React.memo(
               Platform.OS === 'web' && hovered && styles.cardHover,
             ]}
           >
-            <GlassCard variant="medium" padding="none" style={styles.card}>
+            <Card variant="outlined" padding={0} style={styles.card}>
               <View
                 style={[styles.cardAccent, { backgroundColor: accentColor }]}
               />
@@ -214,7 +222,7 @@ export const ReminderCard = React.memo(
                       <Typography
                         variant="caption"
                         weight="semibold"
-                        color="primary"
+                        style={{ color: theme.colors.accent }}
                         numberOfLines={1}
                       >
                         🧳 {reminder.tripName}
@@ -226,7 +234,7 @@ export const ReminderCard = React.memo(
                     <Badge
                       label={reminder.status.toUpperCase()}
                       variant={
-                        isActive ? 'primary' : isPaused ? 'warning' : 'success'
+                        isActive ? 'accent' : isPaused ? 'warning' : 'success'
                       }
                     />
                   )}
@@ -249,14 +257,20 @@ export const ReminderCard = React.memo(
                       <View
                         style={[
                           styles.avatar,
-                          { backgroundColor: theme.colors.primaryBg },
+                          {
+                            backgroundColor: theme.colors.surfaceElevated,
+                            borderWidth: 1,
+                            borderColor: theme.colors.border,
+                          },
                         ]}
                       >
                         <Typography
                           variant="caption"
                           weight="black"
-                          color="primary"
-                          style={styles.avatarText}
+                          style={[
+                            styles.avatarText,
+                            { color: theme.colors.accent },
+                          ]}
                         >
                           {getInitials(reminder.targetUserName)}
                         </Typography>
@@ -359,7 +373,7 @@ export const ReminderCard = React.memo(
                                 backgroundColor:
                                   level <= reminder.escalationLevel
                                     ? escalation.color
-                                    : theme.colors.borderLight,
+                                    : theme.colors.border,
                                 width:
                                   level === reminder.escalationLevel ? 24 : 8,
                               },
@@ -486,7 +500,7 @@ export const ReminderCard = React.memo(
                         style={[
                           styles.actionBtn,
                           {
-                            backgroundColor: theme.colors.success,
+                            backgroundColor: theme.colors.positive,
                             borderWidth: 0,
                           },
                         ]}
@@ -495,11 +509,15 @@ export const ReminderCard = React.memo(
                           onResume();
                         }}
                       >
-                        <AppIcon name="play" size={14} color="#FFF" />
+                        <AppIcon
+                          name="play"
+                          size={14}
+                          color={theme.colors.accentOn}
+                        />
                         <Typography
                           variant="caption"
                           weight="bold"
-                          color="textInverse"
+                          color="accentOn"
                         >
                           Resume
                         </Typography>
@@ -533,7 +551,7 @@ export const ReminderCard = React.memo(
                   </View>
                 </Animated.View>
               </View>
-            </GlassCard>
+            </Card>
           </AnimatedPressable>
         </Swipeable>
       </Animated.View>

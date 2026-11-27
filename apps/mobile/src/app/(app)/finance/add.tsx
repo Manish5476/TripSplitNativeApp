@@ -404,14 +404,7 @@ export default function AddTransactionScreen() {
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
         {/* Top Nav Bar */}
         <View
-          style={[
-            styles.topBar,
-            {
-              borderBottomColor: theme.isDark
-                ? 'rgba(255,255,255,0.06)'
-                : 'rgba(0,0,0,0.06)',
-            },
-          ]}
+          style={[styles.topBar, { borderBottomColor: theme.colors.border }]}
         >
           <View
             style={[styles.topBarInner, isDesktop && styles.desktopContainer]}
@@ -421,9 +414,9 @@ export default function AddTransactionScreen() {
               style={({ pressed }) => [
                 styles.navIconBtn,
                 {
-                  backgroundColor: theme.isDark
-                    ? 'rgba(255,255,255,0.08)'
-                    : '#F1F5F9',
+                  backgroundColor: theme.colors.surface,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
                 },
                 pressed && { opacity: 0.6 },
               ]}
@@ -470,12 +463,8 @@ export default function AddTransactionScreen() {
               style={[
                 styles.typePillContainer,
                 {
-                  backgroundColor: theme.isDark
-                    ? 'rgba(30, 41, 59, 0.7)'
-                    : '#F1F5F9',
-                  borderColor: theme.isDark
-                    ? 'rgba(255,255,255,0.06)'
-                    : 'rgba(0,0,0,0.04)',
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.border,
                 },
               ]}
             >
@@ -599,10 +588,8 @@ export default function AddTransactionScreen() {
               style={[
                 styles.heroAmountCard,
                 {
-                  backgroundColor: theme.isDark
-                    ? 'rgba(30, 41, 59, 0.85)'
-                    : '#FFFFFF',
-                  borderColor: `${typeAccentColor}35`,
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.border,
                 },
               ]}
             >
@@ -699,14 +686,10 @@ export default function AddTransactionScreen() {
                 style={[
                   styles.sectionCard,
                   {
-                    backgroundColor: theme.isDark
-                      ? 'rgba(30, 41, 59, 0.75)'
-                      : '#FFFFFF',
+                    backgroundColor: theme.colors.surface,
                     borderColor: selectedContact
-                      ? `${typeAccentColor}40`
-                      : theme.isDark
-                        ? 'rgba(255,255,255,0.06)'
-                        : 'rgba(0,0,0,0.06)',
+                      ? theme.colors.accent
+                      : theme.colors.border,
                   },
                 ]}
               >
@@ -743,12 +726,8 @@ export default function AddTransactionScreen() {
                     style={[
                       styles.selectedContactCard,
                       {
-                        backgroundColor: theme.isDark
-                          ? 'rgba(15, 23, 42, 0.6)'
-                          : '#F8FAFC',
-                        borderColor: theme.isDark
-                          ? 'rgba(255,255,255,0.08)'
-                          : 'rgba(0,0,0,0.06)',
+                        backgroundColor: theme.colors.surfaceElevated,
+                        borderColor: theme.colors.border,
                       },
                     ]}
                   >
@@ -790,8 +769,17 @@ export default function AddTransactionScreen() {
                       )}
                       {Boolean(selectedContact.userId) && (
                         <View style={styles.tripSplitUserBadge}>
-                          <AppIcon name="users" size={10} color="#3B82F6" />
-                          <Text style={styles.tripSplitUserText}>
+                          <AppIcon
+                            name="users"
+                            size={10}
+                            color={theme.colors.accent}
+                          />
+                          <Text
+                            style={[
+                              styles.tripSplitUserText,
+                              { color: theme.colors.accent },
+                            ]}
+                          >
                             {APP_NAME} Friend
                           </Text>
                         </View>
@@ -815,10 +803,8 @@ export default function AddTransactionScreen() {
                     style={({ pressed, hovered }: any) => [
                       styles.chooseContactBtn,
                       {
-                        backgroundColor: theme.isDark
-                          ? 'rgba(15, 23, 42, 0.6)'
-                          : '#F8FAFC',
-                        borderColor: `${typeAccentColor}35`,
+                        backgroundColor: theme.colors.surfaceElevated,
+                        borderColor: theme.colors.border,
                       },
                       Platform.OS === 'web' &&
                         hovered && { borderColor: typeAccentColor },
@@ -873,12 +859,8 @@ export default function AddTransactionScreen() {
               style={[
                 styles.sectionCard,
                 {
-                  backgroundColor: theme.isDark
-                    ? 'rgba(30, 41, 59, 0.75)'
-                    : '#FFFFFF',
-                  borderColor: theme.isDark
-                    ? 'rgba(255,255,255,0.06)'
-                    : 'rgba(0,0,0,0.06)',
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.border,
                 },
               ]}
             >
@@ -896,12 +878,8 @@ export default function AddTransactionScreen() {
                 style={[
                   styles.inputBox,
                   {
-                    backgroundColor: theme.isDark
-                      ? 'rgba(15, 23, 42, 0.6)'
-                      : '#F8FAFC',
-                    borderColor: theme.isDark
-                      ? 'rgba(255,255,255,0.08)'
-                      : 'rgba(0,0,0,0.06)',
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderColor: theme.colors.border,
                   },
                 ]}
               >
@@ -937,12 +915,8 @@ export default function AddTransactionScreen() {
                 style={[
                   styles.sectionCard,
                   {
-                    backgroundColor: theme.isDark
-                      ? 'rgba(30, 41, 59, 0.75)'
-                      : '#FFFFFF',
-                    borderColor: theme.isDark
-                      ? 'rgba(255,255,255,0.06)'
-                      : 'rgba(0,0,0,0.06)',
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.border,
                   },
                 ]}
               >
@@ -982,14 +956,10 @@ export default function AddTransactionScreen() {
                           {
                             backgroundColor: isSelected
                               ? typeAccentColor
-                              : theme.isDark
-                                ? 'rgba(15, 23, 42, 0.6)'
-                                : '#F8FAFC',
+                              : theme.colors.surfaceElevated,
                             borderColor: isSelected
                               ? typeAccentColor
-                              : theme.isDark
-                                ? 'rgba(255,255,255,0.06)'
-                                : 'rgba(0,0,0,0.06)',
+                              : theme.colors.border,
                           },
                           Platform.OS === 'web' &&
                             hovered &&
@@ -1031,12 +1001,8 @@ export default function AddTransactionScreen() {
                 style={[
                   styles.sectionCard,
                   {
-                    backgroundColor: theme.isDark
-                      ? 'rgba(30, 41, 59, 0.75)'
-                      : '#FFFFFF',
-                    borderColor: theme.isDark
-                      ? 'rgba(255,255,255,0.06)'
-                      : 'rgba(0,0,0,0.06)',
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.border,
                   },
                 ]}
               >
@@ -1052,7 +1018,7 @@ export default function AddTransactionScreen() {
                   <Text
                     style={[
                       styles.selectedCategoryNote,
-                      { color: selectedCategoryObj.color },
+                      { color: theme.colors.accent },
                     ]}
                   >
                     {selectedCategoryObj.emoji} {selectedCategoryObj.name}
@@ -1073,17 +1039,11 @@ export default function AddTransactionScreen() {
                           styles.categoryChip,
                           {
                             backgroundColor: isSelected
-                              ? theme.isDark
-                                ? 'rgba(234, 88, 12, 0.2)'
-                                : '#FFF7ED'
-                              : theme.isDark
-                                ? 'rgba(15, 23, 42, 0.6)'
-                                : '#F8FAFC',
+                              ? theme.colors.accent
+                              : theme.colors.surfaceElevated,
                             borderColor: isSelected
-                              ? '#EA580C'
-                              : theme.isDark
-                                ? 'rgba(255,255,255,0.06)'
-                                : 'rgba(0,0,0,0.06)',
+                              ? theme.colors.accent
+                              : theme.colors.border,
                           },
                           Platform.OS === 'web' &&
                             hovered &&
@@ -1097,9 +1057,9 @@ export default function AddTransactionScreen() {
                             styles.catName,
                             {
                               color: isSelected
-                                ? '#EA580C'
+                                ? theme.colors.accentOn
                                 : theme.colors.textPrimary,
-                              fontWeight: isSelected ? '800' : '600',
+                              fontWeight: isSelected ? '700' : '600',
                             },
                           ]}
                         >
@@ -1119,12 +1079,8 @@ export default function AddTransactionScreen() {
               style={[
                 styles.sectionCard,
                 {
-                  backgroundColor: theme.isDark
-                    ? 'rgba(30, 41, 59, 0.75)'
-                    : '#FFFFFF',
-                  borderColor: theme.isDark
-                    ? 'rgba(255,255,255,0.06)'
-                    : 'rgba(0,0,0,0.06)',
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.border,
                 },
               ]}
             >
@@ -1152,14 +1108,10 @@ export default function AddTransactionScreen() {
                         {
                           backgroundColor: isSelected
                             ? typeAccentColor
-                            : theme.isDark
-                              ? 'rgba(15, 23, 42, 0.6)'
-                              : '#F8FAFC',
+                            : theme.colors.surfaceElevated,
                           borderColor: isSelected
                             ? typeAccentColor
-                            : theme.isDark
-                              ? 'rgba(255,255,255,0.06)'
-                              : 'rgba(0,0,0,0.06)',
+                            : theme.colors.border,
                         },
                         Platform.OS === 'web' &&
                           hovered &&
@@ -1199,12 +1151,8 @@ export default function AddTransactionScreen() {
               style={[
                 styles.sectionCard,
                 {
-                  backgroundColor: theme.isDark
-                    ? 'rgba(30, 41, 59, 0.75)'
-                    : '#FFFFFF',
-                  borderColor: theme.isDark
-                    ? 'rgba(255,255,255,0.06)'
-                    : 'rgba(0,0,0,0.06)',
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.border,
                 },
               ]}
             >
@@ -1220,12 +1168,8 @@ export default function AddTransactionScreen() {
                 style={[
                   styles.notesInputBox,
                   {
-                    backgroundColor: theme.isDark
-                      ? 'rgba(15, 23, 42, 0.6)'
-                      : '#F8FAFC',
-                    borderColor: theme.isDark
-                      ? 'rgba(255,255,255,0.08)'
-                      : 'rgba(0,0,0,0.06)',
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderColor: theme.colors.border,
                   },
                 ]}
               >

@@ -8,7 +8,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../../providers/ThemeProvider';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { Typography } from '../ui/Typography';
 import { Button } from '../ui/Button';
 import { InteractiveWrapper } from '../ui/InteractiveWrapper';
@@ -147,12 +147,7 @@ export default function InstallPrompt() {
   if (isIosSafari) {
     return (
       <Animated.View style={[styles.iosWrapper, containerAnimatedStyle]}>
-        <GlassCard
-          variant="prominent"
-          padding="lg"
-          intensity={theme.isDark ? 45 : 30}
-          style={styles.iosCard}
-        >
+        <Card variant="outlined" padding={20} style={styles.iosCard}>
           {/* Close Button */}
           <InteractiveWrapper
             onPress={handleDismiss}
@@ -165,10 +160,14 @@ export default function InstallPrompt() {
           <View
             style={[
               styles.iconContainer,
-              { backgroundColor: `${theme.colors.primary}15` },
+              {
+                backgroundColor: theme.colors.surfaceElevated,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+              },
             ]}
           >
-            <AppIcon name="smartphone" size={28} color={theme.colors.primary} />
+            <AppIcon name="smartphone" size={28} color={theme.colors.accent} />
           </View>
 
           {/* Title & Description */}
@@ -193,14 +192,14 @@ export default function InstallPrompt() {
               <View
                 style={[
                   styles.stepIcon,
-                  { backgroundColor: `${theme.colors.primary}15` },
+                  {
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderWidth: 1,
+                    borderColor: theme.colors.border,
+                  },
                 ]}
               >
-                <AppIcon
-                  name="share-2"
-                  size={14}
-                  color={theme.colors.primary}
-                />
+                <AppIcon name="share-2" size={14} color={theme.colors.accent} />
               </View>
               <Typography variant="caption" weight="bold" color="textSecondary">
                 Tap Share
@@ -224,13 +223,17 @@ export default function InstallPrompt() {
               <View
                 style={[
                   styles.stepIcon,
-                  { backgroundColor: `${theme.colors.primary}15` },
+                  {
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderWidth: 1,
+                    borderColor: theme.colors.border,
+                  },
                 ]}
               >
                 <AppIcon
                   name="plus-square"
                   size={14}
-                  color={theme.colors.primary}
+                  color={theme.colors.accent}
                 />
               </View>
               <Typography variant="caption" weight="bold" color="textSecondary">
@@ -244,12 +247,12 @@ export default function InstallPrompt() {
             <Animated.View
               style={[
                 styles.progressFill,
-                { backgroundColor: theme.colors.primary },
+                { backgroundColor: theme.colors.accent },
                 progressAnimatedStyle,
               ]}
             />
           </View>
-        </GlassCard>
+        </Card>
       </Animated.View>
     );
   }
@@ -257,22 +260,21 @@ export default function InstallPrompt() {
   // --- Desktop / Android Version ---
   return (
     <Animated.View style={[styles.wrapper, containerAnimatedStyle]}>
-      <GlassCard
-        variant="prominent"
-        padding="md"
-        intensity={theme.isDark ? 45 : 30}
-        style={styles.card}
-      >
+      <Card variant="outlined" padding={16} style={styles.card}>
         <View style={styles.content}>
           {/* Icon Section */}
           <View style={styles.iconSection}>
             <View
               style={[
                 styles.iconWrapper,
-                { backgroundColor: `${theme.colors.primary}15` },
+                {
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
+                },
               ]}
             >
-              <AppIcon name="download" size={22} color={theme.colors.primary} />
+              <AppIcon name="download" size={22} color={theme.colors.accent} />
             </View>
             <View style={styles.textSection}>
               <Typography variant="body" weight="extrabold">
@@ -309,12 +311,12 @@ export default function InstallPrompt() {
           <Animated.View
             style={[
               styles.progressFill,
-              { backgroundColor: theme.colors.primary },
+              { backgroundColor: theme.colors.accent },
               progressAnimatedStyle,
             ]}
           />
         </View>
-      </GlassCard>
+      </Card>
     </Animated.View>
   );
 }
@@ -384,7 +386,7 @@ function createStyles(theme: Theme) {
       marginBottom: 14,
       alignSelf: 'center',
       borderWidth: 1.5,
-      borderColor: `${theme.colors.primary}30`,
+      borderColor: `${theme.colors.accent}30`,
     },
     iosContent: {
       gap: 6,
@@ -478,7 +480,7 @@ function createStyles(theme: Theme) {
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1,
-      borderColor: `${theme.colors.primary}30`,
+      borderColor: `${theme.colors.accent}30`,
     },
     textSection: {
       flex: 1,

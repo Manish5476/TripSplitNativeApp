@@ -9,11 +9,37 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
-import { lightTheme, darkTheme, fontFamilies, type FontPreset, type Theme } from './theme';
+import {
+  lightTheme,
+  darkTheme,
+  fontFamilies,
+  buildBusinessTheme,
+  type FontPreset,
+  type Theme,
+} from './theme';
 import { themePresets, darkForestTheme, darkAuroraTheme } from './theme/presets';
 
-export { lightTheme, darkTheme, Theme, themePresets };
+export * from './theme';
+export {
+  pureDarkColors,
+  pureLightColors,
+  spacingGrid,
+  layout,
+  radius,
+  typeScale,
+  tabularNumbersStyle,
+  elevation,
+  motion,
+} from './theme';
+export { themePresets, darkForestTheme, darkAuroraTheme } from './theme/presets';
 export type ThemeMode = 'light' | 'dark' | 'amoled' | 'system';
+export type AppShellMode = 'traveler' | 'business';
+
+const ShellModeContext = createContext<AppShellMode>('traveler');
+
+export function useShellMode(): AppShellMode {
+  return useContext(ShellModeContext);
+}
 
 // We export the exact Expo theme.
 const ThemeContext = createContext<Theme>(lightTheme);
@@ -55,17 +81,21 @@ export function ThemeProvider({
       mode === 'dark' || mode === 'amoled' || (mode === 'system' && systemScheme === 'dark');
     let base: Theme;
 
-    // Custom presets (e.g., from Expo's themePresets)
+    // Pure AMOLED Dark or Clean Light by default; only override for explicit custom presets
     if (preset === 'forest' && isDark) {
       base = darkForestTheme;
     } else if (preset === 'aurora' && isDark) {
       base = darkAuroraTheme;
-    } else if (preset && !['light', 'dark'].includes(preset) && preset in themePresets) {
+    } else if (
+      preset &&
+      !['light', 'dark', 'amoled', 'system'].includes(preset) &&
+      preset in themePresets
+    ) {
       base = themePresets[preset as keyof typeof themePresets];
     } else if (isDark) {
-      base = themePresets.dark || darkTheme;
+      base = darkTheme;
     } else {
-      base = themePresets.light || lightTheme;
+      base = lightTheme;
     }
 
     const selectedFont = fontFamilies[fontPreset] ?? fontFamilies.system;
@@ -117,6 +147,21 @@ export function ThemeProvider({
 
 export function useTheme(): Theme {
   return useContext(ThemeContext);
+}
+
+/**
+ * Enforces Pure AMOLED (#000000) / Pure Light (#FFFFFF) Business Mode surface tokens,
+ * businessAccent highlight, and disables blurred wallpapers across nested screens.
+ */
+export function BusinessThemeScope({ children }: PropsWithChildren) {
+  const parentTheme = useTheme();
+  const businessTheme = useMemo(() => buildBusinessTheme(parentTheme), [parentTheme]);
+
+  return (
+    <ShellModeContext.Provider value="business">
+      <ThemeContext.Provider value={businessTheme}>{children}</ThemeContext.Provider>
+    </ShellModeContext.Provider>
+  );
 }
 
 // ============================================================================

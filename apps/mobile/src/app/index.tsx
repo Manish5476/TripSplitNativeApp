@@ -1,12 +1,17 @@
 import GlobalLoader from '../components/common/GlobalLoader';
 import { Redirect } from 'expo-router';
-import { useAuthStore } from '../stores/auth.store';
+import { useAuthStore, getUserRoles } from '../stores/auth.store';
 import { View } from 'react-native';
 import { colors } from '../theme';
 import { GlobalBackground } from '../components/ui/GlobalBackground';
+import { readPersistedActiveMode } from '../utils/modePersistence';
+import {
+  resolveModeHomeRoute,
+  resolveStartupActiveMode,
+} from '../utils/roleHelpers';
 
 export default function Index() {
-  const { isAuthenticated, isInitialized } = useAuthStore();
+  const { isAuthenticated, isInitialized, user } = useAuthStore();
 
   if (!isInitialized) {
     return (
@@ -26,6 +31,11 @@ export default function Index() {
   }
 
   if (isAuthenticated) {
+    const persistedMode = readPersistedActiveMode();
+    const effectiveMode = resolveStartupActiveMode(user, persistedMode);
+    if (effectiveMode === 'vendor' && getUserRoles(user).includes('vendor')) {
+      return <Redirect href={resolveModeHomeRoute('vendor') as any} />;
+    }
     return <Redirect href="/(app)/(tabs)/home" />;
   }
 

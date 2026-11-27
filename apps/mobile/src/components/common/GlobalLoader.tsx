@@ -21,7 +21,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../../providers/ThemeProvider';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { Typography } from '../ui/Typography';
 
 // ─── Preset mutation messages ────────────────────────────────
@@ -105,7 +105,7 @@ export function LuminousOrbLoader({
 }) {
   const theme = useTheme();
   const reduceMotion = useReducedMotion();
-  const tone = (color || theme.colors.primary) as string;
+  const tone = (color || theme.colors.accent) as string;
 
   const outer = useSharedValue(0);
   const inner = useSharedValue(0);
@@ -289,30 +289,21 @@ export default function GlobalLoader({
       accessibilityLiveRegion="polite"
     >
       <View
-        style={[
-          styles.backdrop,
-          {
-            backgroundColor: theme.isDark
-              ? 'rgba(10, 15, 28, 0.72)'
-              : 'rgba(248, 250, 252, 0.72)',
-          },
-        ]}
+        style={[styles.backdrop, { backgroundColor: theme.colors.overlay }]}
       />
-      <GlassCard
-        variant="prominent"
-        padding="lg"
-        intensity={theme.isDark ? 50 : 35}
+      <Card
+        variant="outlined"
+        padding={24}
         style={[
           styles.card,
           {
-            borderColor: theme.isDark
-              ? 'rgba(255,255,255,0.08)'
-              : 'rgba(15,23,42,0.06)',
+            backgroundColor: theme.colors.surfaceElevated,
+            borderColor: theme.colors.borderStrong,
           },
         ]}
       >
         {body}
-      </GlassCard>
+      </Card>
     </Animated.View>
   );
 }
@@ -345,10 +336,10 @@ const styles = StyleSheet.create({
     ...Platform.select({
       web: {
         boxShadow:
-          '0 20px 40px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.06)',
+          '0 16px 32px rgba(0, 0, 0, 0.24), 0 2px 6px rgba(0, 0, 0, 0.12)',
       } as any,
       default: {
-        shadowColor: '#0F172A',
+        shadowColor: '#000',
         shadowOffset: { width: 0, height: 10 },
         shadowOpacity: 0.16,
         shadowRadius: 20,

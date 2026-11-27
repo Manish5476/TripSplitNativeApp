@@ -12,7 +12,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../providers/ThemeProvider';
 import { Badge } from '../ui/Badge';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { InteractiveWrapper } from '../ui/InteractiveWrapper';
 import AppIcon from '../common/AppIcon';
 import { getBannerAdUnitId } from '../../services/ads/admob.service';
@@ -51,7 +51,7 @@ export function SponsoredTripCard({
 
   return (
     <InteractiveWrapper onPress={handlePress} hoverElevation>
-      <GlassCard variant="medium" padding="none" style={styles.card}>
+      <Card variant="outlined" padding={0} style={styles.card}>
         <View style={styles.imageWrap}>
           <Image
             source={{ uri: imgUri }}
@@ -94,7 +94,7 @@ export function SponsoredTripCard({
             </View>
           </View>
         </View>
-      </GlassCard>
+      </Card>
     </InteractiveWrapper>
   );
 }
@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
     height: 200,
     width: '100%',
     position: 'relative',
-    backgroundColor: '#1E293B',
+    backgroundColor: '#141416',
   },
   image: {
     width: '100%',

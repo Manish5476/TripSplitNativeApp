@@ -529,7 +529,7 @@ export function ExploreFilterModal({
                       marginTop: 2,
                     }}
                   >
-                    Only show venues with verified business credentials
+                    Only show verified businesses
                   </Typography>
                 </View>
 
@@ -540,7 +540,7 @@ export function ExploreFilterModal({
                     false: theme.colors.borderLight,
                     true: theme.colors.primary,
                   }}
-                  thumbColor="#FFFFFF"
+                  thumbColor={theme.colors.white}
                 />
               </View>
 

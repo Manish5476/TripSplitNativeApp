@@ -129,7 +129,7 @@ export function BusinessHeroGallery({
                 borderColor: theme.colors.borderLight,
               },
             ]}
-            accessibilityLabel="Compare venue"
+            accessibilityLabel="Compare business"
           >
             <AppIcon
               name="columns"
@@ -170,7 +170,7 @@ export function BusinessHeroGallery({
                 borderColor: theme.colors.borderLight,
               },
             ]}
-            accessibilityLabel="Report listing"
+            accessibilityLabel="Report business"
           >
             <AppIcon name="flag" size={16} color={theme.colors.danger} />
           </TouchableOpacity>

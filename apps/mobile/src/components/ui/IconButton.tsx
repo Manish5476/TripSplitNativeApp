@@ -64,19 +64,21 @@ export function IconButton({
     switch (variant) {
       case 'primary':
         return {
-          backgroundColor: customColor || theme.colors.primary,
-          iconColor: theme.colors.textInverse,
+          backgroundColor: customColor || theme.colors.accent,
+          iconColor: theme.colors.accentOn,
         };
       case 'secondary':
         return {
-          backgroundColor: theme.colors.primaryBg,
-          iconColor: customColor || theme.colors.primary,
+          backgroundColor: theme.colors.surfaceElevated,
+          iconColor: customColor || theme.colors.accent,
+          borderColor: theme.colors.border,
+          borderWidth: 1,
         };
       case 'glass':
         return {
-          backgroundColor: theme.glass.background,
+          backgroundColor: theme.colors.surfaceElevated,
           iconColor: customColor || theme.colors.textPrimary,
-          borderColor: theme.glass.borderTopColor,
+          borderColor: theme.colors.border,
           borderWidth: 1,
         };
       case 'ghost':
@@ -111,7 +113,7 @@ export function IconButton({
       height: sizeStyles.height,
       borderRadius: sizeStyles.borderRadius,
       opacity: disabled ? 0.6 : 1,
-      ...(variant === 'glass'
+      ...(variantStyles.borderWidth
         ? {
             borderColor: variantStyles.borderColor,
             borderWidth: variantStyles.borderWidth,

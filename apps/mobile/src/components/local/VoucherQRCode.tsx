@@ -148,7 +148,7 @@ export function VoucherQRCode({
                     y={r * cellSize}
                     width={cellSize + 0.15}
                     height={cellSize + 0.15}
-                    fill="#0F172A"
+                    fill="#000000"
                   />
                 );
               }),

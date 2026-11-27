@@ -12,14 +12,13 @@ import {
 } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { LinearGradient } from 'expo-linear-gradient';
 import { format } from 'date-fns';
 
 import { useTheme } from '../../providers/ThemeProvider';
 import { haptics } from '../../utils/haptics';
 import { useCreateBill, useUpdateBill } from '../../hooks/useFinance';
 
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { Typography } from '../ui/Typography';
 import AppIcon from '../common/AppIcon';
 import GlobalLoader from '../common/GlobalLoader';
@@ -168,12 +167,7 @@ export function AddBillModal({
           entering={ZoomIn.duration(250).springify().damping(18)}
           style={styles.dialogContainer}
         >
-          <GlassCard
-            variant="prominent"
-            padding="none"
-            style={styles.card}
-            intensity={theme.isDark ? 40 : 80}
-          >
+          <Card variant="outlined" padding={0} style={styles.card}>
             {/* Header */}
             <View
               style={[
@@ -186,15 +180,15 @@ export function AddBillModal({
                   style={[
                     styles.headerIconBubble,
                     {
-                      backgroundColor: `${theme.colors.primary}18`,
-                      borderColor: `${theme.colors.primary}30`,
+                      backgroundColor: theme.colors.surfaceElevated,
+                      borderColor: theme.colors.border,
                     },
                   ]}
                 >
                   <AppIcon
                     name="file-text"
                     size={20}
-                    color={theme.colors.primary}
+                    color={theme.colors.accent}
                   />
                 </View>
                 <View>
@@ -349,13 +343,11 @@ export function AddBillModal({
                           styles.categoryChip,
                           selected
                             ? {
-                                backgroundColor: theme.colors.primary,
-                                borderColor: theme.colors.primary,
+                                backgroundColor: theme.colors.accent,
+                                borderColor: theme.colors.accent,
                               }
                             : {
-                                backgroundColor: theme.isDark
-                                  ? 'rgba(255,255,255,0.06)'
-                                  : 'rgba(0,0,0,0.04)',
+                                backgroundColor: theme.colors.surfaceElevated,
                                 borderColor: theme.colors.border,
                               },
                         ]}
@@ -363,12 +355,16 @@ export function AddBillModal({
                         <AppIcon
                           name={cat.icon as any}
                           size={12}
-                          color={selected ? '#FFF' : theme.colors.textSecondary}
+                          color={
+                            selected
+                              ? theme.colors.accentOn
+                              : theme.colors.textSecondary
+                          }
                         />
                         <Typography
                           variant="caption"
                           weight={selected ? 'bold' : 'semibold'}
-                          color={selected ? 'textInverse' : 'textPrimary'}
+                          color={selected ? 'accentOn' : 'textPrimary'}
                         >
                           {cat.name}
                         </Typography>
@@ -384,13 +380,11 @@ export function AddBillModal({
                       styles.categoryChip,
                       showCustomCategory
                         ? {
-                            backgroundColor: theme.colors.primary,
-                            borderColor: theme.colors.primary,
+                            backgroundColor: theme.colors.accent,
+                            borderColor: theme.colors.accent,
                           }
                         : {
-                            backgroundColor: theme.isDark
-                              ? 'rgba(255,255,255,0.06)'
-                              : 'rgba(0,0,0,0.04)',
+                            backgroundColor: theme.colors.surfaceElevated,
                             borderColor: theme.colors.border,
                           },
                     ]}
@@ -398,7 +392,7 @@ export function AddBillModal({
                     <Typography
                       variant="caption"
                       weight={showCustomCategory ? 'bold' : 'semibold'}
-                      color={showCustomCategory ? 'textInverse' : 'textPrimary'}
+                      color={showCustomCategory ? 'accentOn' : 'textPrimary'}
                     >
                       + Custom
                     </Typography>
@@ -586,13 +580,11 @@ export function AddBillModal({
                           styles.frequencyChip,
                           selected
                             ? {
-                                backgroundColor: theme.colors.primary,
-                                borderColor: theme.colors.primary,
+                                backgroundColor: theme.colors.accent,
+                                borderColor: theme.colors.accent,
                               }
                             : {
-                                backgroundColor: theme.isDark
-                                  ? 'rgba(255,255,255,0.06)'
-                                  : 'rgba(0,0,0,0.04)',
+                                backgroundColor: theme.colors.surfaceElevated,
                                 borderColor: theme.colors.border,
                               },
                         ]}
@@ -600,7 +592,7 @@ export function AddBillModal({
                         <Typography
                           variant="caption"
                           weight={selected ? 'bold' : 'semibold'}
-                          color={selected ? 'textInverse' : 'textPrimary'}
+                          color={selected ? 'accentOn' : 'textPrimary'}
                         >
                           {f.label}
                         </Typography>
@@ -637,7 +629,7 @@ export function AddBillModal({
                   }}
                   trackColor={{
                     false: theme.colors.border,
-                    true: theme.colors.primary,
+                    true: theme.colors.accent,
                   }}
                   thumbColor="#FFF"
                 />
@@ -669,31 +661,35 @@ export function AddBillModal({
                 disabled={isPending}
                 style={[styles.saveBtnWrap, isPending && { opacity: 0.7 }]}
               >
-                <LinearGradient
-                  colors={[theme.colors.primary, theme.colors.primaryDark]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.saveBtn}
+                <View
+                  style={[
+                    styles.saveBtn,
+                    { backgroundColor: theme.colors.accent },
+                  ]}
                 >
                   {isPending ? (
                     <GlobalLoader
                       variant="inline"
-                      color="#FFFFFF"
+                      color={theme.colors.accentOn}
                       size="small"
                     />
                   ) : (
                     <>
-                      <AppIcon name="check" size={16} color="#FFFFFF" />
+                      <AppIcon
+                        name="check"
+                        size={16}
+                        color={theme.colors.accentOn}
+                      />
                       <Typography
                         variant="bodySm"
                         weight="bold"
-                        color="textInverse"
+                        color="accentOn"
                       >
                         {initialBill ? 'Update Bill' : 'Save Bill'}
                       </Typography>
                     </>
                   )}
-                </LinearGradient>
+                </View>
               </Pressable>
             </View>
 
@@ -708,7 +704,7 @@ export function AddBillModal({
                 }}
               />
             )}
-          </GlassCard>
+          </Card>
         </Animated.View>
       </KeyboardAvoidingView>
     </Modal>

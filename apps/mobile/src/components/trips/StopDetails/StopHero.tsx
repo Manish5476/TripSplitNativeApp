@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../../providers/ThemeProvider';
-import { Badge, GlassCard } from '../../ui';
+import { Badge } from '../../ui';
 import AppIcon from '../../common/AppIcon';
 import { StopHeroUI } from './PresentationModels';
 import Animated, { FadeIn } from 'react-native-reanimated';
@@ -43,7 +43,7 @@ export function StopHero({ data }: Props) {
         }}
       >
         <LinearGradient
-          colors={['rgba(0,0,0,0.2)', 'rgba(0,0,0,0.5)', 'rgba(15,23,42,0.92)']}
+          colors={['rgba(0,0,0,0.2)', 'rgba(0,0,0,0.5)', 'rgba(0,0,0,0.92)']}
           locations={[0, 0.45, 1]}
           style={StyleSheet.absoluteFill}
         />
@@ -228,7 +228,7 @@ const styles = StyleSheet.create({
     height: 340,
     borderRadius: 24,
     overflow: 'hidden',
-    backgroundColor: '#0F172A',
+    backgroundColor: '#141416',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.12)',
 
@@ -360,7 +360,7 @@ const styles = StyleSheet.create({
     height: 28,
     borderRadius: 14,
     borderWidth: 2,
-    borderColor: '#0F172A',
+    borderColor: '#0B0B0C',
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',

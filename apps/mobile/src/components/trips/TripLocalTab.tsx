@@ -16,9 +16,8 @@ import {
 import { router } from 'expo-router';
 import { useTheme } from '../../providers/ThemeProvider';
 import { useThemeStore } from '../../stores/theme.store';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Typography } from '../ui/Typography';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 import { EmptyState } from '../ui/EmptyState';
@@ -222,7 +221,7 @@ export function TripLocalTab({
   return (
     <View style={styles.container}>
       {/* Destination Hero Banner */}
-      <GlassCard variant="prominent" padding="md" style={styles.banner}>
+      <Card variant="outlined" padding={16} style={styles.banner}>
         <View style={styles.bannerRow}>
           <View style={{ flex: 1 }}>
             <View style={styles.liveIndicatorRow}>
@@ -271,7 +270,7 @@ export function TripLocalTab({
                 <AppIcon
                   name="navigation"
                   size={11}
-                  color={theme.colors.primary}
+                  color={theme.colors.accent}
                 />
                 <Typography
                   variant="caption"
@@ -296,19 +295,15 @@ export function TripLocalTab({
             }}
             style={[
               styles.allPlacesBtn,
-              { backgroundColor: theme.colors.primary },
+              { backgroundColor: theme.colors.accent },
             ]}
           >
-            <AppIcon
-              name="compass"
-              size={12}
-              color={theme.colors.textInverse}
-            />
+            <AppIcon name="compass" size={12} color={theme.colors.accentOn} />
             <Typography
               variant="caption"
               weight="bold"
               style={{
-                color: theme.colors.textInverse,
+                color: theme.colors.accentOn,
                 marginLeft: 4,
                 fontSize: 11,
               }}
@@ -317,7 +312,7 @@ export function TripLocalTab({
             </Typography>
           </TouchableOpacity>
         </View>
-      </GlassCard>
+      </Card>
 
       {/* Stop Selector Chips – when multiple stops are present */}
       {stopsWithCoords.length > 0 && (
@@ -350,12 +345,12 @@ export function TripLocalTab({
                     styles.stopChip,
                     {
                       backgroundColor: isActive
-                        ? theme.colors.primary
+                        ? theme.colors.accent
                         : theme.colors.card,
                       borderColor: isActive
-                        ? theme.colors.primary
+                        ? theme.colors.accent
                         : theme.colors.borderLight,
-                      shadowColor: isActive ? theme.colors.primary : '#000',
+                      shadowColor: isActive ? theme.colors.accent : '#000',
                       shadowOpacity: isActive ? 0.25 : 0.03,
                       shadowRadius: isActive ? 6 : 2,
                       elevation: isActive ? 3 : 1,
@@ -369,9 +364,7 @@ export function TripLocalTab({
                       name="map-pin"
                       size={12}
                       color={
-                        isActive
-                          ? theme.colors.textInverse
-                          : theme.colors.primary
+                        isActive ? theme.colors.accentOn : theme.colors.accent
                       }
                     />
                   )}
@@ -380,7 +373,7 @@ export function TripLocalTab({
                     weight={isActive ? 'bold' : 'normal'}
                     style={{
                       color: isActive
-                        ? theme.colors.textInverse
+                        ? theme.colors.accentOn
                         : theme.colors.textPrimary,
                       marginLeft: 4,
                     }}
@@ -403,15 +396,15 @@ export function TripLocalTab({
                 {
                   backgroundColor:
                     selectedStopId === 'ALL_CITY'
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : theme.colors.card,
                   borderColor:
                     selectedStopId === 'ALL_CITY'
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : theme.colors.borderLight,
                   shadowColor:
                     selectedStopId === 'ALL_CITY'
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : '#000',
                   shadowOpacity: selectedStopId === 'ALL_CITY' ? 0.25 : 0.03,
                   shadowRadius: selectedStopId === 'ALL_CITY' ? 6 : 2,
@@ -424,8 +417,8 @@ export function TripLocalTab({
                 size={12}
                 color={
                   selectedStopId === 'ALL_CITY'
-                    ? theme.colors.textInverse
-                    : theme.colors.primary
+                    ? theme.colors.accentOn
+                    : theme.colors.accent
                 }
               />
               <Typography
@@ -434,7 +427,7 @@ export function TripLocalTab({
                 style={{
                   color:
                     selectedStopId === 'ALL_CITY'
-                      ? theme.colors.textInverse
+                      ? theme.colors.accentOn
                       : theme.colors.textPrimary,
                   marginLeft: 4,
                 }}
@@ -470,10 +463,10 @@ export function TripLocalTab({
                   styles.radiusChip,
                   {
                     backgroundColor: isSelected
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : 'transparent',
                     borderColor: isSelected
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : theme.colors.borderLight,
                   },
                 ]}
@@ -483,7 +476,7 @@ export function TripLocalTab({
                   weight={isSelected ? 'bold' : 'normal'}
                   style={{
                     color: isSelected
-                      ? theme.colors.textInverse
+                      ? theme.colors.accentOn
                       : theme.colors.textSecondary,
                   }}
                 >
@@ -504,7 +497,7 @@ export function TripLocalTab({
       {/* Business Listings */}
       {isLoading ? (
         <View style={styles.loaderBox}>
-          <ActivityIndicator color={theme.colors.primary} size="large" />
+          <ActivityIndicator color={theme.colors.accent} size="large" />
           <Typography
             variant="caption"
             style={{
@@ -587,7 +580,7 @@ export function TripLocalTab({
                       style={[
                         styles.viewModeBtn,
                         viewMode === 'feed' && {
-                          backgroundColor: theme.colors.primary,
+                          backgroundColor: theme.colors.accent,
                         },
                       ]}
                     >
@@ -596,7 +589,7 @@ export function TripLocalTab({
                         size={12}
                         color={
                           viewMode === 'feed'
-                            ? theme.colors.textInverse
+                            ? theme.colors.accentOn
                             : theme.colors.textSecondary
                         }
                       />
@@ -606,7 +599,7 @@ export function TripLocalTab({
                         style={{
                           color:
                             viewMode === 'feed'
-                              ? theme.colors.textInverse
+                              ? theme.colors.accentOn
                               : theme.colors.textSecondary,
                           fontSize: 11,
                           marginLeft: 4,
@@ -625,7 +618,7 @@ export function TripLocalTab({
                       style={[
                         styles.viewModeBtn,
                         viewMode === 'map' && {
-                          backgroundColor: theme.colors.primary,
+                          backgroundColor: theme.colors.accent,
                         },
                       ]}
                     >
@@ -634,7 +627,7 @@ export function TripLocalTab({
                         size={12}
                         color={
                           viewMode === 'map'
-                            ? theme.colors.textInverse
+                            ? theme.colors.accentOn
                             : theme.colors.textSecondary
                         }
                       />
@@ -644,7 +637,7 @@ export function TripLocalTab({
                         style={{
                           color:
                             viewMode === 'map'
-                              ? theme.colors.textInverse
+                              ? theme.colors.accentOn
                               : theme.colors.textSecondary,
                           fontSize: 11,
                           marginLeft: 4,
@@ -693,9 +686,9 @@ export function TripLocalTab({
 
                   {/* Selected Business Preview Floating Card */}
                   {selectedMapBiz ? (
-                    <GlassCard
-                      variant="prominent"
-                      padding="md"
+                    <Card
+                      variant="outlined"
+                      padding={16}
                       style={styles.mapBizCard}
                     >
                       <View style={styles.mapBizRow}>
@@ -807,7 +800,7 @@ export function TripLocalTab({
                             <Typography
                               variant="caption"
                               weight="bold"
-                              style={{ color: theme.colors.primary }}
+                              style={{ color: theme.colors.accent }}
                             >
                               {selectedMapBiz.priceMinor
                                 ? `From ${formatAmount(selectedMapBiz.priceMinor / 100, selectedMapBiz.currency || 'INR')}`
@@ -837,7 +830,7 @@ export function TripLocalTab({
                                 <AppIcon
                                   name="navigation"
                                   size={13}
-                                  color={theme.colors.primary}
+                                  color={theme.colors.accent}
                                 />
                               </TouchableOpacity>
 
@@ -849,14 +842,14 @@ export function TripLocalTab({
                                 }
                                 style={[
                                   styles.mapBizBtn,
-                                  { backgroundColor: theme.colors.primary },
+                                  { backgroundColor: theme.colors.accent },
                                 ]}
                               >
                                 <Typography
                                   variant="caption"
                                   weight="bold"
                                   style={{
-                                    color: theme.colors.textInverse,
+                                    color: theme.colors.accentOn,
                                     fontSize: 11,
                                   }}
                                 >
@@ -867,7 +860,7 @@ export function TripLocalTab({
                           </View>
                         </View>
                       </View>
-                    </GlassCard>
+                    </Card>
                   ) : (
                     <View
                       style={[
@@ -881,7 +874,7 @@ export function TripLocalTab({
                       <AppIcon
                         name="info"
                         size={12}
-                        color={theme.colors.primary}
+                        color={theme.colors.accent}
                       />
                       <Typography
                         variant="caption"
@@ -925,11 +918,7 @@ export function TripLocalTab({
                   },
                 ]}
               >
-                <AppIcon
-                  name="compass"
-                  size={16}
-                  color={theme.colors.primary}
-                />
+                <AppIcon name="compass" size={16} color={theme.colors.accent} />
                 <Typography
                   variant="body"
                   weight="bold"
@@ -1076,7 +1065,7 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 10,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#141416',
   },
   mapBizBtn: {
     paddingHorizontal: 10,

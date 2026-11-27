@@ -16,15 +16,19 @@ import { useTheme } from '../../providers/ThemeProvider';
 import { Typography } from '../ui/Typography';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import AppIcon from '../common/AppIcon';
 import { Business, BusinessService } from '../../types/local.types';
-import { useCreateBookingRequest } from '../../hooks/useLocal';
+import {
+  useCreateBookingRequest,
+  useServiceAvailability,
+} from '../../hooks/useLocal';
 import { useMyTrips } from '../../hooks/useTrips';
 import { useQueryClient } from '@tanstack/react-query';
-import { tripsApi } from '../../services/api/trips.api';
 import { formatAmount } from '../../utils/formatters';
 import { showToast } from '../../utils/toast';
+import { normalizeApiError } from '../../utils/error';
+import { appLogger } from '../../services/logger/appLogger';
 import { localNotificationService } from '../../services/notifications/localNotificationService';
 
 interface BookingRequestModalProps {
@@ -34,6 +38,7 @@ interface BookingRequestModalProps {
   services?: BusinessService[];
   initialTripId?: string;
   initialServiceId?: string;
+  isOwnListing?: boolean;
 }
 
 export function BookingRequestModal({
@@ -43,6 +48,7 @@ export function BookingRequestModal({
   services = [],
   initialTripId,
   initialServiceId,
+  isOwnListing = false,
 }: BookingRequestModalProps) {
   const theme = useTheme();
   const queryClient = useQueryClient();
@@ -108,7 +114,67 @@ export function BookingRequestModal({
     ? basePriceMinor * stayNights
     : basePriceMinor;
 
+  const checkInStr = format(selectedDate, 'yyyy-MM-dd');
+  const checkOutStr = isStayCategory
+    ? format(selectedCheckOutDate, 'yyyy-MM-dd')
+    : undefined;
+
+  const idempotencyKeyRef = React.useRef<string>(
+    'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+      const r = (Math.random() * 16) | 0;
+      const v = c === 'x' ? r : (r & 0x3) | 0x8;
+      return v.toString(16);
+    }),
+  );
+
+  React.useEffect(() => {
+    idempotencyKeyRef.current = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(
+      /[xy]/g,
+      c => {
+        const r = (Math.random() * 16) | 0;
+        const v = c === 'x' ? r : (r & 0x3) | 0x8;
+        return v.toString(16);
+      },
+    );
+  }, [visible, selectedServiceId, checkInStr, checkOutStr, guestCount]);
+
+  const { data: availability } = useServiceAvailability(
+    visible ? business.id : undefined,
+    {
+      serviceId: selectedServiceId,
+      checkIn: checkInStr,
+      checkOut: checkOutStr,
+      unitsNeeded: 1,
+    },
+  );
+  const isDatesUnavailable = Boolean(
+    availability && availability.available === false,
+  );
+
   const handleSubmit = async () => {
+    if (isOwnListing || business.isOwnedByCurrentUser) {
+      appLogger.warn(
+        'BOOKING',
+        `Blocked UI self-booking attempt on ${business.businessName}`,
+        {
+          businessId: business.id,
+        },
+      );
+      Alert.alert(
+        'Self-Booking Not Allowed',
+        'You cannot create a booking request on your own business.',
+      );
+      return;
+    }
+
+    if (isDatesUnavailable) {
+      Alert.alert(
+        'Dates Unavailable',
+        'No units remain for the selected dates. Please pick different dates.',
+      );
+      return;
+    }
+
     const stayNotes = isStayCategory
       ? `Stay: ${format(selectedDate, 'MMM d')} → ${format(selectedCheckOutDate, 'MMM d, yyyy')} (${stayNights} Night${stayNights > 1 ? 's' : ''}). ${notes.trim()}`
       : notes.trim();
@@ -119,48 +185,24 @@ export function BookingRequestModal({
         payload: {
           serviceId: selectedServiceId,
           tripId: selectedTripId,
-          bookingDate: format(selectedDate, 'yyyy-MM-dd'),
-          checkInDate: format(selectedDate, 'yyyy-MM-dd'),
-          checkOutDate: isStayCategory
-            ? format(selectedCheckOutDate, 'yyyy-MM-dd')
-            : undefined,
+          bookingDate: checkInStr,
+          checkInDate: checkInStr,
+          checkOutDate: checkOutStr,
           guestCount: parseInt(guestCount, 10) || 1,
+          unitsCount: 1,
+          idempotencyKey: idempotencyKeyRef.current,
           notes: stayNotes || undefined,
         },
       });
 
-      // Auto-populate into the Trip Travel Plan / Itinerary Bookings
       if (selectedTripId) {
-        if (isStayCategory) {
-          try {
-            await tripsApi.addAccommodation(selectedTripId, {
-              hotelName: business.businessName,
-              address: business.address
-                ? `${business.address}, ${business.city || ''}`
-                : business.city || '',
-              checkIn: format(selectedDate, 'yyyy-MM-dd'),
-              checkOut: format(selectedCheckOutDate, 'yyyy-MM-dd'),
-              confirmationNo:
-                (res as any)?.bookingReference ||
-                (res as any)?.data?.bookingReference ||
-                `BK-${Date.now().toString().slice(-4)}`,
-              contact: business.phone || business.whatsapp || '',
-              notes: stayNotes || '',
-              cost: estimatedPriceMinor / 100,
-              status: 'confirmed',
-            });
-          } catch {
-            // Non-blocking fallback; booking still persisted in local service
-          }
-        }
         queryClient.invalidateQueries({
           queryKey: ['trips', selectedTripId, 'plan'],
         });
       }
 
-      showToast.success('Booking confirmed & added to itinerary!');
+      showToast.success('Booking request sent! Awaiting host confirmation.');
 
-      // Trigger instant rich push notification
       const bookingRef =
         (res as any)?.bookingReference ||
         (res as any)?.data?.bookingReference ||
@@ -176,6 +218,22 @@ export function BookingRequestModal({
 
       onClose();
     } catch (err: any) {
+      const normalized = normalizeApiError(err);
+      appLogger.error(
+        'BOOKING',
+        `Booking request failed [${normalized.code}]: ${normalized.message}`,
+        {
+          businessId: business.id,
+        },
+      );
+      if (normalized.code === 'SELF_BOOKING_NOT_ALLOWED') {
+        Alert.alert('Self-Booking Not Allowed', normalized.message);
+        return;
+      }
+      if (normalized.code === 'DATES_UNAVAILABLE') {
+        Alert.alert('Dates Unavailable', normalized.message);
+        return;
+      }
       const detailedErr = Array.isArray(err.details)
         ? err.details
             .map((d: any) => `${d.path?.join('.') || 'field'}: ${d.message}`)
@@ -188,7 +246,7 @@ export function BookingRequestModal({
                 )
                 .join('\n')
             : JSON.stringify(err.response.data.details)
-          : err.message || 'Failed to submit booking request.';
+          : normalized.message || 'Failed to submit booking request.';
       Alert.alert('Booking Error', detailedErr);
     }
   };
@@ -369,11 +427,11 @@ export function BookingRequestModal({
                           styles.serviceOption,
                           {
                             backgroundColor: isSelected
-                              ? `${theme.colors.primary}15`
-                              : theme.colors.borderLight,
+                              ? theme.colors.surfaceElevated
+                              : theme.colors.surface,
                             borderColor: isSelected
-                              ? theme.colors.primary
-                              : 'transparent',
+                              ? theme.colors.accent
+                              : theme.colors.border,
                           },
                         ]}
                       >
@@ -398,7 +456,7 @@ export function BookingRequestModal({
                         <Typography
                           variant="caption"
                           weight="bold"
-                          style={{ color: theme.colors.primary }}
+                          style={{ color: theme.colors.accent }}
                         >
                           {formatAmount(svc.priceMinor / 100, svc.currency)}
                         </Typography>
@@ -446,7 +504,7 @@ export function BookingRequestModal({
                         <AppIcon
                           name="calendar"
                           size={14}
-                          color={theme.colors.primary}
+                          color={theme.colors.accent}
                         />
                         <Typography
                           variant="caption"
@@ -515,7 +573,7 @@ export function BookingRequestModal({
                         <AppIcon
                           name="calendar"
                           size={14}
-                          color={theme.colors.primary}
+                          color={theme.colors.accent}
                         />
                         <Typography
                           variant="caption"
@@ -555,24 +613,20 @@ export function BookingRequestModal({
                     flexDirection: 'row',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    backgroundColor: `${theme.colors.primary}12`,
+                    backgroundColor: theme.colors.surfaceElevated,
                     borderWidth: 1,
-                    borderColor: `${theme.colors.primary}25`,
+                    borderColor: theme.colors.border,
                     paddingVertical: 7,
                     paddingHorizontal: 12,
                     borderRadius: 10,
                     marginTop: 8,
                   }}
                 >
-                  <AppIcon
-                    name="clock"
-                    size={13}
-                    color={theme.colors.primary}
-                  />
+                  <AppIcon name="clock" size={13} color={theme.colors.accent} />
                   <Typography
                     variant="caption"
                     weight="bold"
-                    style={{ color: theme.colors.primary, marginLeft: 6 }}
+                    style={{ color: theme.colors.accent, marginLeft: 6 }}
                   >
                     {stayNights} Night{stayNights > 1 ? 's' : ''} Stay (
                     {format(selectedDate, 'MMM d')} →{' '}
@@ -610,7 +664,7 @@ export function BookingRequestModal({
                     <AppIcon
                       name="calendar"
                       size={16}
-                      color={theme.colors.primary}
+                      color={theme.colors.accent}
                     />
                     <Typography
                       variant="body"
@@ -761,7 +815,7 @@ export function BookingRequestModal({
                   variant="caption"
                   style={{ color: theme.colors.textSecondary, marginBottom: 8 }}
                 >
-                  When vendor confirms your booking, this venue will be
+                  When the business confirms your booking, it will be
                   automatically pinned as a stop in your chosen trip!
                 </Typography>
                 <ScrollView
@@ -775,12 +829,12 @@ export function BookingRequestModal({
                       styles.tripChip,
                       {
                         backgroundColor: !selectedTripId
-                          ? theme.colors.primary
+                          ? theme.colors.accent
                           : theme.isDark
                             ? 'rgba(255,255,255,0.06)'
                             : '#F1F5F9',
                         borderColor: !selectedTripId
-                          ? theme.colors.primary
+                          ? theme.colors.accent
                           : theme.colors.border,
                       },
                     ]}
@@ -790,7 +844,7 @@ export function BookingRequestModal({
                       weight={!selectedTripId ? 'bold' : 'normal'}
                       style={{
                         color: !selectedTripId
-                          ? theme.colors.textInverse
+                          ? theme.colors.accentOn
                           : theme.colors.textSecondary,
                       }}
                     >
@@ -808,12 +862,12 @@ export function BookingRequestModal({
                           styles.tripChip,
                           {
                             backgroundColor: isSelected
-                              ? theme.colors.primary
+                              ? theme.colors.accent
                               : theme.isDark
                                 ? 'rgba(255,255,255,0.06)'
                                 : '#F1F5F9',
                             borderColor: isSelected
-                              ? theme.colors.primary
+                              ? theme.colors.accent
                               : theme.colors.border,
                           },
                         ]}
@@ -823,7 +877,7 @@ export function BookingRequestModal({
                           weight={isSelected ? 'bold' : 'normal'}
                           style={{
                             color: isSelected
-                              ? theme.colors.textInverse
+                              ? theme.colors.accentOn
                               : theme.colors.textSecondary,
                           }}
                         >
@@ -836,23 +890,117 @@ export function BookingRequestModal({
               </View>
             )}
 
-            {/* Estimate Disclaimer */}
-            <GlassCard
-              variant="prominent"
-              padding="md"
-              style={styles.disclaimerCard}
-            >
+            {/* Availability Status Banner */}
+            {availability ? (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  padding: 12,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  marginBottom: 12,
+                  backgroundColor: isDatesUnavailable
+                    ? theme.colors.dangerBg
+                    : theme.colors.successBg,
+                  borderColor: isDatesUnavailable
+                    ? theme.colors.dangerLight
+                    : theme.colors.successBorder,
+                }}
+              >
+                <AppIcon
+                  name={isDatesUnavailable ? 'alert-circle' : 'check-circle'}
+                  size={16}
+                  color={
+                    isDatesUnavailable
+                      ? theme.colors.danger
+                      : theme.colors.success
+                  }
+                />
+                <Typography
+                  variant="caption"
+                  weight="semibold"
+                  style={{
+                    marginLeft: 8,
+                    flex: 1,
+                    color: isDatesUnavailable
+                      ? theme.colors.danger
+                      : theme.colors.success,
+                  }}
+                >
+                  {isDatesUnavailable
+                    ? 'Selected dates are unavailable for this option. Pick different dates.'
+                    : `Available (${availability.availableUnits} spot${availability.availableUnits === 1 ? '' : 's'} left)`}
+                </Typography>
+              </View>
+            ) : null}
+
+            {/* Itemized Price Breakdown */}
+            <Card variant="outlined" padding={16} style={styles.disclaimerCard}>
+              <View style={[styles.priceRow, { marginBottom: 6 }]}>
+                <Typography
+                  variant="caption"
+                  style={{ color: theme.colors.textSecondary }}
+                >
+                  {formatAmount(
+                    basePriceMinor / 100,
+                    business.currency || 'INR',
+                  )}{' '}
+                  × {stayNights}{' '}
+                  {isStayCategory
+                    ? stayNights === 1
+                      ? 'night'
+                      : 'nights'
+                    : 'booking'}
+                </Typography>
+                <Typography
+                  variant="caption"
+                  weight="semibold"
+                  style={{ color: theme.colors.textPrimary }}
+                >
+                  {formatAmount(
+                    estimatedPriceMinor / 100,
+                    business.currency || 'INR',
+                  )}
+                </Typography>
+              </View>
+
+              <View style={[styles.priceRow, { marginBottom: 10 }]}>
+                <Typography
+                  variant="caption"
+                  style={{ color: theme.colors.textSecondary }}
+                >
+                  Taxes & Platform Fees
+                </Typography>
+                <Typography
+                  variant="caption"
+                  weight="semibold"
+                  style={{ color: theme.colors.success }}
+                >
+                  {formatAmount(0, business.currency || 'INR')}
+                </Typography>
+              </View>
+
+              <View
+                style={{
+                  height: StyleSheet.hairlineWidth,
+                  backgroundColor: theme.colors.border,
+                  marginBottom: 10,
+                }}
+              />
+
               <View style={styles.priceRow}>
                 <Typography
                   variant="body"
-                  style={{ color: theme.colors.textSecondary }}
+                  weight="bold"
+                  style={{ color: theme.colors.textPrimary }}
                 >
-                  Estimated Total:
+                  Total Price Snapshot
                 </Typography>
                 <Typography
                   variant="h3"
                   weight="bold"
-                  style={{ color: theme.colors.primary }}
+                  style={{ color: theme.colors.accent }}
                 >
                   {formatAmount(
                     estimatedPriceMinor / 100,
@@ -862,20 +1010,25 @@ export function BookingRequestModal({
               </View>
               <Typography
                 variant="caption"
-                style={{ color: theme.colors.textTertiary, marginTop: 4 }}
+                style={{ color: theme.colors.textTertiary, marginTop: 6 }}
               >
-                * Final authoritative price snapshot will be created by the
-                backend upon vendor acceptance. No payment is taken now.
+                No payment is charged now. Your host reviews availability and
+                responds within 24 hours.
               </Typography>
-            </GlassCard>
+            </Card>
           </ScrollView>
 
-          {/* Action buttons (Image 4 Style) */}
+          {/* Action buttons */}
           <View style={styles.footerRow}>
             <Button
-              title="Book now"
+              title={
+                isDatesUnavailable
+                  ? 'Dates Unavailable'
+                  : 'Send Booking Request'
+              }
               variant="primary"
               size="lg"
+              disabled={isDatesUnavailable}
               loading={createBookingMutation.isPending}
               onPress={handleSubmit}
               style={{ flex: 1 }}
@@ -948,7 +1101,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   modalPricePillText: {
-    color: '#0F172A',
+    color: '#000000',
     fontSize: 13,
     fontWeight: '800',
   },

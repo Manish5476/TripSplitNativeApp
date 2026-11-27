@@ -1,23 +1,26 @@
-import React from 'react';
-import {
-  View,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  Text,
-} from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, Modal, Pressable, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../../../providers/ThemeProvider';
-import { haptics } from '../../../../../utils/haptics';
+import {
+  ChecklistRow,
+  SectionHeader,
+  SegmentedTabs,
+  SegmentedTabItem,
+} from '../../../../../components/ui';
+import AppIcon from '../../../../../components/common/AppIcon';
 
 export type VendorManageTabKey =
   | 'OVERVIEW'
+  | 'PROFILE'
   | 'SERVICES'
-  | 'OFFERS'
   | 'PHOTOS'
+  | 'AVAILABILITY'
+  | 'OFFERS'
   | 'REVIEWS'
   | 'BOOKINGS'
-  | 'RESERVATIONS'
-  | 'LEADS';
+  | 'LEADS'
+  | 'SETTINGS';
 
 interface BusinessManageTabsProps {
   activeTab: VendorManageTabKey;
@@ -31,98 +34,196 @@ interface BusinessManageTabsProps {
     reservations?: number;
     leads?: number;
   };
+  onPreviewAsTraveler?: () => void;
 }
 
 export function BusinessManageTabs({
   activeTab,
   onSelectTab,
   counts,
+  onPreviewAsTraveler,
 }: BusinessManageTabsProps) {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const [moreOpen, setMoreOpen] = useState(false);
 
-  const tabs: Array<{
+  const primaryTabs: SegmentedTabItem<VendorManageTabKey>[] = [
+    { key: 'OVERVIEW', label: 'Overview' },
+    { key: 'PROFILE', label: 'Profile' },
+    { key: 'SERVICES', label: 'Services', count: counts.services },
+    { key: 'PHOTOS', label: 'Photos', count: counts.photos },
+    { key: 'AVAILABILITY', label: 'Availability' },
+    { key: 'OFFERS', label: 'Offers', count: counts.offers },
+    { key: 'REVIEWS', label: 'Reviews', count: counts.reviews },
+    { key: 'SETTINGS', label: 'Settings' },
+  ];
+
+  const moreSections: Array<{
     key: VendorManageTabKey;
     label: string;
-    count?: number;
+    subtitle: string;
   }> = [
-    { key: 'OVERVIEW', label: 'Overview' },
-    { key: 'SERVICES', label: 'Services', count: counts.services },
-    { key: 'OFFERS', label: 'Offers', count: counts.offers },
-    { key: 'PHOTOS', label: 'Photos', count: counts.photos },
-    { key: 'REVIEWS', label: 'Reviews', count: counts.reviews },
-    { key: 'BOOKINGS', label: 'Bookings', count: counts.bookings },
-    { key: 'RESERVATIONS', label: 'Reservations', count: counts.reservations },
-    { key: 'LEADS', label: 'Leads', count: counts.leads },
+    {
+      key: 'BOOKINGS',
+      label: 'Booking Requests',
+      subtitle: `${counts.bookings ?? 0} pending request(s)`,
+    },
+    {
+      key: 'AVAILABILITY',
+      label: 'Availability & Calendar',
+      subtitle: 'Block dates & set custom seasonal pricing',
+    },
+    {
+      key: 'LEADS',
+      label: 'Traveler Activity & Leads',
+      subtitle: `${counts.leads ?? 0} call, WhatsApp & direction clicks`,
+    },
+    {
+      key: 'REVIEWS',
+      label: 'Reviews & Replies',
+      subtitle: `${counts.reviews ?? 0} published review(s)`,
+    },
+    {
+      key: 'SETTINGS',
+      label: 'Business Settings',
+      subtitle: 'Pause business, hours & verification',
+    },
   ];
 
   return (
-    <View style={styles.container}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+    <>
+      <View style={styles.container}>
+        <SegmentedTabs<VendorManageTabKey>
+          tabs={primaryTabs}
+          activeKey={activeTab}
+          onChange={onSelectTab}
+          moreLabel="More"
+          onMorePress={() => setMoreOpen(true)}
+        />
+      </View>
+
+      <Modal
+        visible={moreOpen}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setMoreOpen(false)}
       >
-        {tabs.map(tab => {
-          const isSelected = activeTab === tab.key;
-          return (
-            <TouchableOpacity
-              key={tab.key}
-              activeOpacity={0.8}
-              onPress={() => {
-                haptics.selection();
-                onSelectTab(tab.key);
-              }}
+        <Pressable
+          style={[styles.overlay, { backgroundColor: theme.colors.overlay }]}
+          onPress={() => setMoreOpen(false)}
+        >
+          <Pressable
+            onPress={() => {}}
+            style={[
+              styles.sheet,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.border,
+                paddingBottom: Math.max(insets.bottom, 16) + 8,
+              },
+            ]}
+          >
+            <View
               style={[
-                styles.tabPill,
-                {
-                  backgroundColor: isSelected
-                    ? theme.colors.primary
-                    : theme.colors.card,
-                  borderColor: isSelected
-                    ? theme.colors.primary
-                    : theme.colors.borderLight,
-                },
+                styles.grabber,
+                { backgroundColor: theme.colors.borderStrong },
               ]}
-            >
-              <Text
+            />
+            <View style={styles.sheetHeaderRow}>
+              <SectionHeader
+                title="More Sections"
+                subtitle="Jump straight to any business tool"
+                style={{ flex: 1, marginBottom: 0 }}
+              />
+              <Pressable
+                onPress={() => setMoreOpen(false)}
+                hitSlop={8}
                 style={[
-                  styles.tabLabel,
+                  styles.closeBtn,
                   {
-                    color: isSelected
-                      ? theme.colors.textInverse
-                      : theme.colors.textPrimary,
-                    fontWeight: isSelected ? '700' : '500',
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderColor: theme.colors.border,
                   },
                 ]}
               >
-                {tab.label}
-                {tab.count !== undefined && tab.count > 0
-                  ? ` (${tab.count})`
-                  : ''}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
-    </View>
+                <AppIcon name="x" size={16} color={theme.colors.textPrimary} />
+              </Pressable>
+            </View>
+
+            <View style={styles.sheetList}>
+              {moreSections.map((sec, idx) => (
+                <ChecklistRow
+                  key={sec.key}
+                  completed={activeTab === sec.key}
+                  label={sec.label}
+                  subtitle={sec.subtitle}
+                  actionLabel={activeTab === sec.key ? 'Active' : 'Open'}
+                  onPress={() => {
+                    setMoreOpen(false);
+                    onSelectTab(sec.key);
+                  }}
+                  showDivider={
+                    idx < moreSections.length - 1 || !!onPreviewAsTraveler
+                  }
+                />
+              ))}
+
+              {onPreviewAsTraveler && (
+                <ChecklistRow
+                  label="Preview as Traveler"
+                  subtitle="See how travelers view your public business page"
+                  actionLabel="Open"
+                  onPress={() => {
+                    setMoreOpen(false);
+                    onPreviewAsTraveler();
+                  }}
+                />
+              )}
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    marginBottom: 12,
+    marginBottom: 8,
   },
-  scrollContent: {
-    paddingHorizontal: 16,
-    gap: 8,
+  overlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
   },
-  tabPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 20,
+  sheet: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     borderWidth: 1,
+    paddingHorizontal: 18,
+    paddingTop: 10,
   },
-  tabLabel: {
-    fontSize: 12,
+  grabber: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 14,
+  },
+  sheetHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 10,
+  },
+  closeBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetList: {
+    marginTop: 4,
   },
 });

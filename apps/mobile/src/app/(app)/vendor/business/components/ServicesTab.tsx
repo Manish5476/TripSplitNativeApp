@@ -9,8 +9,11 @@ import {
 import { useTheme } from '../../../../../providers/ThemeProvider';
 import AppIcon from '../../../../../components/common/AppIcon';
 import { ServiceCard } from '../../../../../components/vendor/ServiceCard';
-import { EmptyState } from '../../../../../components/ui/EmptyState';
-import { BusinessService } from '../../../../../types/local.types';
+import { EmptyState, SegmentedTabs } from '../../../../../components/ui';
+import {
+  BusinessService,
+  ServiceStatus,
+} from '../../../../../types/local.types';
 import { haptics } from '../../../../../utils/haptics';
 
 interface ServicesTabProps {
@@ -18,9 +21,16 @@ interface ServicesTabProps {
   businessRating?: number;
   onAddService: () => void;
   onEditService: (service: BusinessService) => void;
+  onDuplicateService?: (serviceId: string) => void;
+  onToggleServiceStatus?: (
+    serviceId: string,
+    nextStatus: 'published' | 'paused',
+  ) => void;
+  onArchiveService?: (serviceId: string) => void;
   onDeleteService: (serviceId: string) => void;
 }
 
+type ServiceStatusFilter = 'all' | 'published' | 'draft' | 'paused';
 type ServiceCategoryFilter =
   'all' | 'rooms' | 'dining' | 'packages' | 'rentals';
 
@@ -29,18 +39,30 @@ export function ServicesTab({
   businessRating,
   onAddService,
   onEditService,
+  onDuplicateService,
+  onToggleServiceStatus,
+  onArchiveService,
   onDeleteService,
 }: ServicesTabProps) {
   const theme = useTheme();
+  const [statusFilter, setStatusFilter] = useState<ServiceStatusFilter>('all');
   const [filter, setFilter] = useState<ServiceCategoryFilter>('all');
 
   const safeServices: BusinessService[] = useMemo(() => {
-    if (Array.isArray(services)) return services;
-    const raw = services as any;
-    if (Array.isArray(raw?.services)) return raw.services;
-    if (Array.isArray(raw?.data)) return raw.data;
-    return [];
+    const rawList = Array.isArray(services)
+      ? services
+      : Array.isArray((services as any)?.services)
+        ? (services as any).services
+        : Array.isArray((services as any)?.data)
+          ? (services as any).data
+          : [];
+    return rawList.filter((s: BusinessService) => s?.status !== 'archived');
   }, [services]);
+
+  const getServiceStatus = (svc: BusinessService): ServiceStatus => {
+    if (svc.status) return svc.status;
+    return svc.isAvailable === false ? 'paused' : 'published';
+  };
 
   const matchesCategory = (
     svc: BusinessService,
@@ -91,32 +113,47 @@ export function ServicesTab({
     return true;
   };
 
-  const counts = useMemo(() => {
-    return {
+  const statusCounts = useMemo(
+    () => ({
+      all: safeServices.length,
+      published: safeServices.filter(s => getServiceStatus(s) === 'published')
+        .length,
+      draft: safeServices.filter(s => getServiceStatus(s) === 'draft').length,
+      paused: safeServices.filter(s => getServiceStatus(s) === 'paused').length,
+    }),
+    [safeServices],
+  );
+
+  const counts = useMemo(
+    () => ({
       all: safeServices.length,
       rooms: safeServices.filter(s => matchesCategory(s, 'rooms')).length,
       dining: safeServices.filter(s => matchesCategory(s, 'dining')).length,
       packages: safeServices.filter(s => matchesCategory(s, 'packages')).length,
       rentals: safeServices.filter(s => matchesCategory(s, 'rentals')).length,
-    };
-  }, [safeServices]);
+    }),
+    [safeServices],
+  );
 
   const filteredServices = useMemo(() => {
-    return safeServices.filter(s => matchesCategory(s, filter));
-  }, [safeServices, filter]);
+    return safeServices.filter(s => {
+      if (!matchesCategory(s, filter)) return false;
+      if (statusFilter === 'all') return true;
+      return getServiceStatus(s) === statusFilter;
+    });
+  }, [safeServices, filter, statusFilter]);
 
   return (
     <View style={styles.container}>
-      {/* Header Row */}
       <View style={styles.headerRow}>
-        <View>
+        <View style={{ flex: 1, marginRight: 8 }}>
           <Text style={[styles.title, { color: theme.colors.textPrimary }]}>
-            Services & Menus ({safeServices.length})
+            Services ({safeServices.length})
           </Text>
           <Text
             style={[styles.subtitle, { color: theme.colors.textSecondary }]}
           >
-            Manage pricing, suites, menu items, and rental inventory
+            Publish, pause, duplicate, or edit offerings
           </Text>
         </View>
 
@@ -137,7 +174,24 @@ export function ServicesTab({
         </TouchableOpacity>
       </View>
 
-      {/* Filter Tabs Strip */}
+      {safeServices.length > 0 && (
+        <SegmentedTabs<ServiceStatusFilter>
+          activeKey={statusFilter}
+          onChange={setStatusFilter}
+          style={{ marginHorizontal: -16 }}
+          tabs={[
+            { key: 'all', label: 'All', count: statusCounts.all },
+            {
+              key: 'published',
+              label: 'Published',
+              count: statusCounts.published,
+            },
+            { key: 'draft', label: 'Drafts', count: statusCounts.draft },
+            { key: 'paused', label: 'Paused', count: statusCounts.paused },
+          ]}
+        />
+      )}
+
       {safeServices.length > 0 && (
         <ScrollView
           horizontal
@@ -145,7 +199,7 @@ export function ServicesTab({
           contentContainerStyle={styles.filterStrip}
         >
           {[
-            { key: 'all' as const, label: 'All', count: counts.all },
+            { key: 'all' as const, label: 'All Types', count: counts.all },
             {
               key: 'rooms' as const,
               label: 'Rooms & Stays',
@@ -180,7 +234,7 @@ export function ServicesTab({
                   styles.filterTab,
                   {
                     backgroundColor: isSelected
-                      ? theme.colors.primary
+                      ? theme.colors.surfaceElevated
                       : theme.colors.surface,
                     borderColor: isSelected
                       ? theme.colors.primary
@@ -193,8 +247,8 @@ export function ServicesTab({
                     styles.filterTabText,
                     {
                       color: isSelected
-                        ? theme.colors.textInverse
-                        : theme.colors.textPrimary,
+                        ? theme.colors.primary
+                        : theme.colors.textSecondary,
                     },
                   ]}
                 >
@@ -206,33 +260,29 @@ export function ServicesTab({
         </ScrollView>
       )}
 
-      {/* Services List */}
       {filteredServices.length === 0 ? (
         <EmptyState
           icon="package"
           title={
             safeServices.length === 0
-              ? 'No services published yet'
-              : `No ${filter} items found`
+              ? 'No services added yet'
+              : 'No matching services'
           }
           description={
             safeServices.length === 0
-              ? 'Create your first room type, dining menu item, or tour package to receive bookings.'
-              : `You do not have any published offerings matching the "${filter}" category.`
+              ? 'Add rooms, dining items, rentals, or tours so travelers can book with you.'
+              : 'Try clearing the status or category filter.'
           }
           actionLabel={
-            safeServices.length === 0
-              ? 'Add Service / Room'
-              : filter !== 'all'
-                ? 'Show All Services'
-                : undefined
+            safeServices.length === 0 ? 'Add Service' : 'Show All Services'
           }
           onAction={
             safeServices.length === 0
               ? onAddService
-              : filter !== 'all'
-                ? () => setFilter('all')
-                : undefined
+              : () => {
+                  setFilter('all');
+                  setStatusFilter('all');
+                }
           }
         />
       ) : (
@@ -243,7 +293,19 @@ export function ServicesTab({
             isVendor={true}
             businessRating={businessRating}
             onEdit={() => onEditService(svc)}
-            onDelete={() => onDeleteService(svc.id)}
+            onDuplicate={
+              onDuplicateService ? () => onDuplicateService(svc.id) : undefined
+            }
+            onToggleStatus={
+              onToggleServiceStatus
+                ? next => onToggleServiceStatus(svc.id, next)
+                : undefined
+            }
+            onArchive={
+              onArchiveService
+                ? () => onArchiveService(svc.id)
+                : () => onDeleteService(svc.id)
+            }
           />
         ))
       )}
@@ -289,13 +351,13 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   filterTab: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: 16,
     borderWidth: 1,
   },
   filterTabText: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
   },
 });

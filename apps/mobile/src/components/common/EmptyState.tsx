@@ -41,7 +41,7 @@ export function EmptyState({
     >
       {/* Icon Aura */}
       <Animated.View entering={ZoomIn.duration(220)} style={styles.iconSurface}>
-        <AppIcon name={icon as any} size={28} color={theme.colors.primary} />
+        <AppIcon name={icon as any} size={28} color={theme.colors.accent} />
       </Animated.View>
 
       {/* Title */}
@@ -94,16 +94,16 @@ function emptyStyles(theme: Theme) {
       width: 60,
       height: 60,
       borderRadius: 20,
-      borderWidth: 1.5,
-      borderColor: `${theme.colors.primary}30`,
-      backgroundColor: `${theme.colors.primary}15`,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.surfaceElevated,
       alignItems: 'center',
       justifyContent: 'center',
       marginBottom: 16,
 
       ...Platform.select({
         web: {
-          boxShadow: `0 8px 24px ${theme.colors.primary}15`,
+          boxShadow: `0 8px 24px ${theme.colors.accent}15`,
         } as any,
 
         default: {

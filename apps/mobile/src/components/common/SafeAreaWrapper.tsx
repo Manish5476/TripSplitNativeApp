@@ -53,8 +53,8 @@ export function SafeAreaWrapper({
   const defaultGradientColors = useMemo(() => {
     if (gradientColors) return gradientColors;
     return theme.isDark
-      ? (['rgba(30, 30, 34, 0.95)', 'rgba(18, 18, 20, 0.98)'] as const)
-      : (['rgba(250, 250, 250, 0.95)', 'rgba(240, 240, 243, 0.98)'] as const);
+      ? (['rgba(11, 11, 12, 0.98)', 'rgba(0, 0, 0, 1)'] as const)
+      : (['#FFFFFF', '#F9FAFB'] as const);
   }, [theme.isDark, gradientColors]);
 
   const paddingStyle = useMemo(

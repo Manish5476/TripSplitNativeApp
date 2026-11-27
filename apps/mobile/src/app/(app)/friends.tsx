@@ -81,12 +81,8 @@ export default function FriendsScreen() {
               style={[
                 styles.sidebarSurface,
                 {
-                  backgroundColor: theme.isDark
-                    ? 'rgba(15, 23, 42, 0.88)'
-                    : 'rgba(255, 255, 255, 0.92)',
-                  borderColor: theme.isDark
-                    ? 'rgba(255,255,255,0.08)'
-                    : 'rgba(15,23,42,0.06)',
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.border,
                 },
               ]}
             >
@@ -105,12 +101,8 @@ export default function FriendsScreen() {
                 style={[
                   styles.detailsSurface,
                   {
-                    backgroundColor: theme.isDark
-                      ? 'rgba(15, 23, 42, 0.88)'
-                      : 'rgba(255, 255, 255, 0.92)',
-                    borderColor: theme.isDark
-                      ? 'rgba(255,255,255,0.08)'
-                      : 'rgba(15,23,42,0.06)',
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.border,
                   },
                 ]}
               >
@@ -121,13 +113,17 @@ export default function FriendsScreen() {
                     <View
                       style={[
                         styles.placeholderIconAura,
-                        { backgroundColor: `${theme.colors.primary}15` },
+                        {
+                          backgroundColor: theme.colors.surfaceElevated,
+                          borderWidth: 1,
+                          borderColor: theme.colors.border,
+                        },
                       ]}
                     >
                       <AppIcon
                         name="users"
                         size={36}
-                        color={theme.colors.primary}
+                        color={theme.colors.accent}
                       />
                     </View>
                     <Animated.Text
@@ -228,25 +224,10 @@ function createStyles(theme: Theme) {
     },
     sidebarSurface: {
       flex: 1,
-      borderRadius: 24,
+      borderRadius: 20,
       overflow: 'hidden',
       borderWidth: 1,
       padding: 16,
-
-      ...Platform.select({
-        web: {
-          backdropFilter: 'blur(20px)',
-          boxShadow: '0 12px 40px rgba(0, 0, 0, 0.08)',
-        } as any,
-
-        default: {
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 6 },
-          shadowOpacity: 0.12,
-          shadowRadius: 16,
-          elevation: 6,
-        },
-      }),
     },
     detailsCol: {
       flex: 1,
@@ -255,24 +236,9 @@ function createStyles(theme: Theme) {
     },
     detailsSurface: {
       flex: 1,
-      borderRadius: 24,
+      borderRadius: 20,
       overflow: 'hidden',
       borderWidth: 1,
-
-      ...Platform.select({
-        web: {
-          backdropFilter: 'blur(20px)',
-          boxShadow: '0 12px 40px rgba(0, 0, 0, 0.08)',
-        } as any,
-
-        default: {
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 6 },
-          shadowOpacity: 0.12,
-          shadowRadius: 16,
-          elevation: 6,
-        },
-      }),
     },
 
     // Unselected State Placeholder

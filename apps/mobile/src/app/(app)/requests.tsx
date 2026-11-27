@@ -35,9 +35,11 @@ import {
 import { haptics } from '../../utils/haptics';
 
 import { GlobalBackground } from '../../components/ui/GlobalBackground';
-import { GlassCard } from '../../components/ui/GlassCard';
+import { Card } from '../../components/ui/Card';
+import { TripTabs } from '../../components/ui/TripTabs';
 import { Avatar } from '../../components/ui/Avatar';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { typeScale, radius } from '@tripsplit/design-system';
 import AppIcon from '../../components/common/AppIcon';
 import GlobalLoader from '../../components/common/GlobalLoader';
 import type { Theme } from '../../theme';
@@ -86,10 +88,19 @@ function InvitationCard({
     invitation.tripTitle || invitation.tripId?.title || 'Untitled Trip';
 
   return (
-    <GlassCard style={styles.card} intensity={theme.isDark ? 16 : 10}>
+    <Card variant="outlined" padding={16} style={styles.card}>
       <View style={styles.cardHeader}>
-        <View style={[styles.iconAura, { backgroundColor: '#EFF6FF' }]}>
-          <AppIcon name="mail" size={18} color="#2563EB" />
+        <View
+          style={[
+            styles.iconAura,
+            {
+              backgroundColor: theme.colors.surfaceElevated,
+              borderColor: theme.colors.border,
+              borderWidth: 1,
+            },
+          ]}
+        >
+          <AppIcon name="mail" size={18} color={theme.colors.accent} />
         </View>
 
         <View style={styles.cardHeaderInfo}>
@@ -97,10 +108,12 @@ function InvitationCard({
             <View
               style={[
                 styles.typeBadge,
-                { backgroundColor: 'rgba(37,99,235,0.1)' },
+                { backgroundColor: `${theme.colors.accent}1A` },
               ]}
             >
-              <Text style={[styles.typeBadgeText, { color: '#2563EB' }]}>
+              <Text
+                style={[styles.typeBadgeText, { color: theme.colors.accent }]}
+              >
                 INVITATION
               </Text>
             </View>
@@ -138,7 +151,11 @@ function InvitationCard({
         <View
           style={[
             styles.messageBox,
-            { backgroundColor: theme.colors.background },
+            {
+              backgroundColor: theme.colors.surfaceElevated,
+              borderColor: theme.colors.border,
+              borderWidth: 1,
+            },
           ]}
         >
           <Text
@@ -156,16 +173,24 @@ function InvitationCard({
           disabled={isAccepting || isDeclining}
           style={({ pressed }) => [
             styles.actionBtn,
-            styles.acceptBtn,
+            { backgroundColor: theme.colors.accent },
             pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
           ]}
         >
           {isAccepting ? (
-            <GlobalLoader variant="inline" size="small" color="#FFFFFF" />
+            <GlobalLoader
+              variant="inline"
+              size="small"
+              color={theme.colors.accentOn}
+            />
           ) : (
             <>
-              <AppIcon name="check" size={14} color="#FFFFFF" />
-              <Text style={styles.acceptBtnText}>Accept</Text>
+              <AppIcon name="check" size={14} color={theme.colors.accentOn} />
+              <Text
+                style={[styles.acceptBtnText, { color: theme.colors.accentOn }]}
+              >
+                Accept
+              </Text>
             </>
           )}
         </Pressable>
@@ -176,25 +201,32 @@ function InvitationCard({
           style={({ pressed }) => [
             styles.actionBtn,
             styles.declineBtn,
-            {
-              borderColor: theme.isDark
-                ? 'rgba(255,255,255,0.12)'
-                : 'rgba(0,0,0,0.1)',
-            },
+            { borderColor: theme.colors.border },
             pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
           ]}
         >
           {isDeclining ? (
-            <GlobalLoader variant="inline" size="small" color="#EF4444" />
+            <GlobalLoader
+              variant="inline"
+              size="small"
+              color={theme.colors.negative}
+            />
           ) : (
             <>
-              <AppIcon name="x" size={14} color="#EF4444" />
-              <Text style={styles.declineBtnText}>Decline</Text>
+              <AppIcon name="x" size={14} color={theme.colors.negative} />
+              <Text
+                style={[
+                  styles.declineBtnText,
+                  { color: theme.colors.negative },
+                ]}
+              >
+                Decline
+              </Text>
             </>
           )}
         </Pressable>
       </View>
-    </GlassCard>
+    </Card>
   );
 }
 
@@ -222,10 +254,19 @@ function JoinRequestCard({
     (typeof request.tripId === 'object' ? request.tripId.title : 'Trip');
 
   return (
-    <GlassCard style={styles.card} intensity={theme.isDark ? 16 : 10}>
+    <Card variant="outlined" padding={16} style={styles.card}>
       <View style={styles.cardHeader}>
-        <View style={[styles.iconAura, { backgroundColor: '#ECFDF5' }]}>
-          <AppIcon name="user-plus" size={18} color="#10B981" />
+        <View
+          style={[
+            styles.iconAura,
+            {
+              backgroundColor: theme.colors.surfaceElevated,
+              borderColor: theme.colors.border,
+              borderWidth: 1,
+            },
+          ]}
+        >
+          <AppIcon name="user-plus" size={18} color={theme.colors.positive} />
         </View>
 
         <View style={styles.cardHeaderInfo}>
@@ -233,10 +274,12 @@ function JoinRequestCard({
             <View
               style={[
                 styles.typeBadge,
-                { backgroundColor: 'rgba(16,185,129,0.12)' },
+                { backgroundColor: `${theme.colors.positive}1A` },
               ]}
             >
-              <Text style={[styles.typeBadgeText, { color: '#059669' }]}>
+              <Text
+                style={[styles.typeBadgeText, { color: theme.colors.positive }]}
+              >
                 JOIN REQUEST
               </Text>
             </View>
@@ -274,7 +317,11 @@ function JoinRequestCard({
         <View
           style={[
             styles.messageBox,
-            { backgroundColor: theme.colors.background },
+            {
+              backgroundColor: theme.colors.surfaceElevated,
+              borderColor: theme.colors.border,
+              borderWidth: 1,
+            },
           ]}
         >
           <Text
@@ -292,16 +339,27 @@ function JoinRequestCard({
           disabled={isApproving || isRejecting}
           style={({ pressed }) => [
             styles.actionBtn,
-            styles.approveBtn,
+            { backgroundColor: theme.colors.accent },
             pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
           ]}
         >
           {isApproving ? (
-            <GlobalLoader variant="inline" size="small" color="#FFFFFF" />
+            <GlobalLoader
+              variant="inline"
+              size="small"
+              color={theme.colors.accentOn}
+            />
           ) : (
             <>
-              <AppIcon name="check" size={14} color="#FFFFFF" />
-              <Text style={styles.approveBtnText}>Approve</Text>
+              <AppIcon name="check" size={14} color={theme.colors.accentOn} />
+              <Text
+                style={[
+                  styles.approveBtnText,
+                  { color: theme.colors.accentOn },
+                ]}
+              >
+                Approve
+              </Text>
             </>
           )}
         </Pressable>
@@ -312,25 +370,32 @@ function JoinRequestCard({
           style={({ pressed }) => [
             styles.actionBtn,
             styles.declineBtn,
-            {
-              borderColor: theme.isDark
-                ? 'rgba(255,255,255,0.12)'
-                : 'rgba(0,0,0,0.1)',
-            },
+            { borderColor: theme.colors.border },
             pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
           ]}
         >
           {isRejecting ? (
-            <GlobalLoader variant="inline" size="small" color="#EF4444" />
+            <GlobalLoader
+              variant="inline"
+              size="small"
+              color={theme.colors.negative}
+            />
           ) : (
             <>
-              <AppIcon name="x" size={14} color="#EF4444" />
-              <Text style={styles.declineBtnText}>Reject</Text>
+              <AppIcon name="x" size={14} color={theme.colors.negative} />
+              <Text
+                style={[
+                  styles.declineBtnText,
+                  { color: theme.colors.negative },
+                ]}
+              >
+                Reject
+              </Text>
             </>
           )}
         </Pressable>
       </View>
-    </GlassCard>
+    </Card>
   );
 }
 
@@ -349,10 +414,19 @@ function SentInvitationCard({
     invitation.tripTitle || invitation.tripId?.title || 'Expedition';
 
   return (
-    <GlassCard style={styles.card} intensity={theme.isDark ? 16 : 10}>
+    <Card variant="outlined" padding={16} style={styles.card}>
       <View style={styles.cardHeader}>
-        <View style={[styles.iconAura, { backgroundColor: '#EDE9FE' }]}>
-          <AppIcon name="send" size={18} color="#8B5CF6" />
+        <View
+          style={[
+            styles.iconAura,
+            {
+              backgroundColor: theme.colors.surfaceElevated,
+              borderColor: theme.colors.border,
+              borderWidth: 1,
+            },
+          ]}
+        >
+          <AppIcon name="send" size={18} color={theme.colors.accent} />
         </View>
 
         <View style={styles.cardHeaderInfo}>
@@ -360,10 +434,12 @@ function SentInvitationCard({
             <View
               style={[
                 styles.typeBadge,
-                { backgroundColor: 'rgba(139,92,246,0.12)' },
+                { backgroundColor: `${theme.colors.accent}1A` },
               ]}
             >
-              <Text style={[styles.typeBadgeText, { color: '#8B5CF6' }]}>
+              <Text
+                style={[styles.typeBadgeText, { color: theme.colors.accent }]}
+              >
                 OUTGOING INVITE
               </Text>
             </View>
@@ -396,10 +472,16 @@ function SentInvitationCard({
             paddingHorizontal: 8,
             paddingVertical: 4,
             borderRadius: 6,
-            backgroundColor: 'rgba(245,158,11,0.12)',
+            backgroundColor: `${theme.colors.warning}1A`,
           }}
         >
-          <Text style={{ fontSize: 11, fontWeight: '700', color: '#D97706' }}>
+          <Text
+            style={{
+              fontSize: 11,
+              fontWeight: '700',
+              color: theme.colors.warning,
+            }}
+          >
             Pending
           </Text>
         </View>
@@ -409,7 +491,11 @@ function SentInvitationCard({
         <View
           style={[
             styles.messageBox,
-            { backgroundColor: theme.colors.background },
+            {
+              backgroundColor: theme.colors.surfaceElevated,
+              borderColor: theme.colors.border,
+              borderWidth: 1,
+            },
           ]}
         >
           <Text
@@ -427,23 +513,35 @@ function SentInvitationCard({
           style={({ pressed }) => [
             styles.actionBtn,
             styles.declineBtn,
-            { borderColor: '#EF4444', backgroundColor: 'rgba(239,68,68,0.06)' },
+            {
+              borderColor: theme.colors.negative,
+              backgroundColor: `${theme.colors.negative}10`,
+            },
             pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
           ]}
         >
           {isRevoking ? (
-            <GlobalLoader variant="inline" size="small" color="#EF4444" />
+            <GlobalLoader
+              variant="inline"
+              size="small"
+              color={theme.colors.negative}
+            />
           ) : (
             <>
-              <AppIcon name="trash-2" size={14} color="#EF4444" />
-              <Text style={[styles.declineBtnText, { color: '#EF4444' }]}>
+              <AppIcon name="trash-2" size={14} color={theme.colors.negative} />
+              <Text
+                style={[
+                  styles.declineBtnText,
+                  { color: theme.colors.negative },
+                ]}
+              >
                 Revoke Invite
               </Text>
             </>
           )}
         </Pressable>
       </View>
-    </GlassCard>
+    </Card>
   );
 }
 
@@ -703,24 +801,25 @@ export default function RequestsScreen() {
         <View style={styles.mainWrapper}>
           {/* ── BENTO METRICS HEADER ── */}
           <View style={styles.bentoMetricsRow}>
-            <GlassCard
-              style={[
-                styles.bentoTile,
-                { borderColor: theme.colors.borderLight },
-              ]}
-              intensity={theme.isDark ? 16 : 10}
-            >
+            <Card variant="outlined" padding={12} style={styles.bentoTile}>
               <View style={styles.bentoTileTop}>
                 <View
                   style={[
                     styles.tileIconWrap,
-                    { backgroundColor: `${theme.colors.info}18` },
+                    {
+                      backgroundColor: theme.colors.surfaceElevated,
+                      borderColor: theme.colors.border,
+                      borderWidth: 1,
+                    },
                   ]}
                 >
-                  <AppIcon name="inbox" size={13} color={theme.colors.info} />
+                  <AppIcon name="inbox" size={13} color={theme.colors.accent} />
                 </View>
                 <Text
-                  style={[styles.tileLabel, { color: theme.colors.info }]}
+                  style={[
+                    styles.tileLabel,
+                    { color: theme.colors.textSecondary },
+                  ]}
                   numberOfLines={1}
                 >
                   INCOMING
@@ -737,36 +836,39 @@ export default function RequestsScreen() {
               >
                 Invites & joins
               </Text>
-            </GlassCard>
+            </Card>
 
-            <GlassCard
-              style={[
-                styles.bentoTile,
-                { borderColor: theme.colors.borderLight },
-              ]}
-              intensity={theme.isDark ? 16 : 10}
-            >
+            <Card variant="outlined" padding={12} style={styles.bentoTile}>
               <View style={styles.bentoTileTop}>
                 <View
                   style={[
                     styles.tileIconWrap,
-                    { backgroundColor: `${theme.colors.success}18` },
+                    {
+                      backgroundColor: theme.colors.surfaceElevated,
+                      borderColor: theme.colors.border,
+                      borderWidth: 1,
+                    },
                   ]}
                 >
                   <AppIcon
                     name="user-check"
                     size={13}
-                    color={theme.colors.success}
+                    color={theme.colors.positive}
                   />
                 </View>
                 <Text
-                  style={[styles.tileLabel, { color: theme.colors.success }]}
+                  style={[
+                    styles.tileLabel,
+                    { color: theme.colors.textSecondary },
+                  ]}
                   numberOfLines={1}
                 >
                   APPROVALS
                 </Text>
               </View>
-              <Text style={[styles.tileValue, { color: theme.colors.success }]}>
+              <Text
+                style={[styles.tileValue, { color: theme.colors.positive }]}
+              >
                 {requests.length}
               </Text>
               <Text
@@ -775,46 +877,33 @@ export default function RequestsScreen() {
               >
                 Admin requests
               </Text>
-            </GlassCard>
+            </Card>
 
-            <GlassCard
-              style={[
-                styles.bentoTile,
-                { borderColor: theme.colors.borderLight },
-              ]}
-              intensity={theme.isDark ? 16 : 10}
-            >
+            <Card variant="outlined" padding={12} style={styles.bentoTile}>
               <View style={styles.bentoTileTop}>
                 <View
                   style={[
                     styles.tileIconWrap,
                     {
-                      backgroundColor: `${theme.colors.purple || theme.colors.accent}18`,
+                      backgroundColor: theme.colors.surfaceElevated,
+                      borderColor: theme.colors.border,
+                      borderWidth: 1,
                     },
                   ]}
                 >
-                  <AppIcon
-                    name="send"
-                    size={13}
-                    color={theme.colors.purple || theme.colors.accent}
-                  />
+                  <AppIcon name="send" size={13} color={theme.colors.accent} />
                 </View>
                 <Text
                   style={[
                     styles.tileLabel,
-                    { color: theme.colors.purple || theme.colors.accent },
+                    { color: theme.colors.textSecondary },
                   ]}
                   numberOfLines={1}
                 >
                   SENT
                 </Text>
               </View>
-              <Text
-                style={[
-                  styles.tileValue,
-                  { color: theme.colors.purple || theme.colors.accent },
-                ]}
-              >
+              <Text style={[styles.tileValue, { color: theme.colors.accent }]}>
                 {sentInvitations.length}
               </Text>
               <Text
@@ -823,95 +912,30 @@ export default function RequestsScreen() {
               >
                 Pending invites
               </Text>
-            </GlassCard>
+            </Card>
           </View>
 
           {/* ── SEGMENTED TAB SELECTOR ── */}
-          <View
-            style={[
-              styles.segmentedContainer,
+          <TripTabs<'incoming' | 'sent'>
+            tabs={[
               {
-                backgroundColor: theme.isDark
-                  ? 'rgba(255,255,255,0.05)'
-                  : 'rgba(0,0,0,0.04)',
-                borderColor: theme.colors.borderLight,
+                id: 'incoming',
+                label: 'Incoming',
+                icon: 'inbox',
+                badge: totalCount,
+              },
+              {
+                id: 'sent',
+                label: 'Sent by You',
+                icon: 'send',
+                badge: sentInvitations.length,
               },
             ]}
-          >
-            <Pressable
-              onPress={() => {
-                haptics.selection();
-                setActiveTab('incoming');
-              }}
-              style={[
-                styles.segmentedTab,
-                activeTab === 'incoming' && [
-                  styles.segmentedTabActive,
-                  { backgroundColor: theme.colors.surface },
-                ],
-              ]}
-            >
-              <AppIcon
-                name="inbox"
-                size={14}
-                color={
-                  activeTab === 'incoming'
-                    ? theme.colors.primary
-                    : theme.colors.textSecondary
-                }
-              />
-              <Text
-                style={[
-                  styles.segmentedTabText,
-                  {
-                    color:
-                      activeTab === 'incoming'
-                        ? theme.colors.textPrimary
-                        : theme.colors.textSecondary,
-                  },
-                ]}
-              >
-                Incoming ({totalCount})
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => {
-                haptics.selection();
-                setActiveTab('sent');
-              }}
-              style={[
-                styles.segmentedTab,
-                activeTab === 'sent' && [
-                  styles.segmentedTabActive,
-                  { backgroundColor: theme.colors.surface },
-                ],
-              ]}
-            >
-              <AppIcon
-                name="send"
-                size={14}
-                color={
-                  activeTab === 'sent'
-                    ? theme.colors.primary
-                    : theme.colors.textSecondary
-                }
-              />
-              <Text
-                style={[
-                  styles.segmentedTabText,
-                  {
-                    color:
-                      activeTab === 'sent'
-                        ? theme.colors.textPrimary
-                        : theme.colors.textSecondary,
-                  },
-                ]}
-              >
-                Sent by You ({sentInvitations.length})
-              </Text>
-            </Pressable>
-          </View>
+            activeTab={activeTab}
+            onChange={setActiveTab}
+            variant="segmented"
+            size="sm"
+          />
 
           {/* ── TAB CONTENT ── */}
           {activeTab === 'incoming' ? (
@@ -937,7 +961,7 @@ export default function RequestsScreen() {
                         <View
                           style={[
                             styles.sectionIndicatorDot,
-                            { backgroundColor: '#2563EB' },
+                            { backgroundColor: theme.colors.accent },
                           ]}
                         />
                         <Text
@@ -1196,7 +1220,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(15,23,42,0.06)',
+    borderBottomColor: 'rgba(128,128,128,0.16)',
     zIndex: 10,
   },
   headerInner: {
@@ -1215,41 +1239,30 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   backBtn: {
-    width: 36,
-    height: 36,
+    width: 38,
+    height: 38,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(15,23,42,0.06)',
+    borderColor: 'rgba(128,128,128,0.18)',
   },
   headerIconBtn: {
-    width: 36,
-    height: 36,
+    width: 38,
+    height: 38,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(15,23,42,0.06)',
-  },
-  tabSelectorBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 11,
-    borderRadius: 14,
-    borderWidth: 1,
+    borderColor: 'rgba(128,128,128,0.18)',
   },
   headerTitle: {
-    fontSize: 18,
-    fontWeight: '900',
-    letterSpacing: -0.4,
+    ...typeScale.title,
+    fontSize: 20,
+    fontWeight: '700',
   },
   headerSub: {
-    fontSize: 12,
-    fontWeight: '500',
+    ...typeScale.caption,
     marginTop: 1,
   },
   headerActions: {
@@ -1270,7 +1283,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   mainWrapper: {
-    gap: 16,
+    gap: 14,
   },
 
   // Bento Metrics Row
@@ -1281,21 +1294,7 @@ const styles = StyleSheet.create({
   bentoTile: {
     flex: 1,
     minWidth: 0,
-    paddingVertical: 12,
-    paddingHorizontal: 10,
-    borderRadius: 16,
-    borderWidth: 1,
     justifyContent: 'space-between',
-    ...Platform.select({
-      web: { boxShadow: '0 2px 10px rgba(0,0,0,0.02)' } as any,
-      default: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 6,
-        elevation: 2,
-      },
-    }),
   },
   bentoTileTop: {
     flexDirection: 'row',
@@ -1311,53 +1310,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   tileLabel: {
-    fontSize: 9,
-    fontWeight: '800',
+    fontSize: 9.5,
+    fontWeight: '700',
     letterSpacing: 0.4,
   },
   tileValue: {
-    fontSize: 18,
-    fontWeight: '900',
-    letterSpacing: -0.4,
+    ...typeScale.title,
+    fontSize: 20,
+    fontWeight: '700',
   },
   tileSub: {
-    fontSize: 9.5,
-    fontWeight: '500',
+    ...typeScale.micro,
     marginTop: 2,
-  },
-
-  // Segmented Tab Selector
-  segmentedContainer: {
-    flexDirection: 'row',
-    borderRadius: 999,
-    padding: 3,
-    borderWidth: 1,
-    marginVertical: 4,
-  },
-  segmentedTab: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 8,
-    borderRadius: 999,
-  },
-  segmentedTabActive: {
-    ...Platform.select({
-      web: { boxShadow: '0 2px 8px rgba(0,0,0,0.06)' } as any,
-      default: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.1,
-        shadowRadius: 3,
-        elevation: 2,
-      },
-    }),
-  },
-  segmentedTabText: {
-    fontSize: 12.5,
-    fontWeight: '700',
   },
 
   // Sections
@@ -1384,19 +1348,18 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   sectionHeading: {
-    fontSize: 15,
-    fontWeight: '800',
-    letterSpacing: -0.3,
+    ...typeScale.body,
+    fontWeight: '700',
   },
   countBadge: {
-    backgroundColor: 'rgba(15,23,42,0.05)',
+    backgroundColor: 'rgba(128,128,128,0.14)',
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 999,
   },
   countBadgeText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
   },
 
   // Cards Grid
@@ -1412,30 +1375,6 @@ const styles = StyleSheet.create({
 
   // Individual Request Card
   card: {
-    borderRadius: 20,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(15,23,42,0.05)',
-
-    ...Platform.select({
-      web: {
-        boxShadow: '0 4px 16px rgba(0,0,0,0.02)',
-      } as any,
-
-      default: {
-        shadowColor: '#000',
-
-        shadowOffset: {
-          width: 0,
-          height: 4,
-        },
-
-        shadowOpacity: 0.1,
-        shadowRadius: 10,
-        elevation: 4,
-      },
-    }),
-
     gap: 12,
   },
   cardHeader: {
@@ -1464,13 +1403,12 @@ const styles = StyleSheet.create({
   },
   typeBadgeText: {
     fontSize: 9,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: 0.6,
   },
   tripTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    letterSpacing: -0.2,
+    ...typeScale.body,
+    fontWeight: '700',
   },
 
   // Sender details
@@ -1481,12 +1419,12 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   senderLabel: {
-    fontSize: 10,
-    fontWeight: '600',
+    ...typeScale.micro,
   },
   senderName: {
-    fontSize: 13,
-    fontWeight: '700',
+    ...typeScale.body,
+    fontSize: 14,
+    fontWeight: '600',
   },
 
   // Message Block
@@ -1495,9 +1433,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   messageText: {
-    fontSize: 12,
+    ...typeScale.caption,
     fontStyle: 'italic',
-    lineHeight: 16,
+    lineHeight: 17,
   },
 
   // Action Buttons
@@ -1513,31 +1451,22 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     paddingVertical: 10,
-    borderRadius: 12,
-  },
-  acceptBtn: {
-    backgroundColor: '#2563EB',
+    borderRadius: radius.button,
   },
   acceptBtnText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  approveBtn: {
-    backgroundColor: '#10B981',
+    fontSize: 13,
+    fontWeight: '700',
   },
   approveBtnText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '800',
+    fontSize: 13,
+    fontWeight: '700',
   },
   declineBtn: {
     backgroundColor: 'transparent',
     borderWidth: 1,
   },
   declineBtnText: {
-    color: '#EF4444',
-    fontSize: 12,
-    fontWeight: '800',
+    fontSize: 13,
+    fontWeight: '700',
   },
 });

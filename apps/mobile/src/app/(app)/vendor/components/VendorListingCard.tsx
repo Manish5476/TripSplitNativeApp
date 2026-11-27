@@ -11,6 +11,12 @@ import { useTheme } from '../../../../providers/ThemeProvider';
 import AppIcon from '../../../../components/common/AppIcon';
 import { Business } from '../../../../types/local.types';
 import { haptics } from '../../../../utils/haptics';
+import {
+  getBusinessCompleteness,
+  getBusinessCounts,
+  getBusinessStatusDisplay,
+  resolveBusinessCoverUrl,
+} from '../../../../utils/businessSelectors';
 
 interface VendorListingCardProps {
   business: Business;
@@ -25,21 +31,39 @@ export function VendorListingCard({
 }: VendorListingCardProps) {
   const theme = useTheme();
 
-  const isVerified = b.verificationStatus?.toUpperCase() === 'VERIFIED';
-  const isRejected = b.verificationStatus?.toUpperCase() === 'REJECTED';
-
-  const coverUrl = b.media?.find(m => m.isCover)?.url || b.media?.[0]?.url;
-  const servicesCount = b.services?.length ?? 0;
-  const mediaCount = b.media?.length ?? 0;
-  const offersCount = b.offers?.length ?? 0;
+  const statusDisplay = getBusinessStatusDisplay(b);
+  const counts = getBusinessCounts(b);
+  const completeness = getBusinessCompleteness(b);
+  const coverUrl = resolveBusinessCoverUrl(b);
 
   const categoryLabel = b.category
     ? b.category.replace(/_/g, ' ').toUpperCase()
-    : 'SANCTUARY';
+    : 'BUSINESS';
+
+  const statusColors =
+    statusDisplay.tone === 'verified'
+      ? {
+          bg: theme.colors.successBg,
+          border: theme.colors.success,
+          text: theme.colors.success,
+        }
+      : statusDisplay.tone === 'danger'
+        ? {
+            bg: theme.colors.dangerBg,
+            border: theme.colors.danger,
+            text: theme.colors.danger,
+          }
+        : {
+            bg: theme.colors.warningBg,
+            border: theme.colors.warning,
+            text: theme.colors.warning,
+          };
 
   return (
     <TouchableOpacity
       activeOpacity={0.92}
+      accessibilityRole="button"
+      accessibilityLabel={`Manage ${b.businessName}, ${statusDisplay.label}`}
       onPress={() => {
         haptics.light();
         onManage(b.id);
@@ -55,7 +79,7 @@ export function VendorListingCard({
           },
         ]}
       >
-        {/* Top Header Banner: Image or Placeholder */}
+        {/* Clean Cover Image without text overlays */}
         {coverUrl ? (
           <View style={styles.bannerWrapper}>
             <Image
@@ -63,50 +87,6 @@ export function VendorListingCard({
               style={styles.bannerImage}
               resizeMode="cover"
             />
-            <View style={styles.bannerScrim} />
-
-            <View style={styles.bannerTopOverlay}>
-              <View
-                style={[
-                  styles.categoryPill,
-                  {
-                    backgroundColor: theme.colors.overlay,
-                    borderColor: theme.colors.borderLight,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.categoryPillText,
-                    { color: theme.colors.textInverse },
-                  ]}
-                >
-                  {categoryLabel}
-                </Text>
-              </View>
-
-              <View
-                style={[
-                  styles.statusBadge,
-                  {
-                    backgroundColor: isVerified
-                      ? theme.colors.success
-                      : isRejected
-                        ? theme.colors.danger
-                        : theme.colors.warning,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.statusBadgeText,
-                    { color: theme.colors.textInverse },
-                  ]}
-                >
-                  {b.verificationStatus?.toUpperCase() || 'PENDING'}
-                </Text>
-              </View>
-            </View>
           </View>
         ) : (
           <View
@@ -118,72 +98,73 @@ export function VendorListingCard({
               },
             ]}
           >
-            <View style={styles.placeholderRow}>
-              <View
-                style={[
-                  styles.categoryPillLight,
-                  {
-                    backgroundColor: theme.colors.primaryBg,
-                  },
-                ]}
-              >
-                <AppIcon
-                  name="store"
-                  size={12}
-                  color={theme.colors.textSecondary}
-                />
-                <Text
-                  style={[
-                    styles.categoryPillLightText,
-                    { color: theme.colors.textSecondary },
-                  ]}
-                >
-                  {categoryLabel}
-                </Text>
-              </View>
-
-              <View
-                style={[
-                  styles.statusBadgeInline,
-                  {
-                    backgroundColor: isVerified
-                      ? theme.colors.successBg
-                      : theme.colors.warningBg,
-                    borderColor: isVerified
-                      ? theme.colors.success
-                      : theme.colors.warning,
-                  },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.statusDot,
-                    {
-                      backgroundColor: isVerified
-                        ? theme.colors.success
-                        : theme.colors.warning,
-                    },
-                  ]}
-                />
-                <Text
-                  style={[
-                    styles.statusBadgeInlineText,
-                    {
-                      color: isVerified
-                        ? theme.colors.success
-                        : theme.colors.warning,
-                    },
-                  ]}
-                >
-                  {b.verificationStatus?.toUpperCase() || 'PENDING AUDIT'}
-                </Text>
-              </View>
-            </View>
+            <AppIcon name="image" size={22} color={theme.colors.textTertiary} />
+            <Text
+              style={[
+                styles.placeholderText,
+                { color: theme.colors.textTertiary },
+              ]}
+            >
+              No cover photo yet
+            </Text>
           </View>
         )}
 
         {/* Card Content Body */}
         <View style={styles.contentWrap}>
+          {/* Category + Single Status Chip outside photo */}
+          <View style={styles.metaHeaderRow}>
+            <View
+              style={[
+                styles.categoryPillLight,
+                {
+                  backgroundColor: theme.colors.primaryBg,
+                },
+              ]}
+            >
+              <AppIcon
+                name="store"
+                size={12}
+                color={theme.colors.textSecondary}
+              />
+              <Text
+                style={[
+                  styles.categoryPillLightText,
+                  { color: theme.colors.textSecondary },
+                ]}
+              >
+                {categoryLabel}
+              </Text>
+            </View>
+
+            <View
+              style={[
+                styles.statusBadgeInline,
+                {
+                  backgroundColor: statusColors.bg,
+                  borderColor: statusColors.border,
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.statusDot,
+                  {
+                    backgroundColor: statusColors.text,
+                  },
+                ]}
+              />
+              <Text
+                style={[
+                  styles.statusBadgeInlineText,
+                  { color: statusColors.text },
+                ]}
+              >
+                {statusDisplay.label}
+              </Text>
+            </View>
+          </View>
+
           {/* Business Title */}
           <Text
             style={[styles.businessTitle, { color: theme.colors.textPrimary }]}
@@ -206,7 +187,7 @@ export function VendorListingCard({
               ]}
               numberOfLines={1}
             >
-              {b.city || 'Curated Location'}
+              {b.city || 'Location not set'}
               {b.state ? `, ${b.state}` : ''} · {b.country || 'India'}
             </Text>
           </View>
@@ -224,8 +205,49 @@ export function VendorListingCard({
             </Text>
           ) : null}
 
-          {/* Rejection Alert if rejected */}
-          {isRejected && b.rejectionReason && (
+          {/* Completeness Meter */}
+          <View style={styles.completenessBox}>
+            <View style={styles.completenessHeader}>
+              <Text
+                style={[
+                  styles.completenessLabel,
+                  { color: theme.colors.textSecondary },
+                ]}
+              >
+                Profile completeness
+              </Text>
+              <Text
+                style={[
+                  styles.completenessPct,
+                  { color: theme.colors.primary },
+                ]}
+              >
+                {completeness.score}%
+              </Text>
+            </View>
+            <View
+              style={[
+                styles.progressTrack,
+                { backgroundColor: theme.colors.borderLight },
+              ]}
+            >
+              <View
+                style={[
+                  styles.progressFill,
+                  {
+                    width: `${completeness.score}%`,
+                    backgroundColor:
+                      completeness.score >= 100
+                        ? theme.colors.success
+                        : theme.colors.primary,
+                  },
+                ]}
+              />
+            </View>
+          </View>
+
+          {/* Review Alert if rejected */}
+          {statusDisplay.isRejected && b.rejectionReason && (
             <View
               style={[
                 styles.rejectionBox,
@@ -244,12 +266,12 @@ export function VendorListingCard({
                 style={[styles.rejectionText, { color: theme.colors.danger }]}
                 numberOfLines={2}
               >
-                Audit feedback: {b.rejectionReason}
+                Review feedback: {b.rejectionReason}
               </Text>
             </View>
           )}
 
-          {/* Operational Micro-Stats Strip */}
+          {/* Unified Single-Source-of-Truth Counts Strip */}
           <View
             style={[
               styles.telemetryStrip,
@@ -267,7 +289,7 @@ export function VendorListingCard({
                   { color: theme.colors.textPrimary },
                 ]}
               >
-                {servicesCount} Services
+                {counts.services} Services
               </Text>
             </View>
 
@@ -286,7 +308,7 @@ export function VendorListingCard({
                   { color: theme.colors.textPrimary },
                 ]}
               >
-                {mediaCount} Photos
+                {counts.photos} Photos
               </Text>
             </View>
 
@@ -305,7 +327,7 @@ export function VendorListingCard({
                   { color: theme.colors.textPrimary },
                 ]}
               >
-                {offersCount} Deals
+                {counts.offers} Offers
               </Text>
             </View>
           </View>
@@ -314,6 +336,8 @@ export function VendorListingCard({
           <View style={styles.actionRow}>
             <TouchableOpacity
               activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel={`Manage ${b.businessName}`}
               onPress={() => {
                 haptics.selection();
                 onManage(b.id);
@@ -329,7 +353,7 @@ export function VendorListingCard({
                   { color: theme.colors.textInverse },
                 ]}
               >
-                Manage Operations
+                Manage Business
               </Text>
               <AppIcon
                 name="arrow-right"
@@ -340,6 +364,8 @@ export function VendorListingCard({
 
             <TouchableOpacity
               activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel={`Preview ${b.businessName} as traveler`}
               onPress={() => {
                 haptics.light();
                 onPreview(b.id);
@@ -395,60 +421,28 @@ const styles = StyleSheet.create({
   },
   bannerWrapper: {
     width: '100%',
-    height: 130,
-    position: 'relative',
+    height: 132,
   },
   bannerImage: {
     width: '100%',
     height: '100%',
   },
-  bannerScrim: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.35)',
-  },
-  bannerTopOverlay: {
-    position: 'absolute',
-    top: 10,
-    left: 12,
-    right: 12,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  categoryPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  categoryPillText: {
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-  },
-  statusBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  statusBadgeText: {
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-  },
   placeholderBanner: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    height: 92,
     borderBottomWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
   },
-  placeholderRow: {
+  placeholderText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  metaHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginBottom: 8,
   },
   categoryPillLight: {
     flexDirection: 'row',
@@ -478,9 +472,8 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   statusBadgeInlineText: {
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.5,
+    fontSize: 10,
+    fontWeight: '700',
   },
   contentWrap: {
     padding: 16,
@@ -504,6 +497,32 @@ const styles = StyleSheet.create({
     fontSize: 13,
     marginTop: 8,
     lineHeight: 19,
+  },
+  completenessBox: {
+    marginTop: 12,
+    gap: 6,
+  },
+  completenessHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  completenessLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  completenessPct: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  progressTrack: {
+    height: 6,
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 3,
   },
   rejectionBox: {
     flexDirection: 'row',

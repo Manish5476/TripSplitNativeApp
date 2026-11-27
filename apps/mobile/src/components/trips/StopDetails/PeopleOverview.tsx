@@ -2,7 +2,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, Platform } from 'react-native';
 import { useTheme } from '../../../providers/ThemeProvider';
-import { GlassCard, Avatar } from '../../ui';
+import { Card, Avatar } from '../../ui';
 import { ContributorUI } from './PresentationModels';
 import AppIcon from '../../common/AppIcon';
 import Animated, { FadeInRight } from 'react-native-reanimated';
@@ -40,23 +40,23 @@ export function PeopleOverview({ contributors }: Props) {
         {contributors.map((contributor, index) => {
           const isTop = contributor.isLargestContributor || index === 0;
           const accentColor = isTop
-            ? '#EA580C'
+            ? theme.colors.accent
             : index === 1
               ? '#8B5CF6'
-              : '#3B82F6';
+              : '#06B6D4';
 
           return (
             <Animated.View
               key={contributor.userId}
               entering={FadeInRight.delay(index * 70).duration(350)}
             >
-              <GlassCard
-                variant="prominent"
+              <Card
+                variant="outlined"
+                padding={16}
                 style={[
                   styles.card,
-                  isTop && { borderColor: 'rgba(234, 88, 12, 0.4)' },
+                  isTop && { borderColor: theme.colors.accent },
                 ]}
-                intensity={theme.isDark ? 35 : 55}
               >
                 <View style={styles.headerRow}>
                   <Avatar
@@ -119,7 +119,7 @@ export function PeopleOverview({ contributors }: Props) {
                     />
                   </View>
                 </View>
-              </GlassCard>
+              </Card>
             </Animated.View>
           );
         })}

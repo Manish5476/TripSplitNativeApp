@@ -14,19 +14,29 @@ import { haptics } from '../../../../../utils/haptics';
 interface BusinessBottomBarProps {
   insetsBottom: number;
   startingPriceMinor?: number;
+  isOwnListing?: boolean;
+  isPreviewAsCustomer?: boolean;
   onCall: () => void;
   onWhatsApp: () => void;
+  onMessage?: () => void;
   onDirections: () => void;
   onRequestBooking: () => void;
+  onPreviewAsCustomer?: () => void;
+  onManageListing?: () => void;
 }
 
 export function BusinessBottomBar({
   insetsBottom,
   startingPriceMinor,
+  isOwnListing = false,
+  isPreviewAsCustomer = false,
   onCall,
   onWhatsApp,
+  onMessage,
   onDirections,
   onRequestBooking,
+  onPreviewAsCustomer,
+  onManageListing,
 }: BusinessBottomBarProps) {
   const theme = useTheme();
 
@@ -89,6 +99,26 @@ export function BusinessBottomBar({
           />
         </TouchableOpacity>
 
+        {!isOwnListing && onMessage ? (
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={() => {
+              haptics.light();
+              onMessage();
+            }}
+            style={[
+              styles.actionCircleBtn,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.borderLight,
+              },
+            ]}
+            accessibilityLabel="In-app Message Host"
+          >
+            <AppIcon name="mail" size={17} color={theme.colors.accent} />
+          </TouchableOpacity>
+        ) : null}
+
         <TouchableOpacity
           activeOpacity={0.7}
           onPress={() => {
@@ -117,10 +147,7 @@ export function BusinessBottomBar({
         {formattedPrice && (
           <View style={styles.pricePreviewCol}>
             <Text
-              style={[
-                styles.fromText,
-                { color: theme.isDark ? '#94A3B8' : '#64748B' },
-              ]}
+              style={[styles.fromText, { color: theme.colors.textSecondary }]}
             >
               From
             </Text>
@@ -128,7 +155,7 @@ export function BusinessBottomBar({
               style={[
                 styles.rateText,
                 {
-                  color: theme.isDark ? '#F8FAFC' : '#0F172A',
+                  color: theme.colors.textPrimary,
                   fontWeight: '800',
                 },
               ]}
@@ -138,16 +165,88 @@ export function BusinessBottomBar({
           </View>
         )}
 
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={() => {
-            haptics.selection();
-            onRequestBooking();
-          }}
-          style={styles.reserveCtaBtn}
-        >
-          <Text style={styles.reserveCtaText}>Reserve Stay</Text>
-        </TouchableOpacity>
+        {isOwnListing ? (
+          <View style={styles.ownerActionsRow}>
+            <View
+              style={[
+                styles.ownListingPill,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.borderLight,
+                },
+              ]}
+            >
+              <AppIcon
+                name="shield"
+                size={13}
+                color={theme.colors.textSecondary}
+              />
+              <Text
+                style={[
+                  styles.ownListingPillText,
+                  { color: theme.colors.textSecondary },
+                ]}
+                numberOfLines={1}
+              >
+                {isPreviewAsCustomer ? 'Preview Mode' : 'This is your business'}
+              </Text>
+            </View>
+            {isPreviewAsCustomer && onManageListing ? (
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => {
+                  haptics.selection();
+                  onManageListing();
+                }}
+                style={[
+                  styles.previewCtaBtn,
+                  { backgroundColor: theme.colors.primary },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.previewCtaText,
+                    { color: theme.colors.textInverse },
+                  ]}
+                >
+                  Manage
+                </Text>
+              </TouchableOpacity>
+            ) : onPreviewAsCustomer ? (
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => {
+                  haptics.selection();
+                  onPreviewAsCustomer();
+                }}
+                style={[
+                  styles.previewCtaBtn,
+                  { backgroundColor: theme.colors.primary },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.previewCtaText,
+                    { color: theme.colors.textInverse },
+                  ]}
+                >
+                  Preview
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        ) : (
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => {
+              haptics.selection();
+              onRequestBooking();
+            }}
+            style={styles.reserveCtaBtn}
+          >
+            <Text style={styles.reserveCtaText}>Reserve Stay</Text>
+          </TouchableOpacity>
+        )}
       </View>
     </View>
   );
@@ -238,5 +337,38 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '800',
     letterSpacing: -0.2,
+  },
+  ownerActionsRow: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 8,
+  },
+  ownListingPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+  },
+  ownListingPillText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  previewCtaBtn: {
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+  },
+  previewCtaText: {
+    fontSize: 13,
+    fontWeight: '700',
   },
 });

@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { useTheme } from '../../../providers/ThemeProvider';
 import AppIcon from '../../common/AppIcon';
-import { GlassCard } from '../../ui';
+import { Card } from '../../ui';
 import { QuickActionUI } from './PresentationModels';
 import Animated, { FadeInRight } from 'react-native-reanimated';
 
@@ -42,11 +42,9 @@ export function QuickActions({ actions }: Props) {
           let glowBg = 'rgba(255, 255, 255, 0.08)';
 
           if (isDanger) {
-            color = '#EF4444';
-            glowBg = 'rgba(239, 68, 68, 0.12)';
+            color = theme.colors.negative;
           } else if (isPrimary) {
-            color = '#EA580C';
-            glowBg = 'rgba(234, 88, 12, 0.12)';
+            color = theme.colors.accent;
           }
 
           return (
@@ -55,15 +53,24 @@ export function QuickActions({ actions }: Props) {
               entering={FadeInRight.delay(index * 50).duration(300)}
             >
               <TouchableOpacity activeOpacity={0.7} onPress={action.onPress}>
-                <GlassCard
-                  variant="prominent"
+                <Card
+                  variant="outlined"
+                  padding={14}
                   style={[
                     styles.card,
-                    isPrimary && { borderColor: 'rgba(234, 88, 12, 0.4)' },
+                    isPrimary && { borderColor: theme.colors.accent },
                   ]}
-                  intensity={theme.isDark ? 35 : 55}
                 >
-                  <View style={[styles.iconWrap, { backgroundColor: glowBg }]}>
+                  <View
+                    style={[
+                      styles.iconWrap,
+                      {
+                        backgroundColor: theme.colors.surfaceElevated,
+                        borderWidth: 1,
+                        borderColor: theme.colors.border,
+                      },
+                    ]}
+                  >
                     <AppIcon name={action.icon} size={18} color={color} />
                   </View>
                   <Text
@@ -71,9 +78,9 @@ export function QuickActions({ actions }: Props) {
                       styles.label,
                       {
                         color: isDanger
-                          ? '#EF4444'
+                          ? theme.colors.negative
                           : isPrimary
-                            ? '#EA580C'
+                            ? theme.colors.accent
                             : theme.colors.textPrimary,
                       },
                     ]}
@@ -81,7 +88,7 @@ export function QuickActions({ actions }: Props) {
                   >
                     {action.label}
                   </Text>
-                </GlassCard>
+                </Card>
               </TouchableOpacity>
             </Animated.View>
           );

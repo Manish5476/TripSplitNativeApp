@@ -78,6 +78,9 @@ export interface IUser {
   isActive: boolean;
   hasPassword?: boolean;
   passwordUpdatedAt?: string | null;
+  twoFactorEnabled?: boolean;
+  twoFactorEnabledAt?: string | null;
+  twoFactorBackupCodesRemaining?: number;
   onboardingCompleted?: boolean;
   lastLoginAt?: string;
   createdAt: string;

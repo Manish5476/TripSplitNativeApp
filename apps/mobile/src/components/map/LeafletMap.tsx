@@ -14,7 +14,7 @@ import { WebView } from 'react-native-webview';
 const WebViewComponent: any = WebView;
 import { useTheme } from '../../providers/ThemeProvider';
 import { Typography } from '../ui/Typography';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { InteractiveWrapper } from '../ui/InteractiveWrapper';
 import { haptics } from '../../utils/haptics';
 import GlobalLoader from '../common/GlobalLoader';
@@ -152,7 +152,7 @@ function buildHtml(
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body, html {
           width: 100%; height: 100%; overflow: hidden;
-          background-color: ${isDark ? '#0F172A' : '#F1F5F9'};
+          background-color: ${isDark ? '#000000' : '#F8FAFC'};
           font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
           touch-action: none;
         }
@@ -189,7 +189,7 @@ function buildHtml(
           display: flex;
           align-items: center;
           gap: 8px;
-          background: ${isDark ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.98)'};
+          background: ${isDark ? 'rgba(11, 11, 12, 0.95)' : 'rgba(255, 255, 255, 0.98)'};
           backdrop-filter: blur(16px);
           -webkit-backdrop-filter: blur(16px);
           border: 1.5px solid ${isDark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.08)'};
@@ -230,7 +230,7 @@ function buildHtml(
           height: 0;
           border-left: 7px solid transparent;
           border-right: 7px solid transparent;
-          border-top: 8px solid ${isDark ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.98)'};
+          border-top: 8px solid ${isDark ? 'rgba(11, 11, 12, 0.95)' : 'rgba(255, 255, 255, 0.98)'};
           margin-top: -1px;
           filter: drop-shadow(0 2px 3px rgba(0,0,0,0.15));
         }
@@ -258,7 +258,7 @@ function buildHtml(
         .expense-pin {
           display: flex;
           align-items: center;
-          background: ${isDark ? 'rgba(30, 41, 59, 0.92)' : 'rgba(255, 255, 255, 0.96)'};
+          background: ${isDark ? 'rgba(20, 20, 22, 0.94)' : 'rgba(255, 255, 255, 0.96)'};
           backdrop-filter: blur(12px);
           -webkit-backdrop-filter: blur(12px);
           border-radius: 999px;
@@ -303,7 +303,7 @@ function buildHtml(
           font-weight: 800;
           font-size: 13px;
           background: linear-gradient(135deg, #FF6B00 0%, #EA580C 50%, #C2410C 100%);
-          border: 3px solid ${isDark ? '#0F172A' : '#FFFFFF'};
+          border: 3px solid ${isDark ? '#0B0B0C' : '#FFFFFF'};
           box-shadow: 0 8px 24px rgba(234, 88, 12, 0.45);
           transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
           cursor: pointer;
@@ -327,7 +327,7 @@ function buildHtml(
 
         /* --- POPUP & TOOLTIP CARD --- */
         .leaflet-popup-content-wrapper, .leaflet-hover-tooltip {
-          background: ${isDark ? 'rgba(15, 23, 42, 0.96)' : 'rgba(255, 255, 255, 0.98)'} !important;
+          background: ${isDark ? 'rgba(11, 11, 12, 0.96)' : 'rgba(255, 255, 255, 0.98)'} !important;
           color: ${isDark ? '#F8FAFC' : '#0F172A'} !important;
           border-radius: 16px !important;
           box-shadow: 0 16px 40px -6px rgba(0, 0, 0, ${isDark ? '0.6' : '0.18'}) !important;
@@ -341,14 +341,14 @@ function buildHtml(
           padding: 8px 12px !important;
         }
         .leaflet-hover-tooltip::before {
-          border-top-color: ${isDark ? 'rgba(15, 23, 42, 0.96)' : 'rgba(255, 255, 255, 0.98)'} !important;
+          border-top-color: ${isDark ? 'rgba(11, 11, 12, 0.96)' : 'rgba(255, 255, 255, 0.98)'} !important;
         }
         .leaflet-popup-content {
           margin: 8px 10px !important;
           line-height: 1.4 !important;
         }
         .leaflet-popup-tip {
-          background: ${isDark ? '#0F172A' : '#FFFFFF'} !important;
+          background: ${isDark ? '#0B0B0C' : '#FFFFFF'} !important;
         }
         .popup-card-root {
           min-width: 170px;
@@ -447,7 +447,7 @@ function buildHtml(
           display: inline-flex;
           align-items: center;
           gap: 8px;
-          background: ${isDark ? 'rgba(15, 23, 42, 0.96)' : 'rgba(255, 255, 255, 0.98)'};
+          background: ${isDark ? 'rgba(11, 11, 12, 0.96)' : 'rgba(255, 255, 255, 0.98)'};
           backdrop-filter: blur(20px);
           -webkit-backdrop-filter: blur(20px);
           border: 1.5px solid ${isDark ? 'rgba(255, 255, 255, 0.2)' : 'rgba(0, 0, 0, 0.08)'};
@@ -500,7 +500,7 @@ function buildHtml(
           height: 0;
           border-left: 6px solid transparent;
           border-right: 6px solid transparent;
-          border-top: 7px solid ${isDark ? 'rgba(15, 23, 42, 0.96)' : 'rgba(255, 255, 255, 0.98)'};
+          border-top: 7px solid ${isDark ? 'rgba(11, 11, 12, 0.96)' : 'rgba(255, 255, 255, 0.98)'};
           margin-top: -1px;
           filter: drop-shadow(0 2px 3px rgba(0,0,0,0.18));
         }
@@ -652,7 +652,7 @@ function buildHtml(
           margin: 14px !important;
         }
         .leaflet-control-zoom a {
-          background: ${isDark ? '#1E293B' : '#FFFFFF'} !important;
+          background: ${isDark ? '#141416' : '#FFFFFF'} !important;
           color: ${isDark ? '#F8FAFC' : '#0F172A'} !important;
           border: none !important;
           width: 36px !important; height: 36px !important;
@@ -661,7 +661,7 @@ function buildHtml(
           transition: all 0.2s ease !important;
         }
         .leaflet-control-zoom a:hover {
-          background: ${isDark ? '#334155' : '#F1F5F9'} !important;
+          background: ${isDark ? '#232326' : '#F1F5F9'} !important;
           color: #EA580C !important;
         }
         .leaflet-control-zoom a:first-child {
@@ -675,7 +675,7 @@ function buildHtml(
           right: 20px;
           z-index: 1000;
           display: flex;
-          background: ${isDark ? 'rgba(15, 23, 42, 0.85)' : 'rgba(255, 255, 255, 0.9)'};
+          background: ${isDark ? 'rgba(11, 11, 12, 0.90)' : 'rgba(255, 255, 255, 0.9)'};
           backdrop-filter: blur(16px);
           -webkit-backdrop-filter: blur(16px);
           border: 1px solid ${isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)'};
@@ -1258,13 +1258,13 @@ export const LeafletMap = forwardRef<LeafletMapRef, LeafletMapProps>(
       },
       webview: {
         flex: 1,
-        backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+        backgroundColor: isDark ? '#000000' : '#F8FAFC',
       },
       loading: {
         ...StyleSheet.absoluteFill,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+        backgroundColor: isDark ? '#000000' : '#F8FAFC',
         gap: 16,
       },
       loadingText: {
@@ -1274,7 +1274,7 @@ export const LeafletMap = forwardRef<LeafletMapRef, LeafletMapProps>(
         ...StyleSheet.absoluteFill,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+        backgroundColor: isDark ? '#000000' : '#F8FAFC',
         padding: 24,
       },
       errorIcon: {
@@ -1298,9 +1298,9 @@ export const LeafletMap = forwardRef<LeafletMapRef, LeafletMapProps>(
     if (mapError) {
       return (
         <View style={[localStyles.container, style]}>
-          <GlassCard
-            variant="medium"
-            padding="lg"
+          <Card
+            variant="outlined"
+            padding={20}
             style={localStyles.errorContainer}
           >
             <View style={localStyles.errorIcon}>
@@ -1316,7 +1316,7 @@ export const LeafletMap = forwardRef<LeafletMapRef, LeafletMapProps>(
             <TouchableOpacity
               style={[
                 localStyles.retryButton,
-                { backgroundColor: theme.colors.primary },
+                { backgroundColor: theme.colors.accent },
               ]}
               onPress={() => {
                 setMapError(null);
@@ -1325,13 +1325,13 @@ export const LeafletMap = forwardRef<LeafletMapRef, LeafletMapProps>(
             >
               <Typography
                 variant="caption"
-                color="textInverse"
+                color="accentOn"
                 style={localStyles.retryButtonText}
               >
                 Retry
               </Typography>
             </TouchableOpacity>
-          </GlassCard>
+          </Card>
         </View>
       );
     }

@@ -13,6 +13,10 @@ import { useTheme } from '../../../../../providers/ThemeProvider';
 import AppIcon from '../../../../../components/common/AppIcon';
 import { Button } from '../../../../../components/ui/Button';
 import { Business } from '../../../../../types/local.types';
+import {
+  businessProfileUpdateSchema,
+  extractZodFieldErrors,
+} from '../../../../../utils/businessValidation';
 import { haptics } from '../../../../../utils/haptics';
 
 interface EditBusinessProfileModalProps {
@@ -37,7 +41,7 @@ const CATEGORIES = [
   { key: 'tour_guide', label: 'Tour Guide' },
   { key: 'tour_operator', label: 'Tour Operator' },
   { key: 'activity_provider', label: 'Activity Provider' },
-  { key: 'shop', label: 'Shop / Store' },
+  { key: 'shop', label: 'Retail & Craft' },
 ];
 
 export function EditBusinessProfileModal({
@@ -70,6 +74,7 @@ export function EditBusinessProfileModal({
   const [longitude, setLongitude] = useState(
     business.longitude != null ? String(business.longitude) : '',
   );
+  const [validationError, setValidationError] = useState<string | null>(null);
 
   const handleAutoExtractGPS = () => {
     if (!googleMapsUrl) return;
@@ -82,7 +87,8 @@ export function EditBusinessProfileModal({
 
   const handleSave = async () => {
     haptics.selection();
-    await onSave({
+    setValidationError(null);
+    const parsed = businessProfileUpdateSchema.safeParse({
       businessName,
       category,
       description,
@@ -93,9 +99,21 @@ export function EditBusinessProfileModal({
       state,
       postalCode,
       googleMapsUrl,
-      videoUrl,
-      latitude: latitude ? parseFloat(latitude) : undefined,
-      longitude: longitude ? parseFloat(longitude) : undefined,
+      latitude: latitude.trim() || undefined,
+      longitude: longitude.trim() || undefined,
+    });
+    if (!parsed.success) {
+      const errs = extractZodFieldErrors(parsed);
+      const firstMsg =
+        Object.values(errs)[0] ||
+        'Please check the highlighted business details.';
+      setValidationError(firstMsg);
+      return;
+    }
+
+    await onSave({
+      ...parsed.data,
+      videoUrl: videoUrl.trim() || undefined,
     });
   };
 
@@ -124,7 +142,7 @@ export function EditBusinessProfileModal({
                   { color: theme.colors.textSecondary },
                 ]}
               >
-                Update venue name, category, contact channels and location
+                Update business name, category, contact channels and location
               </Text>
             </View>
 
@@ -139,6 +157,30 @@ export function EditBusinessProfileModal({
             </TouchableOpacity>
           </View>
 
+          {validationError ? (
+            <View
+              style={{
+                backgroundColor: theme.colors.dangerBg,
+                borderColor: theme.colors.danger,
+                borderWidth: 1,
+                borderRadius: 10,
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+                marginBottom: 10,
+              }}
+            >
+              <Text
+                style={{
+                  color: theme.colors.danger,
+                  fontSize: 12,
+                  fontWeight: '600',
+                }}
+              >
+                {validationError}
+              </Text>
+            </View>
+          ) : null}
+
           {/* Form Scroll Body */}
           <ScrollView
             showsVerticalScrollIndicator={false}
@@ -150,7 +192,7 @@ export function EditBusinessProfileModal({
               <Text
                 style={[styles.label, { color: theme.colors.textSecondary }]}
               >
-                VENUE NAME *
+                BUSINESS NAME *
               </Text>
               <TextInput
                 style={[
@@ -449,7 +491,7 @@ export function EditBusinessProfileModal({
                 }}
               >
                 Showcases an interactive HD video walk-through on your public
-                storefront and suites.
+                business profile.
               </Text>
             </View>
 

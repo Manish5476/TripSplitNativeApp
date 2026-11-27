@@ -65,7 +65,7 @@ export const AddPhotoModal: React.FC<AddPhotoModalProps> = ({
               weight="bold"
               style={{ color: theme.colors.textPrimary }}
             >
-              Add Shop Photo
+              Add Business Photo
             </Typography>
             <TouchableOpacity onPress={onClose} style={{ padding: 4 }}>
               <AppIcon name="x" size={20} color={theme.colors.textTertiary} />
@@ -197,7 +197,7 @@ export const AddPhotoModal: React.FC<AddPhotoModalProps> = ({
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
               {(
                 [
-                  { key: 'image', label: 'Storefront / General' },
+                  { key: 'image', label: 'Business / General' },
                   { key: 'cover', label: 'Cover Banner' },
                   { key: 'logo', label: 'Logo / Signage' },
                 ] as const

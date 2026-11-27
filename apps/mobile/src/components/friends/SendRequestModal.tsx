@@ -70,13 +70,17 @@ export function SendRequestModal({
                 <View
                   style={[
                     styles.headerIconAura,
-                    { backgroundColor: `${theme.colors.primary}15` },
+                    {
+                      backgroundColor: theme.colors.surfaceElevated,
+                      borderWidth: 1,
+                      borderColor: theme.colors.border,
+                    },
                   ]}
                 >
                   <AppIcon
                     name="user-plus"
                     size={18}
-                    color={theme.colors.primary}
+                    color={theme.colors.accent}
                   />
                 </View>
                 <View>
@@ -204,15 +208,30 @@ export function SendRequestModal({
                 disabled={isPending}
                 style={[
                   styles.sendBtn,
-                  { backgroundColor: theme.colors.primary },
+                  { backgroundColor: theme.colors.accent },
                 ]}
               >
                 {isPending ? (
-                  <GlobalLoader variant="inline" size="small" color="#FFFFFF" />
+                  <GlobalLoader
+                    variant="inline"
+                    size="small"
+                    color={theme.colors.accentOn}
+                  />
                 ) : (
                   <>
-                    <Text style={styles.sendBtnText}>Send Request</Text>
-                    <AppIcon name="send" size={14} color="#FFFFFF" />
+                    <Text
+                      style={[
+                        styles.sendBtnText,
+                        { color: theme.colors.accentOn },
+                      ]}
+                    >
+                      Send Request
+                    </Text>
+                    <AppIcon
+                      name="send"
+                      size={14}
+                      color={theme.colors.accentOn}
+                    />
                   </>
                 )}
               </Pressable>
@@ -228,7 +247,7 @@ function createStyles(theme: Theme) {
   return StyleSheet.create({
     overlay: {
       flex: 1,
-      backgroundColor: 'rgba(15, 23, 42, 0.75)',
+      backgroundColor: 'rgba(0, 0, 0, 0.72)',
       justifyContent: 'center',
       alignItems: 'center',
       padding: 16,

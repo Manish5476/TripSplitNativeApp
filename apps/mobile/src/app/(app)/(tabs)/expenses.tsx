@@ -24,6 +24,9 @@ import { GlobalBackground } from '../../../components/ui/GlobalBackground';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import { TabBar } from '../../../components/ui/TabBar';
 import { GlassCard } from '../../../components/ui/GlassCard';
+import { Card } from '../../../components/ui/Card';
+import { AmountText } from '../../../components/ui/AmountText';
+import { typeScale } from '@tripsplit/design-system';
 import { Grid } from '../../../components/ui/Grid';
 import { useInfiniteMyExpenses, useMyTrips } from '../../../hooks';
 import { useDashboard } from '../../../hooks/useDashboard';
@@ -129,7 +132,6 @@ const DATE_PRESETS: { key: DateFilterPreset; label: string; icon: string }[] = [
 function BentoStatsSummary({
   totalSpent,
   balances,
-  pendingCount,
   theme,
   setFilterType,
 }: {
@@ -140,189 +142,97 @@ function BentoStatsSummary({
   setFilterType?: (v: string) => void;
 }) {
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={{ marginHorizontal: -16 }}
-      contentContainerStyle={statsStyles(theme).bentoRow}
+    <Card
+      variant="outlined"
+      padding={14}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+      }}
     >
-      {/* Tile 1: Total Spent */}
       <Pressable
         onPress={() => {
           haptics.light();
           setFilterType?.('all');
         }}
+        style={{ flex: 1, minWidth: 0, alignItems: 'center', gap: 3 }}
       >
-        <GlassCard
-          style={statsStyles(theme).bentoTile}
-          intensity={theme.isDark ? 15 : 10}
+        <Text
+          numberOfLines={1}
+          style={[
+            typeScale.micro,
+            { color: theme.colors.textTertiary, letterSpacing: 0.5 },
+          ]}
         >
-          <View style={statsStyles(theme).tileHeaderRow}>
-            <View
-              style={[
-                statsStyles(theme).tileIconWrap,
-                { backgroundColor: '#EFF6FF' },
-              ]}
-            >
-              <AppIcon name="wallet" size={12} color="#2563EB" />
-            </View>
-            <Text style={statsStyles(theme).tileCategoryLabel}>
-              TOTAL SPENT
-            </Text>
-          </View>
-          <Text
-            style={[
-              statsStyles(theme).tileValue,
-              { color: theme.colors.textPrimary },
-            ]}
-          >
-            ₹{totalSpent.toLocaleString('en-IN')}
-          </Text>
-          <Text
-            style={[
-              statsStyles(theme).tileSub,
-              { color: theme.colors.textTertiary },
-            ]}
-          >
-            All transactions
-          </Text>
-        </GlassCard>
+          TOTAL SPENT
+        </Text>
+        <AmountText amount={totalSpent} polarity="neutral" variant="body" />
       </Pressable>
 
-      {/* Tile 2: You Lent */}
+      <View
+        style={{
+          width: 1,
+          height: 28,
+          backgroundColor: theme.colors.border,
+          marginHorizontal: 8,
+        }}
+      />
+
       <Pressable
         onPress={() => {
           haptics.light();
           setFilterType?.('you_paid');
         }}
+        style={{ flex: 1, minWidth: 0, alignItems: 'center', gap: 3 }}
       >
-        <GlassCard
-          style={statsStyles(theme).bentoTile}
-          intensity={theme.isDark ? 15 : 10}
+        <Text
+          numberOfLines={1}
+          style={[
+            typeScale.micro,
+            { color: theme.colors.textTertiary, letterSpacing: 0.5 },
+          ]}
         >
-          <View style={statsStyles(theme).tileHeaderRow}>
-            <View
-              style={[
-                statsStyles(theme).tileIconWrap,
-                { backgroundColor: '#ECFDF5' },
-              ]}
-            >
-              <AppIcon name="arrow-up-right" size={12} color="#10B981" />
-            </View>
-            <Text
-              style={[
-                statsStyles(theme).tileCategoryLabel,
-                { color: '#059669' },
-              ]}
-            >
-              YOU LENT
-            </Text>
-          </View>
-          <Text style={[statsStyles(theme).tileValue, { color: '#10B981' }]}>
-            ₹{balances.totalLent.toLocaleString('en-IN')}
-          </Text>
-          <Text
-            style={[
-              statsStyles(theme).tileSub,
-              { color: theme.colors.textTertiary },
-            ]}
-          >
-            {balances.totalLent > 0 ? 'To collect' : 'No active loans'}
-          </Text>
-        </GlassCard>
+          YOU LENT
+        </Text>
+        <AmountText
+          amount={balances.totalLent}
+          polarity="positive"
+          variant="body"
+        />
       </Pressable>
 
-      {/* Tile 3: You Owe */}
+      <View
+        style={{
+          width: 1,
+          height: 28,
+          backgroundColor: theme.colors.border,
+          marginHorizontal: 8,
+        }}
+      />
+
       <Pressable
         onPress={() => {
           haptics.light();
           setFilterType?.('you_owe');
         }}
+        style={{ flex: 1, minWidth: 0, alignItems: 'center', gap: 3 }}
       >
-        <GlassCard
-          style={statsStyles(theme).bentoTile}
-          intensity={theme.isDark ? 15 : 10}
+        <Text
+          numberOfLines={1}
+          style={[
+            typeScale.micro,
+            { color: theme.colors.textTertiary, letterSpacing: 0.5 },
+          ]}
         >
-          <View style={statsStyles(theme).tileHeaderRow}>
-            <View
-              style={[
-                statsStyles(theme).tileIconWrap,
-                { backgroundColor: '#FEF2F2' },
-              ]}
-            >
-              <AppIcon name="arrow-down-left" size={12} color="#EF4444" />
-            </View>
-            <Text
-              style={[
-                statsStyles(theme).tileCategoryLabel,
-                { color: '#DC2626' },
-              ]}
-            >
-              YOU OWE
-            </Text>
-          </View>
-          <Text style={[statsStyles(theme).tileValue, { color: '#EF4444' }]}>
-            ₹{balances.totalOwed.toLocaleString('en-IN')}
-          </Text>
-          <Text
-            style={[
-              statsStyles(theme).tileSub,
-              { color: theme.colors.textTertiary },
-            ]}
-          >
-            {balances.totalOwed > 0 ? 'To settle up' : 'All settled up'}
-          </Text>
-        </GlassCard>
+          YOU OWE
+        </Text>
+        <AmountText
+          amount={balances.totalOwed}
+          polarity="negative"
+          variant="body"
+        />
       </Pressable>
-
-      {/* Tile 4: Pending Settlements */}
-      <Pressable
-        onPress={() => {
-          haptics.light();
-          setFilterType?.('unsettled');
-        }}
-      >
-        <GlassCard
-          style={statsStyles(theme).bentoTile}
-          intensity={theme.isDark ? 15 : 10}
-        >
-          <View style={statsStyles(theme).tileHeaderRow}>
-            <View
-              style={[
-                statsStyles(theme).tileIconWrap,
-                { backgroundColor: '#FEF3C7' },
-              ]}
-            >
-              <AppIcon name="clock" size={12} color="#D97706" />
-            </View>
-            <Text
-              style={[
-                statsStyles(theme).tileCategoryLabel,
-                { color: '#D97706' },
-              ]}
-            >
-              PENDING
-            </Text>
-          </View>
-          <Text
-            style={[
-              statsStyles(theme).tileValue,
-              { color: pendingCount > 0 ? '#F59E0B' : '#10B981' },
-            ]}
-          >
-            {pendingCount}
-          </Text>
-          <Text
-            style={[
-              statsStyles(theme).tileSub,
-              { color: theme.colors.textTertiary },
-            ]}
-          >
-            {pendingCount > 0 ? `${pendingCount} to settle` : 'All clear'}
-          </Text>
-        </GlassCard>
-      </Pressable>
-    </ScrollView>
+    </Card>
   );
 }
 
@@ -363,82 +273,120 @@ function ExpensesToolbar({
 }) {
   return (
     <View style={toolbarStyles(theme).wrap}>
-      {/* Search Input & Date Picker */}
-      <View style={toolbarStyles(theme).searchRow}>
-        <GlassCard
-          style={[
-            toolbarStyles(theme).searchBox,
-            isFocused && toolbarStyles(theme).searchBoxFocused,
-          ]}
-          intensity={theme.isDark ? 15 : 10}
-        >
-          <AppIcon name="search" size={18} color={theme.colors.textTertiary} />
-          <TextInput
+      {/* Title & Date Filter Row */}
+      <View style={toolbarStyles(theme).titleRow}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text
             style={[
-              toolbarStyles(theme).searchInput,
-              { color: theme.colors.textPrimary },
+              typeScale.title,
+              { color: theme.colors.textPrimary, fontWeight: '700' },
             ]}
-            placeholder="Search expenses by title, trip, category..."
-            placeholderTextColor={theme.colors.textTertiary}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            onFocus={() => setIsFocused(true)}
-            onBlur={() => setIsFocused(false)}
-          />
-          {searchQuery.length > 0 && (
-            <Pressable
-              onPress={() => {
-                haptics.light();
-                setSearchQuery('');
-              }}
-              hitSlop={8}
-            >
-              <AppIcon name="x" size={16} color={theme.colors.textTertiary} />
-            </Pressable>
-          )}
-        </GlassCard>
+          >
+            Splits
+          </Text>
+          <Text
+            style={[
+              typeScale.caption,
+              { color: theme.colors.textSecondary, marginTop: 2 },
+            ]}
+          >
+            {pendingCount > 0
+              ? `${pendingCount} unsettled expense${pendingCount === 1 ? '' : 's'}`
+              : 'All trip expenses settled'}
+          </Text>
+        </View>
 
         <Pressable
           onPress={() => {
             haptics.light();
             onOpenDateModal();
           }}
-        >
-          <GlassCard
-            style={[
-              toolbarStyles(theme).dateBtn,
-              datePreset !== 'all' && toolbarStyles(theme).dateBtnActive,
-            ]}
-            intensity={theme.isDark ? 15 : 10}
-          >
-            <AppIcon
-              name="calendar"
-              size={16}
-              color={
+          style={({ pressed }) => [
+            toolbarStyles(theme).dateBtn,
+            {
+              backgroundColor: theme.isDark
+                ? theme.colors.surfaceElevated
+                : theme.colors.surfaceMuted,
+              borderColor:
                 datePreset !== 'all'
-                  ? theme.colors.primary
-                  : theme.colors.textSecondary
-              }
-            />
-            <Text
-              style={[
-                toolbarStyles(theme).dateBtnText,
-                {
-                  color:
-                    datePreset !== 'all'
-                      ? theme.colors.primary
-                      : theme.colors.textSecondary,
-                },
-              ]}
-            >
-              {dateFilterLabel}
-            </Text>
-          </GlassCard>
+                  ? theme.colors.accent
+                  : theme.colors.border,
+            },
+            pressed && { opacity: 0.78 },
+          ]}
+        >
+          <AppIcon
+            name="calendar"
+            size={15}
+            color={
+              datePreset !== 'all'
+                ? theme.colors.accent
+                : theme.colors.textSecondary
+            }
+          />
+          <Text
+            style={[
+              toolbarStyles(theme).dateBtnText,
+              {
+                color:
+                  datePreset !== 'all'
+                    ? theme.colors.accent
+                    : theme.colors.textPrimary,
+              },
+            ]}
+          >
+            {dateFilterLabel}
+          </Text>
         </Pressable>
       </View>
 
+      {/* Full-width Search Input */}
+      <View
+        style={[
+          toolbarStyles(theme).searchBox,
+          {
+            backgroundColor: theme.isDark
+              ? theme.colors.surfaceElevated
+              : theme.colors.surfaceMuted,
+            borderColor: isFocused ? theme.colors.accent : theme.colors.border,
+            borderWidth: isFocused ? 1.5 : 1,
+          },
+        ]}
+      >
+        <AppIcon
+          name="search"
+          size={17}
+          color={isFocused ? theme.colors.accent : theme.colors.textTertiary}
+        />
+        <TextInput
+          style={[
+            toolbarStyles(theme).searchInput,
+            { color: theme.colors.textPrimary },
+          ]}
+          placeholder="Search expenses, trips…"
+          placeholderTextColor={theme.colors.textTertiary}
+          keyboardAppearance={theme.isDark ? 'dark' : 'light'}
+          selectionColor={theme.colors.accent}
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          onFocus={() => setIsFocused(true)}
+          onBlur={() => setIsFocused(false)}
+        />
+        {searchQuery.length > 0 && (
+          <Pressable
+            onPress={() => {
+              haptics.light();
+              setSearchQuery('');
+            }}
+            hitSlop={8}
+          >
+            <AppIcon name="x" size={16} color={theme.colors.textTertiary} />
+          </Pressable>
+        )}
+      </View>
+
       {/* Filter Segment Tabs */}
-      <View style={{ marginHorizontal: 0, paddingBottom: 10 }}>
+      <View style={{ paddingVertical: 2 }}>
         <TabBar
           tabs={FILTER_OPTIONS.map(opt => ({
             key: opt.value,
@@ -448,11 +396,10 @@ function ExpensesToolbar({
           onTabChange={setFilterType}
           variant="segmented"
           scrollable={true}
-          style={{ paddingVertical: 2 }}
         />
       </View>
 
-      {/* Bento Stats Row */}
+      {/* 3-Column Summary Strip */}
       {showStats && (
         <BentoStatsSummary
           totalSpent={totalSpent}
@@ -972,12 +919,14 @@ export default function MyExpensesDashboard() {
             haptics.light();
           }}
         >
-          <LinearGradient
-            colors={['#2563EB', '#1D4ED8']}
-            style={fabStyles(theme).fab}
+          <View
+            style={[
+              fabStyles(theme).fab,
+              { backgroundColor: theme.colors.accent },
+            ]}
           >
-            <AppIcon name="plus" size={26} color="#FFF" />
-          </LinearGradient>
+            <AppIcon name="plus" size={24} color={theme.colors.accentOn} />
+          </View>
         </Pressable>
       </Animated.View>
 
@@ -1691,48 +1640,39 @@ function statsStyles(theme: Theme) {
 
 function toolbarStyles(theme: Theme) {
   return StyleSheet.create({
-    wrap: { paddingBottom: 12, gap: 10 },
-    searchRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    wrap: { paddingBottom: 12, gap: 12 },
+    titleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+    },
     searchBox: {
-      flex: 1,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 10,
       paddingHorizontal: 14,
-      paddingVertical: 10,
-      borderRadius: 16,
-      minHeight: 44,
-      borderWidth: 1,
-      borderColor: theme.isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
-    },
-    searchBoxFocused: {
-      borderColor: theme.colors.primary,
-      borderWidth: 1.5,
+      borderRadius: 14,
+      height: 46,
     },
     searchInput: {
       flex: 1,
-      fontSize: 13,
-      fontWeight: '500',
+      ...typeScale.body,
+      fontSize: 15,
       padding: 0,
     },
     dateBtn: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 8,
-      paddingHorizontal: 14,
-      paddingVertical: 10,
-      borderRadius: 16,
-      minHeight: 44,
+      gap: 6,
+      paddingHorizontal: 12,
+      borderRadius: 999,
+      minHeight: 40,
       borderWidth: 1,
-      borderColor: theme.isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
-    },
-    dateBtnActive: {
-      borderColor: theme.colors.primary,
-      borderWidth: 1.5,
     },
     dateBtnText: {
-      fontSize: 12,
-      fontWeight: '700',
+      ...typeScale.caption,
+      fontWeight: '600',
     },
   });
 }
@@ -1931,7 +1871,7 @@ function modalStyles(theme: Theme) {
       justifyContent: 'space-between',
     },
     durationBadge: {
-      backgroundColor: '#EFF6FF',
+      backgroundColor: `${theme.colors.accent}18`,
       paddingHorizontal: 8,
       paddingVertical: 3,
       borderRadius: 999,
@@ -1939,7 +1879,7 @@ function modalStyles(theme: Theme) {
     durationText: {
       fontSize: 10,
       fontWeight: '800',
-      color: '#2563EB',
+      color: theme.colors.accent,
     },
     datePickerRow: {
       flexDirection: 'row',

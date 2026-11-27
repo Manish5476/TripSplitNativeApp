@@ -37,7 +37,7 @@ export const InviteCard = forwardRef<View, InviteCardProps>(
       ['#4ade80', '#06b6d4'],
       ['#c084fc', '#e879f9'],
       ['#fb923c', '#f43f5e'],
-      ['#38bdf8', '#3b82f6'],
+      ['#06b6d4', '#10b981'],
     ];
     const gradient = gradients[trip.title.length % gradients.length];
     const coverImage = getTripCoverImage(trip);

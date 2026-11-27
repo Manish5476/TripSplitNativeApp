@@ -9,7 +9,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { Typography } from '../ui/Typography';
 import { useTheme } from '../../providers/ThemeProvider';
 import { useResponsive } from '../../hooks/useResponsive';
@@ -63,7 +63,7 @@ export function ReminderSummaryCard({
   });
 
   return (
-    <GlassCard variant="medium" padding="lg" style={styles.card}>
+    <Card variant="outlined" padding={20} style={styles.card}>
       <View style={styles.header}>
         <View style={styles.headerText}>
           <Typography variant="h2" weight="extrabold" color="textPrimary">
@@ -80,7 +80,7 @@ export function ReminderSummaryCard({
               cx={40}
               cy={40}
               r={radius}
-              stroke={theme.colors.borderLight}
+              stroke={theme.colors.border}
               strokeWidth={strokeWidth}
               fill="none"
             />
@@ -88,7 +88,7 @@ export function ReminderSummaryCard({
               cx={40}
               cy={40}
               r={radius}
-              stroke={theme.colors.success}
+              stroke={theme.colors.positive}
               strokeWidth={strokeWidth}
               fill="none"
               strokeDasharray={circumference}
@@ -182,7 +182,7 @@ export function ReminderSummaryCard({
           </ScrollView>
         )}
       </View>
-    </GlassCard>
+    </Card>
   );
 }
 
@@ -197,7 +197,16 @@ interface StatBoxProps {
 
 function StatBox({ label, value, color, icon, theme, styles }: StatBoxProps) {
   return (
-    <View style={[styles.statBox, { backgroundColor: theme.colors.surface }]}>
+    <View
+      style={[
+        styles.statBox,
+        {
+          backgroundColor: theme.colors.surfaceElevated,
+          borderWidth: 1,
+          borderColor: theme.colors.border,
+        },
+      ]}
+    >
       <View style={[styles.statIconWrap, { backgroundColor: `${color}20` }]}>
         <AppIcon name={icon as any} size={16} color={color} />
       </View>

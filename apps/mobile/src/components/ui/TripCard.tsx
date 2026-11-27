@@ -6,7 +6,7 @@ import { useTheme } from '../../providers/ThemeProvider';
 import { Typography } from '../ui/Typography';
 import { AmountDisplay } from '../ui/AmountDisplay';
 import { Badge } from '../ui/Badge';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { InteractiveWrapper } from './InteractiveWrapper';
 import { getTripCoverImage } from '../../utils/tripImage';
 
@@ -58,12 +58,12 @@ export function TripCard({ trip, onPress }: TripCardProps) {
     string,
     {
       label: string;
-      variant: 'success' | 'info' | 'warning' | 'neutral' | 'primary';
+      variant: 'success' | 'info' | 'warning' | 'neutral' | 'accent';
     }
   > = {
     active: { label: '🟢 Live', variant: 'success' },
     planning: { label: '📅 Planning', variant: 'info' },
-    completed: { label: '✅ Completed', variant: 'primary' },
+    completed: { label: '✅ Completed', variant: 'accent' },
     archived: { label: 'Archived', variant: 'neutral' },
   };
   const status = statusMap[trip.status] || {
@@ -81,9 +81,14 @@ export function TripCard({ trip, onPress }: TripCardProps) {
 
   return (
     <InteractiveWrapper onPress={onPress} hoverElevation>
-      <GlassCard variant="medium" padding="none" style={styles.card}>
+      <Card variant="outlined" padding={0} style={styles.card}>
         {/* HEIGHT IS EXPLICITLY DEFINED HERE TO FIX THE LAYOUT COLLAPSE */}
-        <View style={styles.imageWrap}>
+        <View
+          style={[
+            styles.imageWrap,
+            { backgroundColor: theme.colors.surfaceElevated },
+          ]}
+        >
           <Image
             source={{ uri: imageUri }}
             style={styles.image}
@@ -162,7 +167,7 @@ export function TripCard({ trip, onPress }: TripCardProps) {
             </View>
           </View>
         </View>
-      </GlassCard>
+      </Card>
     </InteractiveWrapper>
   );
 }
@@ -179,7 +184,7 @@ const styles = StyleSheet.create({
     height: 200,
     width: '100%',
     position: 'relative',
-    backgroundColor: '#1E293B',
+    backgroundColor: '#141416',
   },
   image: {
     width: '100%',

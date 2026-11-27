@@ -16,7 +16,7 @@ import { useBudget, useFinanceDashboard } from '../../hooks/useFinance';
 import { haptics } from '../../utils/haptics';
 import { safeFormatCurrency } from '../../utils/formatters';
 
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { Typography } from '../ui/Typography';
 import { AmountDisplay } from '../ui/AmountDisplay';
 import { Badge } from '../ui/Badge';
@@ -94,7 +94,7 @@ function BentoHeroCard({
 
   return (
     <Animated.View entering={FadeInDown.springify().damping(18)}>
-      <GlassCard variant="prominent" padding="xl">
+      <Card variant="outlined" padding={24}>
         {/* Header */}
         <View
           style={{
@@ -138,12 +138,14 @@ function BentoHeroCard({
                   width: 36,
                   height: 36,
                   borderRadius: 18,
-                  backgroundColor: theme.colors.primaryBg,
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <AppIcon name="edit-2" size={16} color={theme.colors.primary} />
+                <AppIcon name="edit-2" size={16} color={theme.colors.accent} />
               </View>
             </InteractiveWrapper>
           </View>
@@ -227,7 +229,7 @@ function BentoHeroCard({
             variant={healthColor as any}
           />
         </View>
-      </GlassCard>
+      </Card>
     </Animated.View>
   );
 }
@@ -257,7 +259,7 @@ function CategoryRow({ cat, index }: { cat: any; index: number }) {
         .damping(18)}
       style={{ marginBottom: theme.spacing.sm }}
     >
-      <GlassCard variant="subtle" padding="md">
+      <Card variant="outlined" padding={16}>
         <View style={{ gap: theme.spacing.sm }}>
           {/* Header Row */}
           <View
@@ -354,7 +356,7 @@ function CategoryRow({ cat, index }: { cat: any; index: number }) {
             </View>
           )}
         </View>
-      </GlassCard>
+      </Card>
     </Animated.View>
   );
 }
@@ -432,7 +434,7 @@ export function FinanceBudget({
         <GlobalLoader
           variant="inline"
           size="large"
-          color={theme.colors.primary}
+          color={theme.colors.accent}
         />
         <Typography
           variant="bodySm"
@@ -453,8 +455,8 @@ export function FinanceBudget({
         <RefreshControl
           refreshing={refreshing}
           onRefresh={onRefresh}
-          tintColor={theme.colors.primary}
-          colors={[theme.colors.primary]}
+          tintColor={theme.colors.accent}
+          colors={[theme.colors.accent]}
           progressBackgroundColor={theme.colors.surface}
         />
       }
@@ -499,14 +501,16 @@ export function FinanceBudget({
             </>
           ) : (
             <Animated.View entering={FadeInUp.springify().damping(18)}>
-              <GlassCard variant="medium" padding="xl">
+              <Card variant="outlined" padding={24}>
                 <View style={{ alignItems: 'center', gap: theme.spacing.md }}>
                   <View
                     style={{
                       width: 72,
                       height: 72,
                       borderRadius: 36,
-                      backgroundColor: theme.colors.primaryBg,
+                      backgroundColor: theme.colors.surfaceElevated,
+                      borderWidth: 1,
+                      borderColor: theme.colors.border,
                       alignItems: 'center',
                       justifyContent: 'center',
                     }}
@@ -537,12 +541,12 @@ export function FinanceBudget({
                       <AppIcon
                         name="target"
                         size={16}
-                        color={theme.colors.textInverse}
+                        color={theme.colors.accentOn}
                       />
                     }
                   />
                 </View>
-              </GlassCard>
+              </Card>
             </Animated.View>
           )}
         </View>

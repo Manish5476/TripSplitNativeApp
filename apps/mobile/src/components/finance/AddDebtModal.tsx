@@ -167,7 +167,7 @@ export function AddDebtModal({ visible, onClose }: AddDebtModalProps) {
   const fieldStyle = (key: Exclude<FieldKey, null>) => [
     styles.inputWrapper,
     focused === key && {
-      borderColor: theme.colors.primary,
+      borderColor: theme.colors.accent,
       backgroundColor: theme.colors.surface,
     },
   ];
@@ -251,7 +251,11 @@ export function AddDebtModal({ visible, onClose }: AddDebtModalProps) {
                 {(['lent', 'borrowed'] as const).map(t => {
                   const active = type === t;
                   const color =
-                    t === 'lent' ? theme.colors.success : theme.colors.danger;
+                    t === 'lent'
+                      ? theme.colors.positive
+                      : theme.colors.negative;
+                  const activeFg =
+                    t === 'lent' ? theme.colors.accentOn : '#FFFFFF';
                   return (
                     <Pressable
                       key={t}
@@ -272,17 +276,19 @@ export function AddDebtModal({ visible, onClose }: AddDebtModalProps) {
                           t === 'lent' ? 'arrow-up-right' : 'arrow-down-left'
                         }
                         size={16}
-                        color={
-                          active
-                            ? theme.colors.textInverse
-                            : theme.colors.textSecondary
-                        }
+                        color={active ? activeFg : theme.colors.textSecondary}
                       />
                       <Typography
                         variant="bodySm"
                         weight="bold"
-                        color={active ? 'textInverse' : 'textSecondary'}
-                        style={styles.noSelect}
+                        style={[
+                          styles.noSelect,
+                          {
+                            color: active
+                              ? activeFg
+                              : theme.colors.textSecondary,
+                          },
+                        ]}
                       >
                         {t === 'lent' ? 'I lent' : 'I borrowed'}
                       </Typography>
@@ -375,15 +381,15 @@ export function AddDebtModal({ visible, onClose }: AddDebtModalProps) {
                         style={[
                           styles.quickChip,
                           active && {
-                            backgroundColor: `${theme.colors.primary}18`,
-                            borderColor: theme.colors.primary,
+                            backgroundColor: theme.colors.surfaceElevated,
+                            borderColor: theme.colors.accent,
                           },
                         ]}
                       >
                         <Typography
                           variant="caption"
                           weight="semibold"
-                          color={active ? 'primary' : 'textSecondary'}
+                          color={active ? 'accent' : 'textSecondary'}
                           style={styles.noSelect}
                         >
                           {r}
@@ -409,7 +415,7 @@ export function AddDebtModal({ visible, onClose }: AddDebtModalProps) {
                       style={[
                         styles.searchWrapper,
                         focused === 'search' && {
-                          borderColor: theme.colors.primary,
+                          borderColor: theme.colors.accent,
                         },
                       ]}
                     >
@@ -461,8 +467,8 @@ export function AddDebtModal({ visible, onClose }: AddDebtModalProps) {
                             style={[
                               styles.friendChip,
                               isSelected && {
-                                borderColor: theme.colors.primary,
-                                backgroundColor: `${theme.colors.primary}15`,
+                                borderColor: theme.colors.accent,
+                                backgroundColor: theme.colors.surfaceElevated,
                               },
                             ]}
                           >
@@ -471,13 +477,13 @@ export function AddDebtModal({ visible, onClose }: AddDebtModalProps) {
                               fallback={friendName.charAt(0).toUpperCase()}
                               size="lg"
                               ringColor={
-                                isSelected ? theme.colors.primary : undefined
+                                isSelected ? theme.colors.accent : undefined
                               }
                             />
                             <Typography
                               variant="caption"
                               weight="semibold"
-                              color={isSelected ? 'primary' : 'textPrimary'}
+                              color={isSelected ? 'accent' : 'textPrimary'}
                               numberOfLines={1}
                               align="center"
                               style={{
@@ -548,7 +554,7 @@ export function AddDebtModal({ visible, onClose }: AddDebtModalProps) {
                   <AppIcon
                     name="check"
                     size={18}
-                    color={theme.colors.textInverse}
+                    color={theme.colors.accentOn}
                   />
                 }
               />
@@ -677,7 +683,7 @@ function modalStyles(theme: Theme) {
       alignItems: 'center',
       borderWidth: 1.5,
       borderColor: theme.colors.border,
-      backgroundColor: theme.colors.primaryBg,
+      backgroundColor: theme.colors.surfaceElevated,
       borderRadius: theme.borderRadius.lg,
       paddingHorizontal: theme.spacing[4],
       minHeight: 52,
@@ -698,16 +704,14 @@ function modalStyles(theme: Theme) {
       borderRadius: theme.borderRadius.full,
       borderWidth: 1,
       borderColor: theme.colors.border,
-      backgroundColor: theme.isDark
-        ? 'rgba(255,255,255,0.04)'
-        : 'rgba(0,0,0,0.02)',
+      backgroundColor: theme.colors.surfaceElevated,
     },
     searchWrapper: {
       flexDirection: 'row',
       alignItems: 'center',
       borderWidth: 1,
       borderColor: theme.colors.border,
-      backgroundColor: theme.colors.primaryBg,
+      backgroundColor: theme.colors.surfaceElevated,
       borderRadius: theme.borderRadius.lg,
       paddingHorizontal: theme.spacing[2],
       height: 36,
@@ -725,9 +729,9 @@ function modalStyles(theme: Theme) {
       alignItems: 'center',
       padding: theme.spacing[3],
       borderRadius: theme.borderRadius.xl,
-      borderWidth: 2,
+      borderWidth: 1.5,
       borderColor: theme.colors.border,
-      backgroundColor: theme.colors.primaryBg,
+      backgroundColor: theme.colors.surfaceElevated,
       width: 88,
     },
     footer: {

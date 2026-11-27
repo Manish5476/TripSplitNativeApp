@@ -7,6 +7,8 @@ import {
   ReviewSummary,
   BookingRequest,
   Reservation,
+  BusinessConversation,
+  BusinessMessage,
 } from '../../../types/local.types';
 
 export const localDiscoverApi = {
@@ -88,6 +90,30 @@ export const localDiscoverApi = {
       details,
     }),
 
+  checkAvailability: (
+    businessId: string,
+    params: {
+      serviceId?: string;
+      checkIn: string;
+      checkOut?: string;
+      unitsNeeded?: number;
+    },
+  ) =>
+    apiClient.get<{
+      success: boolean;
+      data: {
+        businessId: string;
+        serviceId: string;
+        serviceName?: string;
+        available: boolean;
+        availableUnits: number;
+        totalInventory: number;
+        bookedUnits: number;
+        startAt: string;
+        endAt: string;
+      };
+    }>(`/discover/businesses/${businessId}/availability`, { params }),
+
   createBookingRequest: (
     businessId: string,
     payload: {
@@ -96,30 +122,48 @@ export const localDiscoverApi = {
       checkInDate?: string;
       checkOutDate?: string;
       guestCount?: number;
+      unitsCount?: number;
+      tripId?: string;
       notes?: string;
+      idempotencyKey?: string;
     },
   ) => {
     const cleanBody: Record<string, any> = {
       bookingDate: payload.bookingDate,
       guestCount: Number(payload.guestCount) || 1,
+      unitsCount: Number(payload.unitsCount) || 1,
     };
     if (payload.serviceId) cleanBody.serviceId = payload.serviceId;
+    if (payload.checkInDate) cleanBody.checkInDate = payload.checkInDate;
+    if (payload.checkOutDate) cleanBody.checkOutDate = payload.checkOutDate;
+    if (payload.tripId) cleanBody.tripId = payload.tripId;
     if (payload.notes) cleanBody.notes = payload.notes;
+    if (payload.idempotencyKey)
+      cleanBody.idempotencyKey = payload.idempotencyKey;
 
     return apiClient.post<{ success: boolean; data: BookingRequest }>(
       `/discover/businesses/${businessId}/booking-requests`,
       cleanBody,
+      payload.idempotencyKey
+        ? { headers: { 'Idempotency-Key': payload.idempotencyKey } }
+        : undefined,
     );
   },
 
-  cancelBookingRequest: (requestId: string) =>
-    apiClient.post<{ success: boolean }>(
+  cancelBookingRequest: (requestId: string, reason?: string) =>
+    apiClient.post<{ success: boolean; data?: BookingRequest }>(
       `/discover/booking-requests/${requestId}/cancel`,
+      reason ? { reason } : {},
     ),
 
-  getTravelerBookings: () =>
+  getTravelerBookings: (params?: {
+    status?: string;
+    page?: number;
+    limit?: number;
+  }) =>
     apiClient.get<{ success: boolean; data: BookingRequest[] }>(
       '/discover/traveler/bookings',
+      params ? { params } : undefined,
     ),
 
   getTravelerBookingDetail: (id: string) =>
@@ -166,4 +210,40 @@ export const localDiscoverApi = {
         params: { category, city },
       },
     ),
+
+  getConversations: () =>
+    apiClient.get<{ success: boolean; data: BusinessConversation[] }>(
+      '/discover/traveler/conversations',
+    ),
+
+  startConversation: (
+    businessId: string,
+    payload?: { message?: string; bookingRequestId?: string },
+  ) =>
+    apiClient.post<{
+      success: boolean;
+      data: {
+        conversation: BusinessConversation;
+        message?: BusinessMessage | null;
+      };
+    }>(`/discover/businesses/${businessId}/conversations`, payload || {}),
+
+  getConversationMessages: (conversationId: string) =>
+    apiClient.get<{
+      success: boolean;
+      data: { conversation: BusinessConversation; messages: BusinessMessage[] };
+    }>(`/discover/traveler/conversations/${conversationId}/messages`),
+
+  sendConversationMessage: (
+    conversationId: string,
+    body: string,
+    bookingRequestId?: string,
+  ) =>
+    apiClient.post<{
+      success: boolean;
+      data: { conversation: BusinessConversation; message: BusinessMessage };
+    }>(`/discover/traveler/conversations/${conversationId}/messages`, {
+      body,
+      ...(bookingRequestId ? { bookingRequestId } : {}),
+    }),
 };

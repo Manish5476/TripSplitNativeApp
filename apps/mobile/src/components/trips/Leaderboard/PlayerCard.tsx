@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Image } from 'react-native';
 import { useTheme } from '../../../providers/ThemeProvider';
-import { GlassCard } from '../../ui/GlassCard';
+import { Card } from '../../ui/Card';
 import { PlayerCardUI } from './PresentationModels';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
@@ -15,7 +15,7 @@ export function PlayerCard({ player, delay = 0 }: Props) {
 
   return (
     <Animated.View entering={FadeInDown.delay(delay).springify()}>
-      <GlassCard style={styles.card} intensity={theme.isDark ? 10 : 15}>
+      <Card variant="outlined" padding={16} style={styles.card}>
         <View style={styles.rankContainer}>
           <Text style={[styles.rank, { color: theme.colors.textSecondary }]}>
             {player.rank}
@@ -29,19 +29,19 @@ export function PlayerCard({ player, delay = 0 }: Props) {
             style={[
               styles.progressRing,
               {
-                borderColor: theme.colors.primary,
+                borderColor: theme.colors.accent,
                 borderRightColor:
                   player.progressPercentage < 50
                     ? 'transparent'
-                    : theme.colors.primary,
+                    : theme.colors.accent,
                 borderBottomColor:
                   player.progressPercentage < 75
                     ? 'transparent'
-                    : theme.colors.primary,
+                    : theme.colors.accent,
                 borderLeftColor:
                   player.progressPercentage < 100
                     ? 'transparent'
-                    : theme.colors.primary,
+                    : theme.colors.accent,
               },
             ]}
           />
@@ -98,7 +98,7 @@ export function PlayerCard({ player, delay = 0 }: Props) {
             </View>
           )}
         </View>
-      </GlassCard>
+      </Card>
     </Animated.View>
   );
 }

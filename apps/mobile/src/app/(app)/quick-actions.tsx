@@ -14,20 +14,16 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-  FadeInDown,
-} from 'react-native-reanimated';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { BottomSheetModal } from '@gorhom/bottom-sheet';
+import { typeScale, radius } from '@tripsplit/design-system';
 
 import { useAuthStore } from '../../stores/auth.store';
 import { haptics } from '../../utils/haptics';
 import { useTheme } from '../../providers/ThemeProvider';
 import { GlobalBackground } from '../../components/ui/GlobalBackground';
+import { Card } from '../../components/ui/Card';
 import AppIcon from '../../components/common/AppIcon';
 import { QuickAddBottomSheet } from '../../components/expenses/QuickAddBottomSheet';
 import type { Theme } from '../../theme';
@@ -37,63 +33,110 @@ function HeroActionCard({
   icon,
   title,
   subtitle,
-  gradient,
+  primary,
   onPress,
   delay,
 }: {
   icon: string;
   title: string;
   subtitle: string;
-  gradient: readonly [string, string];
+  primary?: boolean;
   onPress: () => void;
   delay: number;
 }) {
-  const scale = useSharedValue(1);
-
-  const handlePressIn = () => {
-    scale.value = withSpring(0.96, { stiffness: 400, damping: 25 });
-    haptics.light();
-  };
-  const handlePressOut = () => {
-    scale.value = withSpring(1, { stiffness: 400, damping: 25 });
-  };
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
+  const theme = useTheme();
 
   return (
-    <Animated.View
-      entering={FadeInDown.delay(delay).duration(350).springify()}
-      style={animatedStyle}
-    >
-      <Pressable
-        onPress={onPress}
-        onPressIn={handlePressIn}
-        onPressOut={handlePressOut}
-        style={heroStyles.cardPressable}
+    <Animated.View entering={FadeInDown.delay(delay).duration(280)}>
+      <Card
+        variant="outlined"
+        padding={16}
+        onPress={() => {
+          haptics.light();
+          onPress();
+        }}
+        style={[
+          heroStyles.card,
+          primary && {
+            backgroundColor: theme.colors.accent,
+            borderColor: theme.colors.accent,
+          },
+        ]}
       >
-        <LinearGradient
-          colors={gradient}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={heroStyles.card}
-        >
-          <View style={heroStyles.topRow}>
-            <View style={heroStyles.iconWrap}>
-              <AppIcon name={icon as any} size={22} color="#FFFFFF" />
-            </View>
-            <View style={heroStyles.arrowPill}>
-              <AppIcon name="arrow-right" size={13} color="#FFFFFF" />
-            </View>
+        <View style={heroStyles.topRow}>
+          <View
+            style={[
+              heroStyles.iconWrap,
+              primary
+                ? {
+                    backgroundColor: 'rgba(0,0,0,0.14)',
+                    borderColor: 'transparent',
+                  }
+                : {
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderColor: theme.colors.border,
+                  },
+            ]}
+          >
+            <AppIcon
+              name={icon as any}
+              size={20}
+              color={primary ? theme.colors.accentOn : theme.colors.accent}
+            />
           </View>
+          <View
+            style={[
+              heroStyles.arrowPill,
+              primary
+                ? { backgroundColor: 'rgba(0,0,0,0.14)' }
+                : {
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderWidth: 1,
+                    borderColor: theme.colors.border,
+                  },
+            ]}
+          >
+            <AppIcon
+              name="arrow-right"
+              size={13}
+              color={
+                primary ? theme.colors.accentOn : theme.colors.textSecondary
+              }
+            />
+          </View>
+        </View>
 
-          <View style={heroStyles.textBlock}>
-            <Text style={heroStyles.titleText}>{title}</Text>
-            <Text style={heroStyles.subText}>{subtitle}</Text>
-          </View>
-        </LinearGradient>
-      </Pressable>
+        <View style={heroStyles.textBlock}>
+          <Text
+            style={[
+              typeScale.body,
+              {
+                color: primary
+                  ? theme.colors.accentOn
+                  : theme.colors.textPrimary,
+                fontWeight: '700',
+              },
+            ]}
+            numberOfLines={1}
+          >
+            {title}
+          </Text>
+          <Text
+            style={[
+              typeScale.caption,
+              {
+                color: primary
+                  ? theme.colors.accentOn
+                  : theme.colors.textSecondary,
+                opacity: primary ? 0.85 : 1,
+              },
+            ]}
+            numberOfLines={1}
+          >
+            {subtitle}
+          </Text>
+        </View>
+      </Card>
     </Animated.View>
   );
 }
@@ -102,63 +145,52 @@ function HeroActionCard({
 function QuickToolCard({
   icon,
   label,
-  color,
-  bg,
   onPress,
   delay,
   theme,
 }: {
   icon: string;
   label: string;
-  color: string;
-  bg: string;
   onPress: () => void;
   delay: number;
   theme: Theme;
 }) {
-  const scale = useSharedValue(1);
-
-  const handlePressIn = () => {
-    scale.value = withSpring(0.95, { stiffness: 400, damping: 25 });
-    haptics.light();
-  };
-  const handlePressOut = () => {
-    scale.value = withSpring(1, { stiffness: 400, damping: 25 });
-  };
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
-
   return (
-    <Animated.View
-      entering={FadeInDown.delay(delay).duration(350).springify()}
-      style={animatedStyle}
-    >
-      <Pressable
-        onPress={onPress}
-        onPressIn={handlePressIn}
-        onPressOut={handlePressOut}
-        style={[
-          toolStyles.card,
-          {
-            backgroundColor: theme.colors.surface,
-            borderColor: theme.isDark
-              ? 'rgba(255,255,255,0.08)'
-              : 'rgba(15,23,42,0.06)',
-          },
-        ]}
+    <Animated.View entering={FadeInDown.delay(delay).duration(280)}>
+      <Card
+        variant="outlined"
+        padding={12}
+        onPress={() => {
+          haptics.light();
+          onPress();
+        }}
+        style={toolStyles.card}
       >
-        <View style={[toolStyles.iconAura, { backgroundColor: bg }]}>
-          <AppIcon name={icon as any} size={19} color={color} />
+        <View
+          style={[
+            toolStyles.iconAura,
+            {
+              backgroundColor: theme.colors.surfaceElevated,
+              borderColor: theme.colors.border,
+            },
+          ]}
+        >
+          <AppIcon name={icon as any} size={18} color={theme.colors.accent} />
         </View>
         <Text
-          style={[toolStyles.label, { color: theme.colors.textPrimary }]}
+          style={[
+            typeScale.micro,
+            {
+              color: theme.colors.textPrimary,
+              fontWeight: '600',
+              textAlign: 'center',
+            },
+          ]}
           numberOfLines={1}
         >
           {label}
         </Text>
-      </Pressable>
+      </Card>
     </Animated.View>
   );
 }
@@ -235,34 +267,31 @@ export default function QuickActionsScreen() {
 
   const heroActions = [
     {
-      icon: 'map',
-      title: 'New Trip',
-      subtitle: 'Plan expedition',
-      gradient: ['#38BDF8', '#2563EB'] as const,
-      onPress: () => handleAction('/create-trip'),
-    },
-    {
       icon: 'credit-card',
       title: 'Add Expense',
       subtitle: 'Log direct cost',
-      gradient: ['#F43F5E', '#E11D48'] as const,
+      primary: true,
       onPress: () => {
         haptics.medium();
         quickAddRef.current?.present();
       },
     },
     {
+      icon: 'map',
+      title: 'New Trip',
+      subtitle: 'Plan expedition',
+      onPress: () => handleAction('/create-trip'),
+    },
+    {
       icon: 'camera',
       title: 'Scan Receipt',
       subtitle: 'Auto-extract items',
-      gradient: ['#A855F7', '#6D28D9'] as const,
       onPress: handleScanReceipt,
     },
     {
       icon: 'check-circle',
       title: 'Settle Balances',
       subtitle: 'Clear IOUs',
-      gradient: ['#10B981', '#059669'] as const,
       onPress: () => handleAction('/(app)/settlements'),
     },
   ];
@@ -271,44 +300,32 @@ export default function QuickActionsScreen() {
     {
       icon: 'user-plus',
       label: 'Join Trip',
-      color: '#2563EB',
-      bg: '#EFF6FF',
       onPress: () => handleAction('/(app)/trips/join'),
     },
     {
       icon: 'zap',
       label: 'UPI Settle',
-      color: '#10B981',
-      bg: '#ECFDF5',
       onPress: () => handleAction('/(app)/settlements'),
     },
     {
       icon: 'share-2',
       label: 'Share App',
-      color: '#8B5CF6',
-      bg: '#EDE9FE',
       onPress: handleShare,
     },
     {
       icon: 'bar-chart-2',
       label: 'Analytics',
-      color: '#06B6D4',
-      bg: '#CFFAFE',
       onPress: () => handleAction('/(app)/analytics'),
     },
     {
       icon: 'users',
       label: 'Companions',
-      color: '#F59E0B',
-      bg: '#FEF3C7',
       onPress: () => handleAction('/(app)/friends'),
     },
     {
       icon: 'settings',
       label: 'Preferences',
-      color: '#71717A',
-      bg: '#F4F4F5',
-      onPress: () => handleAction('/(app)/settings/privacy'),
+      onPress: () => handleAction('/(app)/privacy'),
     },
   ];
 
@@ -342,19 +359,19 @@ export default function QuickActionsScreen() {
                 <View style={{ flex: 1 }}>
                   <Text
                     style={[
-                      styles.greetingTitle,
-                      { color: theme.colors.textPrimary },
+                      typeScale.title,
+                      { color: theme.colors.textPrimary, fontWeight: '700' },
                     ]}
                   >
-                    Hey {userName}! 👋
+                    Hey {userName}
                   </Text>
                   <Text
                     style={[
-                      styles.greetingSub,
-                      { color: theme.colors.textPrimary, opacity: 0.9 },
+                      typeScale.caption,
+                      { color: theme.colors.textSecondary, marginTop: 2 },
                     ]}
                   >
-                    What action would you like to take?
+                    What would you like to do?
                   </Text>
                 </View>
 
@@ -364,9 +381,7 @@ export default function QuickActionsScreen() {
                     styles.closeBtn,
                     {
                       backgroundColor: theme.colors.surface,
-                      borderColor: theme.isDark
-                        ? 'rgba(255,255,255,0.08)'
-                        : 'rgba(15,23,42,0.06)',
+                      borderColor: theme.colors.border,
                     },
                   ]}
                   hitSlop={8}
@@ -383,7 +398,7 @@ export default function QuickActionsScreen() {
               <Text
                 style={[
                   styles.sectionLabel,
-                  { color: theme.colors.textPrimary, opacity: 0.8 },
+                  { color: theme.colors.textTertiary },
                 ]}
               >
                 PRIMARY ACTIONS
@@ -392,7 +407,7 @@ export default function QuickActionsScreen() {
               <View style={styles.heroGrid}>
                 {heroActions.map((action, idx) => (
                   <View key={action.title} style={{ width: heroColWidth }}>
-                    <HeroActionCard {...action} delay={80 + idx * 40} />
+                    <HeroActionCard {...action} delay={40 + idx * 30} />
                   </View>
                 ))}
               </View>
@@ -402,9 +417,8 @@ export default function QuickActionsScreen() {
                 style={[
                   styles.sectionLabel,
                   {
-                    color: theme.colors.textPrimary,
-                    opacity: 0.8,
-                    marginTop: 28,
+                    color: theme.colors.textTertiary,
+                    marginTop: 24,
                   },
                 ]}
               >
@@ -416,7 +430,7 @@ export default function QuickActionsScreen() {
                   <View key={tool.label} style={{ width: toolColWidth }}>
                     <QuickToolCard
                       {...tool}
-                      delay={180 + idx * 30}
+                      delay={120 + idx * 25}
                       theme={theme}
                     />
                   </View>
@@ -457,22 +471,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 20,
   },
-  greetingTitle: {
-    fontSize: 28,
-    fontWeight: '900',
-    letterSpacing: -0.6,
-    textShadowColor: 'rgba(0,0,0,0.2)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3,
-  },
-  greetingSub: {
-    fontSize: 14,
-    fontWeight: '600',
-    marginTop: 4,
-    textShadowColor: 'rgba(0,0,0,0.2)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 2,
-  },
   closeBtn: {
     width: 40,
     height: 40,
@@ -480,29 +478,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    ...Platform.select({
-      web: {
-        boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
-      } as any,
-      default: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 6,
-        elevation: 3,
-      },
-    }),
   },
 
   sectionLabel: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1.2,
+    ...typeScale.micro,
+    fontWeight: '700',
+    letterSpacing: 1.0,
     marginBottom: 12,
     paddingLeft: 2,
-    textShadowColor: 'rgba(0,0,0,0.18)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 2,
   },
 
   // Hero Grid (2 columns on mobile, 4 on desktop)
@@ -522,33 +505,9 @@ const styles = StyleSheet.create({
 });
 
 const heroStyles = StyleSheet.create({
-  cardPressable: {
-    width: '100%',
-  },
   card: {
-    borderRadius: 22,
-    padding: 16,
-    height: 128,
+    height: 124,
     justifyContent: 'space-between',
-
-    ...Platform.select({
-      web: {
-        boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
-      } as any,
-
-      default: {
-        shadowColor: '#000',
-
-        shadowOffset: {
-          width: 0,
-          height: 4,
-        },
-
-        shadowOpacity: 0.15,
-        shadowRadius: 10,
-        elevation: 5,
-      },
-    }),
   },
   topRow: {
     flexDirection: 'row',
@@ -559,7 +518,7 @@ const heroStyles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.22)',
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -567,67 +526,27 @@ const heroStyles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: 'rgba(255,255,255,0.22)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   textBlock: {
-    gap: 1,
-  },
-  titleText: {
-    fontSize: 15,
-    fontWeight: '900',
-    color: '#FFFFFF',
-    letterSpacing: -0.3,
-  },
-  subText: {
-    fontSize: 11,
-    color: 'rgba(255,255,255,0.9)',
-    fontWeight: '600',
+    gap: 2,
   },
 });
 
 const toolStyles = StyleSheet.create({
   card: {
-    borderRadius: 20,
-    paddingVertical: 14,
-    paddingHorizontal: 6,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
     gap: 8,
-    minHeight: 96,
-
-    ...Platform.select({
-      web: {
-        boxShadow: '0 4px 16px rgba(0,0,0,0.06)',
-      } as any,
-
-      default: {
-        shadowColor: '#000',
-
-        shadowOffset: {
-          width: 0,
-          height: 3,
-        },
-
-        shadowOpacity: 0.08,
-        shadowRadius: 8,
-        elevation: 3,
-      },
-    }),
+    minHeight: 92,
   },
   iconAura: {
     width: 40,
     height: 40,
-    borderRadius: 13,
+    borderRadius: 12,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  label: {
-    fontSize: 11.5,
-    fontWeight: '800',
-    letterSpacing: -0.2,
-    textAlign: 'center',
   },
 });

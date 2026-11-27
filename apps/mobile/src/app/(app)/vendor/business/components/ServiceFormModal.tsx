@@ -12,6 +12,7 @@ import { Typography } from '../../../../../components/ui/Typography';
 import { Button } from '../../../../../components/ui/Button';
 import AppIcon from '../../../../../components/common/AppIcon';
 import { ServiceFacilityForm } from '../../../../../components/vendor/ServiceFacilityForm';
+import type { ServiceStatus } from '../../../../../types/local.types';
 
 export interface ServiceFormModalProps {
   visible: boolean;
@@ -29,6 +30,8 @@ export interface ServiceFormModalProps {
   setServiceDescription: (v: string) => void;
   serviceAttributes: Record<string, any>;
   setServiceAttributes: (v: Record<string, any>) => void;
+  serviceStatus?: ServiceStatus;
+  setServiceStatus?: (s: ServiceStatus) => void;
   businessMedia?: any[];
   onSubmit: () => void;
   loading: boolean;
@@ -85,6 +88,8 @@ export const ServiceFormModal: React.FC<ServiceFormModalProps> = ({
   setServiceDescription,
   serviceAttributes,
   setServiceAttributes,
+  serviceStatus = 'published',
+  setServiceStatus,
   businessMedia = [],
   onSubmit,
   loading,
@@ -299,6 +304,62 @@ export const ServiceFormModal: React.FC<ServiceFormModalProps> = ({
               onChangeText={setServiceDescription}
               multiline
             />
+
+            {/* Visibility Status Selector (Published | Draft | Paused) */}
+            {setServiceStatus && (
+              <>
+                <Typography
+                  variant="caption"
+                  weight="bold"
+                  style={[
+                    styles.modalLabel,
+                    { color: theme.colors.textSecondary, marginTop: 12 },
+                  ]}
+                >
+                  VISIBILITY STATUS
+                </Typography>
+                <View style={styles.chipGrid}>
+                  {(
+                    [
+                      { key: 'published', label: 'Published (Live)' },
+                      { key: 'draft', label: 'Draft (Hidden)' },
+                      { key: 'paused', label: 'Paused' },
+                    ] as const
+                  ).map(opt => {
+                    const isSelected = serviceStatus === opt.key;
+                    return (
+                      <TouchableOpacity
+                        key={opt.key}
+                        onPress={() => setServiceStatus(opt.key)}
+                        style={[
+                          styles.modalChip,
+                          {
+                            backgroundColor: isSelected
+                              ? theme.colors.primary
+                              : theme.colors.surface,
+                            borderColor: isSelected
+                              ? theme.colors.primary
+                              : theme.colors.borderLight,
+                          },
+                        ]}
+                      >
+                        <Typography
+                          variant="caption"
+                          weight={isSelected ? 'bold' : 'normal'}
+                          style={{
+                            color: isSelected
+                              ? theme.colors.textInverse
+                              : theme.colors.textSecondary,
+                          }}
+                        >
+                          {opt.label}
+                        </Typography>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </>
+            )}
 
             {/* Modal Buttons */}
             <View

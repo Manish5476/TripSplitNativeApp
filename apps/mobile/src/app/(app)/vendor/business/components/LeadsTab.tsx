@@ -232,7 +232,7 @@ export function LeadsTab({ leads }: LeadsTabProps) {
           title={`No ${filter !== 'ALL' ? filter.toLowerCase() : 'customer'} interactions`}
           description={
             filter === 'ALL'
-              ? 'When travelers call, message, or request directions to your venue, their intent logs will show here.'
+              ? 'When travelers call, message, or request directions to your business, their intent logs will show here.'
               : `There are currently no customer inquiries matching the "${filter.toLowerCase()}" filter.`
           }
           actionLabel={filter !== 'ALL' ? 'Show All Leads' : undefined}

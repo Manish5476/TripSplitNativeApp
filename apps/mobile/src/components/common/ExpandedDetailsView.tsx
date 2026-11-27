@@ -118,14 +118,12 @@ export default function ExpandedDetailsView({
               style={[
                 styles.locationBox,
                 {
-                  backgroundColor: theme.colors.background,
-                  borderColor: theme.isDark
-                    ? 'rgba(255,255,255,0.06)'
-                    : 'rgba(15,23,42,0.05)',
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderColor: theme.colors.border,
                 },
               ]}
             >
-              <AppIcon name="map-pin" size={15} color={theme.colors.primary} />
+              <AppIcon name="map-pin" size={15} color={theme.colors.accent} />
               <Typography
                 variant="bodySm"
                 weight="bold"

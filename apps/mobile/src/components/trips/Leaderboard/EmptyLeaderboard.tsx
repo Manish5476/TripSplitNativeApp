@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useTheme } from '../../../providers/ThemeProvider';
-import { GlassCard } from '../../ui/GlassCard';
+import { Card } from '../../ui/Card';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 
 export function EmptyLeaderboard() {
@@ -17,7 +17,7 @@ export function EmptyLeaderboard() {
 
   return (
     <Animated.View entering={FadeInUp.duration(600).springify()}>
-      <GlassCard style={styles.container} intensity={theme.isDark ? 15 : 20}>
+      <Card variant="outlined" padding={20} style={styles.container}>
         <Text style={styles.titleEmoji}>🎉</Text>
         <Text style={[styles.title, { color: theme.colors.textPrimary }]}>
           Competition starts now!
@@ -51,12 +51,14 @@ export function EmptyLeaderboard() {
         </View>
 
         <TouchableOpacity
-          style={[styles.primaryCTA, { backgroundColor: theme.colors.primary }]}
+          style={[styles.primaryCTA, { backgroundColor: theme.colors.accent }]}
           activeOpacity={0.8}
         >
-          <Text style={styles.ctaText}>Start Earning Points</Text>
+          <Text style={[styles.ctaText, { color: theme.colors.accentOn }]}>
+            Start Earning Points
+          </Text>
         </TouchableOpacity>
-      </GlassCard>
+      </Card>
     </Animated.View>
   );
 }

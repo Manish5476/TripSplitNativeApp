@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import AppIcon from '../common/AppIcon';
 import { useTheme } from '../../providers/ThemeProvider';
 import { Theme } from '../../theme';
@@ -36,10 +36,7 @@ export function ExpenseSummary({
         entering={FadeInDown.duration(600).springify()}
         style={isDesktop ? styles.flexCard : undefined}
       >
-        <GlassCard
-          style={styles.primaryGlassCard}
-          intensity={theme.isDark ? 25 : 15}
-        >
+        <Card variant="outlined" padding={16} style={styles.primaryGlassCard}>
           <View style={styles.netBalanceRow}>
             <View>
               <Text
@@ -56,8 +53,8 @@ export function ExpenseSummary({
                   {
                     color:
                       netBalance >= 0
-                        ? theme.colors.success
-                        : theme.colors.danger,
+                        ? theme.colors.positive
+                        : theme.colors.negative,
                   },
                 ]}
               >
@@ -69,10 +66,9 @@ export function ExpenseSummary({
               style={[
                 styles.netBalanceIconBox,
                 {
-                  backgroundColor:
-                    netBalance >= 0
-                      ? `${theme.colors.success}15`
-                      : `${theme.colors.danger}15`,
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
                 },
               ]}
             >
@@ -80,17 +76,16 @@ export function ExpenseSummary({
                 name={netBalance >= 0 ? 'trending-up' : 'trending-down'}
                 size={20}
                 color={
-                  netBalance >= 0 ? theme.colors.success : theme.colors.danger
+                  netBalance >= 0
+                    ? theme.colors.positive
+                    : theme.colors.negative
                 }
               />
             </View>
           </View>
 
           <View
-            style={[
-              styles.divider,
-              { backgroundColor: theme.glass.borderTopColor },
-            ]}
+            style={[styles.divider, { backgroundColor: theme.colors.border }]}
           />
 
           <View style={styles.splitMetricsRow}>
@@ -155,7 +150,7 @@ export function ExpenseSummary({
               </Text>
             </View>
           </View>
-        </GlassCard>
+        </Card>
       </Animated.View>
 
       {/* Secondary Stats Group */}
@@ -164,21 +159,26 @@ export function ExpenseSummary({
         style={isDesktop ? styles.flexCard : undefined}
       >
         <View style={styles.secondaryGrid}>
-          <GlassCard
+          <Card
+            variant="outlined"
+            padding={14}
             style={styles.secondaryGlassCard}
-            intensity={theme.isDark ? 20 : 10}
           >
             <View style={styles.statContent}>
               <View
                 style={[
                   styles.statIconBox,
-                  { backgroundColor: `${theme.colors.primary}15` },
+                  {
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderWidth: 1,
+                    borderColor: theme.colors.border,
+                  },
                 ]}
               >
                 <AppIcon
                   name="credit-card"
                   size={16}
-                  color={theme.colors.primary}
+                  color={theme.colors.accent}
                 />
               </View>
               <View>
@@ -200,17 +200,22 @@ export function ExpenseSummary({
                 </Text>
               </View>
             </View>
-          </GlassCard>
+          </Card>
 
-          <GlassCard
+          <Card
+            variant="outlined"
+            padding={14}
             style={styles.secondaryGlassCard}
-            intensity={theme.isDark ? 20 : 10}
           >
             <View style={styles.statContent}>
               <View
                 style={[
                   styles.statIconBox,
-                  { backgroundColor: `${theme.colors.warning}15` },
+                  {
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderWidth: 1,
+                    borderColor: theme.colors.border,
+                  },
                 ]}
               >
                 <AppIcon name="clock" size={16} color={theme.colors.warning} />
@@ -234,7 +239,7 @@ export function ExpenseSummary({
                 </Text>
               </View>
             </View>
-          </GlassCard>
+          </Card>
         </View>
       </Animated.View>
     </View>
@@ -257,10 +262,7 @@ const getStyles = (theme: Theme) =>
       flex: 1,
     },
     primaryGlassCard: {
-      padding: 16,
       borderRadius: 20,
-      borderWidth: 1,
-      borderColor: theme.glass.borderTopColor,
     },
     netBalanceRow: {
       flexDirection: 'row',
@@ -327,10 +329,7 @@ const getStyles = (theme: Theme) =>
     },
     secondaryGlassCard: {
       flex: 1,
-      padding: 14,
       borderRadius: 16,
-      borderWidth: 1,
-      borderColor: theme.glass.borderTopColor,
       justifyContent: 'center',
     },
     statContent: {

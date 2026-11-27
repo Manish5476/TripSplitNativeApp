@@ -136,12 +136,12 @@ function CategoryFilterBarComponent({
                 styles.chip,
                 {
                   backgroundColor: isSelected
-                    ? theme.colors.primary
+                    ? theme.colors.accent
                     : theme.colors.surface,
                   borderColor: isSelected
-                    ? theme.colors.primary
-                    : theme.colors.borderLight,
-                  shadowColor: isSelected ? theme.colors.primary : '#000',
+                    ? theme.colors.accent
+                    : theme.colors.border,
+                  shadowColor: isSelected ? theme.colors.accent : '#000',
                   shadowOpacity: isSelected ? 0.3 : 0.04,
                   shadowRadius: isSelected ? 6 : 2,
                   elevation: isSelected ? 3 : 1,
@@ -156,7 +156,7 @@ function CategoryFilterBarComponent({
                 weight={isSelected ? 'bold' : 'medium'}
                 style={{
                   color: isSelected
-                    ? theme.colors.textInverse
+                    ? theme.colors.accentOn
                     : theme.colors.textPrimary,
                   fontSize: 12,
                 }}

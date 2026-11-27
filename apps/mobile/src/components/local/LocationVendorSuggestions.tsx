@@ -18,7 +18,7 @@ import { router } from 'expo-router';
 import { useTheme } from '../../providers/ThemeProvider';
 import { Typography } from '../ui/Typography';
 import { Badge } from '../ui/Badge';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import AppIcon from '../common/AppIcon';
 import GlobalLoader from '../common/GlobalLoader';
 import { useNearbyBusinesses } from '../../hooks/useLocal';
@@ -196,12 +196,12 @@ export function LocationVendorSuggestions({
             style={[
               styles.iconBadge,
               {
-                backgroundColor: `${theme.colors.primary}16`,
-                borderColor: `${theme.colors.primary}30`,
+                backgroundColor: theme.colors.surfaceElevated,
+                borderColor: theme.colors.border,
               },
             ]}
           >
-            <AppIcon name="compass" size={16} color={theme.colors.primary} />
+            <AppIcon name="compass" size={16} color={theme.colors.accent} />
           </View>
           <View style={styles.headerTextWrap}>
             <Typography
@@ -248,11 +248,11 @@ export function LocationVendorSuggestions({
                   styles.categoryChip,
                   {
                     backgroundColor: isSelected
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : theme.colors.surface,
                     borderColor: isSelected
-                      ? theme.colors.primary
-                      : theme.colors.borderLight,
+                      ? theme.colors.accent
+                      : theme.colors.border,
                     opacity: isEmpty && !isSelected ? 0.55 : 1,
                   },
                 ]}
@@ -262,7 +262,7 @@ export function LocationVendorSuggestions({
                   weight={isSelected ? 'bold' : 'medium'}
                   style={{
                     color: isSelected
-                      ? theme.colors.textInverse
+                      ? theme.colors.accentOn
                       : theme.colors.textSecondary,
                     fontSize: 12,
                   }}
@@ -276,8 +276,8 @@ export function LocationVendorSuggestions({
                       styles.chipCountPill,
                       {
                         backgroundColor: isSelected
-                          ? 'rgba(255, 255, 255, 0.22)'
-                          : `${theme.colors.textSecondary}14`,
+                          ? 'rgba(0, 0, 0, 0.16)'
+                          : theme.colors.surfaceElevated,
                       },
                     ]}
                   >
@@ -286,7 +286,7 @@ export function LocationVendorSuggestions({
                       weight="bold"
                       style={{
                         color: isSelected
-                          ? theme.colors.textInverse
+                          ? theme.colors.accentOn
                           : theme.colors.textSecondary,
                         fontSize: 10,
                       }}
@@ -308,7 +308,7 @@ export function LocationVendorSuggestions({
             <GlobalLoader
               variant="inline"
               size="small"
-              color={theme.colors.primary}
+              color={theme.colors.accent}
             />
             <Typography
               variant="caption"
@@ -405,7 +405,7 @@ export function LocationVendorSuggestions({
 
       {/* Empty Area State */}
       {!isLoading && businesses.length === 0 && (
-        <GlassCard variant="subtle" padding="md" style={styles.emptyCard}>
+        <Card variant="outlined" padding={16} style={styles.emptyCard}>
           <View style={styles.emptyContent}>
             <View
               style={[
@@ -440,18 +440,14 @@ export function LocationVendorSuggestions({
               </Typography>
             </View>
           </View>
-        </GlassCard>
+        </Card>
       )}
 
       {/* Empty Filtered Category State with 1-Tap Reset */}
       {!isLoading &&
         businesses.length > 0 &&
         filteredBusinesses.length === 0 && (
-          <GlassCard
-            variant="subtle"
-            padding="md"
-            style={styles.noCategoryCard}
-          >
+          <Card variant="outlined" padding={16} style={styles.noCategoryCard}>
             <View style={styles.noCategoryRow}>
               <Typography
                 variant="caption"
@@ -463,19 +459,23 @@ export function LocationVendorSuggestions({
                 onPress={() => handleSelectCategory('ALL')}
                 style={[
                   styles.resetFilterBtn,
-                  { backgroundColor: `${theme.colors.primary}18` },
+                  {
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderWidth: 1,
+                    borderColor: theme.colors.border,
+                  },
                 ]}
               >
                 <Typography
                   variant="caption"
                   weight="bold"
-                  style={{ color: theme.colors.primary, fontSize: 11 }}
+                  style={{ color: theme.colors.accent, fontSize: 11 }}
                 >
                   Show All ({businesses.length})
                 </Typography>
               </TouchableOpacity>
             </View>
-          </GlassCard>
+          </Card>
         )}
 
       {/* Horizontal Snapping Vendor Carousel */}
@@ -517,8 +517,8 @@ export function LocationVendorSuggestions({
                     width: cardWidth,
                     backgroundColor: theme.colors.surface,
                     borderColor: isAdded
-                      ? `${theme.colors.primary}60`
-                      : theme.colors.borderLight,
+                      ? theme.colors.accent
+                      : theme.colors.border,
                   },
                 ]}
               >
@@ -664,8 +664,12 @@ export function LocationVendorSuggestions({
                           styles.addNoteBtn,
                           {
                             backgroundColor: isAdded
-                              ? theme.colors.primary
-                              : `${theme.colors.primary}15`,
+                              ? theme.colors.accent
+                              : theme.colors.surfaceElevated,
+                            borderWidth: 1,
+                            borderColor: isAdded
+                              ? theme.colors.accent
+                              : theme.colors.border,
                           },
                         ]}
                       >
@@ -674,8 +678,8 @@ export function LocationVendorSuggestions({
                           size={12}
                           color={
                             isAdded
-                              ? theme.colors.textInverse
-                              : theme.colors.primary
+                              ? theme.colors.accentOn
+                              : theme.colors.accent
                           }
                         />
                         <Typography
@@ -683,8 +687,8 @@ export function LocationVendorSuggestions({
                           weight="bold"
                           style={{
                             color: isAdded
-                              ? theme.colors.textInverse
-                              : theme.colors.primary,
+                              ? theme.colors.accentOn
+                              : theme.colors.accent,
                             fontSize: 11,
                             marginLeft: 4,
                           }}
@@ -823,7 +827,7 @@ const styles = StyleSheet.create({
   imageWrapper: {
     width: '100%',
     position: 'relative',
-    backgroundColor: '#0F172A',
+    backgroundColor: '#141416',
   },
   image: {
     width: '100%',
@@ -839,7 +843,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   categoryPill: {
-    backgroundColor: 'rgba(15, 23, 42, 0.78)',
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 999,
@@ -854,7 +858,7 @@ const styles = StyleSheet.create({
   floatingRatingPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(15, 23, 42, 0.82)',
+    backgroundColor: 'rgba(0, 0, 0, 0.78)',
     paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: 999,
@@ -872,7 +876,7 @@ const styles = StyleSheet.create({
     left: 8,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(15, 23, 42, 0.75)',
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
     paddingHorizontal: 7,
     paddingVertical: 2.5,
     borderRadius: 6,

@@ -23,6 +23,8 @@ import {
   useCreateVendorService,
   useUpdateVendorService,
   useDeleteVendorService,
+  useDuplicateVendorService,
+  useReorderVendorMedia,
   useUpdateBookingRequestStatus,
   useCompleteReservation,
   useRequestBusinessVerification,
@@ -33,8 +35,14 @@ import type {
   BusinessOffer,
   BusinessReview,
   BusinessService,
+  ServiceStatus,
 } from '../../../../../types/local.types';
-import { VendorManageTabKey } from '../components/BusinessManageTabs';
+import type { VendorManageTabKey } from '../components/BusinessManageTabs';
+import { getBusinessCounts } from '../../../../../utils/businessSelectors';
+import {
+  businessServiceFormSchema,
+  extractZodFieldErrors,
+} from '../../../../../utils/businessValidation';
 
 export function useVendorBusinessController(id?: string) {
   const [activeTab, setActiveTab] = useState<VendorManageTabKey>('OVERVIEW');
@@ -44,6 +52,7 @@ export function useVendorBusinessController(id?: string) {
   const {
     data: business,
     isLoading: isLoadingBusiness,
+    error: businessError,
     refetch: refetchBusiness,
   } = useVendorBusinessDetail(id);
   const { data: overview, refetch: refetchOverview } = useVendorOverview(id);
@@ -127,30 +136,38 @@ export function useVendorBusinessController(id?: string) {
   const createServiceMutation = useCreateVendorService();
   const updateServiceMutation = useUpdateVendorService();
   const deleteServiceMutation = useDeleteVendorService();
+  const duplicateServiceMutation = useDuplicateVendorService();
   const uploadMediaMutation = useUploadVendorMedia();
   const deleteMediaMutation = useDeleteVendorMedia();
   const setCoverMediaMutation = useSetCoverMedia();
+  const reorderMediaMutation = useReorderVendorMedia();
   const createOfferMutation = useCreateVendorOffer();
   const updateOfferStatusMutation = useUpdateVendorOfferStatus();
   const deleteOfferMutation = useDeleteVendorOffer();
   const replyToReviewMutation = useReplyToReview();
   const updateBusinessMutation = useUpdateVendorBusiness();
 
-  // ── Telemetry Counts ──
-  const counts = {
-    services: services.length,
-    offers: offers.length,
-    photos: media.length,
-    reviews: reviews.length,
-    bookings: bookingRequests.filter(b => {
-      const s = String(b?.status || '').toUpperCase();
-      return s === 'REQUESTED' || s === 'PENDING';
-    }).length,
-    reservations: reservations.filter(r => {
-      const s = String(r?.status || '').toUpperCase();
-      return s === 'CONFIRMED' || s === 'ACTIVE';
-    }).length,
+  // ── Telemetry Counts (single source of truth shared with list cards) ──
+  const pendingReqCount = bookingRequests.filter(b => {
+    const s = String(b?.status || '').toUpperCase();
+    return s === 'REQUESTED' || s === 'PENDING';
+  }).length;
+  const activeReservationsCount = reservations.filter(r => {
+    const s = String(r?.status || '').toUpperCase();
+    return s === 'CONFIRMED' || s === 'ACTIVE';
+  }).length;
+  const unifiedCounts = getBusinessCounts(business, {
+    services,
+    media,
+    offers,
+    reviews,
+    pendingRequests: pendingReqCount,
+    reservations: activeReservationsCount,
     leads: leads.length,
+  });
+  const counts = {
+    ...unifiedCounts,
+    bookings: unifiedCounts.pendingRequests,
   };
 
   // ── Pull-to-Refresh ──
@@ -185,10 +202,7 @@ export function useVendorBusinessController(id?: string) {
       await updateBusinessMutation.mutateAsync({ id, data });
       setIsEditProfileModalOpen(false);
       refetchBusiness();
-      Alert.alert(
-        'Profile Updated',
-        'Your business details and store profile have been successfully saved!',
-      );
+      Alert.alert('Profile Updated', 'Your business profile has been saved.');
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed to update business profile.');
     } finally {
@@ -196,16 +210,79 @@ export function useVendorBusinessController(id?: string) {
     }
   };
 
+  const handleAutoSaveProfile = async (data: Partial<Business>) => {
+    if (!id) return;
+    await updateBusinessMutation.mutateAsync({ id, data });
+    refetchBusiness();
+    refetchCompleteness();
+  };
+
+  const [optimisticIsOpen, setOptimisticIsOpen] = useState<boolean | null>(
+    null,
+  );
+  const [isTogglingOpen, setIsTogglingOpen] = useState(false);
+  const isOpen =
+    optimisticIsOpen !== null
+      ? optimisticIsOpen
+      : (business as any)?.isOpen !== false;
+
+  const handleToggleOpen = async (nextVal?: boolean) => {
+    if (!id || isTogglingOpen) return;
+    const targetOpen = nextVal !== undefined ? nextVal : !isOpen;
+    setOptimisticIsOpen(targetOpen);
+    setIsTogglingOpen(true);
+    try {
+      await updateBusinessMutation.mutateAsync({
+        id,
+        data: { isOpen: targetOpen } as any,
+      });
+      refetchBusiness();
+    } catch (err: any) {
+      setOptimisticIsOpen(null);
+      Alert.alert('Error', err?.message || 'Could not update open status.');
+    } finally {
+      setIsTogglingOpen(false);
+    }
+  };
+
+  const handleToggleBusinessActive = async (
+    nextStatus: 'active' | 'inactive',
+  ) => {
+    if (!id) return;
+    try {
+      await updateBusinessMutation.mutateAsync({
+        id,
+        data: { status: nextStatus } as any,
+      });
+      refetchBusiness();
+      Alert.alert(
+        nextStatus === 'inactive' ? 'Business Paused' : 'Business Reactivated',
+        nextStatus === 'inactive'
+          ? 'Your business is paused and hidden from traveler search.'
+          : 'Your business is active again.',
+      );
+    } catch (err: any) {
+      Alert.alert(
+        'Error',
+        err?.message || 'Failed to update business visibility.',
+      );
+    }
+  };
+
   // ── Quick Cover Upload ──
   const [isUploadingQuickCover, setIsUploadingQuickCover] = useState(false);
+  const [coverUploadError, setCoverUploadError] = useState<string | null>(null);
 
   const handleQuickChangeCover = async (useCamera = false) => {
     if (!id) return;
+    setCoverUploadError(null);
     try {
       const options: any = {
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
         allowsEditing: true,
-        quality: 0.85,
+        quality: 0.78,
+        maxWidth: 1600,
+        maxHeight: 1600,
       };
 
       const result = useCamera
@@ -216,28 +293,25 @@ export function useVendorBusinessController(id?: string) {
         setIsUploadingQuickCover(true);
         const res = await usersApi.uploadProfilePicture(result.assets[0].uri);
         const uploadedUrl = res.data?.photoURL || res.data?.url;
-        if (uploadedUrl) {
-          await uploadMediaMutation.mutateAsync({
-            businessId: id,
-            data: {
-              url: uploadedUrl,
-              mediaType: 'cover',
-              isCover: true,
-              provider: 'url',
-            },
-          });
-          refetchMedia();
-          Alert.alert(
-            'Storefront Banner Updated',
-            'Your new storefront banner has been published and is live!',
-          );
+        if (!uploadedUrl) {
+          throw new Error('Upload succeeded without an image URL.');
         }
+        await uploadMediaMutation.mutateAsync({
+          businessId: id,
+          data: {
+            url: uploadedUrl,
+            mediaType: 'cover',
+            isCover: true,
+            provider: 'url',
+          },
+        });
+        refetchMedia();
+        refetchBusiness();
+        Alert.alert('Cover Photo Updated', 'Your new cover photo is now live.');
       }
     } catch (err: any) {
-      Alert.alert(
-        'Upload Error',
-        err.message || 'Failed to update storefront banner.',
-      );
+      const msg = err?.message || 'Failed to update cover photo.';
+      setCoverUploadError(msg);
     } finally {
       setIsUploadingQuickCover(false);
     }
@@ -253,6 +327,8 @@ export function useVendorBusinessController(id?: string) {
   const [servicePrice, setServicePrice] = useState('');
   const [serviceUnit, setServiceUnit] = useState('per night');
   const [serviceDescription, setServiceDescription] = useState('');
+  const [serviceStatus, setServiceStatus] =
+    useState<ServiceStatus>('published');
   const [isSubmittingService, setIsSubmittingService] = useState(false);
 
   const [isEditServiceModalOpen, setIsEditServiceModalOpen] = useState(false);
@@ -265,6 +341,8 @@ export function useVendorBusinessController(id?: string) {
   const [editServicePrice, setEditServicePrice] = useState('');
   const [editServiceUnit, setEditServiceUnit] = useState('per night');
   const [editServiceDescription, setEditServiceDescription] = useState('');
+  const [editServiceStatus, setEditServiceStatus] =
+    useState<ServiceStatus>('published');
   const [isSubmittingEditService, setIsSubmittingEditService] = useState(false);
 
   const handleOpenEditServiceModal = (svc: BusinessService) => {
@@ -279,6 +357,9 @@ export function useVendorBusinessController(id?: string) {
         (svc.serviceType === 'room' ? 'per night' : 'per person'),
     );
     setEditServiceDescription(svc.description || '');
+    setEditServiceStatus(
+      svc.status || (svc.isAvailable === false ? 'paused' : 'published'),
+    );
     const attrs = { ...(svc.attributes || {}) };
     if (!attrs.imageUrl && svc.images?.[0]?.url) {
       attrs.imageUrl = svc.images[0].url;
@@ -288,13 +369,24 @@ export function useVendorBusinessController(id?: string) {
   };
 
   const handleAddService = async () => {
-    if (!serviceName.trim()) {
-      Alert.alert('Validation Error', 'Service name is required.');
-      return;
-    }
-    const priceNum = parseFloat(servicePrice);
-    if (isNaN(priceNum) || priceNum < 0) {
-      Alert.alert('Validation Error', 'Please enter a valid price.');
+    const rawPrice = servicePrice.trim();
+    const priceNum = rawPrice === '' ? -1 : Number(rawPrice);
+    const parsed = businessServiceFormSchema.safeParse({
+      serviceName,
+      serviceType: serviceType || 'other',
+      description: serviceDescription.trim() || undefined,
+      priceMinor: isNaN(priceNum) ? -1 : Math.round(priceNum * 100),
+      priceUnit:
+        serviceUnit.trim() ||
+        (serviceType === 'room' ? 'per night' : 'per person'),
+      status: serviceStatus,
+    });
+    if (!parsed.success) {
+      const firstErr = Object.values(extractZodFieldErrors(parsed))[0];
+      Alert.alert(
+        'Check Service Details',
+        firstErr || 'Please check service name and price.',
+      );
       return;
     }
     if (!id) return;
@@ -305,15 +397,17 @@ export function useVendorBusinessController(id?: string) {
       await createServiceMutation.mutateAsync({
         businessId: id,
         data: {
-          serviceName: serviceName.trim(),
-          serviceType: serviceType || 'other',
-          basePriceMinor: Math.round(priceNum * 100),
+          serviceName: parsed.data.serviceName,
+          serviceType: parsed.data.serviceType,
+          basePriceMinor: parsed.data.priceMinor,
           priceUnit:
-            serviceUnit.trim() ||
-            (serviceType === 'room' ? 'per night' : 'per person'),
-          description: serviceDescription.trim() || undefined,
+            parsed.data.priceUnit ||
+            (parsed.data.serviceType === 'room' ? 'per night' : 'per person'),
+          description: parsed.data.description,
+          status: parsed.data.status,
+          isAvailable: parsed.data.status === 'published',
           images: photoUrl
-            ? [{ url: photoUrl, altText: serviceName.trim() }]
+            ? [{ url: photoUrl, altText: parsed.data.serviceName }]
             : undefined,
           attributes:
             Object.keys(serviceAttributes).length > 0
@@ -328,6 +422,7 @@ export function useVendorBusinessController(id?: string) {
       setServiceType('room');
       setServiceAttributes({});
       setServiceUnit('per night');
+      setServiceStatus('published');
       refetchServices();
       Alert.alert('Success', 'Service created successfully!');
     } catch (err: any) {
@@ -338,13 +433,24 @@ export function useVendorBusinessController(id?: string) {
   };
 
   const handleUpdateService = async () => {
-    if (!editServiceName.trim()) {
-      Alert.alert('Validation Error', 'Service name is required.');
-      return;
-    }
-    const priceNum = parseFloat(editServicePrice);
-    if (isNaN(priceNum) || priceNum < 0) {
-      Alert.alert('Validation Error', 'Please enter a valid price.');
+    const rawPrice = editServicePrice.trim();
+    const priceNum = rawPrice === '' ? -1 : Number(rawPrice);
+    const parsed = businessServiceFormSchema.safeParse({
+      serviceName: editServiceName,
+      serviceType: editServiceType || 'other',
+      description: editServiceDescription.trim() || undefined,
+      priceMinor: isNaN(priceNum) ? -1 : Math.round(priceNum * 100),
+      priceUnit:
+        editServiceUnit.trim() ||
+        (editServiceType === 'room' ? 'per night' : 'per person'),
+      status: editServiceStatus,
+    });
+    if (!parsed.success) {
+      const firstErr = Object.values(extractZodFieldErrors(parsed))[0];
+      Alert.alert(
+        'Check Service Details',
+        firstErr || 'Please check service name and price.',
+      );
       return;
     }
     if (!id || !editingServiceId) return;
@@ -357,15 +463,17 @@ export function useVendorBusinessController(id?: string) {
         businessId: id,
         serviceId: editingServiceId,
         data: {
-          serviceName: editServiceName.trim(),
-          serviceType: editServiceType || 'other',
-          basePriceMinor: Math.round(priceNum * 100),
+          serviceName: parsed.data.serviceName,
+          serviceType: parsed.data.serviceType,
+          basePriceMinor: parsed.data.priceMinor,
           priceUnit:
-            editServiceUnit.trim() ||
-            (editServiceType === 'room' ? 'per night' : 'per person'),
-          description: editServiceDescription.trim() || undefined,
+            parsed.data.priceUnit ||
+            (parsed.data.serviceType === 'room' ? 'per night' : 'per person'),
+          description: parsed.data.description,
+          status: parsed.data.status,
+          isAvailable: parsed.data.status === 'published',
           images: photoUrl
-            ? [{ url: photoUrl, altText: editServiceName.trim() }]
+            ? [{ url: photoUrl, altText: parsed.data.serviceName }]
             : undefined,
           attributes:
             Object.keys(editServiceAttributes).length > 0
@@ -382,6 +490,67 @@ export function useVendorBusinessController(id?: string) {
     } finally {
       setIsSubmittingEditService(false);
     }
+  };
+
+  const handleToggleServiceStatus = async (
+    serviceId: string,
+    nextStatus: 'published' | 'paused',
+  ) => {
+    if (!id) return;
+    try {
+      await updateServiceMutation.mutateAsync({
+        businessId: id,
+        serviceId,
+        data: { status: nextStatus, isAvailable: nextStatus === 'published' },
+      });
+      refetchServices();
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'Failed to change service status.');
+    }
+  };
+
+  const handleDuplicateService = async (serviceId: string) => {
+    if (!id) return;
+    try {
+      await duplicateServiceMutation.mutateAsync({ businessId: id, serviceId });
+      refetchServices();
+      Alert.alert(
+        'Service Duplicated',
+        'A draft copy was created. Publish it when ready.',
+      );
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'Failed to duplicate service.');
+    }
+  };
+
+  const handleArchiveService = (serviceId: string, sName: string) => {
+    Alert.alert(
+      'Archive Service',
+      `Archive "${sName}"? Travelers will no longer see or book it.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Archive',
+          style: 'destructive',
+          onPress: async () => {
+            if (!id) return;
+            try {
+              await updateServiceMutation.mutateAsync({
+                businessId: id,
+                serviceId,
+                data: { status: 'archived', isAvailable: false },
+              });
+              refetchServices();
+            } catch (err: any) {
+              Alert.alert(
+                'Error',
+                err?.message || 'Failed to archive service.',
+              );
+            }
+          },
+        },
+      ],
+    );
   };
 
   const handleDeleteService = (serviceId: string, sName: string) => {
@@ -524,13 +693,17 @@ export function useVendorBusinessController(id?: string) {
   );
   const [isUploadingMediaFile, setIsUploadingMediaFile] = useState(false);
   const [isSubmittingMedia, setIsSubmittingMedia] = useState(false);
+  const [photoUploadError, setPhotoUploadError] = useState<string | null>(null);
 
   const handlePickMediaFile = async () => {
+    setPhotoUploadError(null);
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
         allowsEditing: true,
-        quality: 0.85,
+        quality: 0.78,
+        maxWidth: 1600,
+        maxHeight: 1600,
       });
 
       if (!result.canceled && result.assets?.[0]?.uri) {
@@ -542,10 +715,9 @@ export function useVendorBusinessController(id?: string) {
         }
       }
     } catch (err: any) {
-      Alert.alert(
-        'Upload Error',
-        err.message || 'Could not process selected image.',
-      );
+      const msg = err?.message || 'Could not process selected image.';
+      setPhotoUploadError(msg);
+      Alert.alert('Upload Error', msg);
     } finally {
       setIsUploadingMediaFile(false);
     }
@@ -560,6 +732,7 @@ export function useVendorBusinessController(id?: string) {
       return;
     }
     if (!id) return;
+    setPhotoUploadError(null);
     try {
       setIsSubmittingMedia(true);
       await uploadMediaMutation.mutateAsync({
@@ -580,36 +753,51 @@ export function useVendorBusinessController(id?: string) {
         'Your photo has been uploaded and queued for verified display.',
       );
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to upload photo.');
+      const msg = err?.message || 'Failed to upload photo.';
+      setPhotoUploadError(msg);
+      Alert.alert('Error', msg);
     } finally {
       setIsSubmittingMedia(false);
     }
   };
 
+  const handleReorderPhotos = async (orderedMedia: any[]) => {
+    if (!id || !Array.isArray(orderedMedia) || orderedMedia.length === 0)
+      return;
+    const updates = orderedMedia
+      .filter(m => m?.id)
+      .map((m, idx) => ({ id: m.id, sortOrder: idx }));
+    try {
+      await reorderMediaMutation.mutateAsync({ businessId: id, updates });
+      refetchMedia();
+    } catch (err: any) {
+      Alert.alert(
+        'Reorder Error',
+        err?.message || 'Could not save photo order.',
+      );
+    }
+  };
+
   const handleDeleteMedia = (mediaId: string) => {
-    Alert.alert(
-      'Delete Photo',
-      'Are you sure you want to remove this photo from your shop listing?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            if (!id) return;
-            try {
-              await deleteMediaMutation.mutateAsync({
-                mediaId,
-                businessId: id,
-              });
-              refetchMedia();
-            } catch (err: any) {
-              Alert.alert('Error', err.message || 'Failed to delete photo.');
-            }
-          },
+    Alert.alert('Delete Photo', 'Remove this photo from your business?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          if (!id) return;
+          try {
+            await deleteMediaMutation.mutateAsync({
+              mediaId,
+              businessId: id,
+            });
+            refetchMedia();
+          } catch (err: any) {
+            Alert.alert('Error', err.message || 'Failed to delete photo.');
+          }
         },
-      ],
-    );
+      },
+    ]);
   };
 
   const handleSetCover = async (mediaId: string) => {
@@ -671,7 +859,13 @@ export function useVendorBusinessController(id?: string) {
   // ── Bookings & Reservations Actions ──
   const handleBookingAction = async (
     requestId: string,
-    status: 'ACCEPTED' | 'DECLINED' | 'REJECTED',
+    status:
+      | 'ACCEPTED'
+      | 'CONFIRMED'
+      | 'DECLINED'
+      | 'REJECTED'
+      | 'COMPLETED'
+      | 'CANCELLED',
     rejectionReason?: string,
   ) => {
     try {
@@ -717,6 +911,7 @@ export function useVendorBusinessController(id?: string) {
   return {
     business,
     isLoadingBusiness,
+    businessError,
     activeTab,
     setActiveTab,
     refreshing,
@@ -735,13 +930,20 @@ export function useVendorBusinessController(id?: string) {
     isRequestingVerification: requestVerificationMutation.isPending,
     isUpdatingBooking: updateBookingMutation.isPending,
     isCompletingReservation: completeReservationMutation.isPending,
-    // Edit Profile
+    // Edit Profile & Operations
     isEditProfileModalOpen,
     setIsEditProfileModalOpen,
     isSavingProfile,
     handleSaveProfile,
+    handleAutoSaveProfile,
+    isOpen,
+    isTogglingOpen,
+    handleToggleOpen,
+    handleToggleBusinessActive,
+    isUpdatingBusiness: updateBusinessMutation.isPending,
     // Quick Cover
     isUploadingQuickCover,
+    coverUploadError,
     handleQuickChangeCover,
     // Services
     isAddServiceModalOpen,
@@ -758,6 +960,8 @@ export function useVendorBusinessController(id?: string) {
     setServiceUnit,
     serviceDescription,
     setServiceDescription,
+    serviceStatus,
+    setServiceStatus,
     isSubmittingService,
     handleAddService,
     isEditServiceModalOpen,
@@ -775,10 +979,15 @@ export function useVendorBusinessController(id?: string) {
     setEditServiceUnit,
     editServiceDescription,
     setEditServiceDescription,
+    editServiceStatus,
+    setEditServiceStatus,
     isSubmittingEditService,
     handleOpenEditServiceModal,
     handleUpdateService,
     handleDeleteService,
+    handleToggleServiceStatus,
+    handleDuplicateService,
+    handleArchiveService,
     // Offers
     isAddOfferModalOpen,
     setIsAddOfferModalOpen,
@@ -805,10 +1014,12 @@ export function useVendorBusinessController(id?: string) {
     setMediaType,
     isUploadingMediaFile,
     isSubmittingMedia,
+    photoUploadError,
     handlePickMediaFile,
     handleAddMedia,
     handleDeleteMedia,
     handleSetCover,
+    handleReorderPhotos,
     // Reviews
     isReplyModalOpen,
     setIsReplyModalOpen,

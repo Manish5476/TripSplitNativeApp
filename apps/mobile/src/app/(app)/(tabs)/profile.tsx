@@ -23,7 +23,15 @@ import GlobalLoader from '../../../components/common/GlobalLoader';
 import AppIcon from '../../../components/common/AppIcon';
 import { GlobalBackground } from '../../../components/ui/GlobalBackground';
 import { GlassCard } from '../../../components/ui/GlassCard';
-import { useAuthStore } from '../../../stores/auth.store';
+import { ModeSwitch } from '../../../components/navigation/ModeSwitch';
+import { useModeFlip } from '../../../components/navigation/ModeSwitchContext';
+import {
+  useAuthStore,
+  getUserRoles,
+  getUserActiveMode,
+  isAdminUser,
+} from '../../../stores/auth.store';
+import { normalizeApiError } from '../../../utils/error';
 import { useVerifyUpi } from '../../../hooks';
 import { useQuickStats } from '../../../hooks/useAnalytics';
 import { achievements } from '../../../utils/achievements';
@@ -131,10 +139,16 @@ export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { user, logout } = useAuthStore();
+  const { switchModeWithFlip } = useModeFlip();
   const { data: quickStats } = useQuickStats();
   const { mutate: verifyUpi, isPending: isVerifying } = useVerifyUpi();
 
   const [refreshing, setRefreshing] = useState(false);
+
+  const userRoles = useMemo(() => getUserRoles(user), [user]);
+  const activeMode = useMemo(() => getUserActiveMode(user), [user]);
+  const hasVendorRole = userRoles.includes('vendor');
+  const isAdmin = useMemo(() => isAdminUser(user), [user]);
 
   const isDesktop = width >= 860;
   const isWideDesktop = width >= 1180;
@@ -340,6 +354,95 @@ export default function ProfileScreen() {
                   <Text style={styles.heroStatLabel}>AWARDS</Text>
                 </View>
               </View>
+            </GlassCard>
+
+            {/* Workspace Role & Active Mode Switcher */}
+            <GlassCard
+              style={styles.bentoTile}
+              intensity={theme.isDark ? 18 : 30}
+            >
+              <View style={styles.tileHeader}>
+                <View style={styles.planTitleGroup}>
+                  <AppIcon
+                    name={activeMode === 'vendor' ? 'store' : 'user'}
+                    size={15}
+                    color={theme.colors.primary}
+                  />
+                  <Text
+                    style={[
+                      styles.tileTitle,
+                      { color: theme.colors.textPrimary },
+                    ]}
+                  >
+                    Account Mode & Roles
+                  </Text>
+                </View>
+                <View
+                  style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}
+                >
+                  {userRoles.map(role => (
+                    <View
+                      key={role}
+                      style={{
+                        paddingHorizontal: 8,
+                        paddingVertical: 3,
+                        borderRadius: 999,
+                        backgroundColor: theme.colors.surface,
+                        borderWidth: 1,
+                        borderColor: theme.colors.borderLight,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          color: theme.colors.textSecondary,
+                          fontSize: 10,
+                          fontWeight: '700',
+                          textTransform: 'uppercase',
+                        }}
+                      >
+                        {role}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+
+              <View style={{ marginTop: 10, alignItems: 'flex-start' }}>
+                <ModeSwitch />
+              </View>
+
+              {hasVendorRole ? (
+                <Pressable
+                  onPress={() => switchModeWithFlip('vendor')}
+                  style={{
+                    marginTop: 10,
+                    paddingVertical: 8,
+                    paddingHorizontal: 10,
+                    borderRadius: 10,
+                    borderWidth: 1,
+                    borderColor: theme.colors.borderLight,
+                    backgroundColor: theme.colors.card,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: theme.colors.textPrimary,
+                      fontSize: 12,
+                      fontWeight: '600',
+                    }}
+                  >
+                    Open Business Home
+                  </Text>
+                  <AppIcon
+                    name="chevron-right"
+                    size={14}
+                    color={theme.colors.textSecondary}
+                  />
+                </Pressable>
+              ) : null}
             </GlassCard>
 
             {/* Membership & Subscription Plan Bento Tile */}
@@ -620,7 +723,7 @@ export default function ProfileScreen() {
                   Preferences & System
                 </Text>
               </View>
-              {user?.role === 'admin' && (
+              {isAdmin && (
                 <>
                   <MenuRow
                     icon={
@@ -648,6 +751,16 @@ export default function ProfileScreen() {
                     onPress={() => setShowBroadcastModal(true)}
                   />
                 </>
+              )}
+              {(__DEV__ || isAdmin) && (
+                <MenuRow
+                  icon={
+                    <AppIcon name="terminal" color={theme.colors.primary} />
+                  }
+                  title="Live App & Backend Logs"
+                  sub="Inspect live API calls, errors & backend health"
+                  onPress={() => router.push('/(app)/dev/logs' as any)}
+                />
               )}
               <MenuRow
                 icon={<AppIcon name="pen-tool" />}
@@ -701,7 +814,7 @@ export default function ProfileScreen() {
                     : `You are on the latest version (v1.0.0)`
                 }
                 onPress={() => {
-                  if (user?.role === 'admin') {
+                  if (isAdmin) {
                     Alert.alert(
                       'App Version & Updates',
                       `${APP_NAME} v1.0.0 (Production)`,

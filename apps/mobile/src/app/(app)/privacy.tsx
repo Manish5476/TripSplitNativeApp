@@ -650,10 +650,15 @@ export default function PrivacyScreen() {
                 <SettingButton
                   icon="smartphone"
                   title="Two-Factor Authentication (2FA)"
-                  description="Hardware & authenticator app verification"
-                  rightText="Coming Soon"
-                  onPress={() => {}}
-                  disabled
+                  description={
+                    user?.twoFactorEnabled
+                      ? `Authenticator app active (${user.twoFactorBackupCodesRemaining ?? 0} recovery codes left)`
+                      : 'Protect your account with an authenticator app'
+                  }
+                  rightText={user?.twoFactorEnabled ? 'On' : 'Off'}
+                  onPress={() => {
+                    router.push('/(app)/profile/two-factor' as any);
+                  }}
                 />
               </GlassCard>
             </View>

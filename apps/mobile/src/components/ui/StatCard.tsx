@@ -2,9 +2,10 @@
 import React from 'react';
 import { View, Text, StyleSheet, ViewStyle } from 'react-native';
 import { useTheme } from '../../providers/ThemeProvider';
-import { GlassCard } from './GlassCard';
+import { Card } from './Card';
 import { InteractiveWrapper } from './InteractiveWrapper';
 import AppIcon from '../common/AppIcon';
+import { tabularNumbersStyle } from '@tripsplit/design-system';
 
 interface StatCardProps {
   title: string;
@@ -17,33 +18,6 @@ interface StatCardProps {
   onPress?: () => void;
   style?: ViewStyle;
 }
-
-const VARIANT_CONFIG = {
-  default: {
-    color: '#3B82F6',
-    iconBg: 'rgba(59, 130, 246, 0.12)',
-    borderColor: 'rgba(59, 130, 246, 0.25)',
-    cardBorder: 'rgba(59, 130, 246, 0.18)',
-  },
-  success: {
-    color: '#10B981',
-    iconBg: 'rgba(16, 185, 129, 0.12)',
-    borderColor: 'rgba(16, 185, 129, 0.25)',
-    cardBorder: 'rgba(16, 185, 129, 0.18)',
-  },
-  warning: {
-    color: '#F59E0B',
-    iconBg: 'rgba(245, 158, 11, 0.12)',
-    borderColor: 'rgba(245, 158, 11, 0.25)',
-    cardBorder: 'rgba(245, 158, 11, 0.18)',
-  },
-  danger: {
-    color: '#EF4444',
-    iconBg: 'rgba(239, 68, 68, 0.12)',
-    borderColor: 'rgba(239, 68, 68, 0.25)',
-    cardBorder: 'rgba(239, 68, 68, 0.18)',
-  },
-};
 
 function formatStatAmount(amount: number | string, currency?: string): string {
   if (typeof amount === 'string') return amount;
@@ -77,26 +51,36 @@ export function StatCard({
   style,
 }: StatCardProps) {
   const theme = useTheme();
-  const meta = VARIANT_CONFIG[variant] || VARIANT_CONFIG.default;
+  const accentColor =
+    variant === 'success'
+      ? theme.colors.positive
+      : variant === 'warning'
+        ? theme.colors.warning
+        : variant === 'danger'
+          ? theme.colors.negative
+          : theme.colors.accent;
   const displayValue = formatStatAmount(amount, currency);
 
   // Value text color
   let valueColor = theme.colors.textPrimary;
-  if (variant === 'danger' && Number(amount) > 0) valueColor = '#EF4444';
-  else if (variant === 'success' && Number(amount) > 0) valueColor = '#10B981';
-  else if (variant === 'warning' && Number(amount) > 0) valueColor = '#F59E0B';
+  if (variant === 'danger' && Number(amount) > 0)
+    valueColor = theme.colors.negative;
+  else if (variant === 'success' && Number(amount) > 0)
+    valueColor = theme.colors.positive;
+  else if (variant === 'warning' && Number(amount) > 0)
+    valueColor = theme.colors.warning;
 
   const cardContent = (
-    <GlassCard
-      variant="prominent"
-      padding="none"
+    <Card
+      variant="outlined"
+      padding={0}
       style={[
         styles.card,
         {
-          borderColor: theme.isDark ? meta.cardBorder : 'rgba(0, 0, 0, 0.08)',
+          borderColor:
+            variant === 'default' ? theme.colors.border : `${accentColor}35`,
         },
       ]}
-      intensity={theme.isDark ? 30 : 60}
     >
       <View style={styles.inner}>
         {/* Header Row: Icon Bubble + Title */}
@@ -104,10 +88,13 @@ export function StatCard({
           <View
             style={[
               styles.iconBox,
-              { backgroundColor: meta.iconBg, borderColor: meta.borderColor },
+              {
+                backgroundColor: theme.colors.surfaceElevated,
+                borderColor: theme.colors.border,
+              },
             ]}
           >
-            <AppIcon name={icon as any} size={15} color={meta.color} />
+            <AppIcon name={icon as any} size={15} color={accentColor} />
           </View>
           <Text
             style={[styles.title, { color: theme.colors.textSecondary }]}
@@ -120,7 +107,7 @@ export function StatCard({
         {/* Amount */}
         <View style={styles.amountWrap}>
           <Text
-            style={[styles.amount, { color: valueColor }]}
+            style={[styles.amount, tabularNumbersStyle, { color: valueColor }]}
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.7}
@@ -145,12 +132,20 @@ export function StatCard({
               <AppIcon
                 name={trend.isPositive ? 'trending-up' : 'trending-down'}
                 size={12}
-                color={trend.isPositive ? '#10B981' : '#EF4444'}
+                color={
+                  trend.isPositive
+                    ? theme.colors.positive
+                    : theme.colors.negative
+                }
               />
               <Text
                 style={[
                   styles.trendText,
-                  { color: trend.isPositive ? '#10B981' : '#EF4444' },
+                  {
+                    color: trend.isPositive
+                      ? theme.colors.positive
+                      : theme.colors.negative,
+                  },
                 ]}
               >
                 {Math.abs(trend.value)}%
@@ -165,7 +160,7 @@ export function StatCard({
           )}
         </View>
       </View>
-    </GlassCard>
+    </Card>
   );
 
   return (

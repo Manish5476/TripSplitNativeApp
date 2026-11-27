@@ -8,7 +8,7 @@ import {
   Dimensions,
 } from 'react-native';
 import Toast, { ToastConfig, BaseToastProps } from 'react-native-toast-message';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import AppIcon from './AppIcon';
 import { useTheme } from '../../providers/ThemeProvider';
 
@@ -64,11 +64,11 @@ function CustomToastItem({
     },
     info: {
       iconName: 'info',
-      iconColor: theme.colors.info || '#06B6D4',
-      borderColor: 'rgba(6, 182, 212, 0.35)',
-      accentBg: theme.colors.infoBg || 'rgba(6, 182, 212, 0.14)',
+      iconColor: theme.colors.accent,
+      borderColor: theme.colors.borderStrong,
+      accentBg: theme.colors.surfaceElevated,
       defaultTitle: 'Information',
-      actionColor: '#2563EB',
+      actionColor: theme.colors.accent,
     },
   }[toastType];
 
@@ -95,15 +95,14 @@ function CustomToastItem({
       accessibilityRole="alert"
       accessibilityLabel={`${text1 || configByType.defaultTitle}: ${text2 || ''}`}
     >
-      <GlassCard
-        variant="prominent"
-        padding="none"
-        solid={true}
+      <Card
+        variant="outlined"
+        padding={0}
         style={[
           styles.glassCard,
           {
             borderColor: configByType.borderColor,
-            backgroundColor: theme.isDark ? '#18181B' : '#FFFFFF',
+            backgroundColor: theme.colors.surfaceElevated,
           },
         ]}
       >
@@ -187,7 +186,7 @@ function CustomToastItem({
             />
           </Pressable>
         </View>
-      </GlassCard>
+      </Card>
     </Pressable>
   );
 }

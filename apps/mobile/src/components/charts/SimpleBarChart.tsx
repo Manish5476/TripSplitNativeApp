@@ -44,7 +44,7 @@ export function SimpleBarChart({
       <View style={chartStyles(theme).barsRow}>
         {data.map((item, index) => {
           const barHeight = (item.value / max) * (height - 40);
-          const color = item.color || theme.colors.primary;
+          const color = item.color || theme.colors.accent;
 
           return (
             <View key={index} style={chartStyles(theme).barContainer}>

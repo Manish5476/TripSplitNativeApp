@@ -13,20 +13,24 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, usePathname } from 'expo-router';
 import { useTheme } from '../../providers/ThemeProvider';
-import { useAuthStore } from '../../stores/auth.store';
+import {
+  useAuthStore,
+  getUserRoles,
+  getUserActiveMode,
+  isAdminUser,
+} from '../../stores/auth.store';
 import { useUnreadCount } from '../../hooks';
 import { useUserJourneyState } from '../../hooks/useUserJourneyState';
-import { GlassCard } from './GlassCard';
 import AppIcon from '../common/AppIcon';
-import { LinearGradient } from 'expo-linear-gradient';
+import { radius, typeScale } from '@tripsplit/design-system';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CONSTANTS
 // ─────────────────────────────────────────────────────────────────────────────
-const SIDEBAR_EXPANDED = 270;
+const SIDEBAR_EXPANDED = 272;
 const SIDEBAR_COLLAPSED = 72;
 const FLOAT_GAP = 12;
-const CARD_RADIUS = 24;
+const CARD_RADIUS = radius.card;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // NAV DATA
@@ -164,15 +168,15 @@ const SECTIONS: NavSection[] = [
   },
   {
     id: 'merchant',
-    title: 'Merchant & Local Partners',
+    title: 'Business Mode',
     count: 1,
     defaultOpen: false,
     items: [
       {
         id: 'vendor',
-        label: 'Vendor Portal',
+        label: 'My Business',
         icon: 'store',
-        route: '/vendor',
+        route: '/(app)/(business-tabs)',
         tag: 'pro',
       },
     ],
@@ -203,6 +207,16 @@ const SETTINGS_ITEMS: NavItem[] = [
     route: '/appearance',
   },
   { id: 'privacy', label: 'Privacy', icon: 'lock', route: '/privacy' },
+  ...(__DEV__
+    ? [
+        {
+          id: 'dev-logs',
+          label: 'Live Logs',
+          icon: 'terminal',
+          route: '/dev/logs',
+        } as NavItem,
+      ]
+    : []),
 ];
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -252,9 +266,11 @@ function NavRow({
     }).start();
 
   const activeBg = theme.isDark
-    ? 'rgba(37,99,235,0.22)'
-    : 'rgba(37,99,235,0.12)';
-  const hoverBg = theme.isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)';
+    ? theme.colors.surfaceElevated
+    : theme.colors.surfaceMuted;
+  const hoverBg = theme.isDark
+    ? theme.colors.surfaceElevated
+    : theme.colors.surfaceMuted;
 
   return (
     <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
@@ -268,28 +284,34 @@ function NavRow({
         {...(Platform.OS === 'web' ? ({ title: item.label } as any) : {})}
         style={[
           rowStyles.row,
-          indent && !collapsed && rowStyles.indented,
           collapsed && rowStyles.colRow,
-          active && { backgroundColor: activeBg },
+          active && {
+            backgroundColor: activeBg,
+            borderColor: theme.colors.border,
+          },
           hovered && !active && { backgroundColor: hoverBg },
           Platform.OS === 'web' && ({ cursor: 'pointer' } as any),
         ]}
       >
         {active && (
           <View
-            style={[rowStyles.bar, { backgroundColor: theme.colors.primary }]}
+            style={[rowStyles.bar, { backgroundColor: theme.colors.accent }]}
           />
         )}
         <View
           style={[
             rowStyles.iconBubble,
-            active && { backgroundColor: `${theme.colors.primary}25` },
+            {
+              backgroundColor: active ? theme.colors.surface : 'transparent',
+              borderColor: active ? theme.colors.border : 'transparent',
+              borderWidth: active ? 1 : 0,
+            },
           ]}
         >
           <AppIcon
             name={item.icon}
-            size={17}
-            color={active ? theme.colors.primary : theme.colors.textSecondary}
+            size={18}
+            color={active ? theme.colors.accent : theme.colors.textSecondary}
           />
         </View>
         {!collapsed && (
@@ -299,9 +321,9 @@ function NavRow({
                 rowStyles.label,
                 {
                   color: active
-                    ? theme.colors.primary
-                    : theme.colors.textPrimary,
-                  fontWeight: active ? '800' : '600',
+                    ? theme.colors.textPrimary
+                    : theme.colors.textSecondary,
+                  fontWeight: active ? '600' : '500',
                 },
               ]}
               numberOfLines={1}
@@ -312,7 +334,7 @@ function NavRow({
               <View
                 style={[
                   rowStyles.badge,
-                  { backgroundColor: theme.colors.danger },
+                  { backgroundColor: theme.colors.negative },
                 ]}
               >
                 <Text style={rowStyles.badgeText}>
@@ -325,12 +347,12 @@ function NavRow({
                 style={[
                   rowStyles.tag,
                   {
-                    backgroundColor:
+                    backgroundColor: theme.colors.surface,
+                    borderWidth: 1,
+                    borderColor:
                       item.tag === 'pro'
-                        ? `${theme.colors.primary}20`
-                        : theme.isDark
-                          ? 'rgba(255,255,255,0.1)'
-                          : 'rgba(0,0,0,0.06)',
+                        ? theme.colors.accent
+                        : theme.colors.border,
                   },
                 ]}
               >
@@ -340,7 +362,7 @@ function NavRow({
                     {
                       color:
                         item.tag === 'pro'
-                          ? theme.colors.primary
+                          ? theme.colors.accent
                           : theme.colors.textSecondary,
                     },
                   ]}
@@ -355,7 +377,7 @@ function NavRow({
           <View
             style={[
               rowStyles.collapsedDot,
-              { backgroundColor: theme.colors.danger },
+              { backgroundColor: theme.colors.negative },
             ]}
           />
         )}
@@ -369,47 +391,55 @@ const rowStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: 12,
-    marginHorizontal: 8,
+    marginHorizontal: 10,
     marginVertical: 2,
-    paddingVertical: 7,
-    paddingHorizontal: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    minHeight: 44,
     gap: 10,
     position: 'relative',
     overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'transparent',
   },
-  indented: { marginLeft: 18 },
+  indented: {},
   colRow: { justifyContent: 'center', paddingHorizontal: 0 },
   bar: {
     position: 'absolute',
     left: 0,
-    top: 8,
-    bottom: 8,
-    width: 3.5,
+    top: 10,
+    bottom: 10,
+    width: 3,
     borderRadius: 2,
   },
   iconBubble: {
     width: 32,
     height: 32,
-    borderRadius: 9,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  label: { flex: 1, fontSize: 13.5, letterSpacing: -0.2 },
+  label: { flex: 1, fontSize: 14.5, lineHeight: 20, letterSpacing: -0.1 },
   badge: {
-    borderRadius: 8,
+    borderRadius: 9,
     minWidth: 18,
     height: 18,
     paddingHorizontal: 5,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeText: { color: '#FFF', fontSize: 9, fontWeight: '900' },
+  badgeText: { color: '#FFFFFF', fontSize: 10, fontWeight: '700' },
   tag: { borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
-  tagText: { fontSize: 9, fontWeight: '900', letterSpacing: 0.5 },
+  tagText: {
+    ...typeScale.micro,
+    fontSize: 9.5,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+  },
   collapsedDot: {
     position: 'absolute',
-    top: 5,
-    right: 5,
+    top: 6,
+    right: 6,
     width: 7,
     height: 7,
     borderRadius: 4,
@@ -601,7 +631,7 @@ function UserHero({
           <View
             style={[
               heroStyles.avatarRing,
-              { borderColor: `${theme.colors.primary}70` },
+              { borderColor: `${theme.colors.accent}70` },
             ]}
           >
             {avatarUri ? (
@@ -614,13 +644,13 @@ function UserHero({
                 style={[
                   heroStyles.avatar,
                   heroStyles.fallback,
-                  { backgroundColor: theme.colors.primary },
+                  { backgroundColor: theme.colors.accent },
                 ]}
               >
                 <Text
                   style={[
                     heroStyles.initials,
-                    { color: theme.colors.textInverse },
+                    { color: theme.colors.accentOn },
                   ]}
                 >
                   {initials}
@@ -630,7 +660,10 @@ function UserHero({
             <View
               style={[
                 heroStyles.onlineDot,
-                { backgroundColor: theme.colors.success },
+                {
+                  backgroundColor: theme.colors.positive,
+                  borderColor: theme.colors.surface,
+                },
               ]}
             />
           </View>
@@ -642,9 +675,9 @@ function UserHero({
             style={[
               heroStyles.collapsedActionBtn,
               {
-                backgroundColor: theme.isDark
-                  ? 'rgba(255,255,255,0.08)'
-                  : 'rgba(0,0,0,0.06)',
+                backgroundColor: theme.colors.surfaceElevated,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
               },
             ]}
             accessibilityLabel="Notifications"
@@ -657,7 +690,7 @@ function UserHero({
               size={16}
               color={
                 unreadCount > 0
-                  ? theme.colors.primary
+                  ? theme.colors.accent
                   : theme.colors.textSecondary
               }
             />
@@ -665,7 +698,7 @@ function UserHero({
               <View
                 style={[
                   heroStyles.collapsedNotifDot,
-                  { backgroundColor: theme.colors.danger },
+                  { backgroundColor: theme.colors.negative },
                 ]}
               />
             )}
@@ -685,7 +718,7 @@ function UserHero({
         <View
           style={[
             heroStyles.avatarRing,
-            { borderColor: `${theme.colors.primary}70` },
+            { borderColor: `${theme.colors.accent}70` },
           ]}
         >
           {avatarUri ? (
@@ -698,14 +731,11 @@ function UserHero({
               style={[
                 heroStyles.avatar,
                 heroStyles.fallback,
-                { backgroundColor: theme.colors.primary },
+                { backgroundColor: theme.colors.accent },
               ]}
             >
               <Text
-                style={[
-                  heroStyles.initials,
-                  { color: theme.colors.textInverse },
-                ]}
+                style={[heroStyles.initials, { color: theme.colors.accentOn }]}
               >
                 {initials}
               </Text>
@@ -714,7 +744,10 @@ function UserHero({
           <View
             style={[
               heroStyles.onlineDot,
-              { backgroundColor: theme.colors.success },
+              {
+                backgroundColor: theme.colors.positive,
+                borderColor: theme.colors.surface,
+              },
             ]}
           />
         </View>
@@ -740,9 +773,9 @@ function UserHero({
             style={[
               heroStyles.actionBtn,
               {
-                backgroundColor: theme.isDark
-                  ? 'rgba(255,255,255,0.08)'
-                  : 'rgba(0,0,0,0.06)',
+                backgroundColor: theme.colors.surfaceElevated,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
               },
             ]}
             accessibilityLabel="Notifications"
@@ -755,7 +788,7 @@ function UserHero({
               size={16}
               color={
                 unreadCount > 0
-                  ? theme.colors.primary
+                  ? theme.colors.accent
                   : theme.colors.textSecondary
               }
             />
@@ -763,7 +796,7 @@ function UserHero({
               <View
                 style={[
                   heroStyles.notifBadge,
-                  { backgroundColor: theme.colors.danger },
+                  { backgroundColor: theme.colors.negative },
                 ]}
               >
                 <Text style={heroStyles.notifBadgeText}>
@@ -920,16 +953,7 @@ const slStyles = StyleSheet.create({
 // ─────────────────────────────────────────────────────────────────────────────
 function Divider({ theme }: { theme: any }) {
   return (
-    <View
-      style={[
-        divStyles.line,
-        {
-          backgroundColor: theme.isDark
-            ? 'rgba(255,255,255,0.08)'
-            : 'rgba(15,23,42,0.06)',
-        },
-      ]}
-    />
+    <View style={[divStyles.line, { backgroundColor: theme.colors.border }]} />
   );
 }
 const divStyles = StyleSheet.create({
@@ -982,24 +1006,26 @@ function CreateFAB({
         {...(Platform.OS === 'web' ? ({ title: 'Create new' } as any) : {})}
         style={[
           collapsed ? fabStyles.collapsedBtn : fabStyles.btn,
-          // Gradient background used instead
+          { backgroundColor: theme.colors.accent },
           Platform.OS === 'web' && ({ cursor: 'pointer' } as any),
         ]}
       >
-        <LinearGradient
-          colors={['#2563EB', '#1D4ED8']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={[
-            StyleSheet.absoluteFill,
-            { borderRadius: collapsed ? 24 : 16 },
-          ]}
-        />
-        <AppIcon name="plus" size={20} color="#FFF" />
+        <AppIcon name="plus" size={20} color={theme.colors.accentOn} />
         {!collapsed && (
           <View>
-            <Text style={fabStyles.fabLabel}>Create new</Text>
-            <Text style={fabStyles.fabSub}>Or use invite link</Text>
+            <Text
+              style={[fabStyles.fabLabel, { color: theme.colors.accentOn }]}
+            >
+              Create new
+            </Text>
+            <Text
+              style={[
+                fabStyles.fabSub,
+                { color: theme.colors.accentOn, opacity: 0.78 },
+              ]}
+            >
+              Trip or invite link
+            </Text>
           </View>
         )}
       </Pressable>
@@ -1012,18 +1038,11 @@ const fabStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
-    borderRadius: 16,
-    paddingVertical: 14,
-    paddingHorizontal: 20,
-    shadowColor: '#2563EB',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.4,
-    shadowRadius: 16,
-    elevation: 8,
+    gap: 10,
+    borderRadius: radius.button,
+    height: 52,
+    paddingHorizontal: 18,
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
   },
   collapsedBtn: {
     width: 48,
@@ -1031,20 +1050,12 @@ const fabStyles = StyleSheet.create({
     borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#2563EB',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    elevation: 6,
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
   },
-  fabLabel: { color: '#FFF', fontSize: 14, fontWeight: '800' },
+  fabLabel: { fontSize: 15, fontWeight: '700' },
   fabSub: {
-    color: 'rgba(255,255,255,0.85)',
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: 11.5,
+    fontWeight: '500',
     marginTop: 1,
   },
 });
@@ -1071,8 +1082,17 @@ export function AppSidebar({
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const user = useAuthStore(s => s.user);
+  const switchActiveMode = useAuthStore(s => s.switchActiveMode);
   const router = useRouter();
   const { data: unreadCount = 0 } = useUnreadCount();
+  const roles = getUserRoles(user);
+  const activeMode = getUserActiveMode(user);
+  const hasVendorRole = roles.includes('vendor');
+  const isAdmin = isAdminUser(user);
+  const visibleSections = React.useMemo(
+    () => SECTIONS.filter(s => s.id !== 'management' || isAdmin),
+    [isAdmin],
+  );
 
   // Animation values
   const slideAnim = useRef(new Animated.Value(-SIDEBAR_EXPANDED - 40)).current;
@@ -1137,7 +1157,7 @@ export function AppSidebar({
           style={[
             StyleSheet.absoluteFill,
             rootStyles.backdrop,
-            { opacity: backdropAnim },
+            { backgroundColor: theme.colors.overlay, opacity: backdropAnim },
           ]}
         >
           <TouchableOpacity
@@ -1158,62 +1178,26 @@ export function AppSidebar({
             left: FLOAT_GAP,
             width: widthAnim,
             transform: [{ translateX: slideAnim }],
-            shadowColor: theme.isDark ? '#000' : 'rgba(0,0,0,0.15)',
+          },
+          !theme.isDark && {
+            shadowColor: '#0A0A0B',
+            shadowOffset: { width: 0, height: 4 },
+            shadowOpacity: 0.06,
+            shadowRadius: 12,
+            elevation: 2,
           },
         ]}
       >
-        <GlassCard
-          variant="prominent"
-          padding="none"
-          style={[
-            {
-              flex: 1,
-              minHeight: 0,
-              borderRadius: CARD_RADIUS,
-              overflow: 'hidden',
-              backgroundColor: theme.isDark
-                ? 'rgba(15, 23, 42, 0.90)'
-                : 'rgba(255, 255, 255, 0.92)',
-              borderWidth: 1,
-              borderColor: theme.isDark
-                ? 'rgba(255,255,255,0.12)'
-                : 'rgba(15,23,42,0.08)',
-            },
-            Platform.OS === 'web' &&
-              ({
-                background: theme.isDark
-                  ? 'rgba(15, 23, 42, 0.90)'
-                  : 'rgba(255, 255, 255, 0.94)',
-
-                backdropFilter: 'blur(32px) saturate(1.8)',
-                WebkitBackdropFilter: 'blur(32px) saturate(1.8)',
-
-                borderColor: theme.isDark
-                  ? 'rgba(255,255,255,0.12)'
-                  : 'rgba(15,23,42,0.08)',
-
-                ...Platform.select({
-                  web: {
-                    boxShadow: theme.isDark
-                      ? '0 12px 48px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.1)'
-                      : '0 12px 36px rgba(0,0,0,0.12), inset 0 1px 0 rgba(255,255,255,0.9)',
-                  } as any,
-
-                  default: {
-                    shadowColor: '#000',
-
-                    shadowOffset: {
-                      width: 0,
-                      height: 4,
-                    },
-
-                    shadowOpacity: 0.1,
-                    shadowRadius: 10,
-                    elevation: 4,
-                  },
-                }),
-              } as any),
-          ]}
+        <View
+          style={{
+            flex: 1,
+            minHeight: 0,
+            borderRadius: CARD_RADIUS,
+            overflow: 'hidden',
+            backgroundColor: theme.colors.surface,
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+          }}
         >
           <ScrollView
             style={{ flex: 1, minHeight: 0 }}
@@ -1230,6 +1214,97 @@ export function AppSidebar({
               onNotificationsPress={() => navigate('/notifications')}
               onToggleCollapse={onToggleCollapsed}
             />
+
+            {!collapsed && (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  marginHorizontal: 14,
+                  marginBottom: 10,
+                  padding: 3,
+                  borderRadius: 10,
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
+                  gap: 4,
+                }}
+              >
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Switch to Traveler Mode"
+                  onPress={() => {
+                    switchActiveMode('customer').catch(() => {});
+                    const lowerPath = pathname.toLowerCase();
+                    if (
+                      lowerPath.includes('vendor') ||
+                      lowerPath.includes('business-tabs')
+                    ) {
+                      navigate('/(app)/(tabs)');
+                    }
+                  }}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 6,
+                    borderRadius: 7,
+                    alignItems: 'center',
+                    backgroundColor:
+                      activeMode === 'customer'
+                        ? theme.colors.accent
+                        : 'transparent',
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      fontWeight: '700',
+                      color:
+                        activeMode === 'customer'
+                          ? theme.colors.accentOn
+                          : theme.colors.textSecondary,
+                    }}
+                  >
+                    Traveler
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Switch to Business Mode"
+                  onPress={() => {
+                    if (hasVendorRole) {
+                      switchActiveMode('vendor').catch(() => {});
+                      navigate('/(app)/(business-tabs)');
+                    } else {
+                      navigate('/(app)/vendor/business/create');
+                    }
+                  }}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 6,
+                    borderRadius: 7,
+                    alignItems: 'center',
+                    backgroundColor:
+                      activeMode === 'vendor'
+                        ? theme.colors.businessAccent
+                        : 'transparent',
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      fontWeight: '700',
+                      color:
+                        activeMode === 'vendor'
+                          ? theme.colors.businessAccentOn
+                          : theme.colors.textSecondary,
+                    }}
+                  >
+                    Business
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
 
             <Divider theme={theme} />
 
@@ -1252,7 +1327,7 @@ export function AppSidebar({
             ))}
 
             {/* Dynamic Sections */}
-            {SECTIONS.map(section => (
+            {visibleSections.map(section => (
               <SectionGroup
                 key={section.id}
                 section={section}
@@ -1294,12 +1369,8 @@ export function AppSidebar({
               left: 0,
               right: 0,
               borderTopWidth: 1,
-              borderTopColor: theme.isDark
-                ? 'rgba(255,255,255,0.08)'
-                : 'rgba(15,23,42,0.06)',
-              backgroundColor: theme.isDark
-                ? 'rgba(15, 23, 42, 0.95)'
-                : 'rgba(255, 255, 255, 0.95)',
+              borderTopColor: theme.colors.border,
+              backgroundColor: theme.colors.surface,
             }}
           >
             <CreateFAB
@@ -1308,7 +1379,7 @@ export function AppSidebar({
               onPress={() => navigate('/quick-actions')}
             />
           </View>
-        </GlassCard>
+        </View>
 
         {/* Collapse toggle tab */}
         <TouchableOpacity
@@ -1316,27 +1387,17 @@ export function AppSidebar({
           style={[
             rootStyles.collapseTab,
             {
-              backgroundColor: theme.isDark ? '#1E293B' : '#FFFFFF',
-              borderColor: theme.isDark
-                ? 'rgba(255,255,255,0.15)'
-                : 'rgba(15,23,42,0.1)',
-              shadowColor: '#000',
-              shadowOffset: { width: 0, height: 2 },
-              shadowOpacity: 0.15,
-              shadowRadius: 4,
-              elevation: 4,
+              backgroundColor: theme.colors.surfaceElevated,
+              borderColor: theme.colors.borderStrong,
             },
           ]}
           activeOpacity={0.7}
         >
-          <Text
-            style={[
-              rootStyles.collapseTabIcon,
-              { color: theme.colors.textPrimary },
-            ]}
-          >
-            {collapsed ? '›' : '‹'}
-          </Text>
+          <AppIcon
+            name={collapsed ? 'chevron-right' : 'chevron-left'}
+            size={15}
+            color={theme.colors.textPrimary}
+          />
         </TouchableOpacity>
       </Animated.View>
     </>
@@ -1347,15 +1408,11 @@ export function AppSidebar({
 // ROOT STYLES
 // ─────────────────────────────────────────────────────────────────────────────
 const rootStyles = StyleSheet.create({
-  backdrop: { zIndex: 150, backgroundColor: 'rgba(0,0,0,0.45)' },
+  backdrop: { zIndex: 150 },
   floatingCard: {
     position: 'absolute',
     zIndex: 200,
     borderRadius: CARD_RADIUS,
-    shadowOffset: { width: 4, height: 12 },
-    shadowOpacity: 0.25,
-    shadowRadius: 32,
-    elevation: 20,
   },
   collapseTab: {
     position: 'absolute',

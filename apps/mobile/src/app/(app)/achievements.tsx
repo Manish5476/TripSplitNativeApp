@@ -147,10 +147,18 @@ export default function AchievementsScreen() {
           </Text>
           <Pressable
             onPress={() => refetch()}
-            style={[styles.retryBtn, { backgroundColor: theme.colors.primary }]}
+            style={[styles.retryBtn, { backgroundColor: theme.colors.accent }]}
           >
-            <AppIcon name="refresh-cw" size={14} color="#FFFFFF" />
-            <Text style={styles.retryBtnText}>Retry</Text>
+            <AppIcon
+              name="refresh-cw"
+              size={14}
+              color={theme.colors.accentOn}
+            />
+            <Text
+              style={[styles.retryBtnText, { color: theme.colors.accentOn }]}
+            >
+              Retry
+            </Text>
           </Pressable>
         </View>
       </GlobalBackground>
@@ -217,9 +225,9 @@ export default function AchievementsScreen() {
             style={[
               styles.countCapsule,
               {
-                backgroundColor: theme.isDark
-                  ? 'rgba(255,255,255,0.08)'
-                  : 'rgba(15,23,42,0.05)',
+                backgroundColor: theme.colors.surfaceElevated,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
               },
             ]}
           >
@@ -236,10 +244,8 @@ export default function AchievementsScreen() {
           style={[
             styles.searchWrap,
             {
-              backgroundColor: theme.colors.background,
-              borderColor: theme.isDark
-                ? 'rgba(255,255,255,0.06)'
-                : 'rgba(15,23,42,0.05)',
+              backgroundColor: theme.colors.surfaceElevated,
+              borderColor: theme.colors.border,
             },
           ]}
         >
@@ -281,7 +287,7 @@ export default function AchievementsScreen() {
               onPress={() => router.back()}
               style={({ pressed }) => [
                 styles.backBtn,
-                { backgroundColor: theme.colors.surface },
+                { backgroundColor: theme.colors.surfaceElevated },
                 pressed && { opacity: 0.7 },
               ]}
               hitSlop={8}
@@ -311,15 +317,13 @@ export default function AchievementsScreen() {
             style={[
               styles.xpPill,
               {
-                backgroundColor: theme.isDark
-                  ? 'rgba(234, 88, 12, 0.18)'
-                  : '#FFF7ED',
-                borderColor: 'rgba(234, 88, 12, 0.3)',
+                backgroundColor: theme.colors.surfaceElevated,
+                borderColor: theme.colors.border,
               },
             ]}
           >
-            <AppIcon name="sparkles" size={13} color="#EA580C" />
-            <Text style={styles.xpPillText}>
+            <AppIcon name="sparkles" size={13} color={theme.colors.accent} />
+            <Text style={[styles.xpPillText, { color: theme.colors.accent }]}>
               {mappedData.hero.totalPoints} XP
             </Text>
           </View>
@@ -359,8 +363,8 @@ export default function AchievementsScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor={theme.colors.primary}
-              colors={[theme.colors.primary]}
+              tintColor={theme.colors.accent}
+              colors={[theme.colors.accent]}
             />
           }
           contentContainerStyle={[
@@ -385,9 +389,7 @@ function createStyles(theme: Theme, isDesktop: boolean) {
       paddingHorizontal: 16,
       paddingBottom: 12,
       borderBottomWidth: 1,
-      borderBottomColor: theme.isDark
-        ? 'rgba(255,255,255,0.06)'
-        : 'rgba(15,23,42,0.05)',
+      borderBottomColor: theme.colors.border,
       zIndex: 10,
     },
     topBarInner: {
@@ -410,9 +412,7 @@ function createStyles(theme: Theme, isDesktop: boolean) {
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1,
-      borderColor: theme.isDark
-        ? 'rgba(255,255,255,0.06)'
-        : 'rgba(15,23,42,0.05)',
+      borderColor: theme.colors.border,
     },
     navTitle: {
       fontSize: 18,
@@ -467,29 +467,7 @@ function createStyles(theme: Theme, isDesktop: boolean) {
       borderRadius: 20,
       padding: 16,
       borderWidth: 1,
-      borderColor: theme.isDark
-        ? 'rgba(255,255,255,0.06)'
-        : 'rgba(15,23,42,0.05)',
-
-      ...Platform.select({
-        web: {
-          boxShadow: '0 4px 16px rgba(0,0,0,0.02)',
-        } as any,
-
-        default: {
-          shadowColor: '#000',
-
-          shadowOffset: {
-            width: 0,
-            height: 4,
-          },
-
-          shadowOpacity: 0.1,
-          shadowRadius: 10,
-          elevation: 4,
-        },
-      }),
-
+      borderColor: theme.colors.border,
       gap: 12,
     },
     sectionTitleRow: {

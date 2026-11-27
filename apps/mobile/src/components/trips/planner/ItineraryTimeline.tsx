@@ -100,7 +100,7 @@ function DayTimelineBlock({
               <Text style={styles.dateText}>{dateFormatted}</Text>
             </View>
             <View style={styles.destinationRow}>
-              <AppIcon name="map-pin" size={12} color={theme.colors.primary} />
+              <AppIcon name="map-pin" size={12} color={theme.colors.accent} />
               <Text style={styles.destinationText} numberOfLines={1}>
                 {day.destination || 'Destination to be planned'}
               </Text>
@@ -178,7 +178,10 @@ function DayTimelineBlock({
               </View>
               <View style={styles.markerColumn}>
                 <View
-                  style={[styles.markerDot, { backgroundColor: '#3B82F6' }]}
+                  style={[
+                    styles.markerDot,
+                    { backgroundColor: theme.colors.accent },
+                  ]}
                 />
                 <View style={styles.markerLine} />
               </View>
@@ -187,12 +190,23 @@ function DayTimelineBlock({
                   <View
                     style={[
                       styles.eventBadge,
-                      { backgroundColor: 'rgba(59, 130, 246, 0.08)' },
+                      {
+                        backgroundColor: theme.colors.surfaceElevated,
+                        borderWidth: 1,
+                        borderColor: theme.colors.border,
+                      },
                     ]}
                   >
-                    <AppIcon name="home" size={11} color="#3B82F6" />
+                    <AppIcon
+                      name="home"
+                      size={11}
+                      color={theme.colors.accent}
+                    />
                     <Text
-                      style={[styles.eventBadgeLabel, { color: '#3B82F6' }]}
+                      style={[
+                        styles.eventBadgeLabel,
+                        { color: theme.colors.accent },
+                      ]}
                     >
                       ACCOMMODATION
                     </Text>
@@ -282,7 +296,7 @@ function DayTimelineBlock({
                 pressed && styles.buttonPressed,
               ]}
             >
-              <AppIcon name="plus" size={13} color={theme.colors.primary} />
+              <AppIcon name="plus" size={13} color={theme.colors.accent} />
               <Text style={styles.emptyDayText}>
                 Add stay, transport, or planned stops for Day {dayNumber}
               </Text>
@@ -371,7 +385,7 @@ export function ItineraryTimeline({
     return (
       <View style={styles.emptyFeedContainer}>
         <View style={styles.emptyIconAura}>
-          <AppIcon name="calendar" size={20} color={theme.colors.primary} />
+          <AppIcon name="calendar" size={20} color={theme.colors.accent} />
         </View>
         <Text style={styles.emptyFeedTitle}>Your Day is Open</Text>
         <Text style={styles.emptyFeedSubtitle}>
@@ -493,10 +507,8 @@ export function ItineraryTimeline({
               styles.travoDayPill,
               styles.travoDayPillInactive,
               {
-                backgroundColor: theme.isDark
-                  ? 'rgba(255,255,255,0.04)'
-                  : '#F8FAFC',
-                borderColor: theme.colors.primary,
+                backgroundColor: theme.colors.surfaceElevated,
+                borderColor: theme.colors.accent,
                 borderStyle: 'dashed',
               },
             ]}
@@ -504,7 +516,7 @@ export function ItineraryTimeline({
             <Text
               style={[
                 styles.travoDayPillText,
-                { color: theme.colors.primary, fontWeight: '700' },
+                { color: theme.colors.accent, fontWeight: '700' },
               ]}
             >
               + Day
@@ -1482,7 +1494,9 @@ const createStyles = (theme: Theme) =>
         : 'rgba(0, 0, 0, 0.03)',
     },
     deleteActionButton: {
-      backgroundColor: theme.isDark ? 'rgba(239, 68, 68, 0.12)' : '#FEE2E2',
+      backgroundColor: theme.colors.surfaceElevated,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
     },
     buttonPressed: {
       opacity: 0.7,
@@ -1618,7 +1632,9 @@ const createStyles = (theme: Theme) =>
       borderRadius: 20,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: `${theme.colors.primary}12`,
+      backgroundColor: theme.colors.surfaceElevated,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
       marginBottom: 4,
     },
     emptyFeedTitle: {
@@ -1640,7 +1656,7 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'center',
       alignSelf: 'center',
       gap: 5,
-      backgroundColor: theme.colors.primary,
+      backgroundColor: theme.colors.accent,
       paddingHorizontal: 14,
       paddingVertical: 8,
       borderRadius: 8,
@@ -1649,7 +1665,7 @@ const createStyles = (theme: Theme) =>
     emptyAddBtnText: {
       fontSize: 12,
       fontWeight: '600',
-      color: '#FFFFFF',
+      color: theme.colors.accentOn,
     },
     itineraryBookingCard: {
       padding: 12,

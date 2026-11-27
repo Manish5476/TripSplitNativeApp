@@ -48,7 +48,7 @@ export function VendorQuickDock({
         <Text
           style={[styles.primaryBtnText, { color: theme.colors.textInverse }]}
         >
-          + Add Listing
+          + Add Business
         </Text>
       </TouchableOpacity>
 

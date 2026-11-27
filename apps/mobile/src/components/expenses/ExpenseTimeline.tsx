@@ -163,7 +163,7 @@ export function ExpenseTimeline({
           </Text>
           <Pressable style={styles.emptyCTA} onPress={onAddExpense}>
             <Text style={styles.emptyCTAText}>Add Expense</Text>
-            <AppIcon name="plus" size={16} color={theme.colors.textInverse} />
+            <AppIcon name="plus" size={16} color={theme.colors.accentOn} />
           </Pressable>
         </Animated.View>
       }
@@ -251,7 +251,7 @@ const getStyles = (theme: Theme) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
-      backgroundColor: theme.colors.primary,
+      backgroundColor: theme.colors.accent,
       paddingHorizontal: 24,
       paddingVertical: 14,
       borderRadius: 16,
@@ -259,6 +259,6 @@ const getStyles = (theme: Theme) =>
     emptyCTAText: {
       fontSize: 15,
       fontWeight: '700',
-      color: theme.colors.textInverse,
+      color: theme.colors.accentOn,
     },
   });

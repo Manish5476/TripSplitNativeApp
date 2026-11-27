@@ -72,7 +72,7 @@ export function GlobalErrorState({
               <AppIcon
                 name="refresh-cw"
                 size={15}
-                color={theme.colors.primary}
+                color={theme.colors.accent}
               />
             }
           />

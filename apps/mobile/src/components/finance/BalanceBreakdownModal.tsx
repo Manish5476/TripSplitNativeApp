@@ -12,7 +12,6 @@ import {
 } from 'react-native';
 import AppIcon from '../common/AppIcon';
 import { useTheme } from '../../providers/ThemeProvider';
-import { GlassCard } from '../ui/GlassCard';
 import { ledgerApi, BalanceBreakdown } from '../../services/api';
 
 interface BalanceBreakdownModalProps {
@@ -75,10 +74,8 @@ export function BalanceBreakdownModal({
           style={[
             styles.container,
             {
-              backgroundColor: theme.isDark ? '#18181B' : '#FFFFFF',
-              borderColor: theme.isDark
-                ? 'rgba(255,255,255,0.12)'
-                : 'rgba(0,0,0,0.08)',
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.border,
             },
           ]}
         >
@@ -88,13 +85,17 @@ export function BalanceBreakdownModal({
               <View
                 style={[
                   styles.headerIconWrap,
-                  { backgroundColor: `${theme.colors.primary}15` },
+                  {
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderWidth: 1,
+                    borderColor: theme.colors.border,
+                  },
                 ]}
               >
                 <AppIcon
                   name="calculator"
                   size={18}
-                  color={theme.colors.primary}
+                  color={theme.colors.accent}
                 />
               </View>
               <View>
@@ -119,9 +120,9 @@ export function BalanceBreakdownModal({
               style={[
                 styles.closeButton,
                 {
-                  backgroundColor: theme.isDark
-                    ? 'rgba(255,255,255,0.08)'
-                    : 'rgba(0,0,0,0.05)',
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
                 },
               ]}
               hitSlop={8}
@@ -133,7 +134,7 @@ export function BalanceBreakdownModal({
           {/* Content Body */}
           {loading ? (
             <View style={styles.centerLoading}>
-              <ActivityIndicator size="large" color={theme.colors.primary} />
+              <ActivityIndicator size="large" color={theme.colors.accent} />
               <Text
                 style={[
                   styles.loadingText,
@@ -145,7 +146,11 @@ export function BalanceBreakdownModal({
             </View>
           ) : error || !data ? (
             <View style={styles.centerLoading}>
-              <AppIcon name="alert-circle" size={32} color="#EF4444" />
+              <AppIcon
+                name="alert-circle"
+                size={32}
+                color={theme.colors.negative}
+              />
               <Text
                 style={[styles.errorText, { color: theme.colors.textPrimary }]}
               >
@@ -155,10 +160,17 @@ export function BalanceBreakdownModal({
                 onPress={fetchBreakdown}
                 style={[
                   styles.retryBtn,
-                  { backgroundColor: theme.colors.primary },
+                  { backgroundColor: theme.colors.accent },
                 ]}
               >
-                <Text style={styles.retryBtnText}>Retry</Text>
+                <Text
+                  style={[
+                    styles.retryBtnText,
+                    { color: theme.colors.accentOn },
+                  ]}
+                >
+                  Retry
+                </Text>
               </Pressable>
             </View>
           ) : (
@@ -352,7 +364,7 @@ export function BalanceBreakdownModal({
                           <View
                             style={[
                               styles.badgeDot,
-                              { backgroundColor: '#3B82F6' },
+                              { backgroundColor: theme.colors.accent },
                             ]}
                           />
                           <View>
@@ -374,7 +386,12 @@ export function BalanceBreakdownModal({
                             </Text>
                           </View>
                         </View>
-                        <Text style={[styles.calcVal, { color: '#3B82F6' }]}>
+                        <Text
+                          style={[
+                            styles.calcVal,
+                            { color: theme.colors.accent },
+                          ]}
+                        >
                           +{cs}
                           {data.settledPaid.toLocaleString('en-IN', {
                             minimumFractionDigits: 2,
@@ -497,10 +514,15 @@ export function BalanceBreakdownModal({
                               <View
                                 style={[
                                   styles.avatar,
-                                  { backgroundColor: theme.colors.primary },
+                                  { backgroundColor: theme.colors.accent },
                                 ]}
                               >
-                                <Text style={styles.avatarText}>
+                                <Text
+                                  style={[
+                                    styles.avatarText,
+                                    { color: theme.colors.accentOn },
+                                  ]}
+                                >
                                   {(cp.counterpartyName || 'U')
                                     .charAt(0)
                                     .toUpperCase()}

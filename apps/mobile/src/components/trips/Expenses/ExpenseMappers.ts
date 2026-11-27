@@ -41,7 +41,7 @@ const CATEGORY_EMOJIS: Record<string, string> = {
 const CATEGORY_COLORS: Record<string, string> = {
   food: '#F59E0B',
   stay: '#8B5CF6',
-  transport: '#3B82F6',
+  transport: '#06B6D4',
   activity: '#EC4899',
   shopping: '#F472B6',
   health: '#10B981',

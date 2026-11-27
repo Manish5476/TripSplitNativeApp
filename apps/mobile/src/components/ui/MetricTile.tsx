@@ -3,8 +3,9 @@ import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useTheme } from '../../providers/ThemeProvider';
 import { Typography } from './Typography';
-import { GlassCard } from './GlassCard';
+import { Card } from './Card';
 import { InteractiveWrapper } from './InteractiveWrapper';
+import { tabularNumbersStyle } from '@tripsplit/design-system';
 
 type MetricVariant = 'default' | 'success' | 'warning' | 'danger';
 
@@ -36,26 +37,22 @@ export function MetricTile({
 
   const variantColors: Record<
     MetricVariant,
-    { border: string; iconBg: string; valueColor: any }
+    { border: string; valueColor: any }
   > = {
     default: {
-      border: theme.isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)',
-      iconBg: theme.isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)',
+      border: theme.colors.border,
       valueColor: 'textPrimary',
     },
     success: {
-      border: theme.isDark ? 'rgba(63,143,106,0.2)' : 'rgba(63,143,106,0.15)',
-      iconBg: theme.isDark ? 'rgba(63,143,106,0.15)' : 'rgba(63,143,106,0.1)',
+      border: `${theme.colors.positive}38`,
       valueColor: 'success',
     },
     warning: {
-      border: theme.isDark ? 'rgba(184,137,31,0.2)' : 'rgba(184,137,31,0.15)',
-      iconBg: theme.isDark ? 'rgba(184,137,31,0.15)' : 'rgba(184,137,31,0.1)',
+      border: `${theme.colors.warning}38`,
       valueColor: 'warning',
     },
     danger: {
-      border: theme.isDark ? 'rgba(180,69,58,0.2)' : 'rgba(180,69,58,0.15)',
-      iconBg: theme.isDark ? 'rgba(180,69,58,0.15)' : 'rgba(180,69,58,0.1)',
+      border: `${theme.colors.negative}38`,
       valueColor: 'danger',
     },
   };
@@ -63,8 +60,9 @@ export function MetricTile({
   const c = variantColors[variant] || variantColors.default;
 
   const content = (
-    <GlassCard
-      intensity={theme.isDark ? 40 : 50}
+    <Card
+      variant="outlined"
+      padding={14}
       style={[styles.card, { borderColor: c.border }]}
     >
       {/* Top block: header + value. Not flex — sits naturally at the top
@@ -73,7 +71,16 @@ export function MetricTile({
       <View>
         <View style={styles.header}>
           {icon && (
-            <View style={[styles.iconContainer, { backgroundColor: c.iconBg }]}>
+            <View
+              style={[
+                styles.iconContainer,
+                {
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
+                },
+              ]}
+            >
               <Typography variant="bodySm">{icon}</Typography>
             </View>
           )}
@@ -92,7 +99,7 @@ export function MetricTile({
             variant="h1"
             weight="extrabold"
             color={c.valueColor}
-            style={{ letterSpacing: -0.5 }}
+            style={[tabularNumbersStyle, { letterSpacing: -0.5 }]}
           >
             {value}
           </Typography>
@@ -114,7 +121,9 @@ export function MetricTile({
           space — is what fills the gap. Always renders something, even
           without a subtitle, so the card never looks unfinished. */}
       <View style={[styles.footer, { marginTop: 'auto' }]}>
-        <View style={[styles.footerRule, { backgroundColor: c.border }]} />
+        <View
+          style={[styles.footerRule, { backgroundColor: theme.colors.border }]}
+        />
         <Typography
           variant="caption"
           color="textTertiary"
@@ -123,7 +132,7 @@ export function MetricTile({
           {subtitle || 'Up to date'}
         </Typography>
       </View>
-    </GlassCard>
+    </Card>
   );
 
   return (

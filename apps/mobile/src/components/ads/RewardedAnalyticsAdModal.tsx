@@ -9,10 +9,9 @@ import {
   Platform,
   Linking,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../providers/ThemeProvider';
 import AppIcon from '../common/AppIcon';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { TravelAffiliateCard } from './TravelAffiliateCard';
 import { haptics } from '../../utils/haptics';
 import { router } from 'expo-router';
@@ -80,10 +79,7 @@ export function RewardedAnalyticsAdModal({
     >
       <View style={styles.backdrop}>
         <View style={styles.centerContainer}>
-          <GlassCard
-            style={styles.modalCard}
-            intensity={theme.isDark ? 30 : 40}
-          >
+          <Card variant="outlined" padding={20} style={styles.modalCard}>
             {/* Top Bar with Timer */}
             <View style={styles.topHeader}>
               <View style={styles.sponsorBadge}>
@@ -106,9 +102,20 @@ export function RewardedAnalyticsAdModal({
                   />
                 </Pressable>
               ) : (
-                <View style={styles.timerBadge}>
-                  <AppIcon name="clock" size={14} color="#3B82F6" />
-                  <Text style={styles.timerText}>
+                <View
+                  style={[
+                    styles.timerBadge,
+                    {
+                      backgroundColor: theme.colors.surfaceElevated,
+                      borderWidth: 1,
+                      borderColor: theme.colors.border,
+                    },
+                  ]}
+                >
+                  <AppIcon name="clock" size={14} color={theme.colors.accent} />
+                  <Text
+                    style={[styles.timerText, { color: theme.colors.accent }]}
+                  >
                     {secondsRemaining}s remaining
                   </Text>
                 </View>
@@ -120,9 +127,7 @@ export function RewardedAnalyticsAdModal({
               style={[
                 styles.progressTrack,
                 {
-                  backgroundColor: theme.isDark
-                    ? 'rgba(255,255,255,0.08)'
-                    : 'rgba(0,0,0,0.06)',
+                  backgroundColor: theme.colors.surfaceElevated,
                 },
               ]}
             >
@@ -131,7 +136,9 @@ export function RewardedAnalyticsAdModal({
                   styles.progressBar,
                   {
                     width: `${progressPercent}%`,
-                    backgroundColor: isCompleted ? '#10B981' : '#3B82F6',
+                    backgroundColor: isCompleted
+                      ? theme.colors.positive
+                      : theme.colors.accent,
                   },
                 ]}
               />
@@ -176,14 +183,18 @@ export function RewardedAnalyticsAdModal({
                     pressed && { opacity: 0.9 },
                   ]}
                 >
-                  <LinearGradient
-                    colors={['#10B981', '#059669']}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={styles.btnGradient}
+                  <View
+                    style={[
+                      styles.btnGradient,
+                      { backgroundColor: theme.colors.accent },
+                    ]}
                   >
-                    <Text style={styles.btnText}>Open Analytics Now →</Text>
-                  </LinearGradient>
+                    <Text
+                      style={[styles.btnText, { color: theme.colors.accentOn }]}
+                    >
+                      Open Analytics Now →
+                    </Text>
+                  </View>
                 </Pressable>
               ) : (
                 <Pressable
@@ -191,21 +202,18 @@ export function RewardedAnalyticsAdModal({
                   style={({ pressed }) => [
                     styles.upgradeBtn,
                     pressed && { opacity: 0.8 },
-                    { borderColor: theme.colors.primary },
+                    { borderColor: theme.colors.accent },
                   ]}
                 >
                   <Text
-                    style={[
-                      styles.upgradeText,
-                      { color: theme.colors.primary },
-                    ]}
+                    style={[styles.upgradeText, { color: theme.colors.accent }]}
                   >
                     Skip Forever with Pro →
                   </Text>
                 </Pressable>
               )}
             </View>
-          </GlassCard>
+          </Card>
         </View>
       </View>
     </Modal>
@@ -259,12 +267,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 99,
-    backgroundColor: 'rgba(59, 130, 246, 0.15)',
+    backgroundColor: 'rgba(14, 165, 233, 0.15)',
   },
   timerText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#3B82F6',
+    color: '#0EA5E9',
   },
   closeBtn: {
     width: 32,

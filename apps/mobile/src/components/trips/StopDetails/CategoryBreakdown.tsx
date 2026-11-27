@@ -3,7 +3,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Platform } from 'react-native';
 import { useTheme } from '../../../providers/ThemeProvider';
 import AppIcon from '../../common/AppIcon';
-import { GlassCard } from '../../ui';
+import { Card } from '../../ui';
 import { CategoryBreakdownUI } from './PresentationModels';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 
@@ -13,7 +13,7 @@ interface Props {
 
 const CATEGORY_CONFIG: Record<string, { icon: string; color: string }> = {
   food: { icon: 'coffee', color: '#F59E0B' },
-  transport: { icon: 'map-pin', color: '#3B82F6' },
+  transport: { icon: 'map-pin', color: '#06B6D4' },
   stay: { icon: 'home', color: '#8B5CF6' },
   health: { icon: 'heart', color: '#EC4899' },
   shopping: { icon: 'shopping-bag', color: '#10B981' },
@@ -44,12 +44,7 @@ export function CategoryBreakdown({ categories }: Props) {
       </View>
 
       <Animated.View entering={FadeInUp.delay(200).duration(400)}>
-        <GlassCard
-          variant="prominent"
-          padding="none"
-          style={styles.card}
-          intensity={theme.isDark ? 35 : 55}
-        >
+        <Card variant="outlined" padding={0} style={styles.card}>
           {categories.map((cat, index) => {
             const config =
               CATEGORY_CONFIG[cat.category.toLowerCase()] ||
@@ -132,7 +127,7 @@ export function CategoryBreakdown({ categories }: Props) {
               </View>
             );
           })}
-        </GlassCard>
+        </Card>
       </Animated.View>
     </View>
   );

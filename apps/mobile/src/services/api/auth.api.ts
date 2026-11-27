@@ -13,10 +13,33 @@ export interface Session {
   lastActive: string;
 }
 
-interface AuthResult {
-  user: IUser;
-  tokens: TokenPair;
+export interface AuthResult {
+  user?: IUser;
+  tokens?: TokenPair;
   isNewUser: boolean;
+  requires2FA?: boolean;
+  pending2faToken?: string;
+  usedBackupCode?: boolean;
+  backupCodesRemaining?: number;
+}
+
+export interface TwoFactorStatusResult {
+  enabled: boolean;
+  enabledAt: string | null;
+  backupCodesRemaining: number;
+}
+
+export interface TwoFactorSetupResult {
+  otpauthUri: string;
+  manualKey: string;
+  issuer: string;
+  accountEmail: string;
+  qrCodeDataUrl: string;
+}
+
+export interface TwoFactorConfirmResult {
+  user: IUser;
+  backupCodes: string[];
 }
 
 export interface PasswordUpdateResult {
@@ -127,6 +150,43 @@ export const authApi = {
     signOutOtherDevices?: boolean;
   }): Promise<ApiResponse<PasswordUpdateResult>> => {
     return apiClient.post('/auth/me/password/change', payload);
+  },
+
+  verify2FALogin: async (payload: {
+    pending2faToken: string;
+    code: string;
+    isBackupCode?: boolean;
+  }): Promise<ApiResponse<AuthResult>> => {
+    return apiClient.post('/auth/2fa/verify-login', payload);
+  },
+
+  get2FAStatus: async (): Promise<ApiResponse<TwoFactorStatusResult>> => {
+    return apiClient.get('/auth/me/2fa/status');
+  },
+
+  setup2FA: async (): Promise<ApiResponse<TwoFactorSetupResult>> => {
+    return apiClient.post('/auth/me/2fa/setup');
+  },
+
+  confirm2FA: async (payload: {
+    code: string;
+  }): Promise<ApiResponse<TwoFactorConfirmResult>> => {
+    return apiClient.post('/auth/me/2fa/confirm', payload);
+  },
+
+  disable2FA: async (payload: {
+    idToken: string;
+    code: string;
+    isBackupCode?: boolean;
+  }): Promise<ApiResponse<{ user: IUser }>> => {
+    return apiClient.post('/auth/me/2fa/disable', payload);
+  },
+
+  regenerate2FABackupCodes: async (payload: {
+    idToken: string;
+    code: string;
+  }): Promise<ApiResponse<TwoFactorConfirmResult>> => {
+    return apiClient.post('/auth/me/2fa/backup-codes/regenerate', payload);
   },
 
   getPreferences: async (): Promise<

@@ -59,17 +59,17 @@ const CATEGORY_MAP: Record<
   },
   transport: {
     icon: 'car',
-    color: '#3B82F6',
+    color: '#06B6D4',
     emoji: '🚗',
     label: 'Transport',
-    bg: 'rgba(59, 130, 246, 0.12)',
+    bg: 'rgba(6, 182, 212, 0.12)',
   },
   travel: {
     icon: 'navigation',
-    color: '#3B82F6',
+    color: '#06B6D4',
     emoji: '✈️',
     label: 'Travel',
-    bg: 'rgba(59, 130, 246, 0.12)',
+    bg: 'rgba(6, 182, 212, 0.12)',
   },
   stay: {
     icon: 'home',
@@ -346,13 +346,9 @@ export function ExpenseDetailsModal({
       })
     : 'Recent';
 
-  const cardBg = theme.isDark ? '#1E293B' : '#FFFFFF';
-  const modalBg = theme.isDark
-    ? 'rgba(15, 23, 42, 0.94)'
-    : 'rgba(255, 255, 255, 0.96)';
-  const borderColor = theme.isDark
-    ? 'rgba(255, 255, 255, 0.12)'
-    : 'rgba(15, 23, 42, 0.08)';
+  const cardBg = theme.colors.surfaceElevated;
+  const modalBg = theme.colors.surface;
+  const borderColor = theme.colors.border;
 
   return (
     <Modal
@@ -435,14 +431,9 @@ export function ExpenseDetailsModal({
                       style={[
                         sheetStyles.statusPill,
                         {
-                          backgroundColor:
-                            expense.isSettled || isMySharePaid
-                              ? theme.isDark
-                                ? 'rgba(16, 185, 129, 0.16)'
-                                : '#DCFCE7'
-                              : theme.isDark
-                                ? 'rgba(245, 158, 11, 0.16)'
-                                : '#FEF3C7',
+                          backgroundColor: theme.colors.surfaceElevated,
+                          borderWidth: 1,
+                          borderColor: theme.colors.border,
                         },
                       ]}
                     >
@@ -452,8 +443,8 @@ export function ExpenseDetailsModal({
                           {
                             backgroundColor:
                               expense.isSettled || isMySharePaid
-                                ? '#10B981'
-                                : '#F59E0B',
+                                ? theme.colors.positive
+                                : theme.colors.warning,
                           },
                         ]}
                       />
@@ -463,8 +454,8 @@ export function ExpenseDetailsModal({
                         style={{
                           color:
                             expense.isSettled || isMySharePaid
-                              ? '#10B981'
-                              : '#F59E0B',
+                              ? theme.colors.positive
+                              : theme.colors.warning,
                           fontSize: 11,
                         }}
                       >
@@ -483,15 +474,19 @@ export function ExpenseDetailsModal({
                       style={[
                         sheetStyles.closeCircleBtn,
                         {
-                          backgroundColor: theme.isDark
-                            ? 'rgba(239, 68, 68, 0.18)'
-                            : '#FEE2E2',
+                          backgroundColor: theme.colors.surfaceElevated,
+                          borderWidth: 1,
+                          borderColor: theme.colors.border,
                         },
                         isDeleting && { opacity: 0.5 },
                       ]}
                       accessibilityLabel="Delete expense"
                     >
-                      <AppIcon name="trash-2" size={15} color="#EF4444" />
+                      <AppIcon
+                        name="trash-2"
+                        size={15}
+                        color={theme.colors.negative}
+                      />
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -568,14 +563,9 @@ export function ExpenseDetailsModal({
                     style={[
                       sheetStyles.statusPill,
                       {
-                        backgroundColor:
-                          expense.isSettled || isMySharePaid
-                            ? theme.isDark
-                              ? 'rgba(16, 185, 129, 0.16)'
-                              : '#DCFCE7'
-                            : theme.isDark
-                              ? 'rgba(245, 158, 11, 0.16)'
-                              : '#FEF3C7',
+                        backgroundColor: theme.colors.surfaceElevated,
+                        borderWidth: 1,
+                        borderColor: theme.colors.border,
                       },
                     ]}
                   >
@@ -585,8 +575,8 @@ export function ExpenseDetailsModal({
                         {
                           backgroundColor:
                             expense.isSettled || isMySharePaid
-                              ? '#10B981'
-                              : '#F59E0B',
+                              ? theme.colors.positive
+                              : theme.colors.warning,
                         },
                       ]}
                     />
@@ -596,8 +586,8 @@ export function ExpenseDetailsModal({
                       style={{
                         color:
                           expense.isSettled || isMySharePaid
-                            ? '#10B981'
-                            : '#F59E0B',
+                            ? theme.colors.positive
+                            : theme.colors.warning,
                         fontSize: 11,
                       }}
                     >
@@ -615,9 +605,9 @@ export function ExpenseDetailsModal({
                     style={[
                       sheetStyles.closeCircleBtn,
                       {
-                        backgroundColor: theme.isDark
-                          ? 'rgba(239, 68, 68, 0.18)'
-                          : '#FEE2E2',
+                        backgroundColor: theme.colors.surfaceElevated,
+                        borderWidth: 1,
+                        borderColor: theme.colors.border,
                       },
                       isDeleting && { opacity: 0.5 },
                     ]}
@@ -725,13 +715,13 @@ export function ExpenseDetailsModal({
                 style={[
                   sheetStyles.splitSummaryPill,
                   {
-                    backgroundColor: theme.isDark
-                      ? 'rgba(255,255,255,0.05)'
-                      : '#F1F5F9',
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderWidth: 1,
+                    borderColor: theme.colors.border,
                   },
                 ]}
               >
-                <AppIcon name="users" size={13} color={theme.colors.primary} />
+                <AppIcon name="users" size={13} color={theme.colors.accent} />
                 <Typography
                   variant="caption"
                   weight="semibold"
@@ -751,7 +741,7 @@ export function ExpenseDetailsModal({
                 <AppIcon
                   name="credit-card"
                   size={14}
-                  color={theme.colors.primary}
+                  color={theme.colors.accent}
                 />
                 <Typography
                   variant="overline"
@@ -879,7 +869,7 @@ export function ExpenseDetailsModal({
             {/* ── 3. SPLIT BREAKDOWN SECTION ── */}
             <View style={sheetStyles.sectionBlock}>
               <View style={sheetStyles.sectionHeaderRow}>
-                <AppIcon name="users" size={14} color={theme.colors.primary} />
+                <AppIcon name="users" size={14} color={theme.colors.accent} />
                 <Typography
                   variant="overline"
                   color="textTertiary"
@@ -972,22 +962,48 @@ export function ExpenseDetailsModal({
                               {memberName}
                             </Typography>
                             {isMe && (
-                              <View style={sheetStyles.youTag}>
+                              <View
+                                style={[
+                                  sheetStyles.youTag,
+                                  {
+                                    backgroundColor:
+                                      theme.colors.surfaceElevated,
+                                    borderWidth: 1,
+                                    borderColor: theme.colors.border,
+                                  },
+                                ]}
+                              >
                                 <Typography
                                   variant="caption"
                                   weight="bold"
-                                  style={{ color: '#2563EB', fontSize: 10 }}
+                                  style={{
+                                    color: theme.colors.accent,
+                                    fontSize: 10,
+                                  }}
                                 >
                                   YOU
                                 </Typography>
                               </View>
                             )}
                             {sUserId === payerId && (
-                              <View style={sheetStyles.payerTag}>
+                              <View
+                                style={[
+                                  sheetStyles.payerTag,
+                                  {
+                                    backgroundColor:
+                                      theme.colors.surfaceElevated,
+                                    borderWidth: 1,
+                                    borderColor: theme.colors.border,
+                                  },
+                                ]}
+                              >
                                 <Typography
                                   variant="caption"
                                   weight="bold"
-                                  style={{ color: '#F59E0B', fontSize: 10 }}
+                                  style={{
+                                    color: theme.colors.warning,
+                                    fontSize: 10,
+                                  }}
                                 >
                                   PAYER
                                 </Typography>
@@ -1014,13 +1030,9 @@ export function ExpenseDetailsModal({
                           style={[
                             sheetStyles.memberStatusPill,
                             {
-                              backgroundColor: isMemberPaid
-                                ? theme.isDark
-                                  ? 'rgba(16, 185, 129, 0.15)'
-                                  : '#DCFCE7'
-                                : theme.isDark
-                                  ? 'rgba(245, 158, 11, 0.15)'
-                                  : '#FEF3C7',
+                              backgroundColor: theme.colors.surfaceElevated,
+                              borderWidth: 1,
+                              borderColor: theme.colors.border,
                             },
                           ]}
                         >
@@ -1028,7 +1040,9 @@ export function ExpenseDetailsModal({
                             variant="caption"
                             weight="bold"
                             style={{
-                              color: isMemberPaid ? '#10B981' : '#F59E0B',
+                              color: isMemberPaid
+                                ? theme.colors.positive
+                                : theme.colors.warning,
                               fontSize: 10,
                             }}
                           >
@@ -1045,7 +1059,7 @@ export function ExpenseDetailsModal({
             {/* ── 4. DETAILS & METADATA SECTION (2x2 KPI Grid) ── */}
             <View style={sheetStyles.sectionBlock}>
               <View style={sheetStyles.sectionHeaderRow}>
-                <AppIcon name="info" size={14} color={theme.colors.primary} />
+                <AppIcon name="info" size={14} color={theme.colors.accent} />
                 <Typography
                   variant="overline"
                   color="textTertiary"
@@ -1068,13 +1082,17 @@ export function ExpenseDetailsModal({
                     style={[
                       sheetStyles.kpiIconWrap,
                       {
-                        backgroundColor: theme.isDark
-                          ? 'rgba(59, 130, 246, 0.15)'
-                          : '#EFF6FF',
+                        backgroundColor: theme.colors.surfaceElevated,
+                        borderWidth: 1,
+                        borderColor: theme.colors.border,
                       },
                     ]}
                   >
-                    <AppIcon name="calendar" size={16} color="#3B82F6" />
+                    <AppIcon
+                      name="calendar"
+                      size={16}
+                      color={theme.colors.accent}
+                    />
                   </View>
                   <View style={sheetStyles.kpiTextWrap}>
                     <Typography
@@ -1185,13 +1203,17 @@ export function ExpenseDetailsModal({
                     style={[
                       sheetStyles.kpiIconWrap,
                       {
-                        backgroundColor: theme.isDark
-                          ? 'rgba(16, 185, 129, 0.15)'
-                          : '#ECFDF5',
+                        backgroundColor: theme.colors.surfaceElevated,
+                        borderWidth: 1,
+                        borderColor: theme.colors.border,
                       },
                     ]}
                   >
-                    <AppIcon name="credit-card" size={16} color="#10B981" />
+                    <AppIcon
+                      name="credit-card"
+                      size={16}
+                      color={theme.colors.positive}
+                    />
                   </View>
                   <View style={sheetStyles.kpiTextWrap}>
                     <Typography
@@ -1223,7 +1245,7 @@ export function ExpenseDetailsModal({
                   <AppIcon
                     name="align-left"
                     size={14}
-                    color={theme.colors.primary}
+                    color={theme.colors.accent}
                   />
                   <Typography
                     variant="overline"
@@ -1261,7 +1283,7 @@ export function ExpenseDetailsModal({
                   <AppIcon
                     name="receipt"
                     size={14}
-                    color={theme.colors.primary}
+                    color={theme.colors.accent}
                   />
                   <Typography
                     variant="overline"
@@ -1301,7 +1323,7 @@ export function ExpenseDetailsModal({
             {/* ── 7. QUICK ACTIONS SECTION ── */}
             <View style={sheetStyles.sectionBlock}>
               <View style={sheetStyles.sectionHeaderRow}>
-                <AppIcon name="zap" size={14} color={theme.colors.primary} />
+                <AppIcon name="zap" size={14} color={theme.colors.accent} />
                 <Typography
                   variant="overline"
                   color="textTertiary"
@@ -1319,7 +1341,7 @@ export function ExpenseDetailsModal({
                     activeOpacity={0.8}
                     style={[
                       sheetStyles.actionBtnPrimary,
-                      { backgroundColor: theme.colors.primary },
+                      { backgroundColor: theme.colors.accent },
                     ]}
                     onPress={() => {
                       haptics.light();
@@ -1334,11 +1356,15 @@ export function ExpenseDetailsModal({
                       closeSheet();
                     }}
                   >
-                    <AppIcon name="edit-3" size={18} color="#FFFFFF" />
+                    <AppIcon
+                      name="edit-3"
+                      size={18}
+                      color={theme.colors.accentOn}
+                    />
                     <Typography
                       variant="bodySm"
                       weight="bold"
-                      style={{ color: '#FFFFFF', marginLeft: 8 }}
+                      style={{ color: theme.colors.accentOn, marginLeft: 8 }}
                     >
                       Edit Expense
                     </Typography>
@@ -1351,18 +1377,18 @@ export function ExpenseDetailsModal({
                     style={[
                       sheetStyles.actionBtnDanger,
                       {
-                        backgroundColor: theme.isDark
-                          ? 'rgba(239, 68, 68, 0.14)'
-                          : '#FEE2E2',
-                        borderColor: theme.isDark
-                          ? 'rgba(239, 68, 68, 0.35)'
-                          : '#FECACA',
+                        backgroundColor: theme.colors.surfaceElevated,
+                        borderColor: theme.colors.negative,
                       },
                       isDeleting && { opacity: 0.6 },
                     ]}
                     onPress={handleDelete}
                   >
-                    <AppIcon name="trash-2" size={18} color="#EF4444" />
+                    <AppIcon
+                      name="trash-2"
+                      size={18}
+                      color={theme.colors.negative}
+                    />
                     <Typography
                       variant="bodySm"
                       weight="bold"
@@ -1394,7 +1420,7 @@ export function ExpenseDetailsModal({
                     <AppIcon
                       name="map-pin"
                       size={16}
-                      color={theme.colors.primary}
+                      color={theme.colors.accent}
                     />
                     <Typography
                       variant="bodySm"
@@ -1424,7 +1450,7 @@ export function ExpenseDetailsModal({
 const sheetStyles = StyleSheet.create({
   backdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(15, 23, 42, 0.65)',
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
   },
   sheetMobile: {
     position: 'absolute',
@@ -1628,13 +1654,11 @@ const sheetStyles = StyleSheet.create({
     gap: 4,
   },
   youTag: {
-    backgroundColor: '#EFF6FF',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
   },
   payerTag: {
-    backgroundColor: '#FEF3C7',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
@@ -1716,7 +1740,7 @@ const sheetStyles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 16,
     borderRadius: 16,
-    shadowColor: '#2563EB',
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
     shadowRadius: 8,

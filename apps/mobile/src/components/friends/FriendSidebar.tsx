@@ -76,7 +76,7 @@ function useDebouncedValue<T>(value: T, delay = 300): T {
 }
 
 function hairlineFor(theme: Theme) {
-  return theme.isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)';
+  return theme.colors.border;
 }
 
 // ─── Search field ────────────────────────────────────────────
@@ -97,17 +97,15 @@ function SearchField({
       style={[
         fieldStyles.box,
         {
-          backgroundColor: theme.isDark
-            ? 'rgba(30, 41, 59, 0.6)'
-            : 'rgba(241, 245, 249, 0.9)',
-          borderColor: focused ? theme.colors.primary : hairlineFor(theme),
+          backgroundColor: theme.colors.surfaceElevated,
+          borderColor: focused ? theme.colors.accent : theme.colors.border,
         },
       ]}
     >
       <AppIcon
         name="search"
         size={16}
-        color={focused ? theme.colors.primary : theme.colors.textTertiary}
+        color={focused ? theme.colors.accent : theme.colors.textTertiary}
       />
       <TextInput
         style={[
@@ -466,7 +464,7 @@ const sheetStyles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     paddingHorizontal: 12,
-    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
   },
   sheet: {
     width: '100%',
@@ -634,8 +632,8 @@ export function FriendSidebar({
     <RefreshControl
       refreshing={refreshing}
       onRefresh={onRefresh}
-      tintColor={theme.colors.primary}
-      colors={[theme.colors.primary]}
+      tintColor={theme.colors.accent}
+      colors={[theme.colors.accent]}
     />
   );
 
@@ -913,7 +911,7 @@ export function FriendSidebar({
             name="refresh-cw"
             size={15}
             color={
-              refreshing ? theme.colors.primary : theme.colors.textSecondary
+              refreshing ? theme.colors.accent : theme.colors.textSecondary
             }
           />
         </Pressable>
@@ -996,9 +994,7 @@ function createStyles(theme: Theme) {
       justifyContent: 'center',
       borderWidth: 1,
       borderColor: hairlineFor(theme),
-      backgroundColor: theme.isDark
-        ? 'rgba(30, 41, 59, 0.6)'
-        : 'rgba(241, 245, 249, 0.9)',
+      backgroundColor: theme.colors.surfaceElevated,
     },
 
     filterSection: { gap: 10 },
@@ -1465,7 +1461,7 @@ function createStyles(theme: Theme) {
 //           <AppIcon
 //             name="refresh-cw"
 //             size={13}
-//             color={refreshing ? theme.colors.primary : theme.colors.textSecondary}
+//             color={refreshing ? theme.colors.accent : theme.colors.textSecondary}
 //           />
 //         </Pressable>
 //       </View>

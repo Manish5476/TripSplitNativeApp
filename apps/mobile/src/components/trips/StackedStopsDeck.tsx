@@ -13,7 +13,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { format } from 'date-fns';
 import { useTheme } from '../../providers/ThemeProvider';
 import AppIcon from '../common/AppIcon';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { haptics } from '../../utils/haptics';
 import {
   getStopCoverImage,
@@ -114,14 +114,18 @@ export function StackedStopsDeck({
 
   if (!stops || stops.length === 0) {
     return (
-      <GlassCard style={styles.emptyCard} intensity={theme.isDark ? 15 : 8}>
+      <Card variant="outlined" padding={20} style={styles.emptyCard}>
         <View
           style={[
             styles.emptyIconWrap,
-            { backgroundColor: theme.colors.primaryBg },
+            {
+              backgroundColor: theme.colors.surfaceElevated,
+              borderWidth: 1,
+              borderColor: theme.colors.border,
+            },
           ]}
         >
-          <AppIcon name="map-pin" size={28} color={theme.colors.primary} />
+          <AppIcon name="map-pin" size={28} color={theme.colors.accent} />
         </View>
         <Text style={[styles.emptyTitle, { color: theme.colors.textPrimary }]}>
           No Stops Added Yet
@@ -135,7 +139,7 @@ export function StackedStopsDeck({
         <Pressable
           style={({ pressed }) => [
             styles.addFirstStopBtn,
-            { backgroundColor: theme.colors.primary },
+            { backgroundColor: theme.colors.accent },
             pressed && { transform: [{ scale: 0.98 }] },
           ]}
           onPress={() => {
@@ -143,10 +147,17 @@ export function StackedStopsDeck({
             onAddStop();
           }}
         >
-          <AppIcon name="plus" size={16} color="#FFFFFF" />
-          <Text style={styles.addFirstStopBtnText}>Add First Destination</Text>
+          <AppIcon name="plus" size={16} color={theme.colors.accentOn} />
+          <Text
+            style={[
+              styles.addFirstStopBtnText,
+              { color: theme.colors.accentOn },
+            ]}
+          >
+            Add First Destination
+          </Text>
         </Pressable>
-      </GlassCard>
+      </Card>
     );
   }
 
@@ -158,11 +169,15 @@ export function StackedStopsDeck({
           <View
             style={[
               styles.badgePill,
-              { backgroundColor: `${theme.colors.primary}20` },
+              {
+                backgroundColor: theme.colors.surfaceElevated,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+              },
             ]}
           >
-            <AppIcon name="map-pin" size={12} color={theme.colors.primary} />
-            <Text style={[styles.badgeText, { color: theme.colors.primary }]}>
+            <AppIcon name="map-pin" size={12} color={theme.colors.accent} />
+            <Text style={[styles.badgeText, { color: theme.colors.accent }]}>
               {stops.length}{' '}
               {stops.length === 1 ? 'Destination' : 'Destinations'}
             </Text>
@@ -176,7 +191,7 @@ export function StackedStopsDeck({
               style={styles.reorderBtn}
             >
               <Text
-                style={[styles.reorderText, { color: theme.colors.primary }]}
+                style={[styles.reorderText, { color: theme.colors.accent }]}
               >
                 Reorder
               </Text>
@@ -213,7 +228,7 @@ export function StackedStopsDeck({
               size={14}
               color={
                 viewMode === 'deck'
-                  ? theme.colors.primary
+                  ? theme.colors.accent
                   : theme.colors.textTertiary
               }
             />
@@ -240,7 +255,7 @@ export function StackedStopsDeck({
               size={14}
               color={
                 viewMode === 'grid'
-                  ? theme.colors.primary
+                  ? theme.colors.accent
                   : theme.colors.textTertiary
               }
             />
@@ -274,10 +289,8 @@ export function StackedStopsDeck({
                   {
                     top: topOffset,
                     transform: [{ scale }],
-                    backgroundColor: theme.isDark ? '#1E293B' : '#E2E8F0',
-                    borderColor: theme.isDark
-                      ? 'rgba(255,255,255,0.1)'
-                      : 'rgba(0,0,0,0.08)',
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderColor: theme.colors.border,
                     zIndex: 5 - depth,
                   },
                 ]}
@@ -308,17 +321,16 @@ export function StackedStopsDeck({
 
           {/* Active Card Foreground */}
           {activeStop && (
-            <GlassCard
+            <Card
+              variant="outlined"
+              padding={16}
               style={[
                 styles.activeCard,
                 {
-                  backgroundColor: theme.isDark ? '#0F172A' : '#FFFFFF',
-                  borderColor: theme.isDark
-                    ? 'rgba(255,255,255,0.12)'
-                    : 'rgba(0,0,0,0.08)',
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.border,
                 },
               ]}
-              intensity={theme.isDark ? 25 : 12}
             >
               {/* Card Header */}
               <View style={styles.cardHeader}>
@@ -326,13 +338,17 @@ export function StackedStopsDeck({
                   <View
                     style={[
                       styles.stopNumberChip,
-                      { backgroundColor: theme.colors.primaryBg },
+                      {
+                        backgroundColor: theme.colors.surfaceElevated,
+                        borderWidth: 1,
+                        borderColor: theme.colors.border,
+                      },
                     ]}
                   >
                     <Text
                       style={[
                         styles.stopNumberChipText,
-                        { color: theme.colors.primary },
+                        { color: theme.colors.accent },
                       ]}
                     >
                       STOP 0{currentIdx + 1}
@@ -370,13 +386,17 @@ export function StackedStopsDeck({
                   <View
                     style={[
                       styles.cardIconWrap,
-                      { backgroundColor: theme.colors.primaryBg },
+                      {
+                        backgroundColor: theme.colors.surfaceElevated,
+                        borderWidth: 1,
+                        borderColor: theme.colors.border,
+                      },
                     ]}
                   >
                     <AppIcon
                       name="map-pin"
                       size={16}
-                      color={theme.colors.primary}
+                      color={theme.colors.accent}
                     />
                   </View>
                 )}
@@ -398,7 +418,7 @@ export function StackedStopsDeck({
                   colors={[
                     'rgba(0,0,0,0.05)',
                     'rgba(0,0,0,0.2)',
-                    'rgba(15,23,42,0.85)',
+                    'rgba(0,0,0,0.85)',
                   ]}
                   locations={[0, 0.4, 1]}
                   style={StyleSheet.absoluteFill}
@@ -525,7 +545,7 @@ export function StackedStopsDeck({
                 <Pressable
                   style={({ pressed }) => [
                     styles.primaryCardBtn,
-                    { backgroundColor: theme.colors.primary },
+                    { backgroundColor: theme.colors.accent },
                     pressed && { transform: [{ scale: 0.98 }] },
                   ]}
                   onPress={() => {
@@ -533,20 +553,27 @@ export function StackedStopsDeck({
                     onSelectStop(activeStop._id);
                   }}
                 >
-                  <Text style={styles.primaryCardBtnText}>
+                  <Text
+                    style={[
+                      styles.primaryCardBtnText,
+                      { color: theme.colors.accentOn },
+                    ]}
+                  >
                     Explore Destination
                   </Text>
-                  <AppIcon name="arrow-right" size={14} color="#FFFFFF" />
+                  <AppIcon
+                    name="arrow-right"
+                    size={14}
+                    color={theme.colors.accentOn}
+                  />
                 </Pressable>
 
                 <Pressable
                   style={({ pressed }) => [
                     styles.secondaryCardBtn,
                     {
-                      borderColor: theme.isDark
-                        ? 'rgba(255,255,255,0.15)'
-                        : 'rgba(0,0,0,0.1)',
-                      backgroundColor: theme.colors.surface,
+                      borderColor: theme.colors.border,
+                      backgroundColor: theme.colors.surfaceElevated,
                     },
                     pressed && { transform: [{ scale: 0.98 }] },
                   ]}
@@ -572,7 +599,7 @@ export function StackedStopsDeck({
                   </Text>
                 </Pressable>
               </View>
-            </GlassCard>
+            </Card>
           )}
 
           {/* Deck Stepper Navigation Row */}
@@ -607,7 +634,7 @@ export function StackedStopsDeck({
                     i === currentIdx
                       ? [
                           styles.dotActive,
-                          { backgroundColor: theme.colors.primary },
+                          { backgroundColor: theme.colors.accent },
                         ]
                       : {
                           backgroundColor: theme.isDark
@@ -656,10 +683,14 @@ export function StackedStopsDeck({
             <View
               style={[
                 styles.addStopCircle,
-                { backgroundColor: theme.colors.primaryBg },
+                {
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
+                },
               ]}
             >
-              <AppIcon name="plus" size={18} color={theme.colors.primary} />
+              <AppIcon name="plus" size={18} color={theme.colors.accent} />
             </View>
             <View style={{ flex: 1 }}>
               <Text
@@ -711,17 +742,14 @@ export function StackedStopsDeck({
                     onSelectStop(stop._id);
                   }}
                 >
-                  <GlassCard
-                    style={styles.gridCard}
-                    intensity={theme.isDark ? 15 : 8}
-                  >
+                  <Card variant="outlined" padding={0} style={styles.gridCard}>
                     <View style={styles.gridPhotoWrap}>
                       <DeckImage
                         uri={getStopCoverImage(stop, tripTitle)}
                         style={styles.gridPhoto}
                       />
                       <LinearGradient
-                        colors={['rgba(0,0,0,0.1)', 'rgba(15,23,42,0.85)']}
+                        colors={['rgba(0,0,0,0.1)', 'rgba(0,0,0,0.85)']}
                         style={StyleSheet.absoluteFill}
                       />
                       <View style={styles.gridBadge}>
@@ -782,15 +810,15 @@ export function StackedStopsDeck({
                                 width: `${percent}%`,
                                 backgroundColor:
                                   spent > budget
-                                    ? theme.colors.danger
-                                    : theme.colors.primary,
+                                    ? theme.colors.negative
+                                    : theme.colors.accent,
                               },
                             ]}
                           />
                         </View>
                       )}
                     </View>
-                  </GlassCard>
+                  </Card>
                 </Pressable>
               );
             })}
@@ -816,10 +844,14 @@ export function StackedStopsDeck({
             <View
               style={[
                 styles.addStopCircle,
-                { backgroundColor: theme.colors.primaryBg },
+                {
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
+                },
               ]}
             >
-              <AppIcon name="plus" size={18} color={theme.colors.primary} />
+              <AppIcon name="plus" size={18} color={theme.colors.accent} />
             </View>
             <View style={{ flex: 1 }}>
               <Text
@@ -940,7 +972,7 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#141416',
   },
   peekingTitle: {
     fontSize: 12,
@@ -1033,7 +1065,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     position: 'relative',
     marginBottom: 14,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#141416',
   },
   coverPhoto: {
     width: '100%',
@@ -1052,7 +1084,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(15,23,42,0.65)',
+    backgroundColor: 'rgba(0,0,0,0.68)',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 12,
@@ -1229,7 +1261,7 @@ const styles = StyleSheet.create({
   gridPhotoWrap: {
     height: 110,
     position: 'relative',
-    backgroundColor: '#1E293B',
+    backgroundColor: '#141416',
   },
   gridPhoto: {
     width: '100%',

@@ -10,7 +10,7 @@ import {
   PressableStateCallbackType,
 } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import AppIcon from '../common/AppIcon';
 import { useTheme } from '../../providers/ThemeProvider';
 import { Theme } from '../../theme';
@@ -65,11 +65,14 @@ export function ExpenseFilters({
       entering={FadeInDown.delay(200).duration(600).springify()}
       style={styles.container}
     >
-      <GlassCard style={styles.searchGlass} intensity={theme.isDark ? 15 : 8}>
+      <Card variant="outlined" padding={4} style={styles.searchGlass}>
         <View
           style={[
             styles.searchBarContainer,
-            isFocused && styles.searchBarFocused,
+            isFocused && [
+              styles.searchBarFocused,
+              { borderColor: theme.colors.accent },
+            ],
           ]}
         >
           <AppIcon name="search" size={18} color={theme.colors.textSecondary} />
@@ -92,7 +95,7 @@ export function ExpenseFilters({
             </Pressable>
           )}
         </View>
-      </GlassCard>
+      </Card>
 
       <View style={styles.filtersSection}>
         <PremiumSegmentedControl
@@ -217,12 +220,12 @@ const getStyles = (theme: Theme) =>
       paddingVertical: 6,
     },
     segmentBtnActive: {
-      backgroundColor: theme.colors.primary,
-      borderColor: theme.colors.primary,
+      backgroundColor: theme.colors.accent,
+      borderColor: theme.colors.accent,
     },
     segmentBtnInactive: {
-      backgroundColor: 'transparent',
-      borderColor: theme.glass.borderTopColor,
+      backgroundColor: theme.colors.surfaceElevated,
+      borderColor: theme.colors.border,
     },
     segmentBtnHovered: {
       backgroundColor: theme.colors.surface,
@@ -238,7 +241,7 @@ const getStyles = (theme: Theme) =>
       fontSize: 11,
     },
     segmentTextActive: {
-      color: theme.colors.textInverse,
+      color: theme.colors.accentOn,
     },
     segmentTextInactive: {
       color: theme.colors.textSecondary,

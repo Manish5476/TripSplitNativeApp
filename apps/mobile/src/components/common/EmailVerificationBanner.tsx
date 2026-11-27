@@ -76,22 +76,17 @@ export function EmailVerificationBanner() {
       style={[
         styles.container,
         {
-          backgroundColor: theme.isDark ? '#422006' : '#FEF3C7',
-          borderColor: '#F59E0B',
+          backgroundColor: theme.colors.surfaceElevated,
+          borderColor: theme.colors.warning,
         },
       ]}
     >
       <View style={styles.contentRow}>
         <View style={styles.iconWrap}>
-          <AppIcon name="mail" size={16} color="#D97706" />
+          <AppIcon name="mail" size={16} color={theme.colors.warning} />
         </View>
         <View style={styles.textWrap}>
-          <Text
-            style={[
-              styles.title,
-              { color: theme.isDark ? '#FDE68A' : '#92400E' },
-            ]}
-          >
+          <Text style={[styles.title, { color: theme.colors.textPrimary }]}>
             Verify your email address
           </Text>
           <Text

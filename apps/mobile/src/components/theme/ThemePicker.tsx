@@ -49,8 +49,8 @@ export function ThemePicker() {
                   backgroundColor: presetTheme.colors.surface,
                   borderWidth: isActive ? 2 : 1,
                   borderColor: isActive
-                    ? theme.colors.primary
-                    : theme.colors.borderDefault,
+                    ? theme.colors.accent
+                    : theme.colors.border,
                 }}
                 onPress={() => setPreset(p)}
                 activeOpacity={0.7}
@@ -105,7 +105,7 @@ export function ThemePicker() {
                       width: 20,
                       height: 20,
                       borderRadius: 10,
-                      backgroundColor: theme.colors.primary,
+                      backgroundColor: theme.colors.accent,
                       alignItems: 'center',
                       justifyContent: 'center',
                     }}
@@ -113,7 +113,7 @@ export function ThemePicker() {
                     <AppIcon
                       name="check"
                       size={12}
-                      color={theme.colors.background}
+                      color={theme.colors.accentOn}
                     />
                   </View>
                 )}
@@ -159,14 +159,12 @@ export function ThemePicker() {
                   padding: theme.spacing['3'],
                   borderRadius: theme.borderRadius.xl,
                   backgroundColor: isCurrent
-                    ? theme.isDark
-                      ? 'rgba(255,255,255,0.08)'
-                      : 'rgba(15,23,42,0.04)'
+                    ? theme.colors.surfaceElevated
                     : theme.colors.surface,
                   borderWidth: isCurrent ? 2 : 1,
                   borderColor: isCurrent
-                    ? theme.colors.primary
-                    : theme.colors.borderLight,
+                    ? theme.colors.accent
+                    : theme.colors.border,
                 }}
                 onPress={() => setCardStyle(item.key as any)}
                 activeOpacity={0.7}
@@ -176,7 +174,7 @@ export function ThemePicker() {
                     fontSize: theme.typography.fontSize.sm,
                     fontWeight: isCurrent ? '700' : '500',
                     color: isCurrent
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : theme.colors.textPrimary,
                   }}
                 >

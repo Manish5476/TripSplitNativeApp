@@ -18,6 +18,7 @@ import { haptics } from '../../../../../utils/haptics';
 interface ServiceListItemProps {
   service: BusinessService;
   reviews?: BusinessReview[];
+  isOwnListing?: boolean;
   onViewDetails: (service: BusinessService) => void;
   onBook: (service: BusinessService) => void;
 }
@@ -25,6 +26,7 @@ interface ServiceListItemProps {
 export function ServiceListItem({
   service,
   reviews,
+  isOwnListing = false,
   onViewDetails,
   onBook,
 }: ServiceListItemProps) {
@@ -288,18 +290,47 @@ export function ServiceListItem({
           />
         </TouchableOpacity>
 
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={() => {
-            haptics.selection();
-            onBook(service);
-          }}
-          style={[styles.reserveBtn, { backgroundColor: '#10B981' }]}
-        >
-          <Text style={[styles.reserveBtnText, { color: '#FFFFFF' }]}>
-            Reserve
-          </Text>
-        </TouchableOpacity>
+        {isOwnListing ? (
+          <View
+            style={[
+              styles.reserveBtn,
+              {
+                backgroundColor: theme.colors.surface,
+                borderWidth: 1,
+                borderColor: theme.colors.borderLight,
+                shadowOpacity: 0,
+                elevation: 0,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.reserveBtnText,
+                { color: theme.colors.textSecondary },
+              ]}
+            >
+              Your Business
+            </Text>
+          </View>
+        ) : (
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => {
+              haptics.selection();
+              onBook(service);
+            }}
+            style={[
+              styles.reserveBtn,
+              { backgroundColor: theme.colors.positive },
+            ]}
+          >
+            <Text
+              style={[styles.reserveBtnText, { color: theme.colors.white }]}
+            >
+              Reserve
+            </Text>
+          </TouchableOpacity>
+        )}
       </View>
     </TouchableOpacity>
   );

@@ -29,7 +29,7 @@ import {
 } from '../../hooks/useFinance';
 import { safeFormatCurrency } from '../../utils/formatters';
 
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { Typography } from '../ui/Typography';
 import { AmountDisplay } from '../ui/AmountDisplay';
 import { Badge } from '../ui/Badge';
@@ -65,7 +65,7 @@ const GOAL_COLORS = [
   '#EC4899',
   '#F59E0B',
   '#10B981',
-  '#3B82F6',
+  '#06B6D4',
   '#EF4444',
   '#14B8A6',
 ];
@@ -94,7 +94,7 @@ function FilterTabBar({
   const theme = useTheme();
 
   return (
-    <GlassCard variant="subtle" padding="xs" intensity={theme.isDark ? 20 : 30}>
+    <Card variant="outlined" padding={6}>
       <View
         style={{
           flexDirection: 'row',
@@ -119,7 +119,7 @@ function FilterTabBar({
             <Typography
               variant="caption"
               weight="semibold"
-              color={activeKey === 'active' ? 'textInverse' : 'textSecondary'}
+              color={activeKey === 'active' ? 'accentOn' : 'textSecondary'}
             >
               Active ({activeCount})
             </Typography>
@@ -141,16 +141,14 @@ function FilterTabBar({
             <Typography
               variant="caption"
               weight="semibold"
-              color={
-                activeKey === 'completed' ? 'textInverse' : 'textSecondary'
-              }
+              color={activeKey === 'completed' ? 'accentOn' : 'textSecondary'}
             >
               Completed ({completedCount})
             </Typography>
           </View>
         </InteractiveWrapper>
       </View>
-    </GlassCard>
+    </Card>
   );
 }
 
@@ -172,7 +170,7 @@ function BentoSummaryCard({
   if (isMobile) {
     return (
       <Animated.View entering={FadeInDown.delay(100).springify().damping(18)}>
-        <GlassCard variant="medium" padding="md">
+        <Card variant="outlined" padding={16}>
           <View style={{ flexDirection: 'row', gap: theme.spacing.md }}>
             <View
               style={{ flex: 1, alignItems: 'center', gap: theme.spacing.xs }}
@@ -223,14 +221,14 @@ function BentoSummaryCard({
               variant="accent"
             />
           </View>
-        </GlassCard>
+        </Card>
       </Animated.View>
     );
   }
 
   return (
     <Animated.View entering={FadeInDown.delay(100).springify().damping(18)}>
-      <GlassCard variant="medium" padding="lg">
+      <Card variant="outlined" padding={20}>
         <View
           style={{ flexDirection: 'row', alignItems: 'stretch', width: '100%' }}
         >
@@ -314,7 +312,7 @@ function BentoSummaryCard({
             variant="accent"
           />
         </View>
-      </GlassCard>
+      </Card>
     </Animated.View>
   );
 }
@@ -350,10 +348,10 @@ function GoalCard({
       entering={FadeInDown.springify().damping(18)}
       layout={Layout.springify()}
     >
-      <GlassCard
-        variant="medium"
-        padding="lg"
-        style={isCompleted && { opacity: 0.7 }}
+      <Card
+        variant="outlined"
+        padding={20}
+        style={isCompleted ? { opacity: 0.7 } : undefined}
       >
         <View style={{ gap: theme.spacing.md }}>
           {/* Icon + Title */}
@@ -363,7 +361,9 @@ function GoalCard({
                 width: 64,
                 height: 64,
                 borderRadius: 32,
-                backgroundColor: (goal.color || theme.colors.primary) + '20',
+                backgroundColor: theme.colors.surfaceElevated,
+                borderWidth: 1,
+                borderColor: goal.color || theme.colors.border,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
@@ -390,7 +390,7 @@ function GoalCard({
               }}
             >
               {goal.category && (
-                <Badge label={goal.category} variant="primary" />
+                <Badge label={goal.category} variant="accent" />
               )}
               {goal.targetDate && (
                 <View
@@ -463,7 +463,7 @@ function GoalCard({
                     <AppIcon
                       name="plus"
                       size={14}
-                      color={theme.colors.textInverse}
+                      color={theme.colors.accentOn}
                     />
                   }
                 />
@@ -492,7 +492,7 @@ function GoalCard({
             )}
           </View>
         </View>
-      </GlassCard>
+      </Card>
     </Animated.View>
   );
 }
@@ -877,7 +877,7 @@ function CreateGoalModal({
                         <Typography
                           variant="caption"
                           weight="semibold"
-                          color={isActive ? 'textInverse' : 'textSecondary'}
+                          color={isActive ? 'accentOn' : 'textSecondary'}
                         >
                           {cat.label}
                         </Typography>
@@ -1111,7 +1111,7 @@ export function FinanceGoals() {
         <GlobalLoader
           variant="inline"
           size="large"
-          color={theme.colors.primary}
+          color={theme.colors.accent}
         />
         <Typography
           variant="bodySm"
@@ -1133,8 +1133,8 @@ export function FinanceGoals() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={theme.colors.primary}
-            colors={[theme.colors.primary]}
+            tintColor={theme.colors.accent}
+            colors={[theme.colors.accent]}
             progressBackgroundColor={theme.colors.surface}
           />
         }
@@ -1178,7 +1178,7 @@ export function FinanceGoals() {
                   <AppIcon
                     name="plus"
                     size={16}
-                    color={theme.colors.textInverse}
+                    color={theme.colors.accentOn}
                   />
                 }
               />
@@ -1293,7 +1293,7 @@ function tabBarStyles(theme: Theme) {
       borderRadius: theme.borderRadius.lg,
     },
     tabItemActive: {
-      backgroundColor: theme.colors.primary,
+      backgroundColor: theme.colors.accent,
     },
   });
 }
@@ -1356,8 +1356,8 @@ function inputStyles(theme: Theme) {
       paddingVertical: 12,
       fontSize: 15,
       fontWeight: '500',
-      borderColor: theme.colors.borderLight,
-      backgroundColor: theme.colors.primaryBg,
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.surfaceElevated,
       color: theme.colors.textPrimary,
       fontFamily: theme.typography.fontFamily.sans,
     },
@@ -1372,14 +1372,14 @@ function selectStyles(theme: Theme) {
       height: 52,
       borderRadius: 14,
       borderWidth: 2,
-      borderColor: theme.colors.borderLight,
-      backgroundColor: theme.colors.primaryBg,
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.surfaceElevated,
       alignItems: 'center',
       justifyContent: 'center',
     },
     iconOptionActive: {
-      borderColor: theme.colors.primary,
-      backgroundColor: theme.colors.primaryBg,
+      borderColor: theme.colors.accent,
+      backgroundColor: theme.colors.surface,
     },
     colorOption: {
       width: 44,
@@ -1388,7 +1388,7 @@ function selectStyles(theme: Theme) {
     },
     colorOptionActive: {
       borderWidth: 3,
-      borderColor: theme.colors.textInverse,
+      borderColor: theme.colors.textPrimary,
       shadowColor: '#000',
       shadowOffset: { width: 0, height: 2 },
       shadowOpacity: 0.2,
@@ -1399,13 +1399,13 @@ function selectStyles(theme: Theme) {
       paddingHorizontal: 16,
       paddingVertical: 8,
       borderRadius: theme.borderRadius.full,
-      backgroundColor: theme.colors.primaryBg,
+      backgroundColor: theme.colors.surfaceElevated,
       borderWidth: 1,
-      borderColor: theme.colors.borderLight,
+      borderColor: theme.colors.border,
     },
     chipActive: {
-      backgroundColor: theme.colors.primary,
-      borderColor: theme.colors.primary,
+      backgroundColor: theme.colors.accent,
+      borderColor: theme.colors.accent,
     },
   });
 }

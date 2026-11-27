@@ -3,7 +3,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { GlassCard } from '../../ui/GlassCard';
+import { Card } from '../../ui/Card';
 import { useTheme } from '../../../providers/ThemeProvider';
 import { SettlementOverviewUI } from './PresentationModels';
 import AppIcon from '../../common/AppIcon';
@@ -27,7 +27,7 @@ export function SettlementOverview({ settlement }: SettlementOverviewProps) {
 
         <View style={styles.cardsRow}>
           {/* You Owe Card */}
-          <GlassCard style={styles.card} intensity={theme.isDark ? 15 : 10}>
+          <Card variant="outlined" padding={16} style={styles.card}>
             <View style={styles.cardHeader}>
               <View
                 style={[
@@ -55,10 +55,10 @@ export function SettlementOverview({ settlement }: SettlementOverviewProps) {
             >
               {settlement.formattedYouOwe}
             </Text>
-          </GlassCard>
+          </Card>
 
           {/* You Are Owed Card */}
-          <GlassCard style={styles.card} intensity={theme.isDark ? 15 : 10}>
+          <Card variant="outlined" padding={16} style={styles.card}>
             <View style={styles.cardHeader}>
               <View
                 style={[
@@ -86,7 +86,7 @@ export function SettlementOverview({ settlement }: SettlementOverviewProps) {
             >
               {settlement.formattedYouAreOwed}
             </Text>
-          </GlassCard>
+          </Card>
         </View>
       </View>
     </Animated.View>

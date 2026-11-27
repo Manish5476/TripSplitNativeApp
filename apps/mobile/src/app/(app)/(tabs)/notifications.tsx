@@ -39,9 +39,11 @@ import { showToast } from '../../../utils/toast';
 
 // UI Components
 import { GlobalBackground } from '../../../components/ui/GlobalBackground';
-import { GlassCard } from '../../../components/ui/GlassCard';
+import { Card } from '../../../components/ui/Card';
 import { Badge } from '../../../components/ui/Badge';
 import { EmptyState } from '../../../components/ui/EmptyState';
+import { TripTabs } from '../../../components/ui/TripTabs';
+import { typeScale } from '@tripsplit/design-system';
 import AppIcon from '../../../components/common/AppIcon';
 import GlobalLoader from '../../../components/common/GlobalLoader';
 import { useAds } from '../../../hooks/useAds';
@@ -798,7 +800,7 @@ export default function NotificationsScreen() {
                             color={
                               button.style === 'danger'
                                 ? theme.colors.danger
-                                : '#FFF'
+                                : theme.colors.accentOn
                             }
                           />
                         ) : (
@@ -834,11 +836,15 @@ export default function NotificationsScreen() {
                           <GlobalLoader
                             variant="inline"
                             size="small"
-                            color="#FFF"
+                            color={theme.colors.accentOn}
                           />
                         ) : (
                           <>
-                            <AppIcon name="check" size={14} color="#FFF" />
+                            <AppIcon
+                              name="check"
+                              size={14}
+                              color={theme.colors.accentOn}
+                            />
                             <Text
                               style={[
                                 styles.actionBtnLabel,
@@ -908,7 +914,11 @@ export default function NotificationsScreen() {
                       >
                         View Details
                       </Text>
-                      <AppIcon name="arrow-right" size={14} color="#FFF" />
+                      <AppIcon
+                        name="arrow-right"
+                        size={14}
+                        color={theme.colors.accentOn}
+                      />
                     </Pressable>
                   )}
                 </View>
@@ -1010,12 +1020,12 @@ export default function NotificationsScreen() {
                     <AppIcon
                       name="check-check"
                       size={14}
-                      color={theme.colors.primary}
+                      color={theme.colors.accent}
                     />
                     <Text
                       style={[
                         styles.batchBtnText,
-                        { color: theme.colors.primary },
+                        { color: theme.colors.accent },
                       ]}
                     >
                       Mark all read
@@ -1065,65 +1075,17 @@ export default function NotificationsScreen() {
 
         {/* Filter Pill Row */}
         <View style={styles.filterRowWrapper}>
-          <FlatList
-            horizontal
-            data={filterOptions}
-            keyExtractor={item => item.key}
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.filterListContainer}
-            renderItem={({ item }) => {
-              const isActive = activeFilter === item.key;
-              return (
-                <Pressable
-                  onPress={() => setActiveFilter(item.key)}
-                  style={[
-                    styles.filterPill,
-                    isActive
-                      ? styles.filterPillActive
-                      : { backgroundColor: theme.colors.surface },
-                    {
-                      borderColor: isActive
-                        ? theme.colors.primary
-                        : theme.colors.borderLight,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.filterPillText,
-                      isActive
-                        ? styles.filterPillTextActive
-                        : { color: theme.colors.textSecondary },
-                    ]}
-                  >
-                    {item.label}
-                  </Text>
-                  {item.count !== undefined && item.count > 0 && (
-                    <View
-                      style={[
-                        styles.filterCountBadge,
-                        isActive
-                          ? styles.filterCountBadgeActive
-                          : {
-                              backgroundColor: `${theme.colors.textSecondary}20`,
-                            },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.filterCountText,
-                          isActive
-                            ? styles.filterCountTextActive
-                            : { color: theme.colors.textSecondary },
-                        ]}
-                      >
-                        {item.count}
-                      </Text>
-                    </View>
-                  )}
-                </Pressable>
-              );
-            }}
+          <TripTabs<FilterType>
+            tabs={filterOptions.map(f => ({
+              id: f.key,
+              label: f.label,
+              badge: f.count && f.count > 0 ? f.count : undefined,
+            }))}
+            activeTab={activeFilter}
+            onChange={setActiveFilter}
+            variant="segmented"
+            size="sm"
+            scrollable
           />
         </View>
       </View>
@@ -1210,11 +1172,9 @@ const useStyles = (
 
         // Top Navigation
         headerContainer: {
-          paddingBottom: 8,
+          paddingBottom: 10,
           borderBottomWidth: 1,
-          borderBottomColor: theme.isDark
-            ? 'rgba(255,255,255,0.06)'
-            : 'rgba(0,0,0,0.05)',
+          borderBottomColor: theme.colors.border,
           zIndex: 10,
         },
         headerInner: {
@@ -1225,51 +1185,29 @@ const useStyles = (
           maxWidth: 1300,
           alignSelf: 'center',
           paddingHorizontal: isDesktop ? 24 : 16,
-          marginBottom: 12,
+          marginBottom: 10,
         },
         headerLeftGroup: {
           flexDirection: 'row',
           alignItems: 'center',
-          gap: 14,
+          gap: 12,
         },
         backBtnWrap: {
           width: 38,
           height: 38,
           alignItems: 'center',
           justifyContent: 'center',
-          borderRadius: 14,
+          borderRadius: 12,
           borderWidth: 1,
-          borderColor: theme.isDark
-            ? 'rgba(255,255,255,0.08)'
-            : 'rgba(0,0,0,0.05)',
-
-          ...Platform.select({
-            web: {
-              boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
-            } as any,
-
-            default: {
-              shadowColor: '#000',
-
-              shadowOffset: {
-                width: 0,
-                height: 4,
-              },
-
-              shadowOpacity: 0.1,
-              shadowRadius: 10,
-              elevation: 4,
-            },
-          }),
+          borderColor: theme.colors.border,
         },
         headerTitle: {
+          ...typeScale.title,
           fontSize: 20,
-          fontWeight: '900',
-          letterSpacing: -0.5,
+          fontWeight: '700',
         },
         headerSub: {
-          fontSize: 12,
-          fontWeight: '500',
+          ...typeScale.caption,
           marginTop: 1,
         },
         headerActions: {
@@ -1285,9 +1223,7 @@ const useStyles = (
           paddingVertical: 7,
           borderRadius: 12,
           borderWidth: 1,
-          borderColor: theme.isDark
-            ? 'rgba(255,255,255,0.08)'
-            : 'rgba(0,0,0,0.05)',
+          borderColor: theme.colors.border,
         },
         batchBtnText: {
           fontSize: 12,
@@ -1300,45 +1236,7 @@ const useStyles = (
           width: '100%',
           maxWidth: 1300,
           alignSelf: 'center',
-        },
-        filterListContainer: {
           paddingHorizontal: isDesktop ? 24 : 16,
-          gap: 8,
-          paddingBottom: 4,
-        },
-        filterPill: {
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 6,
-          paddingHorizontal: 14,
-          paddingVertical: 6,
-          borderRadius: 999,
-          borderWidth: 1,
-        },
-        filterPillActive: {
-          backgroundColor: theme.colors.primary,
-        },
-        filterPillText: {
-          fontSize: 12,
-          fontWeight: '700',
-        },
-        filterPillTextActive: {
-          color: '#FFFFFF',
-        },
-        filterCountBadge: {
-          paddingHorizontal: 6,
-          paddingVertical: 1,
-          borderRadius: 999,
-        },
-        filterCountBadgeActive: {
-          backgroundColor: 'rgba(255,255,255,0.25)',
-        },
-        filterCountText: {
-          fontSize: 10,
-          fontWeight: '800',
-        },
-        filterCountTextActive: {
-          color: '#FFFFFF',
         },
 
         // List
@@ -1368,55 +1266,12 @@ const useStyles = (
           padding: 16,
           backgroundColor: theme.colors.surface,
           borderWidth: 1,
-          borderColor: theme.isDark
-            ? 'rgba(255,255,255,0.06)'
-            : 'rgba(0,0,0,0.04)',
-
-          ...Platform.select({
-            web: {
-              boxShadow: '0 4px 16px rgba(0,0,0,0.02)',
-            } as any,
-
-            default: {
-              shadowColor: '#000',
-
-              shadowOffset: {
-                width: 0,
-                height: 4,
-              },
-
-              shadowOpacity: 0.1,
-              shadowRadius: 10,
-              elevation: 4,
-            },
-          }),
-
+          borderColor: theme.colors.border,
           position: 'relative',
           overflow: 'hidden',
         },
         notifUnreadCard: {
-          borderColor: theme.isDark
-            ? 'rgba(255,255,255,0.14)'
-            : 'rgba(37,99,235,0.2)',
-
-          ...Platform.select({
-            web: {
-              boxShadow: '0 6px 20px rgba(37,99,235,0.05)',
-            } as any,
-
-            default: {
-              shadowColor: '#000',
-
-              shadowOffset: {
-                width: 0,
-                height: 4,
-              },
-
-              shadowOpacity: 0.1,
-              shadowRadius: 10,
-              elevation: 4,
-            },
-          }),
+          borderColor: theme.colors.accent,
         },
         unreadPillar: {
           position: 'absolute',
@@ -1531,8 +1386,8 @@ const useStyles = (
           borderWidth: 1,
         },
         actionBtnPrimary: {
-          backgroundColor: theme.colors.primary,
-          borderColor: theme.colors.primary,
+          backgroundColor: theme.colors.accent,
+          borderColor: theme.colors.accent,
         },
         actionBtnDanger: {
           backgroundColor: theme.colors.dangerBg,
@@ -1543,7 +1398,7 @@ const useStyles = (
           fontWeight: '700',
         },
         actionLabelPrimary: {
-          color: '#FFFFFF',
+          color: theme.colors.accentOn,
         },
         actionLabelDanger: {
           color: theme.colors.danger,

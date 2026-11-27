@@ -756,7 +756,7 @@ export default function BudgetScreen() {
                     <GlobalLoader
                       variant="inline"
                       size="small"
-                      color={theme.colors.primary}
+                      color={theme.colors.accent}
                     />
                   ) : (
                     <AppIcon
@@ -764,7 +764,7 @@ export default function BudgetScreen() {
                       size={20}
                       color={
                         totalBudget
-                          ? theme.colors.primary
+                          ? theme.colors.accent
                           : theme.colors.textTertiary
                       }
                     />

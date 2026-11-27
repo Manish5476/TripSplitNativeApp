@@ -34,8 +34,12 @@ export function GoogleOneTap() {
       try {
         if (response.credential) {
           await loginWithGoogleIdToken(response.credential);
-          // Check server-backed password status instead of ephemeral providerData
           const storeState = useAuthStore.getState();
+          if (storeState.pending2fa) {
+            router.push('/(auth)/two-factor' as any);
+            return;
+          }
+          // Check server-backed password status instead of ephemeral providerData
           const hasPassword = Boolean(storeState.user?.hasPassword);
           if (storeState.user && !hasPassword) {
             router.replace('/(auth)/set-password');

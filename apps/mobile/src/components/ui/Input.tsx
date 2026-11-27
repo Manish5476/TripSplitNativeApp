@@ -1,16 +1,21 @@
-// src/components/ui/Input.tsx
 import React, { useState } from 'react';
-import { TextInput, TextInputProps, View, StyleSheet } from 'react-native';
+import {
+  TextInput,
+  TextInputProps,
+  View,
+  Text,
+  StyleProp,
+  ViewStyle,
+} from 'react-native';
 import { useTheme } from '../../providers/ThemeProvider';
-import { Typography } from './Typography';
-import { ThemeColors } from '../../theme';
+import { radius, typeScale } from '@tripsplit/design-system';
 
 export interface InputProps extends TextInputProps {
   label?: string;
   error?: string;
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
-  containerStyle?: any;
+  containerStyle?: StyleProp<ViewStyle>;
   disabled?: boolean;
   success?: boolean;
 }
@@ -31,120 +36,87 @@ export function Input({
   const theme = useTheme();
   const [isFocused, setIsFocused] = useState(false);
 
-  const handleFocus = (e: any) => {
-    setIsFocused(true);
-    onFocus?.(e);
-  };
+  const backgroundColor = theme.isDark
+    ? theme.colors.surfaceElevated
+    : theme.colors.surfaceMuted;
 
-  const handleBlur = (e: any) => {
-    setIsFocused(false);
-    onBlur?.(e);
-  };
-
-  const getBackgroundColor = () => {
-    if (disabled) return theme.colors.background;
-    if (error) return theme.colors.dangerBg;
-    if (success) return theme.colors.successBg;
-    return theme.colors.surface; // Simplistic, replaced Animated interpolation
-  };
-
-  const getIconColor = () => {
-    if (disabled) return theme.colors.textTertiary;
-    if (error) return theme.colors.danger;
-    if (success) return theme.colors.success;
-    if (isFocused) return theme.colors.primary;
-    return theme.colors.textSecondary;
-  };
+  const borderColor = error
+    ? theme.colors.negative
+    : isFocused
+      ? theme.colors.accent
+      : success
+        ? theme.colors.positive
+        : theme.colors.border;
 
   return (
-    <View
-      style={[
-        styles.container,
-        containerStyle,
-        { opacity: disabled ? 0.6 : 1 },
-      ]}
-    >
-      {label && (
-        <Typography
-          variant="caption"
-          weight="semibold"
-          color={error ? 'danger' : 'textSecondary'}
-          style={styles.label}
+    <View style={[{ width: '100%' }, containerStyle]}>
+      {label ? (
+        <Text
+          style={[
+            typeScale.caption,
+            {
+              color: error ? theme.colors.negative : theme.colors.textSecondary,
+              fontWeight: '600',
+              marginBottom: 8,
+            },
+          ]}
         >
           {label}
-        </Typography>
-      )}
-      <View
-        style={[
-          styles.inputContainer,
-          {
-            backgroundColor: getBackgroundColor(),
-            borderRadius: theme.borderRadius.lg,
-            paddingHorizontal: theme.spacing['4'],
-            borderWidth: 1,
-            borderColor: error
-              ? theme.colors.danger
-              : isFocused
-                ? theme.colors.primary
-                : theme.colors.border,
-          },
-        ]}
-      >
-        {leftIcon && (
-          <View style={styles.leftIcon}>
-            {React.isValidElement(leftIcon)
-              ? React.cloneElement(leftIcon as any, {
-                  color: (leftIcon.props as any).color || getIconColor(),
-                  size: (leftIcon.props as any).size || 20,
-                })
-              : leftIcon}
-          </View>
-        )}
+        </Text>
+      ) : null}
 
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          minHeight: 50,
+          paddingHorizontal: 14,
+          borderRadius: radius.input,
+          backgroundColor,
+          borderWidth: isFocused || error ? 1.5 : 1,
+          borderColor,
+          opacity: disabled ? 0.55 : 1,
+          gap: 10,
+        }}
+      >
+        {leftIcon}
         <TextInput
+          editable={!disabled}
+          onFocus={e => {
+            setIsFocused(true);
+            onFocus?.(e);
+          }}
+          onBlur={e => {
+            setIsFocused(false);
+            onBlur?.(e);
+          }}
+          placeholderTextColor={theme.colors.textTertiary}
+          selectionColor={theme.colors.accent}
+          keyboardAppearance={theme.isDark ? 'dark' : 'light'}
           style={[
-            styles.input,
+            typeScale.body,
             {
+              flex: 1,
               color: theme.colors.textPrimary,
-              fontFamily: theme.typography.fontFamily.sans,
-              fontSize: theme.typography.fontSize.base,
-              paddingVertical: theme.spacing['3'],
+              paddingVertical: 12,
             },
             style,
           ]}
-          placeholderTextColor={theme.colors.textTertiary}
-          onFocus={handleFocus}
-          onBlur={handleBlur}
-          editable={!disabled}
           {...props}
         />
-
-        {rightIcon && (
-          <View style={styles.rightIcon}>
-            {React.isValidElement(rightIcon)
-              ? React.cloneElement(rightIcon as any, {
-                  color: (rightIcon.props as any).color || getIconColor(),
-                  size: (rightIcon.props as any).size || 20,
-                })
-              : rightIcon}
-          </View>
-        )}
+        {rightIcon}
       </View>
-      {error && (
-        <Typography variant="caption" color="danger" style={styles.errorText}>
+
+      {error ? (
+        <Text
+          style={[
+            typeScale.caption,
+            { color: theme.colors.negative, marginTop: 6 },
+          ]}
+        >
           {error}
-        </Typography>
-      )}
+        </Text>
+      ) : null}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { width: '100%' },
-  label: { marginBottom: 8 },
-  inputContainer: { flexDirection: 'row', alignItems: 'center' },
-  input: { flex: 1, includeFontPadding: false },
-  leftIcon: { marginRight: 12 },
-  rightIcon: { marginLeft: 12 },
-  errorText: { marginTop: 6 },
-});

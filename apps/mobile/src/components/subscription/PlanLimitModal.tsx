@@ -10,7 +10,7 @@ import {
 import { router } from 'expo-router';
 import { useTheme } from '../../providers/ThemeProvider';
 import AppIcon from '../common/AppIcon';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 
 export interface PlanLimitModalProps {
   visible: boolean;
@@ -54,9 +54,10 @@ export const PlanLimitModal: React.FC<PlanLimitModalProps> = ({
       <View style={styles.overlay}>
         <Pressable style={styles.backdrop} onPress={onClose} />
 
-        <GlassCard
-          style={[styles.modalCard, { borderColor: theme.colors.borderLight }]}
-          intensity={theme.isDark ? 35 : 50}
+        <Card
+          variant="outlined"
+          padding={20}
+          style={[styles.modalCard, { borderColor: theme.colors.border }]}
         >
           {/* Close button */}
           <Pressable onPress={onClose} style={styles.closeBtn} hitSlop={10}>
@@ -67,10 +68,14 @@ export const PlanLimitModal: React.FC<PlanLimitModalProps> = ({
           <View
             style={[
               styles.iconAura,
-              { backgroundColor: `${theme.colors.primary}18` },
+              {
+                backgroundColor: theme.colors.surfaceElevated,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+              },
             ]}
           >
-            <AppIcon name="sparkles" size={26} color={theme.colors.primary} />
+            <AppIcon name="sparkles" size={26} color={theme.colors.accent} />
           </View>
 
           {/* Current Plan Badge */}
@@ -155,12 +160,19 @@ export const PlanLimitModal: React.FC<PlanLimitModalProps> = ({
               onPress={handleUpgrade}
               style={({ pressed }) => [
                 styles.primaryBtn,
-                { backgroundColor: theme.colors.primary },
+                { backgroundColor: theme.colors.accent },
                 pressed && { opacity: 0.9 },
               ]}
             >
-              <AppIcon name="zap" size={16} color="#FFF" />
-              <Text style={styles.primaryBtnText}>{actionLabel}</Text>
+              <AppIcon name="zap" size={16} color={theme.colors.accentOn} />
+              <Text
+                style={[
+                  styles.primaryBtnText,
+                  { color: theme.colors.accentOn },
+                ]}
+              >
+                {actionLabel}
+              </Text>
             </Pressable>
 
             <Pressable
@@ -180,7 +192,7 @@ export const PlanLimitModal: React.FC<PlanLimitModalProps> = ({
               </Text>
             </Pressable>
           </View>
-        </GlassCard>
+        </Card>
       </View>
     </Modal>
   );

@@ -1,6 +1,7 @@
 import axios, { AxiosInstance, AxiosRequestConfig, AxiosError } from 'axios';
 import config from '../../config';
 import { storage } from '../../utils/storage';
+import { appLogger } from '../logger/appLogger';
 
 // Lazy getter to avoid circular dependency: client.ts ↔ auth.store.ts ↔ api/index.ts
 const getAuthStore = () => require('../../stores/auth.store').useAuthStore;
@@ -73,6 +74,7 @@ export class ApiError extends Error {
 class ApiClient {
   private client: AxiosInstance;
   private refreshPromise: Promise<string> | null = null;
+  private readonly maxTransientRetries = 2;
 
   constructor() {
     this.client = axios.create({
@@ -87,20 +89,86 @@ class ApiClient {
     this.setupInterceptors();
   }
 
+  private isRetryableTransientError(
+    error: AxiosError,
+    reqConfig?: AxiosRequestConfig & { _retryCount?: number },
+  ): boolean {
+    if (!reqConfig) return false;
+    const attempt = reqConfig._retryCount ?? 0;
+    if (attempt >= this.maxTransientRetries) return false;
+    if (
+      (error as any)?.code === 'NETWORK_OFFLINE' ||
+      error.code === 'ERR_CANCELED'
+    ) {
+      return false;
+    }
+
+    const method = (reqConfig.method ?? 'GET').toUpperCase();
+    const hasIdempotencyKey = Boolean(
+      reqConfig.headers &&
+      (reqConfig.headers['Idempotency-Key'] ||
+        reqConfig.headers['idempotency-key']),
+    );
+    const isSafeMethod = ['GET', 'HEAD', 'OPTIONS'].includes(method);
+    if (!isSafeMethod && !hasIdempotencyKey) return false;
+
+    const status = error.response?.status;
+    if (!status) return true; // network timeout / socket reset
+    return [408, 429, 500, 502, 503, 504].includes(status);
+  }
+
+  private reportTelemetryIfFatal(
+    apiError: ApiError,
+    method: string,
+    path: string,
+  ): void {
+    if (apiError.statusCode > 0 && apiError.statusCode < 500) return;
+    if (apiError.code === 'NETWORK_OFFLINE' || path.includes('/dev/logs'))
+      return;
+    try {
+      const crashlytics = require('@react-native-firebase/crashlytics').default;
+      if (typeof crashlytics === 'function') {
+        const instance = crashlytics();
+        instance?.log?.(
+          `[API] ${method} ${path} -> ${apiError.statusCode} [${apiError.code}]`,
+        );
+        instance?.recordError?.(apiError);
+      }
+    } catch {
+      // Crashlytics unavailable in Jest / web environments
+    }
+  }
+
   // ============================================================
   // Interceptors
   // ============================================================
 
   private setupInterceptors(): void {
-    const DEBUG_API = false;
-
     // ── REQUEST INTERCEPTOR ──────────────────────────────────
     this.client.interceptors.request.use(
       async axiosConfig => {
         const url = axiosConfig.url ?? '';
+        const method = (axiosConfig.method ?? 'GET').toUpperCase();
+        const requestId = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(
+          /[xy]/g,
+          c => {
+            const r = (Math.random() * 16) | 0;
+            const v = c === 'x' ? r : (r & 0x3) | 0x8;
+            return v.toString(16);
+          },
+        );
+        (axiosConfig as any)._reqStartedAt = Date.now();
+        (axiosConfig as any)._requestId = requestId;
+        axiosConfig.headers['X-Request-Id'] = requestId;
 
         // Guard against undefined/null path parameters leaked into URLs (e.g. /users/undefined)
         if (url.includes('/undefined') || url.includes('/null')) {
+          appLogger.error(
+            'API',
+            `Blocked malformed URL: ${method} ${url}`,
+            undefined,
+            requestId,
+          );
           return Promise.reject(
             new ApiError(
               `Blocked malformed request to ${url}`,
@@ -113,6 +181,12 @@ class ApiClient {
         // Fail fast if known to be offline — prevents 45-second UI freeze
         const netService = getNetworkStateService();
         if (netService && !netService.getStatus().isOnline) {
+          appLogger.warn(
+            'API',
+            `Offline abort: ${method} ${url}`,
+            undefined,
+            requestId,
+          );
           return Promise.reject(
             new ApiError('Device is currently offline', 0, 'NETWORK_OFFLINE'),
           );
@@ -130,7 +204,6 @@ class ApiClient {
         }
 
         // Attach Idempotency-Key for mutations if not present
-        const method = (axiosConfig.method ?? 'GET').toUpperCase();
         if (
           ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) &&
           !axiosConfig.headers['Idempotency-Key']
@@ -143,11 +216,6 @@ class ApiClient {
             });
         }
 
-        if (__DEV__ && DEBUG_API) {
-          const fullUrl = `${axiosConfig.baseURL ?? ''}${url}`;
-          console.log(`🌐 [API REQUEST] ${method} ${fullUrl}`);
-        }
-
         return axiosConfig;
       },
       error => Promise.reject(error),
@@ -156,18 +224,44 @@ class ApiClient {
     // ── RESPONSE INTERCEPTOR ─────────────────────────────────
     this.client.interceptors.response.use(
       response => {
-        if (__DEV__ && DEBUG_API) {
+        const reqUrl = response.config.url ?? '';
+        if (!reqUrl.includes('/dev/logs')) {
           const method = (response.config.method ?? 'GET').toUpperCase();
-          const url = `${response.config.baseURL ?? ''}${response.config.url ?? ''}`;
-          console.log(
-            `✅ [API RESPONSE] ${method} ${url} - Status: ${response.status}`,
+          const startedAt = (response.config as any)._reqStartedAt;
+          const durationMs =
+            typeof startedAt === 'number' ? Date.now() - startedAt : undefined;
+          const reqId = (response.config as any)._requestId;
+          appLogger.info(
+            'API',
+            `${method} ${reqUrl} -> ${response.status}${durationMs != null ? ` (${durationMs}ms)` : ''}`,
+            { baseURL: response.config.baseURL },
+            reqId,
           );
         }
         return response;
       },
       async (error: AxiosError) => {
         const originalRequest = error.config as
-          (AxiosRequestConfig & { _retry?: boolean }) | undefined;
+          | (AxiosRequestConfig & { _retry?: boolean; _retryCount?: number })
+          | undefined;
+
+        if (this.isRetryableTransientError(error, originalRequest)) {
+          const nextAttempt = (originalRequest!._retryCount ?? 0) + 1;
+          originalRequest!._retryCount = nextAttempt;
+          const backoffMs =
+            350 * Math.pow(2, nextAttempt - 1) +
+            Math.floor(Math.random() * 140);
+          appLogger.warn(
+            'API',
+            `Transient failure on ${(originalRequest?.method ?? 'GET').toUpperCase()} ${originalRequest?.url ?? ''}, retrying (${nextAttempt}/${this.maxTransientRetries})`,
+            { status: error.response?.status, backoffMs },
+            (originalRequest as any)?._requestId,
+          );
+          await new Promise<void>(resolve =>
+            setTimeout(() => resolve(), backoffMs),
+          );
+          return this.client(originalRequest!);
+        }
 
         // Routes where a 401 means "no account/role" rather than "session expired"
         // — logging out here would incorrectly kick the user to the login screen
@@ -205,6 +299,24 @@ class ApiClient {
         }
 
         const apiError = this.normalizeError(error);
+        const rawPath = originalRequest?.url ?? '';
+        const method = (originalRequest?.method ?? 'GET').toUpperCase();
+        if (!rawPath.includes('/dev/logs')) {
+          const reqId = (originalRequest as any)?._requestId;
+          const startedAt = (originalRequest as any)?._reqStartedAt;
+          const durationMs =
+            typeof startedAt === 'number' ? Date.now() - startedAt : undefined;
+          appLogger.error(
+            'API',
+            `${method} ${rawPath} FAILED -> ${apiError.statusCode} [${apiError.code}]: ${apiError.message}`,
+            {
+              durationMs,
+              baseURL: originalRequest?.baseURL,
+            },
+            reqId,
+          );
+        }
+        this.reportTelemetryIfFatal(apiError, method, rawPath);
         return Promise.reject(apiError);
       },
     );

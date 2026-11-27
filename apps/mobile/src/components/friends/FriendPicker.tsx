@@ -66,7 +66,7 @@ const FriendPickerRow = memo(function FriendPickerRow({
         url={friend.photoURL}
         fallback={friend.displayName?.charAt(0)?.toUpperCase() || '?'}
         size="md"
-        ringColor={isSelected ? theme.colors.primary : undefined}
+        ringColor={isSelected ? theme.colors.accent : undefined}
       />
 
       <View style={styles.infoCol}>
@@ -88,12 +88,14 @@ const FriendPickerRow = memo(function FriendPickerRow({
         style={[
           styles.checkbox,
           isSelected && {
-            backgroundColor: theme.colors.primary,
-            borderColor: theme.colors.primary,
+            backgroundColor: theme.colors.accent,
+            borderColor: theme.colors.accent,
           },
         ]}
       >
-        {isSelected && <AppIcon name="check" size={13} color="#FFFFFF" />}
+        {isSelected && (
+          <AppIcon name="check" size={13} color={theme.colors.accentOn} />
+        )}
       </View>
     </Pressable>
   );
@@ -206,11 +208,15 @@ export function FriendPicker({
             <View
               style={[
                 styles.countPill,
-                { backgroundColor: `${theme.colors.primary}14` },
+                {
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
+                },
               ]}
             >
               <Text
-                style={[styles.countPillText, { color: theme.colors.primary }]}
+                style={[styles.countPillText, { color: theme.colors.accent }]}
               >
                 {selected.length} selected
               </Text>
@@ -257,7 +263,7 @@ export function FriendPicker({
         <AppIcon
           name="search"
           size={15}
-          color={focused ? theme.colors.primary : theme.colors.textTertiary}
+          color={focused ? theme.colors.accent : theme.colors.textTertiary}
         />
         <TextInput
           style={[styles.searchInput, { color: theme.colors.textPrimary }]}
@@ -323,13 +329,13 @@ export function FriendPicker({
             pressed && { opacity: 0.7 },
           ]}
         >
-          <Text style={[styles.expandText, { color: theme.colors.primary }]}>
+          <Text style={[styles.expandText, { color: theme.colors.accent }]}>
             {showAll ? 'Show fewer' : `Show ${hiddenCount} more`}
           </Text>
           <AppIcon
             name={showAll ? 'chevron-up' : 'chevron-down'}
             size={14}
-            color={theme.colors.primary}
+            color={theme.colors.accent}
           />
         </Pressable>
       )}
@@ -339,9 +345,7 @@ export function FriendPicker({
 
 // ─── Styles ──────────────────────────────────────────────────
 function createStyles(theme: Theme) {
-  const hairline = theme.isDark
-    ? 'rgba(255,255,255,0.08)'
-    : 'rgba(15,23,42,0.08)';
+  const hairline = theme.colors.border;
 
   return StyleSheet.create({
     container: { gap: 12 },
@@ -380,9 +384,13 @@ function createStyles(theme: Theme) {
       borderRadius: 11,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: theme.colors.primary,
+      backgroundColor: theme.colors.accent,
     },
-    chipInitialText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800' },
+    chipInitialText: {
+      color: theme.colors.accentOn,
+      fontSize: 11,
+      fontWeight: '800',
+    },
     chipText: { fontSize: 12, fontWeight: '700', flexShrink: 1 },
 
     searchBox: {
@@ -396,7 +404,7 @@ function createStyles(theme: Theme) {
       borderColor: hairline,
       backgroundColor: theme.colors.surface,
     },
-    searchBoxFocused: { borderColor: theme.colors.primary },
+    searchBoxFocused: { borderColor: theme.colors.accent },
     searchInput: {
       flex: 1,
       fontSize: 14,
@@ -422,9 +430,7 @@ function createStyles(theme: Theme) {
 }
 
 function createRowStyles(theme: Theme) {
-  const hairline = theme.isDark
-    ? 'rgba(255,255,255,0.08)'
-    : 'rgba(15,23,42,0.08)';
+  const hairline = theme.colors.border;
 
   return StyleSheet.create({
     row: {
@@ -440,13 +446,11 @@ function createRowStyles(theme: Theme) {
       backgroundColor: theme.colors.surface,
     },
     rowSelected: {
-      borderColor: theme.colors.primary,
-      backgroundColor: `${theme.colors.primary}0D`,
+      borderColor: theme.colors.accent,
+      backgroundColor: theme.colors.surfaceElevated,
     },
     rowHovered: {
-      backgroundColor: theme.isDark
-        ? 'rgba(255,255,255,0.04)'
-        : 'rgba(15,23,42,0.025)',
+      backgroundColor: theme.colors.surfaceElevated,
     },
     rowPressed: { opacity: 0.85 },
     infoCol: { flex: 1, gap: 2 },
@@ -457,9 +461,7 @@ function createRowStyles(theme: Theme) {
       height: 22,
       borderRadius: 11,
       borderWidth: 1.5,
-      borderColor: theme.isDark
-        ? 'rgba(255,255,255,0.28)'
-        : 'rgba(15,23,42,0.22)',
+      borderColor: theme.colors.borderStrong,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -518,7 +520,7 @@ function createRowStyles(theme: Theme) {
 //         url={friend.photoURL}
 //         fallback={friend.displayName?.charAt(0)?.toUpperCase() || '?'}
 //         size="md"
-//         ringColor={isSelected ? theme.colors.primary : undefined}
+//         ringColor={isSelected ? theme.colors.accent : undefined}
 //       />
 
 //       <View style={styles.infoCol}>

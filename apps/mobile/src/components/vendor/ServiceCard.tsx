@@ -23,6 +23,9 @@ export interface ServiceCardProps {
   businessRating?: number;
   onDelete?: () => void;
   onEdit?: () => void;
+  onDuplicate?: () => void;
+  onToggleStatus?: (nextStatus: 'published' | 'paused') => void;
+  onArchive?: () => void;
   onBook?: () => void;
   onWriteReview?: () => void;
 }
@@ -34,6 +37,9 @@ export function ServiceCard({
   businessRating,
   onDelete,
   onEdit,
+  onDuplicate,
+  onToggleStatus,
+  onArchive,
   onBook,
   onWriteReview,
 }: ServiceCardProps) {
@@ -72,11 +78,20 @@ export function ServiceCard({
         : null;
 
   const sName = service.serviceName || service.name || 'Standard Service';
-  const price =
-    (service.basePriceMinor != null
-      ? service.basePriceMinor
-      : service.priceMinor || 0) / 100;
-  const originalPrice = Math.round(price * 1.25);
+  const currentMinor =
+    service.basePriceMinor != null
+      ? Number(service.basePriceMinor)
+      : Number(service.priceMinor || 0);
+  const price = currentMinor / 100;
+  const rawOriginalMinor = Number(
+    service.originalPriceMinor ?? service.compareAtPriceMinor ?? 0,
+  );
+  const originalPrice =
+    rawOriginalMinor > currentMinor ? rawOriginalMinor / 100 : null;
+  const discountPercent =
+    originalPrice && currentMinor > 0
+      ? Math.round(((rawOriginalMinor - currentMinor) / rawOriginalMinor) * 100)
+      : null;
   const unit =
     service.priceUnit ||
     (service.serviceType === 'room' ? 'per night' : 'per person');
@@ -112,54 +127,52 @@ export function ServiceCard({
   const isTour =
     service.serviceType === 'tour' || service.serviceType === 'activity';
 
-  // Inclusions: from attributes or default Goibibo room inclusions
+  // Inclusions: only explicit attributes or configured flags (never fabricated)
   const rawInclusions: string[] =
     Array.isArray(attrs.inclusions) && attrs.inclusions.length > 0
       ? attrs.inclusions
-      : isRoom
-        ? [
-            'Free Cancellation (before 24h)',
-            'Complimentary Breakfast',
-            'Free High-Speed Wi-Fi',
-            'Pay at Hotel / Instant Confirmation',
-          ]
-        : [];
+      : [
+          ...(attrs.breakfastIncluded ? ['Breakfast included'] : []),
+          ...(attrs.cancellationPolicy === 'flexible'
+            ? ['Free Cancellation (before 24h)']
+            : []),
+        ];
 
   const rawAmenities: string[] = Array.isArray(attrs.amenities)
     ? attrs.amenities
     : [];
 
-  const isCardDark = theme.isDark;
-  const cardTitleColor = isCardDark ? '#F8FAFC' : '#0F172A';
-  const cardSubtitleColor = isCardDark ? '#94A3B8' : '#475569';
-  const cardSpecLabelColor = isCardDark ? '#94A3B8' : '#64748B';
-  const cardSpecValueColor = isCardDark ? '#F1F5F9' : '#0F172A';
-  const specBoxBg = isCardDark ? 'rgba(255,255,255,0.04)' : '#F8FAFC';
-  const specBoxBorder = isCardDark ? 'rgba(255,255,255,0.08)' : '#E2E8F0';
-  const amenityBg = isCardDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9';
-  const amenityBorder = isCardDark ? 'rgba(255,255,255,0.1)' : '#E2E8F0';
-  const amenityTextColor = isCardDark ? '#E2E8F0' : '#334155';
-  const mainPriceColor = isCardDark ? '#F8FAFC' : '#0F172A';
-  const taxesColor = isCardDark ? '#94A3B8' : '#64748B';
-  const inclusionNormalColor = isCardDark ? '#CBD5E1' : '#334155';
+  const cardTitleColor = theme.colors.textPrimary;
+  const cardSubtitleColor = theme.colors.textSecondary;
+  const cardSpecLabelColor = theme.colors.textTertiary;
+  const cardSpecValueColor = theme.colors.textPrimary;
+  const specBoxBg = theme.colors.surfaceElevated;
+  const specBoxBorder = theme.colors.border;
+  const amenityBg = theme.colors.surfaceElevated;
+  const amenityBorder = theme.colors.border;
+  const amenityTextColor = theme.colors.textSecondary;
+  const mainPriceColor = theme.colors.textPrimary;
+  const taxesColor = theme.colors.textSecondary;
+  const inclusionNormalColor = theme.colors.textSecondary;
 
   return (
     <View
       style={[
         styles.cardContainer,
         {
-          backgroundColor: theme.isDark ? '#141E28' : '#FFFFFF',
-          borderColor: theme.isDark
-            ? 'rgba(255,255,255,0.08)'
-            : 'rgba(0,0,0,0.06)',
-          shadowColor: '#000',
+          backgroundColor: theme.colors.surface,
+          borderColor: theme.colors.border,
+          shadowColor: theme.colors.textPrimary,
         },
       ]}
     >
-      {/* ─────────────────────────────────────────────────────────────
-       * 1. GOIBIBO-STYLE HERO IMAGE WITH OVERLAY BADGES
-       * ───────────────────────────────────────────────────────────── */}
-      <View style={styles.imageWrapper}>
+      {/* Hero Image */}
+      <View
+        style={[
+          styles.imageWrapper,
+          { backgroundColor: theme.colors.surfaceElevated },
+        ]}
+      >
         <Image
           source={{ uri: displayImageUri }}
           style={styles.heroImage}
@@ -174,7 +187,9 @@ export function ServiceCard({
         {/* Top-Left Category & Room Type Pill */}
         <View style={styles.topBadgeLeft}>
           <View style={styles.categoryPill}>
-            <Text style={styles.categoryPillText}>
+            <Text
+              style={[styles.categoryPillText, { color: theme.colors.white }]}
+            >
               {isRoom
                 ? `🛏️ ${attrs.roomType || 'HOTEL ROOM'}`
                 : isDining
@@ -186,34 +201,60 @@ export function ServiceCard({
           </View>
         </View>
 
-        {/* Top-Right Free Cancellation / Guarantee */}
-        <View style={styles.topBadgeRight}>
-          <View style={styles.cancellationPill}>
-            <Text style={styles.cancellationPillText}>
-              {isRoom ? '✓ FREE CANCELLATION' : '⚡ INSTANT CONFIRM'}
-            </Text>
+        {/* Top-Right Cancellation / Confirmation */}
+        {(isRoom && attrs.cancellationPolicy === 'flexible') || !isRoom ? (
+          <View style={styles.topBadgeRight}>
+            <View
+              style={[
+                styles.cancellationPill,
+                { backgroundColor: theme.colors.positive },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.cancellationPillText,
+                  { color: theme.colors.white },
+                ]}
+              >
+                {isRoom ? '✓ FREE CANCELLATION' : 'AVAILABLE'}
+              </Text>
+            </View>
           </View>
-        </View>
+        ) : null}
 
-        {/* Bottom Banner inside Image: Title on Left, Floating White Price Pill on Right (Image 4 Style) */}
+        {/* Bottom Banner inside Image: Title on Left, Floating Price Pill on Right */}
         <View style={styles.imageBottomHeroRow}>
           <View style={{ flex: 1, paddingRight: 8 }}>
             <Typography
               variant="h3"
               weight="bold"
-              style={styles.heroOverlayTitle}
+              style={[styles.heroOverlayTitle, { color: theme.colors.white }]}
               numberOfLines={2}
             >
               {sName}
             </Typography>
             <Text style={styles.heroOverlaySubtitle}>
-              {attrs.roomType || attrs.cuisine || attrs.vehicleType || service.category || 'Premium Service'}
+              {attrs.roomType ||
+                attrs.cuisine ||
+                attrs.vehicleType ||
+                service.category ||
+                'Service'}
             </Text>
           </View>
 
-          {/* Floating White Price Pill */}
-          <View style={styles.imagePricePill}>
-            <Text style={styles.imagePricePillText}>
+          {/* Floating Price Pill */}
+          <View
+            style={[
+              styles.imagePricePill,
+              { backgroundColor: theme.colors.surface },
+            ]}
+          >
+            <Text
+              style={[
+                styles.imagePricePillText,
+                { color: theme.colors.textPrimary },
+              ]}
+            >
               ₹{price.toLocaleString('en-IN')}
             </Text>
           </View>
@@ -267,7 +308,9 @@ export function ServiceCard({
         >
           {/* Col 1: Size / Type */}
           <View style={styles.specColumn}>
-            <Text style={[styles.specColumnLabel, { color: cardSpecLabelColor }]}>
+            <Text
+              style={[styles.specColumnLabel, { color: cardSpecLabelColor }]}
+            >
               Size
             </Text>
             <Text
@@ -276,7 +319,11 @@ export function ServiceCard({
             >
               {attrs.floorArea ||
                 attrs.roomType ||
-                (isDining ? 'Dine-In' : isRental ? attrs.vehicleType || 'Sedan' : 'Medium')}
+                (isDining
+                  ? 'Dine-In'
+                  : isRental
+                    ? attrs.vehicleType || 'Sedan'
+                    : 'Medium')}
             </Text>
           </View>
 
@@ -284,7 +331,9 @@ export function ServiceCard({
 
           {/* Col 2: Price */}
           <View style={styles.specColumn}>
-            <Text style={[styles.specColumnLabel, { color: cardSpecLabelColor }]}>
+            <Text
+              style={[styles.specColumnLabel, { color: cardSpecLabelColor }]}
+            >
               Price
             </Text>
             <Text
@@ -299,7 +348,9 @@ export function ServiceCard({
 
           {/* Col 3: Capacity / Apartment */}
           <View style={styles.specColumn}>
-            <Text style={[styles.specColumnLabel, { color: cardSpecLabelColor }]}>
+            <Text
+              style={[styles.specColumnLabel, { color: cardSpecLabelColor }]}
+            >
               Capacity
             </Text>
             <Text
@@ -318,7 +369,9 @@ export function ServiceCard({
 
           {/* Col 4: Design / Class */}
           <View style={styles.specColumn}>
-            <Text style={[styles.specColumnLabel, { color: cardSpecLabelColor }]}>
+            <Text
+              style={[styles.specColumnLabel, { color: cardSpecLabelColor }]}
+            >
               Design
             </Text>
             <Text
@@ -334,20 +387,32 @@ export function ServiceCard({
         <View style={styles.metaDetailsList}>
           <View style={styles.metaDetailItem}>
             <AppIcon name="map-pin" size={13} color={cardSpecLabelColor} />
-            <Text style={[styles.metaDetailText, { color: cardSubtitleColor }]} numberOfLines={1}>
-              {service.location || 'Direct On-Site Venue & Neighborhood'}
+            <Text
+              style={[styles.metaDetailText, { color: cardSubtitleColor }]}
+              numberOfLines={1}
+            >
+              {service.location || 'On-Site Business Location'}
             </Text>
           </View>
           <View style={styles.metaDetailItem}>
             <AppIcon name="home" size={13} color={cardSpecLabelColor} />
-            <Text style={[styles.metaDetailText, { color: cardSubtitleColor }]} numberOfLines={1}>
+            <Text
+              style={[styles.metaDetailText, { color: cardSubtitleColor }]}
+              numberOfLines={1}
+            >
               {attrs.bedType ? `${attrs.bedType} · ` : ''}
-              {attrs.roomType || (isDining ? 'Table Reservation' : service.category || 'Hospitality Experience')}
+              {attrs.roomType ||
+                (isDining
+                  ? 'Table Reservation'
+                  : service.category || 'Hospitality Experience')}
             </Text>
           </View>
           <View style={styles.metaDetailItem}>
             <AppIcon name="tag" size={13} color={cardSpecLabelColor} />
-            <Text style={[styles.metaDetailText, { color: cardSubtitleColor }]} numberOfLines={1}>
+            <Text
+              style={[styles.metaDetailText, { color: cardSubtitleColor }]}
+              numberOfLines={1}
+            >
               Standard Rate ({unit}) · Direct Confirmation
             </Text>
           </View>
@@ -364,12 +429,18 @@ export function ServiceCard({
                 inc.toLowerCase().includes('free cancellation');
               return (
                 <View key={idx} style={styles.inclusionLine}>
-                  <AppIcon name="check" size={14} color="#059669" />
+                  <AppIcon
+                    name="check"
+                    size={14}
+                    color={theme.colors.positive}
+                  />
                   <Text
                     style={[
                       styles.inclusionText,
                       {
-                        color: isHighlight ? '#059669' : inclusionNormalColor,
+                        color: isHighlight
+                          ? theme.colors.positive
+                          : inclusionNormalColor,
                         fontWeight: isHighlight ? '700' : '500',
                       },
                     ]}
@@ -442,7 +513,7 @@ export function ServiceCard({
             <View
               style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
             >
-              <AppIcon name="star" size={15} color="#F59E0B" />
+              <AppIcon name="star" size={15} color={theme.colors.warning} />
               <Typography
                 variant="caption"
                 weight="bold"
@@ -466,7 +537,7 @@ export function ServiceCard({
                 <Typography
                   variant="caption"
                   weight="bold"
-                  style={{ color: theme.colors.primary, fontSize: 11 }}
+                  style={{ color: theme.colors.accent, fontSize: 11 }}
                 >
                   + Review
                 </Typography>
@@ -485,9 +556,7 @@ export function ServiceCard({
                   style={[
                     styles.reviewCardItem,
                     {
-                      backgroundColor: isCardDark
-                        ? 'rgba(255,255,255,0.03)'
-                        : '#FFFFFF',
+                      backgroundColor: theme.colors.surfaceElevated,
                       borderColor: specBoxBorder,
                     },
                   ]}
@@ -496,7 +565,11 @@ export function ServiceCard({
                     <View
                       style={{ flexDirection: 'row', alignItems: 'center' }}
                     >
-                      <AppIcon name="star" size={13} color="#F59E0B" />
+                      <AppIcon
+                        name="star"
+                        size={13}
+                        color={theme.colors.warning}
+                      />
                       <Typography
                         variant="caption"
                         weight="bold"
@@ -545,9 +618,7 @@ export function ServiceCard({
                       style={[
                         styles.reviewVendorReply,
                         {
-                          backgroundColor: isCardDark
-                            ? 'rgba(255,255,255,0.06)'
-                            : 'rgba(0,0,0,0.04)',
+                          backgroundColor: theme.colors.surfaceElevated,
                         },
                       ]}
                     >
@@ -583,7 +654,7 @@ export function ServiceCard({
                   <Typography
                     variant="caption"
                     weight="bold"
-                    style={{ color: theme.colors.primary, fontSize: 11 }}
+                    style={{ color: theme.colors.accent, fontSize: 11 }}
                   >
                     {showAllReviews
                       ? 'Show Less'
@@ -611,20 +682,39 @@ export function ServiceCard({
         <View style={styles.separator} />
 
         {/* ─────────────────────────────────────────────────────────────
-         * 5. GOIBIBO PRICING ROW (Discount, Struck Price, Final Price)
+         * PRICING ROW (Real Discount if set, Final Price, Honest Tax Note)
          * ───────────────────────────────────────────────────────────── */}
         <View style={styles.pricingRow}>
           <View style={styles.priceContainer}>
-            <View
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
-            >
-              <Text style={styles.strikePrice}>
-                ₹{originalPrice.toLocaleString('en-IN')}
-              </Text>
-              <View style={styles.discountBadge}>
-                <Text style={styles.discountBadgeText}>20% OFF</Text>
+            {originalPrice && discountPercent ? (
+              <View
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+              >
+                <Text
+                  style={[
+                    styles.strikePrice,
+                    { color: theme.colors.textTertiary },
+                  ]}
+                >
+                  ₹{originalPrice.toLocaleString('en-IN')}
+                </Text>
+                <View
+                  style={[
+                    styles.discountBadge,
+                    { backgroundColor: `${theme.colors.positive}22` },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.discountBadgeText,
+                      { color: theme.colors.positive },
+                    ]}
+                  >
+                    {discountPercent}% OFF
+                  </Text>
+                </View>
               </View>
-            </View>
+            ) : null}
             <View
               style={{
                 flexDirection: 'row',
@@ -644,46 +734,129 @@ export function ServiceCard({
               </Text>
             </View>
             <Text style={[styles.taxNote, { color: taxesColor }]}>
-              + ₹{Math.round(price * 0.12).toLocaleString('en-IN')} taxes & fees
+              {service.taxesIncluded
+                ? 'Includes taxes & fees'
+                : 'Taxes & fees shown at checkout'}
             </Text>
           </View>
 
           {/* Action Button */}
           <View style={styles.actionsWrap}>
             {isVendor ? (
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                {onDelete && (
-                  <TouchableOpacity
-                    onPress={onDelete}
-                    style={[
-                      styles.actionIconButton,
-                      {
-                        borderColor: '#EF4444',
-                        backgroundColor: 'rgba(239, 68, 68, 0.08)',
-                      },
-                    ]}
-                  >
-                    <AppIcon name="trash-2" size={16} color="#EF4444" />
-                  </TouchableOpacity>
-                )}
-                {onEdit && (
-                  <TouchableOpacity
-                    onPress={onEdit}
-                    style={[
-                      styles.actionIconButton,
-                      {
-                        borderColor: theme.colors.primary,
-                        backgroundColor: `${theme.colors.primary}12`,
-                      },
-                    ]}
-                  >
-                    <AppIcon
-                      name="edit-3"
-                      size={16}
-                      color={theme.colors.primary}
-                    />
-                  </TouchableOpacity>
-                )}
+              <View style={{ alignItems: 'flex-end', gap: 8 }}>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    gap: 6,
+                    flexWrap: 'wrap',
+                    justifyContent: 'flex-end',
+                  }}
+                >
+                  {(() => {
+                    const st = String(
+                      service.status ||
+                        (service.isAvailable === false
+                          ? 'paused'
+                          : 'published'),
+                    ).toLowerCase();
+                    const isPublished = st === 'published';
+                    return (
+                      <TouchableOpacity
+                        onPress={() =>
+                          onToggleStatus?.(isPublished ? 'paused' : 'published')
+                        }
+                        style={{
+                          paddingHorizontal: 10,
+                          paddingVertical: 6,
+                          borderRadius: 999,
+                          borderWidth: 1,
+                          borderColor: isPublished
+                            ? `${theme.colors.positive}55`
+                            : theme.colors.borderStrong,
+                          backgroundColor: theme.colors.surfaceElevated,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 11,
+                            fontWeight: '700',
+                            color: isPublished
+                              ? theme.colors.positive
+                              : st === 'draft'
+                                ? theme.colors.textSecondary
+                                : theme.colors.warning,
+                          }}
+                        >
+                          {st === 'published'
+                            ? 'Published · Pause'
+                            : st === 'draft'
+                              ? 'Draft · Publish'
+                              : 'Paused · Publish'}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })()}
+                </View>
+
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  {onDuplicate && (
+                    <TouchableOpacity
+                      onPress={onDuplicate}
+                      accessibilityLabel="Duplicate service"
+                      style={[
+                        styles.actionIconButton,
+                        {
+                          borderColor: theme.colors.borderStrong,
+                          backgroundColor: theme.colors.surfaceElevated,
+                        },
+                      ]}
+                    >
+                      <AppIcon
+                        name="copy"
+                        size={15}
+                        color={theme.colors.textPrimary}
+                      />
+                    </TouchableOpacity>
+                  )}
+                  {(onArchive || onDelete) && (
+                    <TouchableOpacity
+                      onPress={onArchive || onDelete}
+                      accessibilityLabel="Archive service"
+                      style={[
+                        styles.actionIconButton,
+                        {
+                          borderColor: `${theme.colors.negative}66`,
+                          backgroundColor: theme.colors.surfaceElevated,
+                        },
+                      ]}
+                    >
+                      <AppIcon
+                        name={onArchive ? 'archive' : 'trash-2'}
+                        size={15}
+                        color={theme.colors.negative}
+                      />
+                    </TouchableOpacity>
+                  )}
+                  {onEdit && (
+                    <TouchableOpacity
+                      onPress={onEdit}
+                      accessibilityLabel="Edit service"
+                      style={[
+                        styles.actionIconButton,
+                        {
+                          borderColor: theme.colors.accent,
+                          backgroundColor: theme.colors.surfaceElevated,
+                        },
+                      ]}
+                    >
+                      <AppIcon
+                        name="edit-3"
+                        size={15}
+                        color={theme.colors.accent}
+                      />
+                    </TouchableOpacity>
+                  )}
+                </View>
               </View>
             ) : (
               onBook && (
@@ -732,7 +905,6 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 185,
     position: 'relative',
-    backgroundColor: '#1E293B',
   },
   heroImage: {
     width: '100%',
@@ -745,7 +917,7 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   categoryPill: {
-    backgroundColor: 'rgba(15, 23, 42, 0.75)',
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 20,
@@ -753,7 +925,6 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.2)',
   },
   categoryPillText: {
-    color: '#FFFFFF',
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 0.5,
@@ -765,17 +936,14 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   cancellationPill: {
-    backgroundColor: '#059669',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 20,
-    shadowColor: '#000',
     shadowOpacity: 0.2,
     shadowRadius: 4,
     elevation: 2,
   },
   cancellationPillText: {
-    color: '#FFFFFF',
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.4,
@@ -791,7 +959,6 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   heroOverlayTitle: {
-    color: '#FFFFFF',
     fontSize: 20,
     fontStyle: 'italic',
     fontWeight: '700',
@@ -806,17 +973,14 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   imagePricePill: {
-    backgroundColor: '#FFFFFF',
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 20,
-    shadowColor: '#000',
     shadowOpacity: 0.25,
     shadowRadius: 5,
     elevation: 3,
   },
   imagePricePillText: {
-    color: '#0F172A',
     fontSize: 14,
     fontWeight: '800',
   },
@@ -919,17 +1083,14 @@ const styles = StyleSheet.create({
   },
   strikePrice: {
     fontSize: 12,
-    color: '#94A3B8',
     textDecorationLine: 'line-through',
   },
   discountBadge: {
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
   },
   discountBadgeText: {
-    color: '#10B981',
     fontSize: 10,
     fontWeight: '800',
   },

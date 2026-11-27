@@ -18,7 +18,7 @@ import Animated, {
 import { useTheme } from '../../providers/ThemeProvider';
 import { Typography } from './Typography';
 import { Button } from './Button';
-import { GlassCard } from './GlassCard';
+import { Card } from './Card';
 
 export interface DialogProps extends ModalProps {
   visible: boolean;
@@ -106,7 +106,14 @@ export function Dialog({
                 animatedStyle,
               ]}
             >
-              <GlassCard style={{ padding: theme.spacing['6'], width: '100%' }}>
+              <Card
+                variant="outlined"
+                padding={24}
+                style={{
+                  width: '100%',
+                  borderColor: theme.colors.borderStrong,
+                }}
+              >
                 {title && (
                   <Typography variant="h3" style={styles.title}>
                     {title}
@@ -146,7 +153,7 @@ export function Dialog({
                     )}
                   </View>
                 )}
-              </GlassCard>
+              </Card>
             </Animated.View>
           </TouchableWithoutFeedback>
         </View>

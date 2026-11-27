@@ -9,7 +9,7 @@ import {
   Platform,
 } from 'react-native';
 import { useTheme } from '../../providers/ThemeProvider';
-import { GlassCard } from './GlassCard';
+import { Card } from './Card';
 import { Typography } from './Typography';
 
 interface PopoverTooltipProps {
@@ -95,15 +95,16 @@ export function PopoverTooltip({
           }}
         >
           <TouchableOpacity activeOpacity={1}>
-            <GlassCard
-              variant="prominent"
-              padding="md"
-              intensity={theme.isDark ? 30 : 50}
+            <Card
+              variant="outlined"
+              padding={14}
               style={{
                 position: 'absolute',
                 top: position.top,
                 left: position.left,
                 width: 200,
+                backgroundColor: theme.colors.surfaceElevated,
+                borderColor: theme.colors.borderStrong,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
@@ -116,7 +117,7 @@ export function PopoverTooltip({
               >
                 {content}
               </Typography>
-            </GlassCard>
+            </Card>
           </TouchableOpacity>
         </TouchableOpacity>
       )}

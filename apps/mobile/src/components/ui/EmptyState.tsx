@@ -3,7 +3,7 @@ import { View, StyleSheet } from 'react-native';
 import { useTheme } from '../../providers/ThemeProvider';
 import { Typography } from './Typography';
 import { Button } from './Button';
-import { GlassCard } from './GlassCard';
+import { Card } from './Card';
 import AppIcon from '../common/AppIcon';
 
 interface EmptyStateProps {
@@ -28,7 +28,7 @@ export function EmptyState({
   iconColor,
 }: EmptyStateProps) {
   const theme = useTheme();
-  const color = iconColor || theme.colors.primary;
+  const color = iconColor || theme.colors.accent;
 
   // Detect if icon is an emoji or a Lucide icon identifier
   const isEmoji =
@@ -39,13 +39,16 @@ export function EmptyState({
 
   return (
     <View style={styles.outerContainer}>
-      <GlassCard intensity={theme.isDark ? 20 : 60} style={styles.card}>
+      <Card variant="outlined" padding={28} style={styles.card}>
         <View style={styles.content}>
           {/* Icon Bubble */}
           <View
             style={[
               styles.iconContainer,
-              { backgroundColor: `${color}18`, borderColor: `${color}30` },
+              {
+                backgroundColor: theme.colors.surfaceElevated,
+                borderColor: iconColor ? `${color}40` : theme.colors.border,
+              },
             ]}
           >
             {isEmoji ? (
@@ -103,7 +106,7 @@ export function EmptyState({
             </View>
           )}
         </View>
-      </GlassCard>
+      </Card>
     </View>
   );
 }

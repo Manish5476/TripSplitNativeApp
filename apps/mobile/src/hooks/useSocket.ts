@@ -7,14 +7,13 @@ import { useAuthStore } from '../stores/auth.store';
 import { useThemeStore } from '../stores/theme.store';
 import { queryKeys } from './queryKeys';
 import { storage } from '../utils/storage';
+import { appLogger } from '../services/logger/appLogger';
 
 // ============================================================
 // Dev-only safe logger
 // ============================================================
 const logSocket = (...args: any[]) => {
-  if (__DEV__) {
-    console.log(...args);
-  }
+  appLogger.debug('SOCKET', args.map(a => String(a)).join(' '));
 };
 
 // ============================================================
@@ -101,15 +100,17 @@ export function useSocket() {
     });
 
     socket.on('connect', () => {
-      logSocket('🔌 Socket connected:', socket.id);
+      appLogger.info('SOCKET', `Connected (${socket.id}) -> ${socketUrl}`);
     });
 
     socket.on('disconnect', reason => {
-      logSocket('🔌 Socket disconnected:', reason);
+      appLogger.warn('SOCKET', `Disconnected (${reason})`);
     });
 
     socket.on('connect_error', async error => {
-      console.warn('🔌 Socket connection warning:', error.message);
+      appLogger.warn('SOCKET', `Connect error: ${error.message}`, {
+        socketUrl,
+      });
       if (
         error.message.includes('Invalid authentication token') ||
         error.message.includes('Authentication token required') ||
@@ -459,6 +460,72 @@ export function useSocket() {
       ]);
     });
 
+    socket.on('booking:status_updated', (data: any) => {
+      logSocket('🏨 booking:status_updated', data?.bookingId, data?.status);
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.travelerBookings,
+      });
+      if (data?.bookingId) {
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.local.travelerBookingDetail(data.bookingId),
+        });
+      }
+      queryClient.invalidateQueries({
+        queryKey: ['vendor', 'all-inbound-bookings'],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['local', 'vendor'],
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.notifications.all(),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.notifications.unreadCount,
+      });
+    });
+
+    socket.on('notification:new', () => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.notifications.all(),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.notifications.unreadCount,
+      });
+    });
+
+    socket.on('inbox:message', (data: any) => {
+      logSocket('💬 inbox:message', data?.conversationId);
+      queryClient.invalidateQueries({
+        queryKey: ['local', 'vendor', 'inbox'],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['local', 'traveler', 'inbox'],
+      });
+      if (data?.conversationId) {
+        queryClient.invalidateQueries({
+          queryKey: ['local', 'inbox', 'messages', data.conversationId],
+        });
+      }
+      queryClient.invalidateQueries({
+        queryKey: ['local', 'vendor', 'dashboard'],
+      });
+    });
+
+    socket.on('inbox:read', (data: any) => {
+      logSocket('👁 inbox:read', data?.conversationId);
+      queryClient.invalidateQueries({
+        queryKey: ['local', 'vendor', 'inbox'],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['local', 'traveler', 'inbox'],
+      });
+      if (data?.conversationId) {
+        queryClient.invalidateQueries({
+          queryKey: ['local', 'inbox', 'messages', data.conversationId],
+        });
+      }
+    });
+
     // ── Cleanup Listeners ───────────────────────────────────
     return () => {
       socket.off('expense:added');
@@ -479,6 +546,10 @@ export function useSocket() {
       socket.off('trip:member_updated');
       socket.off('app:update_broadcast');
       socket.off('reminder:ping');
+      socket.off('booking:status_updated');
+      socket.off('notification:new');
+      socket.off('inbox:message');
+      socket.off('inbox:read');
     };
   }, [socketRef.current?.connected, queryClient]);
 

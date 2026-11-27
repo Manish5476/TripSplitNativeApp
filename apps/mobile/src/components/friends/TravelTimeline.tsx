@@ -30,36 +30,36 @@ export function TravelTimeline({ events }: TravelTimelineProps) {
       case 'trip_completed':
         return {
           name: 'map-pin',
-          color: '#2563EB',
-          bg: '#EFF6FF',
+          color: theme.colors.accent,
+          bg: theme.colors.surfaceElevated,
           tag: 'EXPEDITION',
         };
       case 'settlement':
         return {
           name: 'dollar-sign',
-          color: '#10B981',
-          bg: '#ECFDF5',
+          color: theme.colors.positive,
+          bg: theme.colors.surfaceElevated,
           tag: 'SETTLEMENT',
         };
       case 'achievement':
         return {
           name: 'award',
-          color: '#F59E0B',
-          bg: '#FEF3C7',
+          color: theme.colors.warning,
+          bg: theme.colors.surfaceElevated,
           tag: 'ACHIEVEMENT',
         };
       case 'friend_added':
         return {
           name: 'user-plus',
           color: '#8B5CF6',
-          bg: '#EDE9FE',
+          bg: theme.colors.surfaceElevated,
           tag: 'CONNECTED',
         };
       default:
         return {
           name: 'activity',
           color: '#06B6D4',
-          bg: '#CFFAFE',
+          bg: theme.colors.surfaceElevated,
           tag: 'ACTIVITY',
         };
     }
@@ -86,10 +86,8 @@ export function TravelTimeline({ events }: TravelTimelineProps) {
                 style={[
                   styles.nodeIconAura,
                   {
-                    backgroundColor: theme.isDark ? `${meta.color}15` : meta.bg,
-                    borderColor: theme.isDark
-                      ? 'rgba(255,255,255,0.08)'
-                      : 'rgba(15,23,42,0.06)',
+                    backgroundColor: meta.bg,
+                    borderColor: theme.colors.border,
                   },
                 ]}
               >
@@ -100,9 +98,7 @@ export function TravelTimeline({ events }: TravelTimelineProps) {
                   style={[
                     styles.connectorLine,
                     {
-                      backgroundColor: theme.isDark
-                        ? 'rgba(255,255,255,0.08)'
-                        : 'rgba(15,23,42,0.06)',
+                      backgroundColor: theme.colors.border,
                     },
                   ]}
                 />
@@ -201,9 +197,7 @@ function createStyles(theme: Theme) {
       padding: 14,
       borderRadius: 18,
       borderWidth: 1,
-      borderColor: theme.isDark
-        ? 'rgba(255,255,255,0.06)'
-        : 'rgba(15,23,42,0.05)',
+      borderColor: theme.colors.border,
 
       ...Platform.select({
         web: {

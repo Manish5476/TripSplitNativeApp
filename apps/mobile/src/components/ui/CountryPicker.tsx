@@ -93,7 +93,7 @@ export function CountryPicker({
             backgroundColor: theme.colors.surface,
           },
           Platform.OS === 'web' &&
-            hovered && { backgroundColor: theme.colors.primaryBg },
+            hovered && { backgroundColor: theme.colors.surfaceElevated },
         ]}
         onPress={() => {
           haptics.light();
@@ -183,7 +183,7 @@ export function CountryPicker({
               <GlobalLoader
                 variant="inline"
                 size="small"
-                color={theme.colors.primary}
+                color={theme.colors.accent}
               />
               <Typography
                 variant="caption"
@@ -198,7 +198,11 @@ export function CountryPicker({
           <View
             style={[
               styles.searchContainer,
-              { backgroundColor: theme.colors.surface },
+              {
+                backgroundColor: theme.colors.surfaceElevated,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+              },
             ]}
           >
             <AppIcon
@@ -234,12 +238,12 @@ export function CountryPicker({
                         {
                           borderColor:
                             value === country.code
-                              ? theme.colors.primary
+                              ? theme.colors.accent
                               : theme.colors.border,
                           backgroundColor:
                             value === country.code
-                              ? theme.colors.primary
-                              : theme.colors.surface,
+                              ? theme.colors.accent
+                              : theme.colors.surfaceElevated,
                         },
                       ]}
                       onPress={() => handleSelect(country.code)}
@@ -249,9 +253,7 @@ export function CountryPicker({
                         variant="caption"
                         weight="semibold"
                         color={
-                          value === country.code
-                            ? 'textInverse'
-                            : 'textSecondary'
+                          value === country.code ? 'accentOn' : 'textSecondary'
                         }
                       >
                         {country.name}
@@ -281,7 +283,7 @@ export function CountryPicker({
                       borderBottomColor: theme.colors.border,
                       backgroundColor:
                         value === country.code
-                          ? theme.colors.primaryBg
+                          ? theme.colors.surfaceElevated
                           : 'transparent',
                     },
                   ]}
@@ -292,7 +294,7 @@ export function CountryPicker({
                     <Typography
                       variant="body"
                       weight={value === country.code ? 'bold' : 'semibold'}
-                      color={value === country.code ? 'primary' : 'textPrimary'}
+                      color={value === country.code ? 'accent' : 'textPrimary'}
                     >
                       {country.name}
                     </Typography>
@@ -310,7 +312,7 @@ export function CountryPicker({
                     <AppIcon
                       name="check"
                       size={18}
-                      color={theme.colors.primary}
+                      color={theme.colors.accent}
                     />
                   )}
                 </Pressable>

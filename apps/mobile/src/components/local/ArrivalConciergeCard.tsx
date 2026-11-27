@@ -11,7 +11,7 @@ import {
 import { router } from 'expo-router';
 import { useTheme } from '../../providers/ThemeProvider';
 import { Typography } from '../ui/Typography';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import AppIcon from '../common/AppIcon';
@@ -75,7 +75,7 @@ export function ArrivalConciergeCard({
   };
 
   return (
-    <GlassCard variant="prominent" padding="md" style={styles.card}>
+    <Card variant="outlined" padding={16} style={styles.card}>
       {/* Header with Arrival Badge and Dismiss button */}
       <View style={styles.headerRow}>
         <View style={styles.badgeRow}>
@@ -83,7 +83,7 @@ export function ArrivalConciergeCard({
           <Typography
             variant="caption"
             weight="bold"
-            style={{ color: theme.colors.primary, marginLeft: 6 }}
+            style={{ color: theme.colors.accent, marginLeft: 6 }}
           >
             📍 {distanceKm.toFixed(1)} km away
           </Typography>
@@ -132,10 +132,14 @@ export function ArrivalConciergeCard({
             <View
               style={[
                 styles.stayIconBox,
-                { backgroundColor: `${theme.colors.primary}18` },
+                {
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
+                },
               ]}
             >
-              <AppIcon name="home" size={16} color={theme.colors.primary} />
+              <AppIcon name="home" size={16} color={theme.colors.accent} />
             </View>
             <View style={{ flex: 1, marginLeft: 10 }}>
               <View
@@ -176,18 +180,18 @@ export function ArrivalConciergeCard({
               }}
               style={[
                 styles.stayPassBtn,
-                { backgroundColor: theme.colors.primary },
+                { backgroundColor: theme.colors.accent },
               ]}
             >
               <AppIcon
                 name="shield-check"
                 size={14}
-                color={theme.colors.textInverse}
+                color={theme.colors.accentOn}
               />
               <Typography
                 variant="caption"
                 weight="bold"
-                style={{ color: theme.colors.textInverse, marginLeft: 5 }}
+                style={{ color: theme.colors.accentOn, marginLeft: 5 }}
               >
                 View Check-In Pass
               </Typography>
@@ -205,15 +209,15 @@ export function ArrivalConciergeCard({
               style={[
                 styles.stayDirBtn,
                 {
-                  borderColor: theme.colors.borderLight,
-                  backgroundColor: theme.colors.card,
+                  borderColor: theme.colors.border,
+                  backgroundColor: theme.colors.surfaceElevated,
                 },
               ]}
             >
               <AppIcon
                 name="navigation"
                 size={14}
-                color={theme.colors.primary}
+                color={theme.colors.accent}
               />
             </TouchableOpacity>
           </View>
@@ -293,7 +297,7 @@ export function ArrivalConciergeCard({
                       <Typography
                         variant="caption"
                         style={{
-                          color: theme.colors.primary,
+                          color: theme.colors.accent,
                           fontSize: 10,
                           fontWeight: '700',
                         }}
@@ -343,7 +347,7 @@ export function ArrivalConciergeCard({
           <Typography
             variant="caption"
             weight="bold"
-            style={{ color: theme.colors.primary }}
+            style={{ color: theme.colors.accent }}
           >
             Explore all in {stop.name} →
           </Typography>
@@ -364,7 +368,7 @@ export function ArrivalConciergeCard({
           </Typography>
         </TouchableOpacity>
       </View>
-    </GlassCard>
+    </Card>
   );
 }
 
@@ -440,7 +444,7 @@ const styles = StyleSheet.create({
   spotImage: {
     width: '100%',
     height: 70,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#141416',
   },
   spotDetails: {
     padding: 8,

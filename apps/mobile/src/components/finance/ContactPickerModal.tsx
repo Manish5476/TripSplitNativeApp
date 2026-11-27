@@ -14,7 +14,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { LinearGradient } from 'expo-linear-gradient';
 
 import { useTheme } from '../../providers/ThemeProvider';
 import { useFriends } from '../../hooks/useFriends';
@@ -182,7 +181,7 @@ export function ContactPickerModal({
               style={[
                 styles.tabBtn,
                 activeTab === 'all' && {
-                  backgroundColor: theme.colors.primary,
+                  backgroundColor: theme.colors.accent,
                 },
               ]}
             >
@@ -192,7 +191,7 @@ export function ContactPickerModal({
                   {
                     color:
                       activeTab === 'all'
-                        ? theme.colors.textInverse
+                        ? theme.colors.accentOn
                         : theme.colors.textSecondary,
                     fontWeight: activeTab === 'all' ? '700' : '500',
                   },
@@ -210,7 +209,7 @@ export function ContactPickerModal({
               style={[
                 styles.tabBtn,
                 activeTab === 'friends' && {
-                  backgroundColor: theme.colors.primary,
+                  backgroundColor: theme.colors.accent,
                 },
               ]}
             >
@@ -220,7 +219,7 @@ export function ContactPickerModal({
                   {
                     color:
                       activeTab === 'friends'
-                        ? theme.colors.textInverse
+                        ? theme.colors.accentOn
                         : theme.colors.textSecondary,
                     fontWeight: activeTab === 'friends' ? '700' : '500',
                   },
@@ -238,7 +237,7 @@ export function ContactPickerModal({
               style={[
                 styles.tabBtn,
                 activeTab === 'manual' && {
-                  backgroundColor: theme.colors.primary,
+                  backgroundColor: theme.colors.accent,
                 },
               ]}
             >
@@ -248,7 +247,7 @@ export function ContactPickerModal({
                   {
                     color:
                       activeTab === 'manual'
-                        ? theme.colors.textInverse
+                        ? theme.colors.accentOn
                         : theme.colors.textSecondary,
                     fontWeight: activeTab === 'manual' ? '700' : '500',
                   },
@@ -363,13 +362,32 @@ export function ContactPickerModal({
                     styles.submitManualBtn,
                     {
                       backgroundColor: manualName.trim()
-                        ? theme.colors.primary
-                        : theme.colors.border,
+                        ? theme.colors.accent
+                        : theme.colors.surfaceElevated,
                     },
                   ]}
                 >
-                  <AppIcon name="check" size={16} color="#FFFFFF" />
-                  <Text style={styles.submitManualBtnText}>Select Contact</Text>
+                  <AppIcon
+                    name="check"
+                    size={16}
+                    color={
+                      manualName.trim()
+                        ? theme.colors.accentOn
+                        : theme.colors.textTertiary
+                    }
+                  />
+                  <Text
+                    style={[
+                      styles.submitManualBtnText,
+                      {
+                        color: manualName.trim()
+                          ? theme.colors.accentOn
+                          : theme.colors.textTertiary,
+                      },
+                    ]}
+                  >
+                    Select Contact
+                  </Text>
                 </Pressable>
               </View>
             ) : activeTab === 'friends' ? (
@@ -388,13 +406,13 @@ export function ContactPickerModal({
                     onPress={() => setActiveTab('manual')}
                     style={[
                       styles.inlineAddBtn,
-                      { borderColor: theme.colors.primary },
+                      { borderColor: theme.colors.accent },
                     ]}
                   >
                     <Text
                       style={[
                         styles.inlineAddBtnText,
-                        { color: theme.colors.primary },
+                        { color: theme.colors.accent },
                       ]}
                     >
                       + Enter Name Manually
@@ -419,26 +437,35 @@ export function ContactPickerModal({
                         styles.contactItem,
                         {
                           backgroundColor: isSelected
-                            ? theme.colors.primaryBg
-                            : theme.isDark
-                              ? 'rgba(255,255,255,0.03)'
-                              : 'rgba(0,0,0,0.02)',
+                            ? theme.colors.surfaceElevated
+                            : theme.colors.surface,
                           borderColor: isSelected
-                            ? theme.colors.primary
-                            : theme.colors.borderLight,
+                            ? theme.colors.accent
+                            : theme.colors.border,
                         },
                       ]}
                     >
-                      <LinearGradient
-                        colors={['#6366F1', '#4F46E5']}
-                        style={styles.avatarCircle}
+                      <View
+                        style={[
+                          styles.avatarCircle,
+                          {
+                            backgroundColor: theme.colors.surfaceElevated,
+                            borderWidth: 1,
+                            borderColor: theme.colors.border,
+                          },
+                        ]}
                       >
-                        <Text style={styles.avatarText}>
+                        <Text
+                          style={[
+                            styles.avatarText,
+                            { color: theme.colors.accent },
+                          ]}
+                        >
                           {getInitials(
                             friend.displayName || friend.name || 'F',
                           )}
                         </Text>
-                      </LinearGradient>
+                      </View>
 
                       <View style={styles.contactDetails}>
                         <View
@@ -478,7 +505,7 @@ export function ContactPickerModal({
                         <AppIcon
                           name="check-circle"
                           size={18}
-                          color={theme.colors.primary}
+                          color={theme.colors.accent}
                         />
                       )}
                     </Pressable>
@@ -499,8 +526,8 @@ export function ContactPickerModal({
                     style={[
                       styles.contactItem,
                       {
-                        backgroundColor: theme.colors.primaryBg,
-                        borderColor: theme.colors.primary,
+                        backgroundColor: theme.colors.surfaceElevated,
+                        borderColor: theme.colors.accent,
                         marginBottom: 12,
                       },
                     ]}
@@ -508,16 +535,20 @@ export function ContactPickerModal({
                     <View
                       style={[
                         styles.avatarCircle,
-                        { backgroundColor: theme.colors.primary },
+                        { backgroundColor: theme.colors.accent },
                       ]}
                     >
-                      <AppIcon name="plus" size={16} color="#FFFFFF" />
+                      <AppIcon
+                        name="plus"
+                        size={16}
+                        color={theme.colors.accentOn}
+                      />
                     </View>
                     <View style={styles.contactDetails}>
                       <Text
                         style={[
                           styles.contactName,
-                          { color: theme.colors.primary },
+                          { color: theme.colors.accent },
                         ]}
                       >
                         Use "{searchQuery.trim()}"
@@ -562,24 +593,33 @@ export function ContactPickerModal({
                         styles.contactItem,
                         {
                           backgroundColor: isSelected
-                            ? theme.colors.primaryBg
-                            : theme.isDark
-                              ? 'rgba(255,255,255,0.03)'
-                              : 'rgba(0,0,0,0.02)',
+                            ? theme.colors.surfaceElevated
+                            : theme.colors.surface,
                           borderColor: isSelected
-                            ? theme.colors.primary
-                            : theme.colors.borderLight,
+                            ? theme.colors.accent
+                            : theme.colors.border,
                         },
                       ]}
                     >
-                      <LinearGradient
-                        colors={['#F59E0B', '#D97706']}
-                        style={styles.avatarCircle}
+                      <View
+                        style={[
+                          styles.avatarCircle,
+                          {
+                            backgroundColor: theme.colors.surfaceElevated,
+                            borderWidth: 1,
+                            borderColor: theme.colors.border,
+                          },
+                        ]}
                       >
-                        <Text style={styles.avatarText}>
+                        <Text
+                          style={[
+                            styles.avatarText,
+                            { color: theme.colors.warning },
+                          ]}
+                        >
                           {getInitials(contact.name)}
                         </Text>
-                      </LinearGradient>
+                      </View>
 
                       <View style={styles.contactDetails}>
                         <Text
@@ -606,7 +646,7 @@ export function ContactPickerModal({
                         <AppIcon
                           name="check-circle"
                           size={18}
-                          color={theme.colors.primary}
+                          color={theme.colors.accent}
                         />
                       )}
                     </Pressable>
@@ -646,26 +686,35 @@ export function ContactPickerModal({
                         styles.contactItem,
                         {
                           backgroundColor: isSelected
-                            ? theme.colors.primaryBg
-                            : theme.isDark
-                              ? 'rgba(255,255,255,0.03)'
-                              : 'rgba(0,0,0,0.02)',
+                            ? theme.colors.surfaceElevated
+                            : theme.colors.surface,
                           borderColor: isSelected
-                            ? theme.colors.primary
-                            : theme.colors.borderLight,
+                            ? theme.colors.accent
+                            : theme.colors.border,
                         },
                       ]}
                     >
-                      <LinearGradient
-                        colors={['#6366F1', '#4F46E5']}
-                        style={styles.avatarCircle}
+                      <View
+                        style={[
+                          styles.avatarCircle,
+                          {
+                            backgroundColor: theme.colors.surfaceElevated,
+                            borderWidth: 1,
+                            borderColor: theme.colors.border,
+                          },
+                        ]}
                       >
-                        <Text style={styles.avatarText}>
+                        <Text
+                          style={[
+                            styles.avatarText,
+                            { color: theme.colors.accent },
+                          ]}
+                        >
                           {getInitials(
                             friend.displayName || friend.name || 'F',
                           )}
                         </Text>
-                      </LinearGradient>
+                      </View>
 
                       <View style={styles.contactDetails}>
                         <Text
@@ -692,7 +741,7 @@ export function ContactPickerModal({
                         <AppIcon
                           name="check-circle"
                           size={18}
-                          color={theme.colors.primary}
+                          color={theme.colors.accent}
                         />
                       )}
                     </Pressable>
@@ -704,14 +753,14 @@ export function ContactPickerModal({
                   onPress={() => setActiveTab('manual')}
                   style={[
                     styles.bottomAddBtn,
-                    { borderColor: theme.colors.borderLight },
+                    { borderColor: theme.colors.border },
                   ]}
                 >
-                  <AppIcon name="plus" size={16} color={theme.colors.primary} />
+                  <AppIcon name="plus" size={16} color={theme.colors.accent} />
                   <Text
                     style={[
                       styles.bottomAddBtnText,
-                      { color: theme.colors.primary },
+                      { color: theme.colors.accent },
                     ]}
                   >
                     Enter Custom Name / Phone

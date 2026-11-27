@@ -8,9 +8,8 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { router } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import AppIcon from '../common/AppIcon';
 import { ProgressBar } from '../ui/ProgressBar';
 import { useTheme } from '../../providers/ThemeProvider';
@@ -51,54 +50,44 @@ export function NewUserDashboard({
     <View style={[styles.container, isDesktop && styles.desktopContainer]}>
       {/* ── 1. WELCOME HERO SECTION ─────────────────────────── */}
       <Animated.View entering={FadeInDown.duration(400).springify()}>
-        <GlassCard
-          variant="prominent"
-          padding="none"
-          style={[
-            styles.heroCard,
-            {
-              borderColor: theme.isDark
-                ? 'rgba(255,255,255,0.08)'
-                : 'rgba(255,255,255,0.4)',
-              backgroundColor: theme.isDark
-                ? 'rgba(15, 23, 42, 0.75)'
-                : 'rgba(255, 255, 255, 0.85)',
-            },
-          ]}
-        >
-          <LinearGradient
-            colors={
-              theme.isDark
-                ? ['rgba(37, 99, 235, 0.15)', 'rgba(56, 189, 248, 0.03)']
-                : ['rgba(37, 99, 235, 0.06)', 'rgba(255, 255, 255, 0)']
-            }
-            style={styles.heroGradient}
-          >
-            <View style={styles.heroContent}>
-              <View style={styles.heroBadge}>
-                <AppIcon name="sparkles" size={13} color="#2563EB" />
-                <Text style={styles.heroBadgeText}>WELCOME TO WAKERU</Text>
-              </View>
-
+        <Card variant="outlined" padding={22} style={styles.heroCard}>
+          <View style={styles.heroContent}>
+            <View
+              style={[
+                styles.heroBadge,
+                {
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
+                },
+              ]}
+            >
+              <AppIcon name="sparkles" size={13} color={theme.colors.accent} />
               <Text
-                style={[styles.heroTitle, { color: theme.colors.textPrimary }]}
+                style={[styles.heroBadgeText, { color: theme.colors.accent }]}
               >
-                Welcome, {firstName} 👋
-              </Text>
-
-              <Text
-                style={[
-                  styles.heroDescription,
-                  { color: theme.colors.textSecondary },
-                ]}
-              >
-                Split expenses. Manage your money. Travel without the confusion.
-                {'\n'}
-                Everything you spend with friends stays organized in one place.
+                WELCOME TO WAKERU
               </Text>
             </View>
-          </LinearGradient>
-        </GlassCard>
+
+            <Text
+              style={[styles.heroTitle, { color: theme.colors.textPrimary }]}
+            >
+              Welcome, {firstName} 👋
+            </Text>
+
+            <Text
+              style={[
+                styles.heroDescription,
+                { color: theme.colors.textSecondary },
+              ]}
+            >
+              Split expenses. Manage your money. Travel without the confusion.
+              {'\n'}
+              Everything you spend with friends stays organized in one place.
+            </Text>
+          </View>
+        </Card>
       </Animated.View>
 
       {/* ── 2. PRIMARY 3 ACTIONS (ONE OBVIOUS NEXT STEP) ─────── */}
@@ -126,49 +115,88 @@ export function NewUserDashboard({
           style={[styles.actionGrid, isDesktop && styles.actionGridDesktop]}
         >
           {/* Action 1: Create a Trip (Primary) */}
-          <GlassCard
-            pressable
+          <Card
             onPress={() => handleAction('/create-trip')}
             style={[
               styles.primaryActionCard,
-              { borderColor: theme.colors.primary },
+              {
+                backgroundColor: theme.colors.accent,
+                borderColor: theme.colors.accent,
+              },
             ]}
-            padding="none"
+            padding={20}
           >
-            <LinearGradient
-              colors={['#2563EB', '#1D4ED8']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.primaryActionInner}
-            >
+            <View style={styles.primaryActionInner}>
               <View style={styles.primaryActionTop}>
-                <View style={styles.primaryIconWrap}>
-                  <AppIcon name="plus" size={20} color="#FFFFFF" />
+                <View
+                  style={[
+                    styles.primaryIconWrap,
+                    { backgroundColor: `${theme.colors.accentOn}1A` },
+                  ]}
+                >
+                  <AppIcon
+                    name="plus"
+                    size={20}
+                    color={theme.colors.accentOn}
+                  />
                 </View>
-                <View style={styles.highlightPill}>
-                  <Text style={styles.highlightPillText}>RECOMMENDED</Text>
+                <View
+                  style={[
+                    styles.highlightPill,
+                    { backgroundColor: `${theme.colors.accentOn}1A` },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.highlightPillText,
+                      { color: theme.colors.accentOn },
+                    ]}
+                  >
+                    RECOMMENDED
+                  </Text>
                 </View>
               </View>
 
               <View style={styles.primaryActionTextWrap}>
-                <Text style={styles.primaryActionTitle}>Create a Trip</Text>
-                <Text style={styles.primaryActionSub}>
+                <Text
+                  style={[
+                    styles.primaryActionTitle,
+                    { color: theme.colors.accentOn },
+                  ]}
+                >
+                  Create a Trip
+                </Text>
+                <Text
+                  style={[
+                    styles.primaryActionSub,
+                    { color: theme.colors.accentOn, opacity: 0.85 },
+                  ]}
+                >
                   Plan a trip, invite companions, and track group spending
                 </Text>
               </View>
-            </LinearGradient>
-          </GlassCard>
+            </View>
+          </Card>
 
           {/* Action 2: Join a Trip */}
-          <GlassCard
-            pressable
+          <Card
+            variant="outlined"
             onPress={() => handleAction('/(app)/trips/join')}
             style={styles.actionCard}
-            padding="none"
+            padding={16}
           >
             <View style={styles.actionCardInner}>
-              <View style={[styles.iconBox, { backgroundColor: '#EDE9FE' }]}>
-                <AppIcon name="user-plus" size={18} color="#7C3AED" />
+              <View
+                style={[
+                  styles.iconBox,
+                  {
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderWidth: 1,
+                    borderColor: theme.colors.border,
+                  },
+                ]}
+              >
+                <AppIcon name="user-plus" size={18} color="#8B5CF6" />
               </View>
               <View style={styles.actionTextWrap}>
                 <Text
@@ -189,17 +217,26 @@ export function NewUserDashboard({
                 </Text>
               </View>
             </View>
-          </GlassCard>
+          </Card>
 
           {/* Action 3: Add an Expense */}
-          <GlassCard
-            pressable
+          <Card
+            variant="outlined"
             onPress={() => handleAction('/create-trip')}
             style={styles.actionCard}
-            padding="none"
+            padding={16}
           >
             <View style={styles.actionCardInner}>
-              <View style={[styles.iconBox, { backgroundColor: '#FFE4E6' }]}>
+              <View
+                style={[
+                  styles.iconBox,
+                  {
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderWidth: 1,
+                    borderColor: theme.colors.border,
+                  },
+                ]}
+              >
                 <AppIcon name="receipt" size={18} color="#F43F5E" />
               </View>
               <View style={styles.actionTextWrap}>
@@ -221,7 +258,7 @@ export function NewUserDashboard({
                 </Text>
               </View>
             </View>
-          </GlassCard>
+          </Card>
         </View>
       </Animated.View>
 
@@ -230,20 +267,17 @@ export function NewUserDashboard({
         entering={FadeInDown.delay(200).duration(400).springify()}
         style={styles.section}
       >
-        <GlassCard
-          style={styles.checklistCard}
-          intensity={theme.isDark ? 22 : 35}
-        >
+        <Card variant="outlined" padding={18} style={styles.checklistCard}>
           <View style={styles.checklistHeader}>
             <View style={{ flex: 1 }}>
               <View style={styles.checklistTagRow}>
                 <AppIcon
                   name="list-checks"
                   size={16}
-                  color={theme.colors.primary}
+                  color={theme.colors.accent}
                 />
                 <Text
-                  style={[styles.checklistTag, { color: theme.colors.primary }]}
+                  style={[styles.checklistTag, { color: theme.colors.accent }]}
                 >
                   ONBOARDING CHECKLIST
                 </Text>
@@ -262,7 +296,7 @@ export function NewUserDashboard({
               <Text
                 style={[
                   styles.progressBadgeText,
-                  { color: theme.colors.primary },
+                  { color: theme.colors.accent },
                 ]}
               >
                 {completedCount} / {totalChecklistCount} completed
@@ -291,9 +325,7 @@ export function NewUserDashboard({
                     styles.checklistItemRow,
                     index < checklist.length - 1 && styles.checklistItemBorder,
                     {
-                      borderColor: theme.isDark
-                        ? 'rgba(255,255,255,0.06)'
-                        : 'rgba(0,0,0,0.04)',
+                      borderColor: theme.colors.border,
                     },
                     pressed && { opacity: 0.7 },
                   ]}
@@ -302,11 +334,12 @@ export function NewUserDashboard({
                     style={[
                       styles.checkCircle,
                       isItemCompleted
-                        ? { backgroundColor: '#10B981', borderColor: '#10B981' }
+                        ? {
+                            backgroundColor: theme.colors.positive,
+                            borderColor: theme.colors.positive,
+                          }
                         : {
-                            borderColor: theme.isDark
-                              ? 'rgba(255,255,255,0.3)'
-                              : 'rgba(0,0,0,0.2)',
+                            borderColor: theme.colors.borderStrong,
                           },
                     ]}
                   >
@@ -364,8 +397,8 @@ export function NewUserDashboard({
               style={({ pressed }) => [
                 styles.graduateButton,
                 {
-                  backgroundColor: theme.colors.primaryBg,
-                  borderColor: theme.colors.primaryBorder,
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderColor: theme.colors.border,
                 },
                 pressed && { opacity: 0.8 },
               ]}
@@ -373,7 +406,7 @@ export function NewUserDashboard({
               <Text
                 style={[
                   styles.graduateButtonText,
-                  { color: theme.colors.primary },
+                  { color: theme.colors.accent },
                 ]}
               >
                 {completedCount >= totalChecklistCount
@@ -383,11 +416,11 @@ export function NewUserDashboard({
               <AppIcon
                 name="arrow-right"
                 size={14}
-                color={theme.colors.primary}
+                color={theme.colors.accent}
               />
             </Pressable>
           )}
-        </GlassCard>
+        </Card>
       </Animated.View>
 
       {/* ── 4. WHAT YOU CAN DO WITH WAKERU ──────────────────── */}
@@ -414,14 +447,18 @@ export function NewUserDashboard({
         <View
           style={[styles.featuresGrid, isDesktop && styles.featuresGridDesktop]}
         >
-          <GlassCard
-            style={styles.featureTile}
-            intensity={theme.isDark ? 16 : 25}
-          >
+          <Card variant="outlined" padding={16} style={styles.featureTile}>
             <View
-              style={[styles.featureIconWrap, { backgroundColor: '#EFF6FF' }]}
+              style={[
+                styles.featureIconWrap,
+                {
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
+                },
+              ]}
             >
-              <AppIcon name="split" size={20} color="#2563EB" />
+              <AppIcon name="split" size={20} color={theme.colors.accent} />
             </View>
             <Text
               style={[styles.featureTitle, { color: theme.colors.textPrimary }]}
@@ -437,16 +474,20 @@ export function NewUserDashboard({
               Split shared expenses equally, unequally, or by percentages
               without complicated math.
             </Text>
-          </GlassCard>
+          </Card>
 
-          <GlassCard
-            style={styles.featureTile}
-            intensity={theme.isDark ? 16 : 25}
-          >
+          <Card variant="outlined" padding={16} style={styles.featureTile}>
             <View
-              style={[styles.featureIconWrap, { backgroundColor: '#ECFDF5' }]}
+              style={[
+                styles.featureIconWrap,
+                {
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
+                },
+              ]}
             >
-              <AppIcon name="wallet" size={20} color="#059669" />
+              <AppIcon name="wallet" size={20} color={theme.colors.positive} />
             </View>
             <Text
               style={[styles.featureTitle, { color: theme.colors.textPrimary }]}
@@ -462,16 +503,24 @@ export function NewUserDashboard({
               Track your daily personal budgets, recurring bills, and spending
               timeline.
             </Text>
-          </GlassCard>
+          </Card>
 
-          <GlassCard
-            style={styles.featureTile}
-            intensity={theme.isDark ? 16 : 25}
-          >
+          <Card variant="outlined" padding={16} style={styles.featureTile}>
             <View
-              style={[styles.featureIconWrap, { backgroundColor: '#FEF3C7' }]}
+              style={[
+                styles.featureIconWrap,
+                {
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
+                },
+              ]}
             >
-              <AppIcon name="circle-check" size={20} color="#D97706" />
+              <AppIcon
+                name="circle-check"
+                size={20}
+                color={theme.colors.warning}
+              />
             </View>
             <Text
               style={[styles.featureTitle, { color: theme.colors.textPrimary }]}
@@ -487,16 +536,20 @@ export function NewUserDashboard({
               See who owes whom and simplify debts into the minimum number of
               total payments.
             </Text>
-          </GlassCard>
+          </Card>
 
-          <GlassCard
-            style={styles.featureTile}
-            intensity={theme.isDark ? 16 : 25}
-          >
+          <Card variant="outlined" padding={16} style={styles.featureTile}>
             <View
-              style={[styles.featureIconWrap, { backgroundColor: '#EDE9FE' }]}
+              style={[
+                styles.featureIconWrap,
+                {
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
+                },
+              ]}
             >
-              <AppIcon name="plane" size={20} color="#7C3AED" />
+              <AppIcon name="plane" size={20} color="#8B5CF6" />
             </View>
             <Text
               style={[styles.featureTitle, { color: theme.colors.textPrimary }]}
@@ -512,7 +565,7 @@ export function NewUserDashboard({
               Keep trips, multi-currency expenses, and travel friends together
               seamlessly.
             </Text>
-          </GlassCard>
+          </Card>
         </View>
       </Animated.View>
     </View>
@@ -529,15 +582,10 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   heroCard: {
-    borderRadius: 28,
-    borderWidth: 1.5,
+    borderRadius: 24,
     overflow: 'hidden',
   },
-  heroGradient: {
-    width: '100%',
-  },
   heroContent: {
-    padding: 24,
     gap: 10,
   },
   heroBadge: {
@@ -548,12 +596,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
-    backgroundColor: 'rgba(37, 99, 235, 0.12)',
   },
   heroBadgeText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#2563EB',
     letterSpacing: 0.6,
   },
   heroTitle: {
@@ -594,21 +640,9 @@ const styles = StyleSheet.create({
   primaryActionCard: {
     flex: 1.2,
     borderRadius: 22,
-    borderWidth: 1.5,
     overflow: 'hidden',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#2563EB',
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.25,
-        shadowRadius: 12,
-      },
-      android: { elevation: 6 },
-      web: { boxShadow: '0 6px 20px rgba(37, 99, 235, 0.25)' } as any,
-    }),
   },
   primaryActionInner: {
-    padding: 20,
     gap: 14,
     height: '100%',
     justifyContent: 'space-between',

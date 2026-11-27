@@ -95,6 +95,7 @@ import QuickActionsScreen from '../app/(app)/quick-actions';
 import PersonProfileScreen from '../app/(app)/person/[userId]';
 import BankingScreen from '../app/(app)/profile/banking';
 import ChangePasswordScreen from '../app/(app)/profile/change-password';
+import TwoFactorSettingsScreen from '../app/(app)/profile/two-factor';
 import SetPasswordScreen from '../app/(auth)/set-password';
 import ProfileDashboardScreen from '../app/(app)/profile/dashboard';
 import ProfileEditScreen from '../app/(app)/profile/edit';
@@ -393,6 +394,7 @@ export function AuthenticatedNavigator() {
         biometricAuth.isEnabled() ||
         currentRoute === 'ChangePassword' ||
         currentRoute === 'SetPassword' ||
+        currentRoute === 'TwoFactorSettings' ||
         currentRoute === 'Privacy'
       ) {
         if (active) setShowReaskPrompt(false);
@@ -754,6 +756,10 @@ function AuthenticatedNavigatorBody({
             <Stack.Screen
               name="ChangePassword"
               component={ChangePasswordScreen}
+            />
+            <Stack.Screen
+              name="TwoFactorSettings"
+              component={TwoFactorSettingsScreen}
             />
             <Stack.Screen name="SetPassword" component={SetPasswordScreen} />
             <Stack.Screen

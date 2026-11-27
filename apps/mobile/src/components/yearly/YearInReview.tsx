@@ -16,7 +16,7 @@ import ViewShot from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../providers/ThemeProvider';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -276,11 +276,11 @@ export function YearInReview({
       gap: 8,
       paddingVertical: 14,
       borderRadius: theme.borderRadius.lg,
-      backgroundColor: theme.colors.primary,
+      backgroundColor: theme.colors.accent,
       ...theme.shadows.md,
     },
     shareBtnText: {
-      color: '#FFFFFF',
+      color: theme.colors.accentOn,
       fontSize: 15,
       fontWeight: '700',
     },
@@ -307,7 +307,7 @@ export function YearInReview({
       onRequestClose={onClose}
     >
       <View style={styles.modalOverlay}>
-        <GlassCard style={styles.container} intensity={theme.isDark ? 20 : 10}>
+        <Card variant="outlined" padding={20} style={styles.container}>
           <View style={styles.header}>
             <Text style={styles.headerTitle}>Year in Review</Text>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
@@ -353,62 +353,49 @@ export function YearInReview({
 
               {/* Stats */}
               <View style={styles.statsContainer}>
-                <GlassCard
-                  style={styles.statCard}
-                  intensity={theme.isDark ? 8 : 4}
-                >
+                <Card variant="outlined" padding={14} style={styles.statCard}>
                   <Text style={styles.statEmoji}>💰</Text>
                   <Text style={styles.statValue}>
                     ₹{data.totalSpent?.toLocaleString()}
                   </Text>
                   <Text style={styles.statLabel}>Total Spent</Text>
-                </GlassCard>
-                <GlassCard
-                  style={styles.statCard}
-                  intensity={theme.isDark ? 8 : 4}
-                >
+                </Card>
+                <Card variant="outlined" padding={14} style={styles.statCard}>
                   <Text style={styles.statEmoji}>🧾</Text>
                   <Text style={styles.statValue}>{data.totalExpenses}</Text>
                   <Text style={styles.statLabel}>Expenses</Text>
-                </GlassCard>
-                <GlassCard
-                  style={styles.statCard}
-                  intensity={theme.isDark ? 8 : 4}
-                >
+                </Card>
+                <Card variant="outlined" padding={14} style={styles.statCard}>
                   <Text style={styles.statEmoji}>📍</Text>
                   <Text style={styles.statValue}>{data.tripCount || 0}</Text>
                   <Text style={styles.statLabel}>Trips</Text>
-                </GlassCard>
-                <GlassCard
-                  style={styles.statCard}
-                  intensity={theme.isDark ? 8 : 4}
-                >
+                </Card>
+                <Card variant="outlined" padding={14} style={styles.statCard}>
                   <Text style={styles.statEmoji}>📊</Text>
                   <Text style={styles.statValue}>
                     ₹{data.averagePerMonth?.toLocaleString()}
                   </Text>
                   <Text style={styles.statLabel}>Avg/Month</Text>
-                </GlassCard>
+                </Card>
               </View>
 
               {/* Top Category */}
               {topCategory && (
-                <GlassCard
+                <Card
+                  variant="outlined"
+                  padding={16}
                   style={[
                     styles.highlightCard,
                     {
-                      borderColor: theme.colors.primary + '30',
-                      backgroundColor: theme.isDark
-                        ? 'rgba(234, 88, 12, 0.05)'
-                        : 'rgba(234, 88, 12, 0.03)',
+                      borderColor: theme.colors.accent,
+                      backgroundColor: theme.colors.surfaceElevated,
                     },
                   ]}
-                  intensity={theme.isDark ? 10 : 5}
                 >
                   <Text
                     style={[
                       styles.highlightLabel,
-                      { color: theme.colors.primary },
+                      { color: theme.colors.accent },
                     ]}
                   >
                     🏆 Top Category
@@ -429,7 +416,7 @@ export function YearInReview({
                   <Text
                     style={[
                       styles.highlightValue,
-                      { color: theme.colors.primary },
+                      { color: theme.colors.accent },
                     ]}
                   >
                     {topCategory.category}
@@ -440,17 +427,18 @@ export function YearInReview({
                   <View
                     style={[
                       styles.highlightBar,
-                      { backgroundColor: theme.colors.primary },
+                      { backgroundColor: theme.colors.accent },
                     ]}
                   />
-                </GlassCard>
+                </Card>
               )}
 
               {/* Highest Month */}
               {highestMonth && (
-                <GlassCard
+                <Card
+                  variant="outlined"
+                  padding={16}
                   style={styles.highlightCard}
-                  intensity={theme.isDark ? 10 : 5}
                 >
                   <Text
                     style={[
@@ -478,7 +466,7 @@ export function YearInReview({
                       { backgroundColor: theme.colors.secondary },
                     ]}
                   />
-                </GlassCard>
+                </Card>
               )}
 
               {/* Footer */}
@@ -498,10 +486,14 @@ export function YearInReview({
               activeOpacity={0.8}
             >
               {isSharing ? (
-                <GlobalLoader variant="inline" color="#FFFFFF" />
+                <GlobalLoader variant="inline" color={theme.colors.accentOn} />
               ) : (
                 <>
-                  <AppIcon name="share-2" size={18} color="#FFFFFF" />
+                  <AppIcon
+                    name="share-2"
+                    size={18}
+                    color={theme.colors.accentOn}
+                  />
                   <Text style={styles.shareBtnText}>Share {year} Review</Text>
                 </>
               )}
@@ -510,7 +502,7 @@ export function YearInReview({
               <Text style={styles.cancelBtnText}>Close</Text>
             </TouchableOpacity>
           </View>
-        </GlassCard>
+        </Card>
       </View>
     </Modal>
   );

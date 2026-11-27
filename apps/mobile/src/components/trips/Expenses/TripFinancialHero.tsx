@@ -3,7 +3,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { GlassCard } from '../../ui/GlassCard';
+import { Card } from '../../ui/Card';
 import { useTheme } from '../../../providers/ThemeProvider';
 import { FinancialHeroUI } from './PresentationModels';
 import AppIcon from '../../common/AppIcon';
@@ -32,7 +32,7 @@ export function TripFinancialHero({ hero }: TripFinancialHeroProps) {
 
   return (
     <Animated.View entering={FadeInDown.duration(600).springify()}>
-      <GlassCard style={styles.container} intensity={theme.isDark ? 20 : 15}>
+      <Card variant="outlined" padding={20} style={styles.container}>
         {/* Top Section: Net Balance */}
         <View style={styles.topSection}>
           <Text style={[styles.label, { color: theme.colors.textSecondary }]}>
@@ -73,13 +73,17 @@ export function TripFinancialHero({ hero }: TripFinancialHeroProps) {
             <View
               style={[
                 styles.kpiIconWrap,
-                { backgroundColor: `${theme.colors.primary}15` },
+                {
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
+                },
               ]}
             >
               <AppIcon
                 name="credit-card"
                 size={16}
-                color={theme.colors.primary}
+                color={theme.colors.accent}
               />
             </View>
             <View>
@@ -141,7 +145,7 @@ export function TripFinancialHero({ hero }: TripFinancialHeroProps) {
             </View>
           )}
         </View>
-      </GlassCard>
+      </Card>
     </Animated.View>
   );
 }

@@ -1,26 +1,28 @@
-// src/components/ui/Button.tsx
 import React from 'react';
 import {
-  TouchableOpacity,
-  TouchableOpacityProps,
+  Pressable,
+  PressableProps,
   ActivityIndicator,
   View,
-  StyleSheet,
+  Text,
+  StyleProp,
+  ViewStyle,
 } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
-  withSpring,
+  useReducedMotion,
+  withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../../providers/ThemeProvider';
-import { Typography } from './Typography';
-import { ThemeColors } from '../../theme';
+import { radius, layout, motion, typeScale } from '@tripsplit/design-system';
+import { haptics } from '../../utils/haptics';
 
 export type ButtonVariant =
-  'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
+  'primary' | 'secondary' | 'outline' | 'ghost' | 'destructive' | 'danger';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
-export interface ButtonProps extends Omit<TouchableOpacityProps, 'style'> {
+export interface ButtonProps extends Omit<PressableProps, 'style'> {
   variant?: ButtonVariant;
   size?: ButtonSize;
   title: string;
@@ -29,15 +31,15 @@ export interface ButtonProps extends Omit<TouchableOpacityProps, 'style'> {
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
   fullWidth?: boolean;
-  style?: any;
-  color?: keyof ThemeColors;
+  style?: StyleProp<ViewStyle>;
+  color?: string;
 }
 
-const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export function Button({
   variant = 'primary',
-  size = 'md',
+  size = 'lg',
   title,
   loading = false,
   disabled = false,
@@ -45,186 +47,117 @@ export function Button({
   rightIcon,
   fullWidth = false,
   style,
-  color,
   onPress,
   onPressIn,
   onPressOut,
   ...props
 }: ButtonProps) {
   const theme = useTheme();
+  const reducedMotion = useReducedMotion();
   const scale = useSharedValue(1);
+  const isDisabled = disabled || loading;
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
   }));
 
-  const handlePressIn = (e: any) => {
-    scale.value = withSpring(0.96, { damping: 15, stiffness: 300 });
-    onPressIn?.(e);
-  };
+  const height =
+    size === 'sm' ? 44 : size === 'md' ? 48 : layout.primaryButtonHeight;
 
-  const handlePressOut = (e: any) => {
-    scale.value = withSpring(1, { damping: 15, stiffness: 300 });
-    onPressOut?.(e);
-  };
+  const isDestructive = variant === 'destructive' || variant === 'danger';
 
-  const getVariantStyles = () => {
-    const customColor = color ? theme.colors[color] : null;
+  const backgroundColor = isDisabled
+    ? theme.isDark
+      ? theme.colors.surfaceElevated
+      : theme.colors.surfaceMuted
+    : variant === 'primary'
+      ? theme.colors.accent
+      : variant === 'secondary' || variant === 'outline'
+        ? theme.colors.surfaceElevated
+        : isDestructive
+          ? theme.colors.negative
+          : 'transparent';
 
-    switch (variant) {
-      case 'primary':
-        return {
-          backgroundColor: customColor || theme.colors.primary,
-          borderColor: customColor || theme.colors.primary,
-          textColor: theme.colors.textInverse,
-        };
-      case 'secondary':
-        return {
-          backgroundColor: theme.colors.primaryBg,
-          borderColor: theme.colors.primaryBg,
-          textColor: customColor || theme.colors.primary,
-        };
-      case 'outline':
-        return {
-          backgroundColor: 'transparent',
-          borderColor: customColor || theme.colors.border,
-          textColor: customColor || theme.colors.textPrimary,
-        };
-      case 'ghost':
-        return {
-          backgroundColor: 'transparent',
-          borderColor: 'transparent',
-          textColor: customColor || theme.colors.textPrimary,
-        };
-      case 'danger':
-        return {
-          backgroundColor: theme.colors.danger,
-          borderColor: theme.colors.danger,
-          textColor: '#FFFFFF',
-        };
-      default:
-        return {
-          backgroundColor: theme.colors.primary,
-          borderColor: theme.colors.primary,
-          textColor: theme.colors.textInverse,
-        };
-    }
-  };
+  const borderWidth =
+    variant === 'secondary' || variant === 'outline' || isDisabled ? 1 : 0;
 
-  const getSizeStyles = () => {
-    switch (size) {
-      case 'sm':
-        return {
-          paddingVertical: theme.spacing['2'],
-          paddingHorizontal: theme.spacing['3'],
-          borderRadius: theme.borderRadius.md,
-          fontSize: theme.typography.fontSize.sm,
-          minHeight: 36,
-        };
-      case 'lg':
-        return {
-          paddingVertical: theme.spacing['4'],
-          paddingHorizontal: theme.spacing['6'],
-          borderRadius: theme.borderRadius.xl,
-          fontSize: theme.typography.fontSize.lg,
-          minHeight: 52,
-        };
-      case 'md':
-      default:
-        return {
-          paddingVertical: theme.spacing['3'],
-          paddingHorizontal: theme.spacing['4'],
-          borderRadius: theme.borderRadius.lg,
-          fontSize: theme.typography.fontSize.base,
-          minHeight: 46,
-        };
-    }
-  };
+  const borderColor = isDisabled
+    ? theme.colors.border
+    : variant === 'secondary' || variant === 'outline'
+      ? theme.colors.borderStrong
+      : 'transparent';
 
-  const variantStyles = getVariantStyles();
-  const sizeStyles = getSizeStyles();
-  const flattenedStyle = StyleSheet.flatten(style) || {};
-
-  const buttonStyles = [
-    styles.button,
-    {
-      backgroundColor: variantStyles.backgroundColor,
-      borderColor: variantStyles.borderColor,
-      borderWidth: variant === 'outline' ? 1 : 0,
-      paddingVertical: sizeStyles.paddingVertical,
-      paddingHorizontal: sizeStyles.paddingHorizontal,
-      borderRadius: sizeStyles.borderRadius,
-      minHeight: sizeStyles.minHeight,
-      opacity: disabled ? 0.6 : 1,
-      alignSelf: fullWidth ? 'stretch' : 'auto',
-    },
-    style,
-  ];
+  const textColor = isDisabled
+    ? theme.colors.textTertiary
+    : variant === 'primary'
+      ? theme.colors.accentOn
+      : isDestructive
+        ? '#FFFFFF'
+        : variant === 'ghost'
+          ? theme.colors.accent
+          : theme.colors.textPrimary;
 
   return (
-    <AnimatedTouchable
-      activeOpacity={1}
-      disabled={disabled || loading}
-      onPress={onPress}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
+    <AnimatedPressable
+      onPress={e => {
+        if (isDisabled) return;
+        haptics.light();
+        onPress?.(e);
+      }}
+      onPressIn={e => {
+        if (!isDisabled && !reducedMotion) {
+          scale.value = withTiming(motion.pressScale, {
+            duration: motion.durationFast,
+          });
+        }
+        onPressIn?.(e);
+      }}
+      onPressOut={e => {
+        if (!reducedMotion) {
+          scale.value = withTiming(1, { duration: motion.durationFast });
+        }
+        onPressOut?.(e);
+      }}
+      disabled={isDisabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: isDisabled, busy: loading }}
       style={[
+        {
+          height,
+          minWidth: layout.minTouchTarget,
+          paddingHorizontal: size === 'sm' ? 16 : 20,
+          borderRadius: radius.button,
+          backgroundColor,
+          borderWidth,
+          borderColor,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 8,
+          width: fullWidth ? '100%' : undefined,
+        },
         animatedStyle,
-        { alignSelf: fullWidth ? 'stretch' : 'auto' },
-        flattenedStyle.flex !== undefined
-          ? { flex: flattenedStyle.flex }
-          : null,
+        style,
       ]}
       {...props}
     >
-      <View style={buttonStyles}>
-        {loading && (
-          <View style={styles.loaderContainer}>
-            <ActivityIndicator color={variantStyles.textColor} size="small" />
-          </View>
-        )}
-
-        <View style={[styles.content, { opacity: loading ? 0 : 1 }]}>
-          {leftIcon && <View style={styles.leftIcon}>{leftIcon}</View>}
-          <Typography
-            weight="semibold"
-            style={{
-              color: variantStyles.textColor,
-              fontSize: sizeStyles.fontSize,
-            }}
-            align="center"
+      {loading ? (
+        <ActivityIndicator size="small" color={textColor} />
+      ) : (
+        <>
+          {leftIcon ? <View>{leftIcon}</View> : null}
+          <Text
+            numberOfLines={1}
+            style={[
+              size === 'sm' ? typeScale.caption : typeScale.body,
+              { fontWeight: '600', color: textColor },
+            ]}
           >
             {title}
-          </Typography>
-          {rightIcon && <View style={styles.rightIcon}>{rightIcon}</View>}
-        </View>
-      </View>
-    </AnimatedTouchable>
+          </Text>
+          {rightIcon ? <View>{rightIcon}</View> : null}
+        </>
+      )}
+    </AnimatedPressable>
   );
 }
-
-const styles = StyleSheet.create({
-  button: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  content: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  loaderContainer: {
-    ...StyleSheet.absoluteFill,
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 2, // Ensure loader sits on top
-  },
-  leftIcon: {
-    marginRight: 8,
-  },
-  rightIcon: {
-    marginLeft: 8,
-  },
-});

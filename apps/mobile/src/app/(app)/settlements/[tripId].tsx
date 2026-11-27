@@ -22,6 +22,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import GlobalLoader from '../../../components/common/GlobalLoader';
 import AppIcon from '../../../components/common/AppIcon';
 import { GlobalBackground } from '../../../components/ui/GlobalBackground';
+import { Card } from '../../../components/ui/Card';
 import { Avatar } from '../../../components/ui/Avatar';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import { useTheme } from '../../../providers/ThemeProvider';
@@ -743,10 +744,9 @@ export default function SettlementScreen() {
             {/* ── LEFT COLUMN: BALANCE SUMMARY & GROUP STANDINGS ── */}
             <View style={[styles.bentoCol, isDesktop && { flex: 1.1 }]}>
               {/* Executive Net Balance Hero Card */}
-              <LinearGradient
-                colors={['#0F172A', '#1E1B4B', '#1E293B']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
+              <Card
+                variant="outlined"
+                padding={18}
                 style={styles.balanceHeroCard}
               >
                 <View style={styles.balanceTopRow}>
@@ -760,10 +760,10 @@ export default function SettlementScreen() {
                         {
                           color:
                             netBalance === 0
-                              ? '#FFFFFF'
+                              ? theme.colors.textPrimary
                               : netBalance > 0
-                                ? '#34D399'
-                                : '#F87171',
+                                ? theme.colors.positive
+                                : theme.colors.negative,
                         },
                       ]}
                     >
@@ -783,12 +783,9 @@ export default function SettlementScreen() {
                     style={[
                       styles.standingPill,
                       {
-                        backgroundColor:
-                          netBalance === 0
-                            ? 'rgba(255,255,255,0.1)'
-                            : netBalance > 0
-                              ? 'rgba(16,185,129,0.2)'
-                              : 'rgba(239,68,68,0.2)',
+                        backgroundColor: theme.colors.surfaceElevated,
+                        borderWidth: 1,
+                        borderColor: theme.colors.border,
                       },
                     ]}
                   >
@@ -803,10 +800,10 @@ export default function SettlementScreen() {
                       size={12}
                       color={
                         netBalance === 0
-                          ? '#FFF'
+                          ? theme.colors.textSecondary
                           : netBalance > 0
-                            ? '#10B981'
-                            : '#EF4444'
+                            ? theme.colors.positive
+                            : theme.colors.negative
                       }
                     />
                     <Text
@@ -815,10 +812,10 @@ export default function SettlementScreen() {
                         {
                           color:
                             netBalance === 0
-                              ? '#FFF'
+                              ? theme.colors.textSecondary
                               : netBalance > 0
-                                ? '#10B981'
-                                : '#EF4444',
+                                ? theme.colors.positive
+                                : theme.colors.negative,
                         },
                       ]}
                     >
@@ -838,7 +835,11 @@ export default function SettlementScreen() {
                     disabled={isSettlingAll}
                     style={styles.settleAllBtn}
                   >
-                    <AppIcon name="send" size={14} color="#FFFFFF" />
+                    <AppIcon
+                      name="send"
+                      size={14}
+                      color={theme.colors.accentOn}
+                    />
                     <Text style={styles.settleAllBtnText}>
                       {isSettlingAll
                         ? 'Processing Transfers...'
@@ -846,7 +847,7 @@ export default function SettlementScreen() {
                     </Text>
                   </Pressable>
                 )}
-              </LinearGradient>
+              </Card>
 
               {/* Group Balances Horizontal Strip */}
               {summaryMembers.length > 0 && (
@@ -860,10 +861,18 @@ export default function SettlementScreen() {
                     <View
                       style={[
                         styles.panelIconWrap,
-                        { backgroundColor: '#EFF6FF' },
+                        {
+                          backgroundColor: theme.colors.surfaceElevated,
+                          borderWidth: 1,
+                          borderColor: theme.colors.border,
+                        },
                       ]}
                     >
-                      <AppIcon name="users" size={16} color="#2563EB" />
+                      <AppIcon
+                        name="users"
+                        size={16}
+                        color={theme.colors.accent}
+                      />
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text
@@ -1340,9 +1349,16 @@ export default function SettlementScreen() {
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}
               >
                 <View
-                  style={[styles.panelIconWrap, { backgroundColor: '#EFF6FF' }]}
+                  style={[
+                    styles.panelIconWrap,
+                    {
+                      backgroundColor: theme.colors.surfaceElevated,
+                      borderWidth: 1,
+                      borderColor: theme.colors.border,
+                    },
+                  ]}
                 >
-                  <AppIcon name="clock" size={16} color="#2563EB" />
+                  <AppIcon name="clock" size={16} color={theme.colors.accent} />
                 </View>
                 <View>
                   <Text
@@ -1446,13 +1462,13 @@ export default function SettlementScreen() {
                                 : 'clock';
 
                     const iconColor = isConfirmed
-                      ? '#10B981'
+                      ? theme.colors.positive
                       : isInitiated
-                        ? '#2563EB'
+                        ? theme.colors.accent
                         : isRejected
-                          ? '#EF4444'
+                          ? theme.colors.negative
                           : isDisputed
-                            ? '#F59E0B'
+                            ? theme.colors.warning
                             : isCalculated
                               ? '#06B6D4'
                               : isReverted
@@ -1567,10 +1583,8 @@ export default function SettlementScreen() {
             style={[
               styles.modalCard,
               {
-                backgroundColor: theme.isDark ? '#0F172A' : '#FFFFFF',
-                borderColor: theme.isDark
-                  ? 'rgba(255,255,255,0.12)'
-                  : 'rgba(0,0,0,0.08)',
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.border,
                 borderWidth: 1,
                 padding: 24,
                 borderRadius: 24,
@@ -1592,7 +1606,14 @@ export default function SettlementScreen() {
                       ? 'rgba(16,185,129,0.15)'
                       : noticeModal?.type === 'dispute'
                         ? 'rgba(239,68,68,0.15)'
-                        : 'rgba(59,130,246,0.15)',
+                        : theme.colors.surfaceElevated,
+                borderWidth:
+                  noticeModal?.type === 'warning' ||
+                  noticeModal?.type === 'upi' ||
+                  noticeModal?.type === 'dispute'
+                    ? 0
+                    : 1,
+                borderColor: theme.colors.border,
                 alignItems: 'center',
                 justifyContent: 'center',
                 marginBottom: 16,
@@ -1617,7 +1638,7 @@ export default function SettlementScreen() {
                       ? '#10B981'
                       : noticeModal?.type === 'dispute'
                         ? '#EF4444'
-                        : '#3B82F6'
+                        : theme.colors.accent
                 }
               />
             </View>
@@ -1988,7 +2009,7 @@ function BentoPaymentCard({
                 disabled={activeTxnId === txn._id}
                 style={({ pressed }) => [
                   styles.actionBtnPrimary,
-                  { backgroundColor: '#2563EB' },
+                  { backgroundColor: theme.colors.accent },
                   activeTxnId === txn._id && { opacity: 0.6 },
                   pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] },
                 ]}
@@ -2452,28 +2473,7 @@ function createStyles(theme: Theme, isDesktop: boolean) {
 
     // Hero Balance Card
     balanceHeroCard: {
-      borderRadius: 22,
-      padding: 20,
       gap: 16,
-
-      ...Platform.select({
-        web: {
-          boxShadow: '0 8px 30px rgba(15, 23, 42, 0.15)',
-        } as any,
-
-        default: {
-          shadowColor: '#000',
-
-          shadowOffset: {
-            width: 0,
-            height: 4,
-          },
-
-          shadowOpacity: 0.1,
-          shadowRadius: 10,
-          elevation: 4,
-        },
-      }),
     },
     balanceTopRow: {
       flexDirection: 'row',
@@ -2482,9 +2482,9 @@ function createStyles(theme: Theme, isDesktop: boolean) {
     },
     balanceHeroLabel: {
       fontSize: 10,
-      fontWeight: '800',
+      fontWeight: '700',
       letterSpacing: 0.8,
-      color: 'rgba(255,255,255,0.6)',
+      color: theme.colors.textTertiary,
     },
     balanceHeroAmount: {
       fontSize: 32,
@@ -2493,8 +2493,8 @@ function createStyles(theme: Theme, isDesktop: boolean) {
       marginTop: 2,
     },
     balanceHeroSub: {
-      fontSize: 11.5,
-      color: 'rgba(255,255,255,0.7)',
+      fontSize: 12,
+      color: theme.colors.textSecondary,
       fontWeight: '500',
       marginTop: 2,
     },
@@ -2508,21 +2508,21 @@ function createStyles(theme: Theme, isDesktop: boolean) {
     },
     standingPillText: {
       fontSize: 10,
-      fontWeight: '800',
+      fontWeight: '700',
     },
     settleAllBtn: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       gap: 8,
-      backgroundColor: '#2563EB',
+      backgroundColor: theme.colors.accent,
       paddingVertical: 12,
-      borderRadius: 14,
+      borderRadius: 12,
     },
     settleAllBtnText: {
-      color: '#FFFFFF',
+      color: theme.colors.accentOn,
       fontSize: 13,
-      fontWeight: '800',
+      fontWeight: '700',
     },
 
     // Panels

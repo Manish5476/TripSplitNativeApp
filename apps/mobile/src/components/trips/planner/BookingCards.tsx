@@ -9,7 +9,7 @@ import {
   ITransportDetail,
 } from '../../../types/travelPlan.types';
 import AppIcon from '../../common/AppIcon';
-import { GlassCard } from '../../ui/GlassCard';
+import { Card } from '../../ui/Card';
 import { formatCompactCurrency } from '../../../formatters/currency';
 import { haptics } from '../../../utils/haptics';
 import type { Theme } from '../../../theme';
@@ -61,7 +61,7 @@ export function FlightCard({
   const isConfirmed = flight.status === 'confirmed' || !flight.status;
 
   return (
-    <GlassCard style={styles.bookingCard} intensity={theme.isDark ? 16 : 8}>
+    <Card variant="outlined" padding={14} style={styles.bookingCard}>
       {/* Top Row: Airline, Flight No, Status, Sleek Circular Actions */}
       <View style={styles.cardHeaderRow}>
         <View style={styles.headerLeft}>
@@ -69,13 +69,13 @@ export function FlightCard({
             style={[
               styles.iconAura,
               {
-                backgroundColor: theme.isDark
-                  ? 'rgba(59, 130, 246, 0.16)'
-                  : 'rgba(37, 99, 235, 0.08)',
+                backgroundColor: theme.colors.surfaceElevated,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
               },
             ]}
           >
-            <AppIcon name="plane" size={15} color={theme.colors.primary} />
+            <AppIcon name="plane" size={15} color={theme.colors.accent} />
           </View>
           <View style={styles.titleColumn}>
             <Text style={styles.primaryTitle} numberOfLines={1}>
@@ -168,7 +168,7 @@ export function FlightCard({
               { backgroundColor: theme.colors.surface },
             ]}
           >
-            <AppIcon name="plane" size={12} color={theme.colors.primary} />
+            <AppIcon name="plane" size={12} color={theme.colors.accent} />
           </View>
           <View style={styles.trackLine} />
         </View>
@@ -220,7 +220,7 @@ export function FlightCard({
           </Text>
         ) : null}
       </View>
-    </GlassCard>
+    </Card>
   );
 }
 
@@ -241,7 +241,7 @@ export function HotelCard({
   const isConfirmed = hotel.status === 'confirmed' || !hotel.status;
 
   return (
-    <GlassCard style={styles.bookingCard} intensity={theme.isDark ? 16 : 8}>
+    <Card variant="outlined" padding={14} style={styles.bookingCard}>
       {/* Top Row: Hotel Name, Status, Sleek Circular Actions */}
       <View style={styles.cardHeaderRow}>
         <View style={styles.headerLeft}>
@@ -387,7 +387,7 @@ export function HotelCard({
           </Text>
         ) : null}
       </View>
-    </GlassCard>
+    </Card>
   );
 }
 
@@ -408,7 +408,7 @@ export function TransportCard({
   const isConfirmed = transport.status === 'confirmed' || !transport.status;
 
   return (
-    <GlassCard style={styles.bookingCard} intensity={theme.isDark ? 16 : 8}>
+    <Card variant="outlined" padding={14} style={styles.bookingCard}>
       {/* Top Row: Operator, Type, Status, Sleek Circular Actions */}
       <View style={styles.cardHeaderRow}>
         <View style={styles.headerLeft}>
@@ -566,7 +566,7 @@ export function TransportCard({
           </Text>
         ) : null}
       </View>
-    </GlassCard>
+    </Card>
   );
 }
 
@@ -577,9 +577,7 @@ const createStyles = (theme: Theme) =>
     bookingCard: {
       borderRadius: 16,
       borderWidth: 1,
-      borderColor: theme.isDark
-        ? 'rgba(255, 255, 255, 0.08)'
-        : 'rgba(15, 23, 42, 0.08)',
+      borderColor: theme.colors.border,
       padding: 14,
       gap: 12,
       ...Platform.select({
@@ -641,12 +639,12 @@ const createStyles = (theme: Theme) =>
       borderWidth: 1,
     },
     statusBadgeSuccess: {
-      backgroundColor: theme.isDark ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5',
-      borderColor: theme.isDark ? 'rgba(16, 185, 129, 0.3)' : '#A7F3D0',
+      backgroundColor: theme.colors.surfaceElevated,
+      borderColor: theme.colors.positive,
     },
     statusBadgePending: {
-      backgroundColor: theme.isDark ? 'rgba(245, 158, 11, 0.15)' : '#FFFBEB',
-      borderColor: theme.isDark ? 'rgba(245, 158, 11, 0.3)' : '#FDE68A',
+      backgroundColor: theme.colors.surfaceElevated,
+      borderColor: theme.colors.warning,
     },
     statusDot: {
       width: 5,
@@ -654,10 +652,10 @@ const createStyles = (theme: Theme) =>
       borderRadius: 3,
     },
     statusDotSuccess: {
-      backgroundColor: '#10B981',
+      backgroundColor: theme.colors.positive,
     },
     statusDotPending: {
-      backgroundColor: '#F59E0B',
+      backgroundColor: theme.colors.warning,
     },
     statusBadgeText: {
       fontSize: 10,
@@ -665,10 +663,10 @@ const createStyles = (theme: Theme) =>
       letterSpacing: 0.3,
     },
     statusTextSuccess: {
-      color: theme.isDark ? '#34D399' : '#059669',
+      color: theme.colors.positive,
     },
     statusTextPending: {
-      color: theme.isDark ? '#FBBF24' : '#D97706',
+      color: theme.colors.warning,
     },
     actionButton: {
       width: 28,
@@ -676,17 +674,13 @@ const createStyles = (theme: Theme) =>
       borderRadius: 14,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: theme.isDark
-        ? 'rgba(255, 255, 255, 0.07)'
-        : 'rgba(15, 23, 42, 0.05)',
+      backgroundColor: theme.colors.surfaceElevated,
       borderWidth: 1,
-      borderColor: theme.isDark
-        ? 'rgba(255, 255, 255, 0.08)'
-        : 'rgba(15, 23, 42, 0.06)',
+      borderColor: theme.colors.border,
     },
     deleteButton: {
-      backgroundColor: theme.isDark ? 'rgba(239, 68, 68, 0.12)' : '#FEE2E2',
-      borderColor: theme.isDark ? 'rgba(239, 68, 68, 0.25)' : '#FECACA',
+      backgroundColor: theme.colors.surfaceElevated,
+      borderColor: theme.colors.negative,
     },
     pressedState: {
       opacity: 0.7,
@@ -701,13 +695,9 @@ const createStyles = (theme: Theme) =>
       paddingVertical: 8,
       paddingHorizontal: 12,
       borderRadius: 12,
-      backgroundColor: theme.isDark
-        ? 'rgba(255, 255, 255, 0.03)'
-        : 'rgba(15, 23, 42, 0.03)',
+      backgroundColor: theme.colors.surfaceElevated,
       borderWidth: 1,
-      borderColor: theme.isDark
-        ? 'rgba(255, 255, 255, 0.06)'
-        : 'rgba(15, 23, 42, 0.05)',
+      borderColor: theme.colors.border,
     },
     airportBlock: {
       flex: 1,
@@ -735,9 +725,7 @@ const createStyles = (theme: Theme) =>
     trackLine: {
       flex: 1,
       height: 1,
-      backgroundColor: theme.isDark
-        ? 'rgba(255, 255, 255, 0.12)'
-        : 'rgba(15, 23, 42, 0.12)',
+      backgroundColor: theme.colors.border,
     },
     planeIconMid: {
       padding: 4,
@@ -752,13 +740,9 @@ const createStyles = (theme: Theme) =>
       paddingVertical: 8,
       paddingHorizontal: 12,
       borderRadius: 12,
-      backgroundColor: theme.isDark
-        ? 'rgba(255, 255, 255, 0.03)'
-        : 'rgba(15, 23, 42, 0.03)',
+      backgroundColor: theme.colors.surfaceElevated,
       borderWidth: 1,
-      borderColor: theme.isDark
-        ? 'rgba(255, 255, 255, 0.06)'
-        : 'rgba(15, 23, 42, 0.05)',
+      borderColor: theme.colors.border,
     },
     dateBlock: {
       gap: 2,
@@ -784,9 +768,7 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'space-between',
       borderTopWidth: 1,
-      borderTopColor: theme.isDark
-        ? 'rgba(255, 255, 255, 0.06)'
-        : 'rgba(15, 23, 42, 0.05)',
+      borderTopColor: theme.colors.border,
       paddingTop: 10,
     },
     footerLeftMeta: {
@@ -807,9 +789,7 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: 7,
       paddingVertical: 2,
       borderRadius: 6,
-      backgroundColor: theme.isDark
-        ? 'rgba(255, 255, 255, 0.05)'
-        : 'rgba(15, 23, 42, 0.04)',
+      backgroundColor: theme.colors.surfaceElevated,
     },
     metaText: {
       fontSize: 11.5,

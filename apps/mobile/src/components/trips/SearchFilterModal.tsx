@@ -149,14 +149,8 @@ export function SearchFilterModal({
                 ? styles.desktopModalContent
                 : styles.mobileModalContent,
               {
-                backgroundColor: isDesktop
-                  ? theme.colors.surface
-                  : theme.isDark
-                    ? 'rgba(15,23,42,0.88)'
-                    : 'rgba(255,255,255,0.92)',
-                borderColor: theme.isDark
-                  ? 'rgba(255,255,255,0.10)'
-                  : 'rgba(15,23,42,0.08)',
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.border,
                 paddingTop: isDesktop
                   ? 20
                   : insets.top + (Platform.OS === 'android' ? 12 : 8),
@@ -169,9 +163,7 @@ export function SearchFilterModal({
               style={[
                 styles.header,
                 {
-                  borderBottomColor: theme.isDark
-                    ? 'rgba(255,255,255,0.08)'
-                    : 'rgba(15,23,42,0.06)',
+                  borderBottomColor: theme.colors.border,
                 },
               ]}
             >
@@ -183,12 +175,8 @@ export function SearchFilterModal({
                 style={[
                   styles.backBtn,
                   {
-                    backgroundColor: theme.isDark
-                      ? 'rgba(255,255,255,0.08)'
-                      : 'rgba(0,0,0,0.05)',
-                    borderColor: theme.isDark
-                      ? 'rgba(255,255,255,0.12)'
-                      : 'rgba(0,0,0,0.08)',
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderColor: theme.colors.border,
                   },
                 ]}
                 hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
@@ -213,13 +201,13 @@ export function SearchFilterModal({
                     <View
                       style={[
                         styles.activeBadge,
-                        { backgroundColor: theme.colors.primary },
+                        { backgroundColor: theme.colors.accent },
                       ]}
                     >
                       <Text
                         style={[
                           styles.activeBadgeText,
-                          { color: theme.colors.textInverse },
+                          { color: theme.colors.accentOn },
                         ]}
                       >
                         {activeFilterCount}
@@ -248,7 +236,7 @@ export function SearchFilterModal({
                   <Text
                     style={[
                       styles.headerResetText,
-                      { color: theme.colors.primary },
+                      { color: theme.colors.accent },
                     ]}
                   >
                     Reset
@@ -274,13 +262,17 @@ export function SearchFilterModal({
                   <View
                     style={[
                       styles.fieldIconBox,
-                      { backgroundColor: `${theme.colors.primary}18` },
+                      {
+                        backgroundColor: theme.colors.surfaceElevated,
+                        borderWidth: 1,
+                        borderColor: theme.colors.border,
+                      },
                     ]}
                   >
                     <AppIcon
                       name="compass"
                       size={15}
-                      color={theme.colors.primary}
+                      color={theme.colors.accent}
                     />
                   </View>
                   <Text
@@ -296,12 +288,8 @@ export function SearchFilterModal({
                   style={[
                     styles.inputContainer,
                     {
-                      backgroundColor: theme.isDark
-                        ? 'rgba(255,255,255,0.06)'
-                        : 'rgba(0,0,0,0.04)',
-                      borderColor: theme.isDark
-                        ? 'rgba(255,255,255,0.10)'
-                        : 'rgba(15,23,42,0.10)',
+                      backgroundColor: theme.colors.surfaceElevated,
+                      borderColor: theme.colors.border,
                     },
                   ]}
                 >
@@ -438,15 +426,11 @@ export function SearchFilterModal({
                           styles.presetBtn,
                           {
                             borderColor: isSelected
-                              ? theme.colors.primary
-                              : theme.isDark
-                                ? 'rgba(255,255,255,0.10)'
-                                : 'rgba(15,23,42,0.08)',
+                              ? theme.colors.accent
+                              : theme.colors.border,
                             backgroundColor: isSelected
-                              ? theme.colors.primary
-                              : theme.isDark
-                                ? 'rgba(255,255,255,0.05)'
-                                : 'rgba(0,0,0,0.03)',
+                              ? theme.colors.accent
+                              : theme.colors.surfaceElevated,
                           },
                           pressed && { opacity: 0.8 },
                         ]}
@@ -464,7 +448,7 @@ export function SearchFilterModal({
                           size={14}
                           color={
                             isSelected
-                              ? theme.colors.textInverse
+                              ? theme.colors.accentOn
                               : theme.colors.textSecondary
                           }
                           style={styles.presetIcon}
@@ -474,7 +458,7 @@ export function SearchFilterModal({
                             styles.presetText,
                             {
                               color: isSelected
-                                ? theme.colors.textInverse
+                                ? theme.colors.accentOn
                                 : theme.colors.textPrimary,
                               fontWeight: isSelected ? '800' : '600',
                             },
@@ -518,15 +502,11 @@ export function SearchFilterModal({
                           styles.presetBtn,
                           {
                             borderColor: isSelected
-                              ? theme.colors.primary
-                              : theme.isDark
-                                ? 'rgba(255,255,255,0.10)'
-                                : 'rgba(15,23,42,0.08)',
+                              ? theme.colors.accent
+                              : theme.colors.border,
                             backgroundColor: isSelected
-                              ? theme.colors.primary
-                              : theme.isDark
-                                ? 'rgba(255,255,255,0.05)'
-                                : 'rgba(0,0,0,0.03)',
+                              ? theme.colors.accent
+                              : theme.colors.surfaceElevated,
                           },
                           pressed && { opacity: 0.8 },
                         ]}
@@ -543,7 +523,7 @@ export function SearchFilterModal({
                           size={14}
                           color={
                             isSelected
-                              ? theme.colors.textInverse
+                              ? theme.colors.accentOn
                               : theme.colors.textSecondary
                           }
                           style={styles.presetIcon}
@@ -553,7 +533,7 @@ export function SearchFilterModal({
                             styles.presetText,
                             {
                               color: isSelected
-                                ? theme.colors.textInverse
+                                ? theme.colors.accentOn
                                 : theme.colors.textPrimary,
                               fontWeight: isSelected ? '800' : '600',
                             },
@@ -573,8 +553,8 @@ export function SearchFilterModal({
                   style={[
                     styles.activeFiltersCard,
                     {
-                      backgroundColor: `${theme.colors.primary}12`,
-                      borderColor: `${theme.colors.primary}30`,
+                      backgroundColor: theme.colors.surfaceElevated,
+                      borderColor: theme.colors.border,
                     },
                   ]}
                 >
@@ -583,12 +563,12 @@ export function SearchFilterModal({
                       <AppIcon
                         name="filter"
                         size={14}
-                        color={theme.colors.primary}
+                        color={theme.colors.accent}
                       />
                       <Text
                         style={[
                           styles.activeFiltersTitle,
-                          { color: theme.colors.primary },
+                          { color: theme.colors.accent },
                         ]}
                       >
                         {activeFilterCount} active condition
@@ -599,7 +579,7 @@ export function SearchFilterModal({
                       <Text
                         style={[
                           styles.clearLink,
-                          { color: theme.colors.primary },
+                          { color: theme.colors.accent },
                         ]}
                       >
                         Reset all
@@ -614,7 +594,7 @@ export function SearchFilterModal({
                           styles.chip,
                           {
                             backgroundColor: theme.colors.surface,
-                            borderColor: `${theme.colors.primary}35`,
+                            borderColor: theme.colors.border,
                           },
                         ]}
                       >
@@ -646,7 +626,7 @@ export function SearchFilterModal({
                           styles.chip,
                           {
                             backgroundColor: theme.colors.surface,
-                            borderColor: `${theme.colors.primary}35`,
+                            borderColor: theme.colors.border,
                           },
                         ]}
                       >
@@ -678,7 +658,7 @@ export function SearchFilterModal({
                           styles.chip,
                           {
                             backgroundColor: theme.colors.surface,
-                            borderColor: `${theme.colors.primary}35`,
+                            borderColor: theme.colors.border,
                           },
                         ]}
                       >
@@ -718,7 +698,7 @@ export function SearchFilterModal({
                           styles.chip,
                           {
                             backgroundColor: theme.colors.surface,
-                            borderColor: `${theme.colors.primary}35`,
+                            borderColor: theme.colors.border,
                           },
                         ]}
                       >
@@ -762,9 +742,7 @@ export function SearchFilterModal({
               style={[
                 styles.footer,
                 {
-                  borderTopColor: theme.isDark
-                    ? 'rgba(255,255,255,0.08)'
-                    : 'rgba(15,23,42,0.06)',
+                  borderTopColor: theme.colors.border,
                 },
               ]}
             >
@@ -773,12 +751,8 @@ export function SearchFilterModal({
                 style={({ pressed }) => [
                   styles.clearBtn,
                   {
-                    backgroundColor: theme.isDark
-                      ? 'rgba(255,255,255,0.06)'
-                      : 'rgba(0,0,0,0.04)',
-                    borderColor: theme.isDark
-                      ? 'rgba(255,255,255,0.10)'
-                      : 'rgba(15,23,42,0.08)',
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderColor: theme.colors.border,
                   },
                   pressed && { opacity: 0.8 },
                 ]}
@@ -798,7 +772,7 @@ export function SearchFilterModal({
                 onPress={handleApply}
                 style={({ pressed }) => [
                   styles.applyBtn,
-                  { backgroundColor: theme.colors.primary },
+                  { backgroundColor: theme.colors.accent },
                   pressed && { opacity: 0.9 },
                 ]}
                 accessibilityRole="button"
@@ -807,13 +781,13 @@ export function SearchFilterModal({
                 <AppIcon
                   name="check"
                   size={16}
-                  color={theme.colors.textInverse}
+                  color={theme.colors.accentOn}
                   style={styles.applyIcon}
                 />
                 <Text
                   style={[
                     styles.applyBtnText,
-                    { color: theme.colors.textInverse },
+                    { color: theme.colors.accentOn },
                   ]}
                 >
                   {activeFilterCount > 0

@@ -35,11 +35,7 @@ export function PlannerProgressCard({
       <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
           <View style={styles.iconBadge}>
-            <AppIcon
-              name="bar-chart-2"
-              size={13}
-              color={theme.colors.primary}
-            />
+            <AppIcon name="bar-chart-2" size={13} color={theme.colors.accent} />
           </View>
           <Text style={styles.cardTitle}>Trip Readiness</Text>
         </View>
@@ -93,9 +89,7 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.surface,
       borderRadius: 14,
       borderWidth: 1,
-      borderColor: theme.isDark
-        ? 'rgba(255, 255, 255, 0.08)'
-        : 'rgba(0, 0, 0, 0.06)',
+      borderColor: theme.colors.border,
       padding: 13,
       gap: 10,
       ...Platform.select({
@@ -121,7 +115,9 @@ const createStyles = (theme: Theme) =>
       width: 26,
       height: 26,
       borderRadius: 7,
-      backgroundColor: `${theme.colors.primary}12`,
+      backgroundColor: theme.colors.surfaceElevated,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -133,7 +129,7 @@ const createStyles = (theme: Theme) =>
     progressPercent: {
       fontSize: 14,
       fontWeight: '700',
-      color: theme.colors.primary,
+      color: theme.colors.accent,
     },
     progressTrack: {
       height: 5,
@@ -146,7 +142,7 @@ const createStyles = (theme: Theme) =>
     progressFill: {
       height: '100%',
       borderRadius: 2.5,
-      backgroundColor: theme.colors.primary,
+      backgroundColor: theme.colors.accent,
     },
     statsRow: {
       flexDirection: 'row',

@@ -14,7 +14,7 @@ import { useTheme } from '../../providers/ThemeProvider';
 import { useResponsive } from '../../hooks/useResponsive';
 import { haptics } from '../../utils/haptics';
 
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { Typography } from '../ui/Typography';
 import { AmountDisplay } from '../ui/AmountDisplay';
 import { EmptyState } from '../ui/EmptyState';
@@ -143,7 +143,7 @@ function BentoSummaryStats({
 
   return (
     <Animated.View entering={FadeInDown.delay(50).springify().damping(18)}>
-      <GlassCard variant="medium" padding="xs">
+      <Card variant="outlined" padding={12}>
         <View
           style={{
             flexDirection: 'row',
@@ -210,7 +210,7 @@ function BentoSummaryStats({
             </React.Fragment>
           ))}
         </View>
-      </GlassCard>
+      </Card>
     </Animated.View>
   );
 }
@@ -248,7 +248,7 @@ function SpendingIntelligenceCard({
 
   return (
     <Animated.View entering={FadeInUp.delay(150).springify().damping(18)}>
-      <GlassCard variant="medium" padding="md">
+      <Card variant="outlined" padding={16}>
         <View
           style={{
             flexDirection: 'row',
@@ -279,12 +279,14 @@ function SpendingIntelligenceCard({
               width: 32,
               height: 32,
               borderRadius: theme.borderRadius.full,
-              backgroundColor: theme.colors.primaryBg,
+              backgroundColor: theme.colors.surfaceElevated,
+              borderWidth: 1,
+              borderColor: theme.colors.border,
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <AppIcon name="sparkles" size={16} color={theme.colors.primary} />
+            <AppIcon name="sparkles" size={16} color={theme.colors.accent} />
           </View>
         </View>
 
@@ -347,7 +349,7 @@ function SpendingIntelligenceCard({
             </View>
           ))}
         </View>
-      </GlassCard>
+      </Card>
     </Animated.View>
   );
 }
@@ -368,7 +370,7 @@ function ChartCard({
 
   return (
     <Animated.View entering={FadeInUp.delay(delay).springify().damping(18)}>
-      <GlassCard variant="medium" padding="md">
+      <Card variant="outlined" padding={16}>
         <View style={{ marginBottom: theme.spacing[4] }}>
           <Typography
             variant="h3"
@@ -389,7 +391,7 @@ function ChartCard({
           )}
         </View>
         {children}
-      </GlassCard>
+      </Card>
     </Animated.View>
   );
 }
@@ -459,10 +461,10 @@ function PieChartSection({
           const iconName = CATEGORY_ICONS[item.name.toLowerCase()] || 'tag';
 
           return (
-            <GlassCard
+            <Card
               key={item.name}
-              variant="subtle"
-              padding="xs"
+              variant="outlined"
+              padding={12}
               style={{ borderRadius: theme.borderRadius.md }}
             >
               <View
@@ -558,7 +560,7 @@ function PieChartSection({
                   />
                 </View>
               </View>
-            </GlassCard>
+            </Card>
           );
         })}
       </View>
@@ -712,7 +714,7 @@ function BarChartSection({
                 height: 8,
                 borderRadius: 4,
                 backgroundColor:
-                  index === 0 ? theme.colors.primary : theme.colors.secondary,
+                  index === 0 ? theme.colors.accent : theme.colors.secondary,
               }}
             />
             <Typography
@@ -740,7 +742,7 @@ function TripVsPersonalCard({ tripVsManual }: { tripVsManual: any }) {
 
   return (
     <Animated.View entering={FadeInUp.delay(600).springify().damping(18)}>
-      <GlassCard variant="medium" padding="md">
+      <Card variant="outlined" padding={16}>
         <Typography
           variant="h3"
           weight="extrabold"
@@ -763,7 +765,7 @@ function TripVsPersonalCard({ tripVsManual }: { tripVsManual: any }) {
         >
           <View
             style={{
-              backgroundColor: theme.colors.primary,
+              backgroundColor: theme.colors.accent,
               width: `${tripPercent}%`,
               height: '100%',
             }}
@@ -792,7 +794,7 @@ function TripVsPersonalCard({ tripVsManual }: { tripVsManual: any }) {
                   width: 8,
                   height: 8,
                   borderRadius: 4,
-                  backgroundColor: theme.colors.primary,
+                  backgroundColor: theme.colors.accent,
                 }}
               />
               <Typography
@@ -855,7 +857,7 @@ function TripVsPersonalCard({ tripVsManual }: { tripVsManual: any }) {
             </Typography>
           </View>
         </View>
-      </GlassCard>
+      </Card>
     </Animated.View>
   );
 }
@@ -868,7 +870,7 @@ function PaymentMethodsCard({ paymentMethods }: { paymentMethods: any[] }) {
 
   return (
     <Animated.View entering={FadeInUp.delay(700).springify().damping(18)}>
-      <GlassCard variant="medium" padding="md">
+      <Card variant="outlined" padding={16}>
         <Typography
           variant="h3"
           weight="extrabold"
@@ -908,7 +910,7 @@ function PaymentMethodsCard({ paymentMethods }: { paymentMethods: any[] }) {
                       width: 28,
                       height: 28,
                       borderRadius: theme.borderRadius.md,
-                      backgroundColor: theme.colors.primaryBg,
+                      backgroundColor: theme.colors.surfaceElevated,
                       alignItems: 'center',
                       justifyContent: 'center',
                     }}
@@ -946,7 +948,7 @@ function PaymentMethodsCard({ paymentMethods }: { paymentMethods: any[] }) {
             </React.Fragment>
           ))}
         </View>
-      </GlassCard>
+      </Card>
     </Animated.View>
   );
 }
@@ -1071,7 +1073,7 @@ export function FinanceAnalytics({
         datasets: [
           {
             data: [0, 0, 0],
-            color: (opacity = 1) => theme.colors.primary,
+            color: (opacity = 1) => theme.colors.accent,
             strokeWidth: 2,
           },
         ],
@@ -1088,7 +1090,7 @@ export function FinanceAnalytics({
       datasets: [
         {
           data: filteredDays.map(d => dailyTotals[d] || 0),
-          color: (opacity = 1) => theme.colors.primary,
+          color: (opacity = 1) => theme.colors.accent,
           strokeWidth: 2,
         },
       ],
@@ -1133,7 +1135,7 @@ export function FinanceAnalytics({
       datasets: [
         {
           data: filteredTrends.map((t: any) => t.total),
-          color: (opacity = 1) => theme.colors.primary,
+          color: (opacity = 1) => theme.colors.accent,
           strokeWidth: 2,
         },
       ],
@@ -1142,7 +1144,7 @@ export function FinanceAnalytics({
 
   // ─── Chart Config ───
   const chartConfig = useMemo(() => {
-    const primaryHex = theme.colors.primary;
+    const primaryHex = theme.colors.accent;
     let r = 99,
       g = 102,
       b = 241;
@@ -1164,8 +1166,8 @@ export function FinanceAnalytics({
       propsForDots: {
         r: '4',
         strokeWidth: '2',
-        stroke: theme.colors.primary,
-        fill: theme.isDark ? '#0F172A' : '#FFFFFF',
+        stroke: theme.colors.accent,
+        fill: theme.colors.surface,
       },
       propsForBackgroundLines: {
         stroke: theme.isDark
@@ -1207,7 +1209,7 @@ export function FinanceAnalytics({
         <GlobalLoader
           variant="inline"
           size="large"
-          color={theme.colors.primary}
+          color={theme.colors.accent}
         />
         <Typography
           variant="bodySm"
@@ -1243,8 +1245,8 @@ export function FinanceAnalytics({
         <RefreshControl
           refreshing={refreshing}
           onRefresh={onRefresh}
-          tintColor={theme.colors.primary}
-          colors={[theme.colors.primary]}
+          tintColor={theme.colors.accent}
+          colors={[theme.colors.accent]}
           progressBackgroundColor={theme.colors.surface}
         />
       }

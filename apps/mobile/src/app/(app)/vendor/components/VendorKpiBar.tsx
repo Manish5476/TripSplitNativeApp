@@ -32,7 +32,7 @@ export function VendorKpiBar({
           <Text
             style={[styles.kpiLabel, { color: theme.colors.textSecondary }]}
           >
-            LISTINGS
+            BUSINESSES
           </Text>
           <View
             style={[
@@ -51,11 +51,11 @@ export function VendorKpiBar({
           {totalCount}
         </Text>
         <Text style={[styles.kpiSub, { color: theme.colors.textSecondary }]}>
-          Total Properties
+          Total Businesses
         </Text>
       </View>
 
-      {/* 2. Live & Verified */}
+      {/* 2. Verified */}
       <View
         style={[
           styles.kpiCard,
@@ -67,7 +67,7 @@ export function VendorKpiBar({
       >
         <View style={styles.topRow}>
           <Text style={[styles.kpiLabel, { color: theme.colors.success }]}>
-            LIVE
+            VERIFIED
           </Text>
           <View
             style={[
@@ -86,11 +86,11 @@ export function VendorKpiBar({
           {verifiedCount}
         </Text>
         <Text style={[styles.kpiSub, { color: theme.colors.textSecondary }]}>
-          Verified Active
+          Published
         </Text>
       </View>
 
-      {/* 3. Under Audit */}
+      {/* 3. Under Review */}
       <View
         style={[
           styles.kpiCard,
@@ -137,7 +137,7 @@ export function VendorKpiBar({
           {pendingCount}
         </Text>
         <Text style={[styles.kpiSub, { color: theme.colors.textSecondary }]}>
-          Pending Audit
+          Under Review
         </Text>
       </View>
     </View>

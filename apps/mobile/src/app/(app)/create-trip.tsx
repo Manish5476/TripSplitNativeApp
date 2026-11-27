@@ -2900,10 +2900,14 @@ export default function CreateTripScreen() {
           <View
             style={[
               screenStyles.miniSummaryIcon,
-              { backgroundColor: '#EFF6FF' },
+              {
+                backgroundColor: theme.colors.surfaceElevated,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+              },
             ]}
           >
-            <AppIcon name="map-pin" size={16} color="#2563EB" />
+            <AppIcon name="map-pin" size={16} color={theme.colors.accent} />
           </View>
           <View style={{ flex: 1 }}>
             <Text
@@ -2936,10 +2940,14 @@ export default function CreateTripScreen() {
           <View
             style={[
               screenStyles.miniSummaryIcon,
-              { backgroundColor: '#ECFDF5' },
+              {
+                backgroundColor: theme.colors.surfaceElevated,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+              },
             ]}
           >
-            <AppIcon name="users" size={16} color="#10B981" />
+            <AppIcon name="users" size={16} color={theme.colors.positive} />
           </View>
           <View style={{ flex: 1 }}>
             <Text
@@ -2971,7 +2979,7 @@ export default function CreateTripScreen() {
           disabled={isPending || isSubmitting}
           style={({ pressed }) => [
             screenStyles.primaryNavBtn,
-            { backgroundColor: theme.colors.primary, paddingVertical: 16 },
+            { backgroundColor: theme.colors.accent, paddingVertical: 16 },
             pressed && { opacity: 0.9 },
           ]}
         >
@@ -2979,15 +2987,15 @@ export default function CreateTripScreen() {
             <GlobalLoader
               variant="inline"
               size="small"
-              color={theme.colors.textInverse}
+              color={theme.colors.accentOn}
             />
           ) : (
             <>
-              <AppIcon name="zap" size={17} color={theme.colors.textInverse} />
+              <AppIcon name="zap" size={17} color={theme.colors.accentOn} />
               <Text
                 style={[
                   screenStyles.primaryNavBtnText,
-                  { color: theme.colors.textInverse, fontSize: 15 },
+                  { color: theme.colors.accentOn, fontSize: 15 },
                 ]}
               >
                 Launch Active Expedition

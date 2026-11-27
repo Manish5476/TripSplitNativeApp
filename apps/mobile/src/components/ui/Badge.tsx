@@ -36,16 +36,16 @@ export function Badge({ label, variant = 'neutral', style }: BadgeProps) {
     info: { bg: theme.colors.infoBg, text: theme.colors.info },
     // Fixed Neutral to use the proper textTertiary color instead of hardcoded
     neutral: {
-      bg: theme.isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
-      text: theme.colors.textTertiary,
+      bg: theme.colors.surfaceElevated,
+      text: theme.colors.textSecondary,
     },
     sponsored: {
-      bg: theme.isDark ? 'rgba(245, 158, 11, 0.15)' : '#FEF3C7',
-      text: '#D97706',
+      bg: theme.isDark ? 'rgba(245, 158, 11, 0.14)' : '#FEF3C7',
+      text: theme.colors.warning,
     },
     verified: {
-      bg: theme.isDark ? 'rgba(16, 185, 129, 0.15)' : '#D1FAE5',
-      text: '#059669',
+      bg: theme.isDark ? 'rgba(16, 185, 129, 0.14)' : '#D1FAE5',
+      text: theme.colors.positive,
     },
   };
 
@@ -58,6 +58,8 @@ export function Badge({ label, variant = 'neutral', style }: BadgeProps) {
         {
           backgroundColor: bg,
           borderRadius: theme.borderRadius.md,
+          borderWidth: variant === 'neutral' ? 1 : 0,
+          borderColor: theme.colors.border,
           paddingHorizontal: theme.spacing['2'],
           paddingVertical: theme.spacing['1'],
         },

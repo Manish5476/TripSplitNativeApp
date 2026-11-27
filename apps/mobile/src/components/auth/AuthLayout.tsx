@@ -15,7 +15,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../providers/ThemeProvider';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { theme } from '../../theme';
 
 interface AuthLayoutProps {
@@ -114,18 +114,19 @@ export default function AuthLayout({
             contentContainerStyle={styles.rightScrollContent}
             showsVerticalScrollIndicator={false}
           >
-            <GlassCard
-              style={styles.formContainer}
-              intensity={theme.isDark ? 12 : 6}
-            >
+            <Card variant="outlined" padding={24} style={styles.formContainer}>
               <View style={styles.formHeader}>
                 <View
                   style={[
                     styles.formIconWrap,
-                    { backgroundColor: theme.colors.primaryBg },
+                    {
+                      backgroundColor: theme.colors.surfaceElevated,
+                      borderWidth: 1,
+                      borderColor: theme.colors.border,
+                    },
                   ]}
                 >
-                  <AppIcon name="user" size={20} color={theme.colors.primary} />
+                  <AppIcon name="user" size={20} color={theme.colors.accent} />
                 </View>
                 <Text
                   style={[styles.webTitle, { color: theme.colors.textPrimary }]}
@@ -144,7 +145,7 @@ export default function AuthLayout({
                 )}
               </View>
               <View style={styles.childrenContainer}>{children}</View>
-            </GlassCard>
+            </Card>
           </ScrollView>
         </View>
       </View>
@@ -195,8 +196,9 @@ export default function AuthLayout({
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          <GlassCard
-            intensity={theme.isDark ? 20 : 40}
+          <Card
+            variant="outlined"
+            padding={24}
             style={styles.mobileFloatingCard}
           >
             {/* Mobile Header */}
@@ -233,7 +235,7 @@ export default function AuthLayout({
             </View>
 
             <View style={styles.mobileChildrenContainer}>{children}</View>
-          </GlassCard>
+          </Card>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>

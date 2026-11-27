@@ -18,7 +18,7 @@ import {
 } from '../../hooks/useFinance';
 import { safeFormatCurrency, formatDate } from '../../utils/formatters';
 
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { Typography } from '../ui/Typography';
 import { AmountDisplay } from '../ui/AmountDisplay';
 import { Badge } from '../ui/Badge';
@@ -162,11 +162,7 @@ function QuickStatCard({
   const isPositive = change !== undefined && change > 0;
 
   return (
-    <GlassCard
-      variant="subtle"
-      padding="md"
-      style={{ flex: 1, minWidth: '45%' }}
-    >
+    <Card variant="outlined" padding={16} style={{ flex: 1, minWidth: '45%' }}>
       <View style={{ alignItems: 'center', gap: theme.spacing[2] }}>
         {/* Icon */}
         <View
@@ -174,7 +170,9 @@ function QuickStatCard({
             width: 36,
             height: 36,
             borderRadius: theme.borderRadius.md,
-            backgroundColor: `${color}20`,
+            backgroundColor: theme.colors.surfaceElevated,
+            borderWidth: 1,
+            borderColor: theme.colors.border,
             alignItems: 'center',
             justifyContent: 'center',
           }}
@@ -241,7 +239,7 @@ function QuickStatCard({
           </Typography>
         )}
       </View>
-    </GlassCard>
+    </Card>
   );
 }
 
@@ -331,7 +329,7 @@ function GoalRow({ goal }: { goal: any }) {
 
   return (
     <Animated.View entering={FadeInDown.springify().damping(18)}>
-      <GlassCard variant="medium" padding="lg">
+      <Card variant="outlined" padding={20}>
         <View style={{ gap: theme.spacing[3] }}>
           {/* Header */}
           <View
@@ -353,12 +351,14 @@ function GoalRow({ goal }: { goal: any }) {
                   width: 36,
                   height: 36,
                   borderRadius: theme.borderRadius.md,
-                  backgroundColor: `${theme.colors.primary}18`,
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <AppIcon name="target" size={18} color={theme.colors.primary} />
+                <AppIcon name="target" size={18} color={theme.colors.accent} />
               </View>
               <View>
                 <Typography
@@ -374,7 +374,7 @@ function GoalRow({ goal }: { goal: any }) {
                 </Typography>
               </View>
             </View>
-            <Badge label={`${goal.progress}%`} variant="primary" />
+            <Badge label={`${goal.progress}%`} variant="accent" />
           </View>
 
           {/* Progress */}
@@ -384,7 +384,7 @@ function GoalRow({ goal }: { goal: any }) {
             variant="accent"
           />
         </View>
-      </GlassCard>
+      </Card>
     </Animated.View>
   );
 }
@@ -401,7 +401,7 @@ function BillRow({ bill }: { bill: any }) {
 
   return (
     <Animated.View entering={FadeInDown.springify().damping(18)}>
-      <GlassCard variant="medium" padding="md">
+      <Card variant="outlined" padding={16}>
         <View
           style={{
             flexDirection: 'row',
@@ -459,7 +459,7 @@ function BillRow({ bill }: { bill: any }) {
             <Badge label={bill.frequency} variant="neutral" />
           </View>
         </View>
-      </GlassCard>
+      </Card>
     </Animated.View>
   );
 }
@@ -475,7 +475,7 @@ function TransactionRow({ transaction }: { transaction: any }) {
   );
 
   let icon = 'arrow-right';
-  let iconBgColor = theme.colors.primaryBg;
+  let iconBgColor = theme.colors.surfaceElevated;
   let iconColor = theme.colors.textSecondary;
 
   if (isIncome) {
@@ -502,7 +502,7 @@ function TransactionRow({ transaction }: { transaction: any }) {
           router.push(`/finance/transaction/${transaction._id}` as any);
         }}
       >
-        <GlassCard variant="subtle" padding="md">
+        <Card variant="outlined" padding={16}>
           <View
             style={{
               flexDirection: 'row',
@@ -555,7 +555,7 @@ function TransactionRow({ transaction }: { transaction: any }) {
               showSign
             />
           </View>
-        </GlassCard>
+        </Card>
       </InteractiveWrapper>
     </Animated.View>
   );
@@ -603,7 +603,7 @@ export function FinanceDashboard({
         <GlobalLoader
           variant="inline"
           size="large"
-          color={theme.colors.primary}
+          color={theme.colors.accent}
         />
         <Typography
           variant="bodySm"
@@ -650,8 +650,8 @@ export function FinanceDashboard({
         <RefreshControl
           refreshing={refreshing}
           onRefresh={onRefresh}
-          tintColor={theme.colors.primary}
-          colors={[theme.colors.primary]}
+          tintColor={theme.colors.accent}
+          colors={[theme.colors.accent]}
           progressBackgroundColor={theme.colors.surface}
         />
       }
@@ -698,7 +698,7 @@ export function FinanceDashboard({
 
           {/* Budget Progress */}
           <Animated.View entering={FadeInUp.delay(100).springify().damping(18)}>
-            <GlassCard variant="medium" padding="lg">
+            <Card variant="outlined" padding={20}>
               <View style={{ gap: theme.spacing[3] }}>
                 <View
                   style={{
@@ -744,7 +744,7 @@ export function FinanceDashboard({
                   </Typography>
                 </View>
               </View>
-            </GlassCard>
+            </Card>
           </Animated.View>
 
           {/* Category Breakdown */}
@@ -771,12 +771,12 @@ export function FinanceDashboard({
                     router.push('/(app)/analytics' as any);
                   }}
                 >
-                  <Typography variant="bodySm" weight="bold" color="primary">
+                  <Typography variant="bodySm" weight="bold" color="accent">
                     See All →
                   </Typography>
                 </InteractiveWrapper>
               </View>
-              <GlassCard variant="medium" padding="lg">
+              <Card variant="outlined" padding={20}>
                 {categoryBreakdown
                   .slice(0, 5)
                   .map((category: any, index: number) => (
@@ -789,7 +789,7 @@ export function FinanceDashboard({
                       }
                     />
                   ))}
-              </GlassCard>
+              </Card>
             </View>
           )}
 
@@ -817,7 +817,7 @@ export function FinanceDashboard({
                     router.push('/(app)/(tabs)/finance' as any);
                   }}
                 >
-                  <Typography variant="bodySm" weight="bold" color="primary">
+                  <Typography variant="bodySm" weight="bold" color="accent">
                     View All →
                   </Typography>
                 </InteractiveWrapper>
@@ -854,7 +854,7 @@ export function FinanceDashboard({
                     router.push('/(app)/(tabs)/finance' as any);
                   }}
                 >
-                  <Typography variant="bodySm" weight="bold" color="primary">
+                  <Typography variant="bodySm" weight="bold" color="accent">
                     View All →
                   </Typography>
                 </InteractiveWrapper>
@@ -890,7 +890,7 @@ export function FinanceDashboard({
                   router.push('/finance/transactions' as any);
                 }}
               >
-                <Typography variant="bodySm" weight="bold" color="primary">
+                <Typography variant="bodySm" weight="bold" color="accent">
                   See All →
                 </Typography>
               </InteractiveWrapper>

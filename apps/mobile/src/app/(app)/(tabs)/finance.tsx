@@ -11,6 +11,7 @@ import {
   useWindowDimensions,
   StatusBar,
 } from 'react-native';
+import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   Easing,
@@ -21,13 +22,15 @@ import Animated, {
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
+import { typeScale, radius } from '@tripsplit/design-system';
 
 import { useTheme } from '../../../providers/ThemeProvider';
 import { useFinanceDashboard } from '../../../hooks/useFinance';
 import { haptics } from '../../../utils/haptics';
 
 import { GlobalBackground } from '../../../components/ui/GlobalBackground';
-import { GlassCard } from '../../../components/ui/GlassCard';
+import { Card } from '../../../components/ui/Card';
+import { AmountText } from '../../../components/ui/AmountText';
 import { TripTabs } from '../../../components/ui/TripTabs';
 import AppIcon from '../../../components/common/AppIcon';
 
@@ -52,13 +55,6 @@ const TABS = [
 // Only these tabs read the selected month / trip lens. The others (Bills, Goals,
 // Debts) take no such props, so the controls are hidden there.
 const PERIOD_TABS = new Set(['Overview', 'Analytics', 'Budget']);
-
-const TONE = {
-  blue: '#2563EB',
-  green: '#10B981',
-  red: '#EF4444',
-  amber: '#D97706',
-};
 
 // ─── Month helpers (timezone-safe: no toISOString / setMonth) ─
 function currentYM(): string {
@@ -88,74 +84,92 @@ const CONTENT_MAX = 1200;
 
 const inr = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 
-function hairlineFor(theme: Theme) {
-  return theme.isDark ? 'rgba(255,255,255,0.10)' : 'rgba(15,23,42,0.08)';
-}
-
 // ─── Stat tile ───────────────────────────────────────────────
 function StatTile({
   icon,
   tone,
   label,
-  value,
-  valueColor,
+  valueNode,
   sub,
   progress,
   fluid,
+  gridHalf,
+  badge,
   onPress,
 }: {
   icon: string;
   tone: string;
   label: string;
-  value: string;
-  valueColor?: string;
+  valueNode: React.ReactNode;
   sub: string;
   /** 0–100. Renders a thin progress bar when provided. */
   progress?: number;
   /** Desktop: tile stretches to share the row instead of a fixed width. */
   fluid?: boolean;
+  /** Mobile 2x2 grid tile. */
+  gridHalf?: boolean;
+  badge?: string;
   onPress: () => void;
 }) {
   const theme = useTheme();
   const s = useMemo(() => createTileStyles(theme), [theme]);
 
   return (
-    <GlassCard
-      pressable
+    <Card
       onPress={() => {
         haptics.light();
         onPress();
       }}
-      style={[s.tile, fluid && s.tileFluid]}
-      intensity={theme.isDark ? 15 : 10}
-      padding="none"
+      style={[s.tile, gridHalf && s.tileHalf, fluid && s.tileFluid]}
+      variant="outlined"
+      padding={14}
     >
-      <View style={s.head}>
-        <View style={[s.iconWrap, { backgroundColor: `${tone}1F` }]}>
-          <AppIcon name={icon as any} size={13} color={tone} />
+      <View style={s.headRow}>
+        <View style={s.head}>
+          <View
+            style={[
+              s.iconWrap,
+              {
+                backgroundColor: theme.colors.surfaceElevated,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            <AppIcon name={icon as any} size={13} color={tone} />
+          </View>
+          <Text
+            style={[s.label, { color: theme.colors.textSecondary }]}
+            numberOfLines={1}
+          >
+            {label}
+          </Text>
         </View>
-        <Text
-          style={[s.label, { color: theme.colors.textSecondary }]}
-          numberOfLines={1}
-        >
-          {label}
-        </Text>
+        {badge ? (
+          <View
+            style={[
+              s.badgePill,
+              {
+                backgroundColor: `${tone}1A`,
+                borderColor: `${tone}33`,
+              },
+            ]}
+          >
+            <Text style={[s.badgeText, { color: tone }]}>{badge}</Text>
+          </View>
+        ) : null}
       </View>
 
-      <Text
-        style={[s.value, { color: valueColor || theme.colors.textPrimary }]}
-        numberOfLines={1}
-      >
-        {value}
-      </Text>
+      <View style={s.valueWrap}>{valueNode}</View>
 
       {progress !== undefined ? (
-        <View style={[s.track, { backgroundColor: `${tone}22` }]}>
+        <View
+          style={[s.track, { backgroundColor: theme.colors.surfaceElevated }]}
+        >
           <View
             style={[
               s.fill,
               {
-                width: `${Math.max(2, Math.min(progress, 100))}%`,
+                width: `${Math.max(3, Math.min(progress, 100))}%`,
                 backgroundColor: tone,
               },
             ]}
@@ -169,7 +183,7 @@ function StatTile({
       >
         {sub}
       </Text>
-    </GlassCard>
+    </Card>
   );
 }
 
@@ -188,23 +202,18 @@ function StatSkeleton({ fluid }: { fluid?: boolean }) {
   }, [pulse]);
 
   const animated = useAnimatedStyle(() => ({ opacity: pulse.value }));
-  const bone = theme.isDark ? 'rgba(255,255,255,0.09)' : 'rgba(15,23,42,0.07)';
+  const bone = theme.colors.surfaceElevated;
 
   return (
-    <Animated.View
-      style={[
-        { flexDirection: 'row', gap: fluid ? 12 : 10 },
-        fluid && { flex: 1 },
-        animated,
-      ]}
-    >
+    <Animated.View style={[fluid ? s.fluidRow : s.gridWrap, animated]}>
       {[0, 1, 2, 3].map(i => (
         <View
           key={i}
           style={[
             s.tile,
+            !fluid && s.tileHalf,
             fluid && s.tileFluid,
-            { backgroundColor: theme.colors.surface, gap: 10 },
+            { backgroundColor: theme.colors.surface, padding: 14, gap: 10 },
           ]}
         >
           <View
@@ -218,7 +227,7 @@ function StatSkeleton({ fluid }: { fluid?: boolean }) {
           <View
             style={{
               width: 90,
-              height: 20,
+              height: 22,
               borderRadius: 6,
               backgroundColor: bone,
             }}
@@ -237,7 +246,7 @@ function StatSkeleton({ fluid }: { fluid?: boolean }) {
   );
 }
 
-// ─── Quick stats strip ───────────────────────────────────────
+// ─── Quick stats grid (2x2 on mobile, 4-col on desktop) ──────
 function QuickStats({
   dashboard,
   loading,
@@ -252,26 +261,18 @@ function QuickStats({
   const theme = useTheme();
   const s = useMemo(() => createTileStyles(theme), [theme]);
 
-  // Desktop: four tiles share the full content width. Mobile: horizontal strip.
-  const wrap = (children: React.ReactNode) =>
-    isDesktop ? (
-      <View style={s.fluidRow}>{children}</View>
-    ) : (
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={{ marginHorizontal: -16 }}
-        contentContainerStyle={s.row}
-      >
-        {children}
-      </ScrollView>
-    );
+  const wrap = (children: React.ReactNode) => (
+    <View style={isDesktop ? s.fluidRow : s.gridWrap}>{children}</View>
+  );
 
   if (!dashboard)
     return loading ? wrap(<StatSkeleton fluid={isDesktop} />) : null;
 
   const spent = Number(dashboard.monthlyOverview?.totalExpense || 0) || 0;
+  const income = Number(dashboard.monthlyOverview?.totalIncome || 0) || 0;
   const budget = Number(dashboard.monthlyOverview?.budget || 0) || 0;
+  const dailyAvg =
+    Number(dashboard.monthlyOverview?.averageDailyExpense || 0) || 0;
   const hasBudget = budget > 0;
   const isOver = hasBudget && spent > budget;
   const left = Math.max(budget - spent, 0);
@@ -287,51 +288,113 @@ function QuickStats({
     <>
       <StatTile
         icon="credit-card"
-        tone={isOver ? TONE.red : TONE.blue}
+        tone={isOver ? theme.colors.negative : theme.colors.accent}
         label="Spent"
-        value={inr(spent)}
-        sub={
-          hasBudget
-            ? `${Math.round(percent)}% of ${inr(budget)}`
-            : 'No budget set'
+        badge={hasBudget ? `${Math.round(percent)}%` : undefined}
+        valueNode={
+          <AmountText amount={spent} polarity="neutral" variant="title" />
         }
+        sub={hasBudget ? `of ${inr(budget)} limit` : `Avg ${inr(dailyAvg)}/day`}
         progress={hasBudget ? percent : undefined}
         fluid={isDesktop}
+        gridHalf={!isDesktop}
         onPress={() => onNavigateTab('Analytics')}
       />
       <StatTile
         icon="pie-chart"
-        tone={isOver ? TONE.red : TONE.green}
-        label={isOver ? 'Over budget' : 'Left to spend'}
-        value={hasBudget ? inr(isOver ? over : left) : '—'}
-        valueColor={isOver ? TONE.red : hasBudget ? TONE.green : undefined}
+        tone={
+          isOver
+            ? theme.colors.negative
+            : hasBudget
+              ? theme.colors.positive
+              : theme.colors.accent
+        }
+        label={isOver ? 'Over budget' : hasBudget ? 'Left to spend' : 'Budget'}
+        valueNode={
+          hasBudget ? (
+            <AmountText
+              amount={isOver ? over : left}
+              polarity={isOver ? 'negative' : 'positive'}
+              variant="title"
+            />
+          ) : (
+            <Text
+              style={[
+                typeScale.title,
+                { color: theme.colors.accent, fontWeight: '700' },
+              ]}
+              numberOfLines={1}
+            >
+              Set cap
+            </Text>
+          )
+        }
         sub={
           hasBudget
             ? isOver
-              ? 'Above your monthly budget'
-              : 'Until month end'
-            : 'Set a budget'
+              ? 'Above monthly cap'
+              : 'Remaining this month'
+            : 'Tap to configure →'
         }
         fluid={isDesktop}
-        onPress={() => onNavigateTab('Budget')}
+        gridHalf={!isDesktop}
+        onPress={() =>
+          hasBudget
+            ? onNavigateTab('Budget')
+            : router.push('/finance/budget' as any)
+        }
       />
       <StatTile
-        icon="file-text"
-        tone={TONE.blue}
-        label="Transactions"
-        value={String(txCount)}
-        sub="This month"
+        icon={income > 0 ? 'trending-up' : 'file-text'}
+        tone={income > 0 ? theme.colors.positive : theme.colors.textSecondary}
+        label={income > 0 ? 'Income' : 'Transactions'}
+        badge={income > 0 && txCount > 0 ? `${txCount}` : undefined}
+        valueNode={
+          income > 0 ? (
+            <AmountText amount={income} polarity="positive" variant="title" />
+          ) : (
+            <Text
+              style={[
+                typeScale.title,
+                { color: theme.colors.textPrimary, fontWeight: '700' },
+              ]}
+              numberOfLines={1}
+            >
+              {String(txCount)}
+            </Text>
+          )
+        }
+        sub={
+          income > 0
+            ? `${txCount} logged entr${txCount === 1 ? 'y' : 'ies'}`
+            : 'Logged this month'
+        }
         fluid={isDesktop}
-        onPress={() => onNavigateTab('Overview')}
+        gridHalf={!isDesktop}
+        onPress={() => onNavigateTab('Analytics')}
       />
       <StatTile
         icon="users"
-        tone={TONE.amber}
+        tone={debts > 0 ? theme.colors.warning : theme.colors.positive}
         label="Splits & debts"
-        value={String(debts)}
-        valueColor={debts > 0 ? TONE.amber : undefined}
-        sub={debts > 0 ? 'Awaiting settlement' : 'All settled'}
+        badge={debts > 0 ? 'Pending' : undefined}
+        valueNode={
+          <Text
+            style={[
+              typeScale.title,
+              {
+                color: debts > 0 ? theme.colors.warning : theme.colors.positive,
+                fontWeight: '700',
+              },
+            ]}
+            numberOfLines={1}
+          >
+            {debts > 0 ? String(debts) : 'Settled'}
+          </Text>
+        }
+        sub={debts > 0 ? 'Awaiting settlement' : 'No pending balances'}
         fluid={isDesktop}
+        gridHalf={!isDesktop}
         onPress={() => onNavigateTab('Debts')}
       />
     </>,
@@ -385,10 +448,8 @@ function MonthSwitcher({
       style={[
         monthStyles.pill,
         {
-          backgroundColor: theme.isDark
-            ? 'rgba(255,255,255,0.06)'
-            : 'rgba(255,255,255,0.85)',
-          borderColor: hairlineFor(theme),
+          backgroundColor: theme.colors.surfaceElevated,
+          borderColor: theme.colors.border,
         },
         style,
       ]}
@@ -426,7 +487,7 @@ function MonthSwitcher({
         </Text>
         {!isCurrent && (
           <View
-            style={[monthStyles.dot, { backgroundColor: theme.colors.primary }]}
+            style={[monthStyles.dot, { backgroundColor: theme.colors.accent }]}
           />
         )}
       </Pressable>
@@ -453,15 +514,15 @@ const monthStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    height: 36,
-    borderRadius: 999,
+    height: 38,
+    borderRadius: 12,
     borderWidth: 1,
     paddingHorizontal: 4,
   },
   arrow: {
     width: 28,
     height: 28,
-    borderRadius: 14,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -472,7 +533,7 @@ const monthStyles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
-  labelText: { fontSize: 13, fontWeight: '800', letterSpacing: -0.2 },
+  labelText: { fontSize: 13, fontWeight: '700', letterSpacing: -0.2 },
   dot: { width: 5, height: 5, borderRadius: 3 },
 });
 
@@ -497,10 +558,6 @@ export default function FinanceDashboard() {
     month,
     includeTripExpenses,
   });
-
-  const [headerHeight, setHeaderHeight] = useState(
-    Platform.OS === 'web' ? 140 : 180,
-  );
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -566,7 +623,7 @@ export default function FinanceDashboard() {
       disabled={refreshing}
       style={({ pressed }) => [
         styles.iconBtn,
-        pressed && { opacity: 0.7, transform: [{ scale: 0.95 }] },
+        pressed && { opacity: 0.72, transform: [{ scale: 0.95 }] },
       ]}
       hitSlop={8}
       accessibilityRole="button"
@@ -575,17 +632,44 @@ export default function FinanceDashboard() {
       <AppIcon
         name="refresh-cw"
         size={15}
-        color={refreshing ? theme.colors.primary : theme.colors.textSecondary}
+        color={refreshing ? theme.colors.accent : theme.colors.textSecondary}
       />
+    </Pressable>
+  );
+
+  const addQuickBtn = (
+    <Pressable
+      onPress={() => {
+        haptics.light();
+        router.push('/finance/add' as any);
+      }}
+      style={({ pressed }) => [
+        styles.addQuickBtn,
+        { backgroundColor: theme.colors.accent },
+        pressed && { opacity: 0.82, transform: [{ scale: 0.96 }] },
+      ]}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel="Add regular expense"
+    >
+      <AppIcon name="plus" size={16} color={theme.colors.accentOn} />
+      <Text
+        style={[
+          typeScale.caption,
+          { color: theme.colors.accentOn, fontWeight: '700' },
+        ]}
+      >
+        Log
+      </Text>
     </Pressable>
   );
 
   const headerTopPadding =
     Platform.OS === 'web'
-      ? 12
+      ? 16
       : Math.max(
           insets.top,
-          Platform.OS === 'android' ? (StatusBar.currentHeight ?? 38) : 24,
+          Platform.OS === 'android' ? (StatusBar.currentHeight ?? 34) : 24,
         ) + 8;
 
   return (
@@ -594,108 +678,90 @@ export default function FinanceDashboard() {
         <GlobalBackground />
       </View>
 
-      {/* Status bar shield: keeps scrolled content out of the notification area */}
-      <View
-        pointerEvents="none"
-        style={[
-          styles.shield,
-          {
-            height: headerTopPadding,
-            backgroundColor: theme.colors.background,
-          },
-        ]}
-      />
-
-      {/* ─── Floating header ─── */}
-      <View
-        style={[styles.headerWrapper, { paddingTop: headerTopPadding }]}
-        onLayout={e => {
-          const h = e.nativeEvent.layout.height;
-          if (h > 0 && Math.abs(h - headerHeight) > 2) setHeaderHeight(h);
-        }}
-      >
-        <GlassCard
-          intensity={theme.isDark ? 28 : 45}
-          style={[
-            styles.headerCard,
-            {
-              borderColor: hairlineFor(theme),
-              backgroundColor: theme.isDark
-                ? 'rgba(15, 23, 42, 0.68)'
-                : 'rgba(255, 255, 255, 0.82)',
-            },
-          ]}
+      {/* ─── Clean unboxed header (matches Splits & Trips) ─── */}
+      <View style={[styles.headerOuter, { paddingTop: headerTopPadding }]}>
+        <View
+          style={[styles.headerInner, isDesktop && styles.desktopHeaderInner]}
         >
-          <View style={styles.headerInner}>
-            {/* Title row */}
-            <View style={styles.titleRow}>
-              <View style={{ flex: 1 }}>
-                <Text
-                  style={[styles.title, { color: theme.colors.textPrimary }]}
-                >
-                  Regular expenses
-                </Text>
-                <Text
-                  style={[
-                    styles.subtitle,
-                    { color: theme.colors.textTertiary },
-                  ]}
-                  numberOfLines={1}
-                >
-                  Personal budgeting and trip splits
-                </Text>
-              </View>
-
-              {isDesktop && showPeriodControls ? (
-                <View style={styles.desktopControls}>
-                  <LensSwitch
-                    includeTrips={includeTripExpenses}
-                    onChange={setIncludeTripExpenses}
-                    compact={false}
-                    style={{ width: 230 }}
-                  />
-                  <MonthSwitcher
-                    month={month}
-                    onShift={shift}
-                    onReset={resetMonth}
-                    style={{ width: 170 }}
-                  />
-                  {refreshBtn}
-                </View>
-              ) : (
-                refreshBtn
-              )}
+          {/* Title + Quick Actions Row */}
+          <View style={styles.titleRow}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text
+                style={[
+                  typeScale.title,
+                  { color: theme.colors.textPrimary, fontWeight: '700' },
+                ]}
+                numberOfLines={1}
+              >
+                Regular Expenses
+              </Text>
+              <Text
+                style={[
+                  typeScale.caption,
+                  { color: theme.colors.textSecondary, marginTop: 2 },
+                ]}
+                numberOfLines={1}
+              >
+                {monthLabel(month)} ·{' '}
+                {includeTripExpenses
+                  ? 'Personal + trip splits'
+                  : 'Personal budgeting'}
+              </Text>
             </View>
 
-            {/* Mobile controls */}
-            {!isDesktop && showPeriodControls && (
-              <View style={styles.mobileControls}>
+            {isDesktop && showPeriodControls ? (
+              <View style={styles.desktopControls}>
                 <LensSwitch
                   includeTrips={includeTripExpenses}
                   onChange={setIncludeTripExpenses}
-                  compact
-                  style={{ flex: 1 }}
+                  compact={false}
+                  style={{ width: 230 }}
                 />
                 <MonthSwitcher
                   month={month}
                   onShift={shift}
                   onReset={resetMonth}
-                  style={{ flex: 1 }}
+                  style={{ width: 170 }}
                 />
+                {refreshBtn}
+                {addQuickBtn}
+              </View>
+            ) : (
+              <View style={styles.actionBtnGroup}>
+                {refreshBtn}
+                {addQuickBtn}
               </View>
             )}
-
-            {/* Section tabs: same component as Trips and Companions */}
-            <TripTabs
-              tabs={TABS}
-              activeTab={activeTab}
-              onChange={setActiveTab}
-              variant="segmented"
-              size="sm"
-              scrollable={!isDesktop}
-            />
           </View>
-        </GlassCard>
+
+          {/* Mobile Period + Lens Row */}
+          {!isDesktop && showPeriodControls && (
+            <View style={styles.mobileControls}>
+              <LensSwitch
+                includeTrips={includeTripExpenses}
+                onChange={setIncludeTripExpenses}
+                compact
+                style={{ flex: 1.05 }}
+              />
+              <MonthSwitcher
+                month={month}
+                onShift={shift}
+                onReset={resetMonth}
+                style={{ flex: 0.95 }}
+              />
+            </View>
+          )}
+
+          {/* Section Pills (matches Splits & Trips tabs) */}
+          <TripTabs
+            tabs={TABS}
+            activeTab={activeTab}
+            onChange={setActiveTab}
+            variant="segmented"
+            size="sm"
+            scrollable={!isDesktop}
+          />
+        </View>
       </View>
 
       {/* ─── Content ─── */}
@@ -705,7 +771,7 @@ export default function FinanceDashboard() {
           styles.scrollContent,
           isDesktop && styles.desktopScrollContent,
           {
-            paddingTop: headerHeight + 14,
+            paddingTop: 8,
             paddingBottom: Math.max(insets.bottom, 20) + 100,
           },
         ]}
@@ -714,9 +780,8 @@ export default function FinanceDashboard() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={theme.colors.primary}
-            colors={[theme.colors.primary]}
-            progressViewOffset={headerHeight + 8}
+            tintColor={theme.colors.accent}
+            colors={[theme.colors.accent]}
           />
         }
       >
@@ -749,105 +814,120 @@ function createStyles(theme: Theme) {
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: 'transparent' },
     scroll: { flex: 1 },
-    shield: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 40 },
 
-    headerWrapper: {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      zIndex: 30,
+    headerOuter: {
       paddingHorizontal: 16,
+      paddingBottom: 10,
       alignItems: 'center',
     },
-    headerCard: {
+    headerInner: {
       width: '100%',
-      maxWidth: CONTENT_MAX,
-      borderRadius: 22,
-      borderWidth: 1,
-      paddingHorizontal: 14,
-      paddingTop: 12,
-      paddingBottom: 12,
-      ...Platform.select({
-        web: { boxShadow: '0 8px 28px rgba(15, 23, 42, 0.08)' } as any,
-        default: {
-          shadowColor: '#0F172A',
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.08,
-          shadowRadius: 12,
-        },
-      }),
+      gap: 10,
     },
-    headerInner: { width: '100%', gap: 12 },
-    titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    title: { fontSize: 20, fontWeight: '800', letterSpacing: -0.5 },
-    subtitle: { fontSize: 12, fontWeight: '500', marginTop: 2 },
+    desktopHeaderInner: {
+      maxWidth: CONTENT_MAX,
+    },
+    titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    actionBtnGroup: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     desktopControls: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     mobileControls: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 
     iconBtn: {
-      width: 36,
-      height: 36,
+      width: 38,
+      height: 38,
       borderRadius: 12,
       borderWidth: 1,
       alignItems: 'center',
       justifyContent: 'center',
-      borderColor: hairlineFor(theme),
-      backgroundColor: theme.isDark
-        ? 'rgba(255,255,255,0.06)'
-        : 'rgba(255,255,255,0.85)',
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.surface,
+    },
+    addQuickBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 5,
+      height: 38,
+      paddingHorizontal: 13,
+      borderRadius: 999,
     },
 
     scrollContent: { paddingHorizontal: 16 },
-    // +32 = the 16px side padding, so the inner width equals the header card's width.
     desktopScrollContent: {
       maxWidth: CONTENT_MAX + 32,
       alignSelf: 'center',
       width: '100%',
       paddingHorizontal: 16,
     },
-    mainLayout: { width: '100%', gap: 16 },
+    mainLayout: { width: '100%', gap: 14 },
   });
 }
 
 function createTileStyles(theme: Theme) {
   return StyleSheet.create({
-    row: {
+    gridWrap: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       gap: 10,
-      paddingHorizontal: 16,
-      paddingVertical: 2,
     },
     fluidRow: { flexDirection: 'row', gap: 12 },
     tileFluid: { flex: 1, width: 'auto', minWidth: 0, minHeight: 112 },
+    tileHalf: {
+      width: '48%',
+      flexGrow: 1,
+      flexBasis: '47%',
+      minHeight: 108,
+    },
     tile: {
-      width: 156,
-      minHeight: 104,
-      borderRadius: 16,
-      paddingVertical: 12,
-      paddingHorizontal: 14,
+      justifyContent: 'space-between',
+      gap: 8,
+    },
+    headRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
       justifyContent: 'space-between',
       gap: 6,
-      borderWidth: 1,
-      borderColor: hairlineFor(theme),
-      backgroundColor: theme.isDark
-        ? 'rgba(255,255,255,0.05)'
-        : 'rgba(255,255,255,0.78)',
-      overflow: 'hidden',
     },
-    head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    head: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 7,
+      flex: 1,
+      minWidth: 0,
+    },
     iconWrap: {
-      width: 24,
-      height: 24,
+      width: 26,
+      height: 26,
       borderRadius: 8,
+      borderWidth: 1,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    label: { fontSize: 12, fontWeight: '700', flexShrink: 1 },
-    value: { fontSize: 20, fontWeight: '800', letterSpacing: -0.5 },
+    label: {
+      ...typeScale.caption,
+      fontWeight: '600',
+      flexShrink: 1,
+    },
+    badgePill: {
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 999,
+      borderWidth: 1,
+    },
+    badgeText: {
+      fontSize: 10,
+      fontWeight: '700',
+    },
+    valueWrap: {
+      minWidth: 0,
+      justifyContent: 'center',
+    },
     track: { height: 4, borderRadius: 2, overflow: 'hidden' },
     fill: { height: '100%', borderRadius: 2 },
-    sub: { fontSize: 11, fontWeight: '500' },
+    sub: {
+      ...typeScale.micro,
+      fontWeight: '500',
+    },
   });
 }
 // // app/(app)/(tabs)/finance.tsx

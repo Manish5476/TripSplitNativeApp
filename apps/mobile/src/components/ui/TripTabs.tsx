@@ -93,10 +93,8 @@ export function TripTabs<T = string>({
       const isActive = activeTab === tab.id;
       const onAccent = isActive && variant !== 'underline';
       const activeColor =
-        variant === 'underline' ? theme.colors.primary : '#FFFFFF';
-      const inactiveLabel = theme.isDark
-        ? 'rgba(255, 255, 255, 0.78)'
-        : 'rgba(30, 41, 59, 0.78)';
+        variant === 'underline' ? theme.colors.accent : theme.colors.accentOn;
+      const inactiveColor = theme.colors.textSecondary;
 
       return (
         <Pressable
@@ -121,7 +119,7 @@ export function TripTabs<T = string>({
             <AppIcon
               name={tab.icon as any}
               size={ICON_SIZE[size]}
-              color={isActive ? activeColor : theme.colors.textSecondary}
+              color={isActive ? activeColor : inactiveColor}
             />
           ) : null}
 
@@ -129,7 +127,7 @@ export function TripTabs<T = string>({
             style={[
               styles.tabLabel,
               {
-                color: isActive ? activeColor : inactiveLabel,
+                color: isActive ? activeColor : inactiveColor,
                 fontWeight: isActive ? '700' : '600',
               },
             ]}
@@ -148,7 +146,11 @@ export function TripTabs<T = string>({
               <Text
                 style={[
                   styles.badgeText,
-                  { color: onAccent ? '#FFFFFF' : theme.colors.textSecondary },
+                  {
+                    color: onAccent
+                      ? theme.colors.accentOn
+                      : theme.colors.textSecondary,
+                  },
                 ]}
               >
                 {String(tab.badge)}
@@ -210,58 +212,53 @@ function createStyles(
 
   const isUnderline = variant === 'underline';
   const isSegmented = variant === 'segmented';
+  const isScrollablePills = scrollable && !isUnderline;
 
-  const capsuleBackground = isUnderline
-    ? 'transparent'
-    : theme.isDark
-      ? 'rgba(30, 41, 59, 0.70)'
-      : 'rgba(255, 255, 255, 0.85)';
+  const containerBackground =
+    isUnderline || isScrollablePills
+      ? 'transparent'
+      : theme.isDark
+        ? theme.colors.surfaceElevated
+        : theme.colors.surfaceMuted;
 
   return StyleSheet.create({
-    // Outer shell: the visible capsule / underline rail.
     container: {
       alignSelf: 'stretch',
-      backgroundColor: capsuleBackground,
-      borderRadius: isUnderline ? 0 : 999,
-      borderWidth: isUnderline ? 0 : 1,
-      borderColor: theme.isDark
-        ? 'rgba(255, 255, 255, 0.08)'
-        : 'rgba(226, 232, 240, 0.90)',
+      backgroundColor: containerBackground,
+      borderRadius: isUnderline || isScrollablePills ? 0 : 14,
+      borderWidth: isUnderline || isScrollablePills ? 0 : 1,
+      borderColor: theme.colors.border,
       borderBottomWidth: isUnderline ? 1 : undefined,
-      borderBottomColor: isUnderline ? theme.colors.borderLight : undefined,
-      overflow: 'hidden',
-
-      ...Platform.select({
-        web: {
-          backdropFilter: isUnderline ? 'none' : 'blur(16px)',
-          boxShadow: isUnderline ? 'none' : '0 2px 10px rgba(0, 0, 0, 0.04)',
-        } as any,
-      }),
+      borderBottomColor: isUnderline ? theme.colors.border : undefined,
+      overflow: isScrollablePills ? 'visible' : 'hidden',
     },
     staticContent: {
       flexDirection: 'row',
       alignItems: 'center',
-      padding: isUnderline ? 0 : 3,
+      padding: isUnderline ? 0 : 4,
+      gap: 4,
     },
     scrollContent: {
       flexGrow: 1,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 4,
-      padding: isUnderline ? 0 : 3,
+      gap: 8,
+      paddingHorizontal: isUnderline ? 0 : 2,
+      paddingVertical: isUnderline ? 0 : 2,
     },
     tabItem: {
-      flex: isSegmented ? 1 : undefined,
+      flex: isSegmented && !scrollable ? 1 : undefined,
       minWidth: 0,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       paddingHorizontal: s.paddingX,
       paddingVertical: s.paddingY,
-      borderRadius: isUnderline ? 0 : 999,
+      borderRadius: isUnderline ? 0 : isScrollablePills ? 999 : 10,
       gap: s.gap,
       position: 'relative',
-      minHeight: s.height - (isUnderline ? 0 : 6),
+      minHeight: isScrollablePills ? 38 : s.height - (isUnderline ? 0 : 6),
+      borderWidth: isScrollablePills ? 1 : 0,
 
       ...Platform.select({
         web: {
@@ -271,47 +268,32 @@ function createStyles(
         } as any,
       }),
     },
-    // Scrollable tabs must size to their content. NOTE: do not use `flex: 0` here.
-    // On web it compiles to `flex-basis: 0%`, which collapses the tab to just its
-    // icon and clips the label. Spell out grow / shrink / basis instead.
     tabItemScrollable: {
-      flexGrow: isSegmented ? 1 : 0,
+      flexGrow: 0,
       flexShrink: 0,
       flexBasis: 'auto',
       minWidth: undefined,
     },
     tabItemActive: {
-      backgroundColor: isUnderline ? 'transparent' : theme.colors.primary,
-
-      ...Platform.select({
-        web: {
-          boxShadow: isUnderline ? 'none' : '0 2px 8px rgba(37, 99, 235, 0.25)',
-        } as any,
-
-        default: {
-          shadowColor: isUnderline ? 'transparent' : theme.colors.primary,
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: isUnderline ? 0 : 0.2,
-          shadowRadius: 4,
-          elevation: isUnderline ? 0 : 2,
-        },
-      }),
+      backgroundColor: isUnderline ? 'transparent' : theme.colors.accent,
+      borderColor: isUnderline ? 'transparent' : theme.colors.accent,
     },
     tabItemInactive: {
-      backgroundColor: 'transparent',
+      backgroundColor: isScrollablePills ? theme.colors.surface : 'transparent',
+      borderColor: isScrollablePills ? theme.colors.border : 'transparent',
     },
     tabItemHovered: {
       backgroundColor: theme.isDark
-        ? 'rgba(255, 255, 255, 0.08)'
-        : 'rgba(0, 0, 0, 0.04)',
+        ? theme.colors.surfaceElevated
+        : theme.colors.surfaceMuted,
     },
     tabItemPressed: {
       opacity: 0.85,
-      transform: [{ scale: 0.97 }],
+      transform: [{ scale: 0.98 }],
     },
     tabLabel: {
       fontSize: s.fontSize,
-      letterSpacing: -0.2,
+      letterSpacing: -0.1,
       flexShrink: scrollable ? 0 : 1,
     },
     badge: {
@@ -322,12 +304,12 @@ function createStyles(
       justifyContent: 'center',
     },
     badgeActive: {
-      backgroundColor: 'rgba(255, 255, 255, 0.25)',
+      backgroundColor: 'rgba(0, 0, 0, 0.16)',
     },
     badgeInactive: {
       backgroundColor: theme.isDark
-        ? 'rgba(255, 255, 255, 0.10)'
-        : 'rgba(0, 0, 0, 0.06)',
+        ? theme.colors.surfaceElevated
+        : theme.colors.surfaceMuted,
     },
     badgeText: {
       fontSize: 10.5,
@@ -339,7 +321,7 @@ function createStyles(
       left: 0,
       right: 0,
       height: 2.5,
-      backgroundColor: theme.colors.primary,
+      backgroundColor: theme.colors.accent,
       borderTopLeftRadius: 2,
       borderTopRightRadius: 2,
     },

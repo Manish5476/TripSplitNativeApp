@@ -15,16 +15,15 @@ import { Typography } from '../../../components/ui/Typography';
 import { GlobalBackground } from '../../../components/ui/GlobalBackground';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import AppIcon from '../../../components/common/AppIcon';
-import { BookingCard, RejectBookingModal } from '../../../components/local';
+import { BookingCard } from '../../../components/local';
 import {
   useTravelerBookings,
   useCancelBookingRequest,
-  useVendorBusinesses,
-  useUpdateBookingRequestStatus,
 } from '../../../hooks/useLocal';
 import { BookingRequest } from '../../../types/local.types';
 import { networkStateService } from '../../../services/network/networkState';
 import { localNotificationService } from '../../../services/notifications/localNotificationService';
+import { useAuthStore, getUserRoles } from '../../../stores/auth.store';
 import { haptics } from '../../../utils/haptics';
 
 type FilterTab = 'ALL' | 'REQUESTED' | 'ACCEPTED' | 'COMPLETED' | 'CANCELLED';
@@ -32,12 +31,14 @@ type FilterTab = 'ALL' | 'REQUESTED' | 'ACCEPTED' | 'COMPLETED' | 'CANCELLED';
 export default function TravelerBookingsScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const user = useAuthStore(s => s.user);
+  const hasVendorRole = useMemo(
+    () => getUserRoles(user).includes('vendor'),
+    [user],
+  );
   const cancelBookingMutation = useCancelBookingRequest();
-  const updateStatusMutation = useUpdateBookingRequestStatus();
 
   const [activeTab, setActiveTab] = useState<FilterTab>('ALL');
-  const [rejectTargetBooking, setRejectTargetBooking] =
-    useState<BookingRequest | null>(null);
   const [isOnline, setIsOnline] = useState(
     () => networkStateService?.getStatus?.()?.isOnline ?? true,
   );
@@ -48,21 +49,6 @@ export default function TravelerBookingsScreen() {
   }, []);
 
   const { data: rawBookings = [], isLoading, refetch } = useTravelerBookings();
-  const { data: vendorBusinessesRaw } = useVendorBusinesses();
-
-  const vendorBusinesses = useMemo(() => {
-    if (Array.isArray(vendorBusinessesRaw)) return vendorBusinessesRaw;
-    const raw = vendorBusinessesRaw as any;
-    if (Array.isArray(raw?.businesses)) return raw.businesses;
-    if (Array.isArray(raw?.data)) return raw.data;
-    return [];
-  }, [vendorBusinessesRaw]);
-
-  const vendorBusinessIds = useMemo(() => {
-    return new Set(
-      vendorBusinesses.map((b: any) => b.id || b._id).filter(Boolean),
-    );
-  }, [vendorBusinesses]);
 
   const bookings: BookingRequest[] = useMemo(() => {
     if (Array.isArray(rawBookings)) return rawBookings;
@@ -147,67 +133,6 @@ export default function TravelerBookingsScreen() {
     );
   };
 
-  const handleVendorAccept = async (b: BookingRequest) => {
-    const bookingId = b?.id || (b as any)?._id;
-    if (!bookingId) return;
-    try {
-      haptics.success();
-      await updateStatusMutation.mutateAsync({
-        requestId: bookingId,
-        status: 'ACCEPTED',
-      });
-      await localNotificationService.notifyBookingApproved({
-        id: bookingId,
-        businessName: b.businessName || 'Your Business',
-        reference: b.bookingReference,
-        totalAmountMinor: b.priceSnapshotMinor,
-      });
-      Alert.alert(
-        'Reservation Accepted',
-        `Booking #${b.bookingReference} has been successfully approved! Customer check-in pass is active.`,
-      );
-      refetch();
-    } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to accept booking request.');
-    }
-  };
-
-  const handleVendorDecline = (b: BookingRequest) => {
-    haptics.light();
-    setRejectTargetBooking(b);
-  };
-
-  const handleConfirmDeclineWithReason = async (reason: string) => {
-    if (!rejectTargetBooking) return;
-    const b = rejectTargetBooking;
-    const bookingId = b?.id || (b as any)?._id;
-    if (!bookingId) return;
-
-    try {
-      haptics.light();
-      await updateStatusMutation.mutateAsync({
-        requestId: bookingId,
-        status: 'DECLINED',
-        rejectionReason: reason,
-      });
-      await localNotificationService.notifyBookingDeclined({
-        id: bookingId,
-        businessName: b.businessName || 'Your Business',
-        reference: b.bookingReference,
-        reason,
-      });
-      Alert.alert(
-        'Declined',
-        `Booking #${b.bookingReference} has been declined.`,
-      );
-      setRejectTargetBooking(null);
-      refetch();
-    } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to decline booking.');
-      setRejectTargetBooking(null);
-    }
-  };
-
   const tabs: { key: FilterTab; label: string; count: number }[] = [
     { key: 'ALL', label: 'All Itineraries', count: counts.all },
     { key: 'REQUESTED', label: 'Pending Host', count: counts.requested },
@@ -264,7 +189,7 @@ export default function TravelerBookingsScreen() {
             </Typography>
           </View>
 
-          {vendorBusinesses.length > 0 && (
+          {hasVendorRole && (
             <TouchableOpacity
               activeOpacity={0.8}
               onPress={() => {
@@ -422,33 +347,22 @@ export default function TravelerBookingsScreen() {
           ) : (
             filteredBookings.map((b, idx) => {
               const bookingId = b?.id || (b as any)?._id;
-              const isVendorForBooking =
-                !!b.businessId && vendorBusinessIds.has(b.businessId);
 
               return (
                 <BookingCard
                   key={bookingId || b?.bookingReference || String(idx)}
                   booking={b}
-                  isVendor={isVendorForBooking}
                   onPress={() => {
                     if (bookingId) {
                       haptics.light();
                       router.push({
                         pathname: `/(app)/bookings/${bookingId}`,
-                        params: isVendorForBooking ? { isVendor: 'true' } : {},
                       } as any);
                     }
                   }}
-                  onAccept={
-                    isVendorForBooking ? () => handleVendorAccept(b) : undefined
-                  }
                   onCancel={() => {
                     if (bookingId) {
-                      if (isVendorForBooking) {
-                        handleVendorDecline(b);
-                      } else {
-                        handleCancel(bookingId);
-                      }
+                      handleCancel(bookingId);
                     }
                   }}
                 />
@@ -457,16 +371,6 @@ export default function TravelerBookingsScreen() {
           )}
         </ScrollView>
       </View>
-
-      {/* Reject Booking Modal for Host Review */}
-      <RejectBookingModal
-        visible={!!rejectTargetBooking}
-        onClose={() => setRejectTargetBooking(null)}
-        bookingReference={rejectTargetBooking?.bookingReference}
-        guestName={rejectTargetBooking?.travelerName}
-        onConfirm={handleConfirmDeclineWithReason}
-        isLoading={updateStatusMutation.isPending}
-      />
     </GlobalBackground>
   );
 }

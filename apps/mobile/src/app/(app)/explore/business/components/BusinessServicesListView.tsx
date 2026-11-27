@@ -19,6 +19,7 @@ import { ServiceListItem } from './ServiceListItem';
 interface BusinessServicesListViewProps {
   services: BusinessService[];
   reviews?: BusinessReview[];
+  isOwnListing?: boolean;
   onViewDetails: (service: BusinessService) => void;
   onBook: (service: BusinessService) => void;
 }
@@ -26,6 +27,7 @@ interface BusinessServicesListViewProps {
 export function BusinessServicesListView({
   services,
   reviews,
+  isOwnListing = false,
   onViewDetails,
   onBook,
 }: BusinessServicesListViewProps) {
@@ -173,6 +175,7 @@ export function BusinessServicesListView({
               key={svc.id}
               service={svc}
               reviews={reviews}
+              isOwnListing={isOwnListing}
               onViewDetails={onViewDetails}
               onBook={onBook}
             />
@@ -189,24 +192,24 @@ export function BusinessServicesListView({
             paddingVertical: 24,
           }}
         >
-          <AppIcon name="calendar" size={28} color="#059669" />
+          <AppIcon name="calendar" size={28} color={theme.colors.positive} />
           <Typography
             variant="body"
             weight="semibold"
             style={{
-              color: theme.isDark ? '#F8FAFC' : '#0F172A',
+              color: theme.colors.textPrimary,
               marginTop: 10,
               fontSize: 15,
             }}
           >
             {services.length > 0
-              ? 'No listings found under this filter.'
-              : 'Private Stays & Bespoke Reservations'}
+              ? 'No services found under this filter.'
+              : 'Private Stays & Custom Bookings'}
           </Typography>
           <Typography
             variant="caption"
             style={{
-              color: theme.isDark ? '#94A3B8' : '#64748B',
+              color: theme.colors.textSecondary,
               textAlign: 'center',
               marginTop: 4,
               paddingHorizontal: 20,
@@ -215,7 +218,7 @@ export function BusinessServicesListView({
           >
             {services.length > 0
               ? 'Try selecting "All Stays & Services" to browse all options.'
-              : 'Current seasonal packages, private rates, and custom itineraries are available on request. Contact the venue host directly via Call or WhatsApp.'}
+              : 'Current seasonal packages, private rates, and custom itineraries are available on request. Contact the business directly via Message or Call.'}
           </Typography>
         </GlassCard>
       )}

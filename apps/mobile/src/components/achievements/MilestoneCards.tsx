@@ -53,10 +53,8 @@ function MilestoneItem({
         style={[
           styles.card,
           {
-            backgroundColor: theme.isDark ? 'rgba(30, 41, 59, 0.7)' : '#FFFFFF',
-            borderColor: theme.isDark
-              ? 'rgba(255, 255, 255, 0.08)'
-              : 'rgba(0, 0, 0, 0.06)',
+            backgroundColor: theme.colors.surface,
+            borderColor: theme.colors.border,
           },
         ]}
       >
@@ -100,13 +98,13 @@ function MilestoneItem({
             style={[
               styles.rewardBadge,
               {
-                backgroundColor: theme.isDark
-                  ? 'rgba(234, 88, 12, 0.18)'
-                  : '#FFF7ED',
+                backgroundColor: theme.colors.surfaceElevated,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
               },
             ]}
           >
-            <AppIcon name="sparkles" size={11} color="#EA580C" />
+            <AppIcon name="sparkles" size={11} color={theme.colors.accent} />
             <Text style={styles.rewardText}>+{milestone.pointsValue} XP</Text>
           </View>
         </View>

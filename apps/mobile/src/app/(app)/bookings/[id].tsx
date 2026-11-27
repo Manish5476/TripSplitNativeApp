@@ -10,15 +10,17 @@ import GlobalLoader from '../../../components/common/GlobalLoader';
 import AppIcon from '../../../components/common/AppIcon';
 import {
   useTravelerBookingDetail,
+  useVendorBookingDetail,
   useCancelBookingRequest,
   useBusinessDetail,
-  useVendorBusinesses,
   useUpdateBookingRequestStatus,
 } from '../../../hooks/useLocal';
 import { useMyTrips } from '../../../hooks';
 import { networkStateService } from '../../../services/network/networkState';
 import { localNotificationService } from '../../../services/notifications/localNotificationService';
 import { RejectBookingModal } from '../../../components/local';
+import { BookingStatusTimeline } from '../../../components/local/BookingStatusTimeline';
+import { normalizeApiError } from '../../../utils/error';
 import { haptics } from '../../../utils/haptics';
 import {
   BookingHeroHeader,
@@ -54,25 +56,18 @@ export default function BookingDetailScreen() {
     return networkStateService.subscribe(s => setIsOnline(s.isOnline));
   }, []);
 
-  const { data: booking, isLoading } = useTravelerBookingDetail(id);
+  const isVendorModeParam = isVendorParam === 'true';
+  const { data: travelerBooking, isLoading: isLoadingTraveler } =
+    useTravelerBookingDetail(id);
+  const { data: vendorBooking, isLoading: isLoadingVendor } =
+    useVendorBookingDetail(id, isVendorModeParam);
+  const booking = (isVendorModeParam ? vendorBooking : null) || travelerBooking;
+  const isLoading = isVendorModeParam
+    ? isLoadingVendor && !booking
+    : isLoadingTraveler;
   const { data: business } = useBusinessDetail(booking?.businessId);
-  const { data: vendorBusinessesRaw } = useVendorBusinesses();
 
-  const vendorBusinesses = useMemo(() => {
-    if (Array.isArray(vendorBusinessesRaw)) return vendorBusinessesRaw;
-    const raw = vendorBusinessesRaw as any;
-    if (Array.isArray(raw?.businesses)) return raw.businesses;
-    if (Array.isArray(raw?.data)) return raw.data;
-    return [];
-  }, [vendorBusinessesRaw]);
-
-  const isVendor = useMemo(() => {
-    if (isVendorParam === 'true') return true;
-    if (!booking?.businessId || !vendorBusinesses.length) return false;
-    return vendorBusinesses.some(
-      (b: any) => (b.id || b._id) === booking.businessId,
-    );
-  }, [isVendorParam, booking?.businessId, vendorBusinesses]);
+  const isVendor = isVendorModeParam;
 
   const handleVendorAccept = async () => {
     if (!booking?.id) return;
@@ -94,7 +89,10 @@ export default function BookingDetailScreen() {
         `Booking #${booking.bookingReference} has been successfully approved. The guest voucher is now active.`,
       );
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to accept booking request.');
+      Alert.alert(
+        'Cannot Accept Booking',
+        normalizeApiError(err).message || 'Failed to accept booking request.',
+      );
     }
   };
 
@@ -125,7 +123,10 @@ export default function BookingDetailScreen() {
       );
       setShowRejectModal(false);
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to decline booking.');
+      Alert.alert(
+        'Cannot Decline Booking',
+        normalizeApiError(err).message || 'Failed to decline booking.',
+      );
       setShowRejectModal(false);
     }
   };
@@ -154,8 +155,8 @@ export default function BookingDetailScreen() {
               );
             } catch (err: any) {
               Alert.alert(
-                'Error',
-                err.message || 'Failed to complete booking.',
+                'Cannot Complete Booking',
+                normalizeApiError(err).message || 'Failed to complete booking.',
               );
             }
           },
@@ -432,7 +433,20 @@ export default function BookingDetailScreen() {
               </View>
             )}
 
-            {/* 3. Luxury Boarding Pass & Itinerary Voucher */}
+            {/* 3. Status Milestone Timeline */}
+            <BookingStatusTimeline
+              status={booking.status}
+              statusHistory={booking.statusHistory}
+              createdAt={booking.createdAt}
+              expiresAt={booking.expiresAt}
+              reason={
+                booking.rejectionReason ||
+                booking.cancellationReason ||
+                booking.vendorNote
+              }
+            />
+
+            {/* 4. Luxury Boarding Pass & Itinerary Voucher */}
             <BookingVoucherPass booking={booking} />
 
             {/* 4. Luxury Venue Location & Concierge Contact Card */}

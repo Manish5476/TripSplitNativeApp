@@ -6,13 +6,12 @@ import {
   Text,
   Image,
   ActivityIndicator,
-  Linking,
   Platform,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../../../../providers/ThemeProvider';
 import AppIcon from '../../../../../components/common/AppIcon';
 import { Badge } from '../../../../../components/ui/Badge';
+import { ChecklistRow, RetryErrorState } from '../../../../../components/ui';
 import {
   Business,
   BusinessOffer,
@@ -20,6 +19,12 @@ import {
   BusinessService,
 } from '../../../../../types/local.types';
 import { haptics } from '../../../../../utils/haptics';
+import {
+  getBusinessCompleteness,
+  getBusinessCounts,
+  getBusinessStatusDisplay,
+  resolveBusinessCoverUrl,
+} from '../../../../../utils/businessSelectors';
 
 interface OverviewTabProps {
   business: Business;
@@ -27,8 +32,9 @@ interface OverviewTabProps {
   services: BusinessService[];
   offers: BusinessOffer[];
   reviews: BusinessReview[];
-  completeness?: { score: number; missingFields: string[] } | null;
+  completeness?: any;
   isUploadingCover: boolean;
+  coverUploadError?: string | null;
   onQuickChangeCover: () => void;
   onOpenEditProfile: () => void;
   onRequestVerification: () => void;
@@ -47,61 +53,30 @@ export function OverviewTab({
   reviews,
   completeness,
   isUploadingCover,
+  coverUploadError,
   onQuickChangeCover,
   onOpenEditProfile,
   onRequestVerification,
   isRequestingVerification,
   onNavigateTab,
   onAddService,
-  onAddOffer,
   onAddPhoto,
 }: OverviewTabProps) {
   const theme = useTheme();
 
-  const safeMedia: any[] = Array.isArray(media)
-    ? media
-    : Array.isArray((media as any)?.media)
-      ? (media as any).media
-      : Array.isArray((media as any)?.data)
-        ? (media as any).data
-        : [];
-
-  const safeServices: BusinessService[] = Array.isArray(services)
-    ? services
-    : Array.isArray((services as any)?.services)
-      ? (services as any).services
-      : Array.isArray((services as any)?.data)
-        ? (services as any).data
-        : [];
-
-  const safeOffers: BusinessOffer[] = Array.isArray(offers)
-    ? offers
-    : Array.isArray((offers as any)?.offers)
-      ? (offers as any).offers
-      : Array.isArray((offers as any)?.data)
-        ? (offers as any).data
-        : [];
-
-  const safeReviews: BusinessReview[] = Array.isArray(reviews)
-    ? reviews
-    : Array.isArray((reviews as any)?.reviews)
-      ? (reviews as any).reviews
-      : Array.isArray((reviews as any)?.data)
-        ? (reviews as any).data
-        : [];
-
-  const coverMedia =
-    safeMedia.find((m: any) => m?.mediaType === 'cover') || safeMedia[0];
-  const coverUri = coverMedia?.url || (business as any)?.coverImageUrl;
-
-  const isVerified = business?.verificationStatus?.toUpperCase() === 'VERIFIED';
-  const isPending =
-    !business?.verificationStatus ||
-    business?.verificationStatus?.toUpperCase() === 'PENDING';
+  const counts = getBusinessCounts(business, {
+    services,
+    media,
+    offers,
+    reviews,
+  });
+  const completenessState = getBusinessCompleteness(business, completeness);
+  const statusDisplay = getBusinessStatusDisplay(business);
+  const coverUri = resolveBusinessCoverUrl({ ...business, media });
 
   return (
     <View style={styles.container}>
-      {/* 1. Storefront Hero Banner Card */}
+      {/* 1. Business Cover Photo Card (clean image + high-contrast camera button, zero cluttered overlays) */}
       <View
         style={[
           styles.card,
@@ -138,58 +113,12 @@ export function OverviewTab({
                   { color: theme.colors.textSecondary },
                 ]}
               >
-                No storefront banner uploaded yet
+                No business cover photo uploaded yet
               </Text>
             </View>
           )}
 
-          <LinearGradient
-            colors={['transparent', 'rgba(0,0,0,0.65)']}
-            style={StyleSheet.absoluteFill}
-          />
-
-          {/* Badges on Banner */}
-          <View style={styles.bannerBadges}>
-            <View
-              style={[
-                styles.pillBadge,
-                {
-                  backgroundColor: theme.colors.overlay,
-                  borderColor: theme.colors.borderLight,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.pillBadgeText,
-                  { color: theme.colors.textInverse },
-                ]}
-              >
-                STOREFRONT BANNER
-              </Text>
-            </View>
-
-            <View
-              style={[
-                styles.pillBadge,
-                {
-                  backgroundColor: theme.colors.overlay,
-                  borderColor: theme.colors.borderLight,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.pillBadgeText,
-                  { color: theme.colors.textInverse },
-                ]}
-              >
-                {business.category?.toUpperCase() || 'VENUE'}
-              </Text>
-            </View>
-          </View>
-
-          {/* Quick change cover button */}
+          {/* Solid High-Contrast Cover Photo Button */}
           <View style={styles.bannerActionWrap}>
             <TouchableOpacity
               onPress={() => {
@@ -197,76 +126,133 @@ export function OverviewTab({
                 onQuickChangeCover();
               }}
               disabled={isUploadingCover}
-              activeOpacity={0.8}
+              activeOpacity={0.85}
               style={[
                 styles.changeBannerBtn,
                 {
-                  backgroundColor: theme.colors.overlay,
-                  borderColor: theme.colors.borderLight,
+                  backgroundColor: theme.colors.card,
+                  borderColor: theme.colors.borderStrong,
                 },
               ]}
             >
               {isUploadingCover ? (
                 <ActivityIndicator
                   size="small"
-                  color={theme.colors.textInverse}
+                  color={theme.colors.textPrimary}
                 />
               ) : (
                 <AppIcon
                   name="camera"
-                  size={13}
-                  color={theme.colors.textInverse}
+                  size={14}
+                  color={theme.colors.textPrimary}
                 />
               )}
               <Text
                 style={[
                   styles.changeBannerText,
-                  { color: theme.colors.textInverse },
+                  { color: theme.colors.textPrimary },
                 ]}
               >
-                {isUploadingCover ? 'Uploading...' : 'Change Banner'}
+                {isUploadingCover ? 'Uploading...' : 'Change Cover'}
               </Text>
             </TouchableOpacity>
           </View>
         </View>
       </View>
 
-      {/* 2. Listing Quality Score Card */}
-      {completeness && (
-        <View
-          style={[
-            styles.card,
-            {
-              backgroundColor: theme.colors.card,
-              borderColor: theme.colors.borderLight,
-            },
-          ]}
-        >
-          <View style={styles.rowBetween}>
-            <Text
-              style={[
-                styles.sectionTitle,
-                { color: theme.isDark ? '#F8FAFC' : '#0F172A' },
-              ]}
-            >
-              Listing Quality Score
-            </Text>
-            <Text style={[styles.scoreValue, { color: '#059669' }]}>
-              {completeness.score}%
-            </Text>
-          </View>
+      {/* 2. Profile Completeness Card (Single source of truth between score and copy) */}
+      <View
+        style={[
+          styles.card,
+          {
+            backgroundColor: theme.colors.card,
+            borderColor: theme.colors.borderLight,
+          },
+        ]}
+      >
+        <View style={styles.rowBetween}>
+          <Text
+            style={[styles.sectionTitle, { color: theme.colors.textPrimary }]}
+          >
+            Profile Completeness
+          </Text>
           <Text
             style={[
-              styles.scoreSubtitle,
-              { color: theme.colors.textSecondary },
+              styles.scoreValue,
+              {
+                color:
+                  completenessState.score >= 100
+                    ? theme.colors.success
+                    : theme.colors.primary,
+              },
             ]}
           >
-            {completeness.missingFields?.length > 0
-              ? `Missing fields: ${completeness.missingFields.join(', ')}`
-              : '✓ Listing is 100% complete and optimized for traveler discovery.'}
+            {completenessState.score}%
           </Text>
         </View>
-      )}
+
+        <View
+          style={[
+            styles.progressTrack,
+            { backgroundColor: theme.colors.borderLight },
+          ]}
+        >
+          <View
+            style={[
+              styles.progressFill,
+              {
+                width: `${completenessState.score}%`,
+                backgroundColor:
+                  completenessState.score >= 100
+                    ? theme.colors.success
+                    : theme.colors.primary,
+              },
+            ]}
+          />
+        </View>
+
+        <Text
+          style={[styles.scoreSubtitle, { color: theme.colors.textSecondary }]}
+        >
+          {completenessState.summaryText}
+        </Text>
+
+        {coverUploadError ? (
+          <View style={{ marginTop: 10 }}>
+            <RetryErrorState
+              title="Cover upload failed"
+              message={coverUploadError}
+              onRetry={onQuickChangeCover}
+              retryLabel="Retry Upload"
+            />
+          </View>
+        ) : null}
+
+        {Array.isArray(completenessState.checklist) &&
+          completenessState.checklist.length > 0 && (
+            <View style={{ marginTop: 10 }}>
+              {completenessState.checklist.map((item, idx, arr) => {
+                const targetTab =
+                  item.key === 'photos'
+                    ? 'PHOTOS'
+                    : item.key === 'pricing'
+                      ? 'SERVICES'
+                      : 'PROFILE';
+                return (
+                  <ChecklistRow
+                    key={item.key}
+                    completed={item.completed}
+                    label={item.label}
+                    subtitle={item.completed ? 'Complete' : item.actionHint}
+                    actionLabel={item.completed ? 'Edit' : 'Add'}
+                    onPress={() => onNavigateTab(targetTab)}
+                    showDivider={idx < arr.length - 1}
+                  />
+                );
+              })}
+            </View>
+          )}
+      </View>
 
       {/* 3. Business Details Card */}
       <View
@@ -280,17 +266,14 @@ export function OverviewTab({
       >
         <View style={[styles.rowBetween, { marginBottom: 10 }]}>
           <Text
-            style={[
-              styles.sectionTitle,
-              { color: theme.isDark ? '#F8FAFC' : '#0F172A' },
-            ]}
+            style={[styles.sectionTitle, { color: theme.colors.textPrimary }]}
           >
-            Business Details
+            Business Profile
           </Text>
           <TouchableOpacity
             onPress={() => {
               haptics.light();
-              onOpenEditProfile();
+              onNavigateTab('PROFILE');
             }}
             activeOpacity={0.8}
             style={[
@@ -308,7 +291,7 @@ export function OverviewTab({
                 { color: theme.colors.textPrimary },
               ]}
             >
-              Edit Store Info
+              Edit Profile
             </Text>
           </TouchableOpacity>
         </View>
@@ -323,12 +306,13 @@ export function OverviewTab({
             <Text
               style={[styles.detailKey, { color: theme.colors.textSecondary }]}
             >
-              Category:
+              Category
             </Text>
             <Text
               style={[styles.detailVal, { color: theme.colors.textPrimary }]}
             >
-              {business.category?.toUpperCase() || 'STAY'}
+              {business.category?.replace(/_/g, ' ').toUpperCase() ||
+                'BUSINESS'}
             </Text>
           </View>
 
@@ -341,11 +325,17 @@ export function OverviewTab({
             <Text
               style={[styles.detailKey, { color: theme.colors.textSecondary }]}
             >
-              Verification:
+              Status
             </Text>
             <Badge
-              label={business.verificationStatus?.toUpperCase() || 'PENDING'}
-              variant={isVerified ? 'verified' : 'warning'}
+              label={statusDisplay.label}
+              variant={
+                statusDisplay.tone === 'verified'
+                  ? 'verified'
+                  : statusDisplay.tone === 'danger'
+                    ? 'danger'
+                    : 'warning'
+              }
             />
           </View>
 
@@ -358,7 +348,7 @@ export function OverviewTab({
             <Text
               style={[styles.detailKey, { color: theme.colors.textSecondary }]}
             >
-              City:
+              Location
             </Text>
             <Text
               style={[styles.detailVal, { color: theme.colors.textPrimary }]}
@@ -380,7 +370,7 @@ export function OverviewTab({
                   { color: theme.colors.textSecondary },
                 ]}
               >
-                Phone:
+                Phone
               </Text>
               <Text
                 style={[styles.detailVal, { color: theme.colors.textPrimary }]}
@@ -390,7 +380,7 @@ export function OverviewTab({
             </View>
           ) : null}
 
-          {business.whatsapp ? (
+          {business.whatsapp || business.whatsappNumber ? (
             <View
               style={[
                 styles.detailRow,
@@ -403,19 +393,19 @@ export function OverviewTab({
                   { color: theme.colors.textSecondary },
                 ]}
               >
-                WhatsApp:
+                WhatsApp
               </Text>
               <Text
                 style={[styles.detailVal, { color: theme.colors.textPrimary }]}
               >
-                {business.whatsapp}
+                {business.whatsapp || business.whatsappNumber}
               </Text>
             </View>
           ) : null}
         </View>
 
-        {/* Verification Request Action */}
-        {!isVerified && (
+        {/* Verification Action (shown once when not verified) */}
+        {!statusDisplay.isVerified && (
           <View
             style={[
               styles.verificationBox,
@@ -432,7 +422,9 @@ export function OverviewTab({
                   { color: theme.colors.textPrimary },
                 ]}
               >
-                {isPending ? 'Verification Under Review' : 'Get Verified Badge'}
+                {statusDisplay.isUnderReview
+                  ? 'Your business is under review'
+                  : 'Submit Business for Review'}
               </Text>
               <Text
                 style={[
@@ -440,33 +432,31 @@ export function OverviewTab({
                   { color: theme.colors.textSecondary },
                 ]}
               >
-                Verified sanctuaries get 3x higher traveler bookings and
-                priority search placement.
+                Verified businesses publish to traveler search and earn higher
+                booking trust.
               </Text>
             </View>
 
-            {isPending ? (
-              <TouchableOpacity
-                onPress={() => {
-                  haptics.selection();
-                  onRequestVerification();
-                }}
-                disabled={isRequestingVerification}
+            <TouchableOpacity
+              onPress={() => {
+                haptics.selection();
+                onRequestVerification();
+              }}
+              disabled={isRequestingVerification}
+              style={[
+                styles.verifyBtn,
+                { backgroundColor: theme.colors.primary },
+              ]}
+            >
+              <Text
                 style={[
-                  styles.verifyBtn,
-                  { backgroundColor: theme.colors.primary },
+                  styles.verifyBtnText,
+                  { color: theme.colors.textInverse },
                 ]}
               >
-                <Text
-                  style={[
-                    styles.verifyBtnText,
-                    { color: theme.colors.textInverse },
-                  ]}
-                >
-                  {isRequestingVerification ? 'Submitting...' : 'Request Audit'}
-                </Text>
-              </TouchableOpacity>
-            ) : null}
+                {isRequestingVerification ? 'Submitting...' : 'Submit Review'}
+              </Text>
+            </TouchableOpacity>
           </View>
         )}
       </View>
@@ -483,19 +473,19 @@ export function OverviewTab({
       >
         <View style={styles.rowBetween}>
           <Text
-            style={[
-              styles.sectionTitle,
-              { color: theme.isDark ? '#F8FAFC' : '#0F172A' },
-            ]}
+            style={[styles.sectionTitle, { color: theme.colors.textPrimary }]}
           >
-            Services & Packages ({safeServices.length})
+            Services ({counts.services})
           </Text>
           <TouchableOpacity
             onPress={() => {
               haptics.light();
               onAddService();
             }}
-            style={[styles.cardActionBtn, { backgroundColor: '#059669' }]}
+            style={[
+              styles.cardActionBtn,
+              { backgroundColor: theme.colors.primary },
+            ]}
           >
             <AppIcon name="plus" size={12} color={theme.colors.textInverse} />
             <Text
@@ -512,16 +502,15 @@ export function OverviewTab({
         <Text
           style={[styles.cardMetaText, { color: theme.colors.textSecondary }]}
         >
-          {safeServices.length} active service(s) listed for traveler
-          reservations.
+          {counts.services} service(s) configured for traveler bookings.
         </Text>
 
         <TouchableOpacity
           onPress={() => onNavigateTab('SERVICES')}
           style={styles.viewAllRow}
         >
-          <Text style={[styles.viewAllText, { color: '#059669' }]}>
-            View & Manage All Services →
+          <Text style={[styles.viewAllText, { color: theme.colors.primary }]}>
+            Manage Services →
           </Text>
         </TouchableOpacity>
       </View>
@@ -538,19 +527,19 @@ export function OverviewTab({
       >
         <View style={styles.rowBetween}>
           <Text
-            style={[
-              styles.sectionTitle,
-              { color: theme.isDark ? '#F8FAFC' : '#0F172A' },
-            ]}
+            style={[styles.sectionTitle, { color: theme.colors.textPrimary }]}
           >
-            Storefront & Gallery ({safeMedia.length})
+            Photos ({counts.photos})
           </Text>
           <TouchableOpacity
             onPress={() => {
               haptics.light();
               onAddPhoto();
             }}
-            style={[styles.cardActionBtn, { backgroundColor: '#059669' }]}
+            style={[
+              styles.cardActionBtn,
+              { backgroundColor: theme.colors.primary },
+            ]}
           >
             <AppIcon name="plus" size={12} color={theme.colors.textInverse} />
             <Text
@@ -567,7 +556,7 @@ export function OverviewTab({
         <Text
           style={[styles.cardMetaText, { color: theme.colors.textSecondary }]}
         >
-          {safeMedia.length} photos active on your public profile.
+          {counts.photos} photo(s) on your business profile.
         </Text>
 
         <TouchableOpacity
@@ -575,7 +564,7 @@ export function OverviewTab({
           style={styles.viewAllRow}
         >
           <Text style={[styles.viewAllText, { color: theme.colors.primary }]}>
-            View & Manage All Photos →
+            Manage Photos →
           </Text>
         </TouchableOpacity>
       </View>
@@ -671,6 +660,17 @@ const styles = StyleSheet.create({
   scoreValue: {
     fontSize: 18,
     fontWeight: '900',
+  },
+  progressTrack: {
+    height: 8,
+    borderRadius: 4,
+    overflow: 'hidden',
+    marginTop: 8,
+    marginBottom: 4,
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 4,
   },
   scoreSubtitle: {
     fontSize: 12,

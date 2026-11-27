@@ -20,12 +20,14 @@ import { haptics } from '../../../../../utils/haptics';
 interface BusinessReviewsSectionProps {
   reviews: BusinessReview[];
   services?: BusinessService[];
+  isOwnListing?: boolean;
   onWriteReview: (serviceId?: string) => void;
 }
 
 export function BusinessReviewsSection({
   reviews,
   services,
+  isOwnListing = false,
   onWriteReview,
 }: BusinessReviewsSectionProps) {
   const theme = useTheme();
@@ -63,7 +65,7 @@ export function BusinessReviewsSection({
     if (generalCount > 0 && tabs.length > 1) {
       tabs.push({
         key: 'general',
-        label: '🏛️ General Venue',
+        label: 'General Business',
         count: generalCount,
       });
     }
@@ -97,7 +99,7 @@ export function BusinessReviewsSection({
             variant="body"
             weight="bold"
             style={{
-              color: theme.isDark ? '#F8FAFC' : '#0F172A',
+              color: theme.colors.textPrimary,
               fontSize: 18,
               letterSpacing: -0.2,
             }}
@@ -107,37 +109,39 @@ export function BusinessReviewsSection({
           <Typography
             variant="caption"
             style={{
-              color: theme.isDark ? '#94A3B8' : '#64748B',
+              color: theme.colors.textSecondary,
               marginTop: 2,
             }}
           >
-            Direct authenticated reviews for services & venue stays
+            Direct authenticated reviews for services & stays
           </Typography>
         </View>
 
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={() => {
-            haptics.selection();
-            onWriteReview();
-          }}
-          style={[
-            styles.writeBtn,
-            {
-              backgroundColor: theme.colors.surface,
-              borderColor: theme.colors.borderLight,
-            },
-          ]}
-        >
-          <AppIcon name="edit" size={13} color={theme.colors.primary} />
-          <Typography
-            variant="caption"
-            weight="bold"
-            style={{ color: theme.colors.primary, fontSize: 12 }}
+        {!isOwnListing ? (
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => {
+              haptics.selection();
+              onWriteReview();
+            }}
+            style={[
+              styles.writeBtn,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.borderLight,
+              },
+            ]}
           >
-            Write Review
-          </Typography>
-        </TouchableOpacity>
+            <AppIcon name="edit" size={13} color={theme.colors.primary} />
+            <Typography
+              variant="caption"
+              weight="bold"
+              style={{ color: theme.colors.primary, fontSize: 12 }}
+            >
+              Write Review
+            </Typography>
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       {/* Service-Based Filter Chips */}

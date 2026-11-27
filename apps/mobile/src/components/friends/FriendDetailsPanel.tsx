@@ -26,6 +26,8 @@ import {
 } from '../../hooks/useFriends';
 
 import { Avatar } from '../ui/Avatar';
+import { Card } from '../ui/Card';
+import { AmountText } from '../ui/AmountText';
 import AppIcon from '../common/AppIcon';
 import GlobalLoader from '../common/GlobalLoader';
 import { TravelTimeline } from './TravelTimeline';
@@ -43,28 +45,28 @@ function BentoStatsGrid({ details, theme }: { details: any; theme: Theme }) {
       title: 'TRIPS TOGETHER',
       value: details.tripsTogether || details.totalSharedTrips || 0,
       icon: 'map-pin',
-      color: theme.colors.primary,
+      color: theme.colors.accent,
       sub: `${details.countries?.length || 0} destinations`,
     },
     {
       title: 'CITIES EXPLORED',
       value: details.cities?.length || 0,
       icon: 'globe',
-      color: theme.colors.info,
+      color: theme.colors.textSecondary,
       sub: 'Visited jointly',
     },
     {
       title: 'TRAVEL SYNERGY',
       value: `${details.travelScore || 96}%`,
       icon: 'zap',
-      color: theme.colors.success,
+      color: theme.colors.positive,
       sub: 'Compatibility score',
     },
     {
       title: 'SHARED EXPENSES',
       value: `₹${Number(details.expensesTogether || 0).toLocaleString('en-IN')}`,
       icon: 'credit-card',
-      color: theme.colors.purple || theme.colors.accent,
+      color: theme.colors.accent,
       sub: 'Total volume split',
     },
   ];
@@ -77,10 +79,8 @@ function BentoStatsGrid({ details, theme }: { details: any; theme: Theme }) {
           style={[
             statsStyles.tile,
             {
-              backgroundColor: theme.isDark
-                ? 'rgba(30, 41, 59, 0.65)'
-                : 'rgba(255, 255, 255, 0.85)',
-              borderColor: theme.colors.borderLight,
+              backgroundColor: theme.colors.surfaceElevated,
+              borderColor: theme.colors.border,
             },
           ]}
         >
@@ -88,12 +88,21 @@ function BentoStatsGrid({ details, theme }: { details: any; theme: Theme }) {
             <View
               style={[
                 statsStyles.iconAura,
-                { backgroundColor: `${stat.color}18` },
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
+                },
               ]}
             >
-              <AppIcon name={stat.icon as any} size={15} color={stat.color} />
+              <AppIcon name={stat.icon as any} size={14} color={stat.color} />
             </View>
-            <Text style={[statsStyles.statLabel, { color: stat.color }]}>
+            <Text
+              style={[
+                statsStyles.statLabel,
+                { color: theme.colors.textSecondary },
+              ]}
+            >
               {stat.title}
             </Text>
           </View>
@@ -103,7 +112,7 @@ function BentoStatsGrid({ details, theme }: { details: any; theme: Theme }) {
             {stat.value}
           </Text>
           <Text
-            style={[statsStyles.statSub, { color: theme.colors.textSecondary }]}
+            style={[statsStyles.statSub, { color: theme.colors.textTertiary }]}
           >
             {stat.sub}
           </Text>
@@ -125,38 +134,44 @@ function SharedFinancesCard({
   const balance = Number(details.settlementBalance || 0);
   const isOwed = balance > 0;
   const isSettled = balance === 0;
-
-  const gradientColors: [string, string, ...string[]] = theme.isDark
-    ? ['#0B0F19', '#111827', '#1E1B4B']
-    : ['#1E293B', '#0F172A', '#1E3A8A'];
+  const statusColor = isSettled
+    ? theme.colors.textSecondary
+    : isOwed
+      ? theme.colors.positive
+      : theme.colors.negative;
 
   return (
-    <LinearGradient
-      colors={gradientColors}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={financeStyles.card}
-    >
+    <Card variant="outlined" padding={18} style={financeStyles.card}>
       <View style={financeStyles.topRow}>
         <View>
           <View style={financeStyles.labelRow}>
             <AppIcon
               name="credit-card"
               size={13}
-              color="rgba(255,255,255,0.7)"
+              color={theme.colors.textTertiary}
             />
-            <Text style={financeStyles.cardLabel}>COLLABORATIVE LEDGER</Text>
+            <Text
+              style={[
+                financeStyles.cardLabel,
+                { color: theme.colors.textTertiary },
+              ]}
+            >
+              COLLABORATIVE LEDGER
+            </Text>
           </View>
+          <AmountText
+            amount={balance}
+            showSign={!isSettled}
+            polarity={isSettled ? 'neutral' : isOwed ? 'positive' : 'negative'}
+            variant="display"
+            style={{ marginTop: 4 }}
+          />
           <Text
             style={[
-              financeStyles.mainBalance,
-              { color: isSettled ? '#FFFFFF' : isOwed ? '#34D399' : '#F87171' },
+              financeStyles.balanceSub,
+              { color: theme.colors.textSecondary },
             ]}
           >
-            {isSettled ? '' : isOwed ? '+' : '−'}₹
-            {Math.abs(balance).toLocaleString('en-IN')}
-          </Text>
-          <Text style={financeStyles.balanceSub}>
             {isSettled
               ? 'All shared costs are settled'
               : isOwed
@@ -169,11 +184,9 @@ function SharedFinancesCard({
           style={[
             financeStyles.statusPill,
             {
-              backgroundColor: isSettled
-                ? 'rgba(255,255,255,0.12)'
-                : isOwed
-                  ? 'rgba(16,185,129,0.25)'
-                  : 'rgba(239,68,68,0.25)',
+              backgroundColor: theme.colors.surfaceElevated,
+              borderWidth: 1,
+              borderColor: theme.colors.border,
             },
           ]}
         >
@@ -186,14 +199,9 @@ function SharedFinancesCard({
                   : 'arrow-up-right'
             }
             size={13}
-            color={isSettled ? '#FFF' : isOwed ? '#34D399' : '#F87171'}
+            color={statusColor}
           />
-          <Text
-            style={[
-              financeStyles.statusPillText,
-              { color: isSettled ? '#FFF' : isOwed ? '#34D399' : '#F87171' },
-            ]}
-          >
+          <Text style={[financeStyles.statusPillText, { color: statusColor }]}>
             {isSettled ? 'Settled' : isOwed ? 'To Receive' : 'To Pay'}
           </Text>
         </View>
@@ -208,11 +216,19 @@ function SharedFinancesCard({
           }}
           style={({ pressed }) => [
             financeStyles.settleBtn,
+            { backgroundColor: theme.colors.accent },
             pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
           ]}
         >
-          <AppIcon name="refresh-cw" size={14} color="#FFFFFF" />
-          <Text style={financeStyles.settleBtnText}>Settle Up Now</Text>
+          <AppIcon name="refresh-cw" size={14} color={theme.colors.accentOn} />
+          <Text
+            style={[
+              financeStyles.settleBtnText,
+              { color: theme.colors.accentOn },
+            ]}
+          >
+            Settle Up Now
+          </Text>
         </Pressable>
 
         <Pressable
@@ -222,18 +238,30 @@ function SharedFinancesCard({
           }}
           style={({ pressed }) => [
             financeStyles.viewLogsBtn,
+            {
+              backgroundColor: theme.colors.surfaceElevated,
+              borderWidth: 1,
+              borderColor: theme.colors.border,
+            },
             pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
           ]}
         >
-          <Text style={financeStyles.viewLogsText}>Ledger Details</Text>
+          <Text
+            style={[
+              financeStyles.viewLogsText,
+              { color: theme.colors.textPrimary },
+            ]}
+          >
+            Ledger Details
+          </Text>
           <AppIcon
             name="chevron-right"
             size={14}
-            color="rgba(255,255,255,0.8)"
+            color={theme.colors.textSecondary}
           />
         </Pressable>
       </View>
-    </LinearGradient>
+    </Card>
   );
 }
 
@@ -264,12 +292,8 @@ function RecentTripsSection({ trips, theme }: { trips: any[]; theme: Theme }) {
             style={({ pressed }) => [
               tripStyles.card,
               {
-                backgroundColor: theme.isDark
-                  ? 'rgba(30, 41, 59, 0.7)'
-                  : 'rgba(255, 255, 255, 0.95)',
-                borderColor: theme.isDark
-                  ? 'rgba(255, 255, 255, 0.08)'
-                  : 'rgba(226, 232, 240, 0.9)',
+                backgroundColor: theme.colors.surfaceElevated,
+                borderColor: theme.colors.border,
               },
               pressed && { opacity: 0.88, transform: [{ scale: 0.98 }] },
             ]}
@@ -363,7 +387,7 @@ export function FriendDetailsPanel({
         <GlobalLoader
           variant="inline"
           size="large"
-          color={theme.colors.primary}
+          color={theme.colors.accent}
         />
         <Text
           style={[styles.loadingText, { color: theme.colors.textSecondary }]}
@@ -374,9 +398,7 @@ export function FriendDetailsPanel({
     );
   }
 
-  const surfaceBg = theme.isDark
-    ? 'rgba(15, 23, 42, 0.95)'
-    : 'rgba(255, 255, 255, 0.95)';
+  const surfaceBg = theme.colors.surface;
 
   return (
     <Animated.View
@@ -404,7 +426,11 @@ export function FriendDetailsPanel({
             />
           ) : (
             <LinearGradient
-              colors={['#1E293B', '#0F172A', '#0284C7']}
+              colors={[
+                theme.colors.surfaceElevated,
+                theme.colors.surface,
+                theme.colors.background,
+              ]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={StyleSheet.absoluteFill}
@@ -443,12 +469,8 @@ export function FriendDetailsPanel({
                 style={({ pressed }) => [
                   styles.headerIconBtn,
                   {
-                    backgroundColor: theme.isDark
-                      ? 'rgba(30, 41, 59, 0.85)'
-                      : 'rgba(255, 255, 255, 0.9)',
-                    borderColor: theme.isDark
-                      ? 'rgba(255, 255, 255, 0.1)'
-                      : 'rgba(226, 232, 240, 0.9)',
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderColor: theme.colors.border,
                   },
                   pressed && { opacity: 0.8, transform: [{ scale: 0.96 }] },
                 ]}
@@ -457,7 +479,7 @@ export function FriendDetailsPanel({
                 <AppIcon
                   name="message-circle"
                   size={16}
-                  color={theme.colors.primary}
+                  color={theme.colors.accent}
                 />
               </Pressable>
 
@@ -468,11 +490,19 @@ export function FriendDetailsPanel({
                 }}
                 style={({ pressed }) => [
                   styles.planTripBtn,
+                  { backgroundColor: theme.colors.accent },
                   pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
                 ]}
               >
-                <AppIcon name="plus" size={14} color="#FFFFFF" />
-                <Text style={styles.planTripBtnText}>Plan Trip</Text>
+                <AppIcon name="plus" size={14} color={theme.colors.accentOn} />
+                <Text
+                  style={[
+                    styles.planTripBtnText,
+                    { color: theme.colors.accentOn },
+                  ]}
+                >
+                  Plan Trip
+                </Text>
               </Pressable>
 
               <Pressable
@@ -483,12 +513,8 @@ export function FriendDetailsPanel({
                 style={({ pressed }) => [
                   styles.headerIconBtn,
                   {
-                    backgroundColor: theme.isDark
-                      ? 'rgba(30, 41, 59, 0.85)'
-                      : 'rgba(255, 255, 255, 0.9)',
-                    borderColor: theme.isDark
-                      ? 'rgba(255, 255, 255, 0.1)'
-                      : 'rgba(226, 232, 240, 0.9)',
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderColor: theme.colors.border,
                   },
                   pressed && { opacity: 0.8, transform: [{ scale: 0.96 }] },
                 ]}
@@ -520,14 +546,22 @@ export function FriendDetailsPanel({
                 style={[
                   styles.verifiedBadge,
                   {
-                    backgroundColor: theme.isDark
-                      ? 'rgba(37,99,235,0.15)'
-                      : '#EFF6FF',
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderWidth: 1,
+                    borderColor: theme.colors.border,
                   },
                 ]}
               >
-                <AppIcon name="check-circle" size={12} color="#2563EB" />
-                <Text style={styles.verifiedText}>Verified</Text>
+                <AppIcon
+                  name="check-circle"
+                  size={12}
+                  color={theme.colors.accent}
+                />
+                <Text
+                  style={[styles.verifiedText, { color: theme.colors.accent }]}
+                >
+                  Verified
+                </Text>
               </View>
             </View>
             <Text
@@ -546,12 +580,8 @@ export function FriendDetailsPanel({
               style={[
                 styles.achieveBadge,
                 {
-                  backgroundColor: theme.isDark
-                    ? 'rgba(30, 41, 59, 0.7)'
-                    : 'rgba(241, 245, 249, 0.9)',
-                  borderColor: theme.isDark
-                    ? 'rgba(255, 255, 255, 0.08)'
-                    : 'rgba(226, 232, 240, 0.9)',
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderColor: theme.colors.border,
                 },
               ]}
             >
@@ -569,12 +599,8 @@ export function FriendDetailsPanel({
               style={[
                 styles.achieveBadge,
                 {
-                  backgroundColor: theme.isDark
-                    ? 'rgba(30, 41, 59, 0.7)'
-                    : 'rgba(241, 245, 249, 0.9)',
-                  borderColor: theme.isDark
-                    ? 'rgba(255, 255, 255, 0.08)'
-                    : 'rgba(226, 232, 240, 0.9)',
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderColor: theme.colors.border,
                 },
               ]}
             >
@@ -716,18 +742,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#2563EB',
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 14,
     ...Platform.select({
       web: {
-        boxShadow: '0 4px 14px rgba(37,99,235,0.3)',
+        boxShadow: '0 4px 14px rgba(0,0,0,0.2)',
       } as any,
       default: {
-        shadowColor: '#2563EB',
+        shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.25,
+        shadowOpacity: 0.2,
         shadowRadius: 6,
         elevation: 3,
       },
@@ -764,9 +789,9 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   verifiedText: {
-    color: '#2563EB',
+    color: '#10B981',
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   memberSince: {
     fontSize: 12.5,
@@ -815,21 +840,9 @@ const statsStyles = StyleSheet.create({
     flex: 1,
     minWidth: 140,
     padding: 14,
-    borderRadius: 18,
+    borderRadius: 16,
     borderWidth: 1,
     gap: 4,
-    ...Platform.select({
-      web: {
-        boxShadow: '0 4px 16px rgba(0,0,0,0.03)',
-      } as any,
-      default: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.04,
-        shadowRadius: 6,
-        elevation: 2,
-      },
-    }),
   },
   topRow: {
     flexDirection: 'row',
@@ -846,12 +859,12 @@ const statsStyles = StyleSheet.create({
   },
   statLabel: {
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: 0.5,
   },
   statValue: {
     fontSize: 20,
-    fontWeight: '900',
+    fontWeight: '800',
     letterSpacing: -0.5,
   },
   statSub: {
@@ -862,21 +875,7 @@ const statsStyles = StyleSheet.create({
 
 const financeStyles = StyleSheet.create({
   card: {
-    borderRadius: 22,
-    padding: 20,
-    gap: 18,
-    ...Platform.select({
-      web: {
-        boxShadow: '0 10px 30px rgba(15, 23, 42, 0.25)',
-      } as any,
-      default: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.18,
-        shadowRadius: 12,
-        elevation: 5,
-      },
-    }),
+    gap: 16,
   },
   topRow: {
     flexDirection: 'row',
@@ -890,9 +889,8 @@ const financeStyles = StyleSheet.create({
   },
   cardLabel: {
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: 0.8,
-    color: 'rgba(255,255,255,0.7)',
   },
   mainBalance: {
     fontSize: 30,
@@ -901,8 +899,7 @@ const financeStyles = StyleSheet.create({
     marginTop: 4,
   },
   balanceSub: {
-    fontSize: 11.5,
-    color: 'rgba(255,255,255,0.7)',
+    fontSize: 12,
     fontWeight: '500',
     marginTop: 2,
   },
@@ -916,7 +913,7 @@ const financeStyles = StyleSheet.create({
   },
   statusPillText: {
     fontSize: 10.5,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   actionRow: {
     flexDirection: 'row',
@@ -928,26 +925,12 @@ const financeStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: '#10B981',
     paddingVertical: 12,
-    borderRadius: 14,
-    ...Platform.select({
-      web: {
-        boxShadow: '0 4px 14px rgba(16,185,129,0.3)',
-      } as any,
-      default: {
-        shadowColor: '#10B981',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.2,
-        shadowRadius: 6,
-        elevation: 3,
-      },
-    }),
+    borderRadius: 12,
   },
   settleBtnText: {
-    color: '#FFFFFF',
     fontSize: 12.5,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   viewLogsBtn: {
     flex: 1,
@@ -955,14 +938,12 @@ const financeStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: 'rgba(255,255,255,0.12)',
     paddingVertical: 12,
-    borderRadius: 14,
+    borderRadius: 12,
   },
   viewLogsText: {
-    color: '#FFFFFF',
     fontSize: 12.5,
-    fontWeight: '700',
+    fontWeight: '600',
   },
 });
 

@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import { useTheme } from '../../providers/ThemeProvider';
 import { Typography } from '../ui/Typography';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import AppIcon from '../common/AppIcon';
 import { BookingRequest } from '../../types/local.types';
 import { formatCurrency, formatAmount } from '../../utils/formatters';
@@ -158,10 +158,10 @@ export function BookingCard({
         return {
           label: 'COMPLETED',
           icon: 'check-circle',
-          color: theme.colors.primary,
-          bg: theme.colors.primaryBg,
-          border: theme.colors.primary,
-          glowDot: theme.colors.primary,
+          color: theme.colors.accent,
+          bg: theme.colors.surfaceElevated,
+          border: theme.colors.accent,
+          glowDot: theme.colors.accent,
         };
       case 'DECLINED':
         return {
@@ -312,14 +312,14 @@ export function BookingCard({
       onPress={handleCardPress}
       style={styles.touchable}
     >
-      <GlassCard
-        variant="subtle"
-        padding="none"
+      <Card
+        variant="outlined"
+        padding={0}
         style={[
           styles.card,
           {
-            backgroundColor: theme.colors.card,
-            borderColor: theme.colors.borderLight,
+            backgroundColor: theme.colors.surface,
+            borderColor: theme.colors.border,
           },
         ]}
       >
@@ -392,7 +392,7 @@ export function BookingCard({
             <Typography
               variant="caption"
               weight="bold"
-              style={[styles.categoryTag, { color: theme.colors.primary }]}
+              style={[styles.categoryTag, { color: theme.colors.accent }]}
             >
               {categoryMeta.label.toUpperCase()}
             </Typography>
@@ -462,7 +462,7 @@ export function BookingCard({
                 <AppIcon
                   name="calendar"
                   size={12}
-                  color={theme.colors.primary}
+                  color={theme.colors.accent}
                 />
                 <Typography
                   variant="caption"
@@ -503,7 +503,7 @@ export function BookingCard({
             {/* Column 2: Unit / Room */}
             <View style={[styles.specColumn, { flex: 1.3 }]}>
               <View style={styles.specIconTitle}>
-                <AppIcon name="tag" size={12} color={theme.colors.primary} />
+                <AppIcon name="tag" size={12} color={theme.colors.accent} />
                 <Typography
                   variant="caption"
                   weight="bold"
@@ -543,7 +543,7 @@ export function BookingCard({
             {/* Column 3: Guests */}
             <View style={styles.specColumn}>
               <View style={styles.specIconTitle}>
-                <AppIcon name="users" size={12} color={theme.colors.primary} />
+                <AppIcon name="users" size={12} color={theme.colors.accent} />
                 <Typography
                   variant="caption"
                   weight="bold"
@@ -561,20 +561,34 @@ export function BookingCard({
                 style={[styles.specValue, { color: theme.colors.textPrimary }]}
                 numberOfLines={1}
               >
-                {booking?.guestCount || 1}{' '}
-                {(booking?.guestCount || 1) === 1 ? 'Guest' : 'Guests'}
+                {(booking as any)?.guestCount ||
+                  (booking as any)?.requestedDates?.partySize ||
+                  (booking as any)?.requestedDates?.quantity ||
+                  1}{' '}
+                {((booking as any)?.guestCount ||
+                  (booking as any)?.requestedDates?.partySize ||
+                  (booking as any)?.requestedDates?.quantity ||
+                  1) === 1
+                  ? 'Guest'
+                  : 'Guests'}
               </Typography>
               <Typography
                 variant="caption"
                 style={[styles.specSub, { color: theme.colors.textSecondary }]}
               >
-                Confirmed
+                {normalizedStatus === 'ACCEPTED' ||
+                normalizedStatus === 'CONFIRMED' ||
+                normalizedStatus === 'COMPLETED'
+                  ? 'Confirmed'
+                  : 'Requested'}
               </Typography>
             </View>
           </View>
 
           {/* Optional Booking Note Bubble */}
-          {booking?.notes ? (
+          {booking?.notes ||
+          (booking as any)?.travelerNote ||
+          (booking as any)?.requestedDates?.notes ? (
             <View
               style={[
                 styles.noteBanner,
@@ -594,15 +608,23 @@ export function BookingCard({
                 style={[styles.noteText, { color: theme.colors.textSecondary }]}
                 numberOfLines={1}
               >
-                Note: {booking.notes}
+                Note:{' '}
+                {booking?.notes ||
+                  (booking as any)?.travelerNote ||
+                  (booking as any)?.requestedDates?.notes}
               </Typography>
             </View>
           ) : null}
 
-          {/* Rejection / Decline Reason Banner */}
+          {/* Rejection / Cancellation / Decline Reason Banner */}
           {(normalizedStatus === 'DECLINED' ||
-            normalizedStatus === 'REJECTED') &&
-          (booking.rejectionReason || (booking as any).reason) ? (
+            normalizedStatus === 'REJECTED' ||
+            normalizedStatus === 'CANCELLED' ||
+            normalizedStatus === 'EXPIRED') &&
+          (booking.rejectionReason ||
+            (booking as any).cancellationReason ||
+            (booking as any).vendorNote ||
+            (booking as any).reason) ? (
             <View
               style={[
                 styles.rejectionNoticeBox,
@@ -628,7 +650,11 @@ export function BookingCard({
                 }}
                 numberOfLines={2}
               >
-                Reason: {booking.rejectionReason || (booking as any).reason}
+                Reason:{' '}
+                {booking.rejectionReason ||
+                  (booking as any).cancellationReason ||
+                  (booking as any).vendorNote ||
+                  (booking as any).reason}
               </Typography>
             </View>
           ) : null}
@@ -639,21 +665,21 @@ export function BookingCard({
               style={[
                 styles.completedNoticeBox,
                 {
-                  backgroundColor: theme.colors.primaryBg,
-                  borderColor: theme.colors.borderLight,
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderColor: theme.colors.border,
                 },
               ]}
             >
               <AppIcon
                 name="check-circle"
                 size={12}
-                color={theme.colors.primary}
+                color={theme.colors.accent}
               />
               <Typography
                 variant="caption"
                 weight="bold"
                 style={{
-                  color: theme.colors.primary,
+                  color: theme.colors.accent,
                   fontSize: 11,
                 }}
               >
@@ -691,22 +717,44 @@ export function BookingCard({
               >
                 {formattedPrice}
               </Typography>
-              <View
-                style={[
-                  styles.guaranteedPill,
-                  {
-                    backgroundColor: theme.colors.successBg,
-                  },
-                ]}
-              >
-                <Typography
-                  variant="caption"
-                  weight="bold"
-                  style={{ color: theme.colors.success, fontSize: 10 }}
+              {normalizedStatus === 'ACCEPTED' ||
+              normalizedStatus === 'CONFIRMED' ||
+              normalizedStatus === 'COMPLETED' ? (
+                <View
+                  style={[
+                    styles.guaranteedPill,
+                    {
+                      backgroundColor: theme.colors.successBg,
+                    },
+                  ]}
                 >
-                  ✓ Locked
-                </Typography>
-              </View>
+                  <Typography
+                    variant="caption"
+                    weight="bold"
+                    style={{ color: theme.colors.success, fontSize: 10 }}
+                  >
+                    ✓ Locked
+                  </Typography>
+                </View>
+              ) : normalizedStatus === 'REQUESTED' ||
+                normalizedStatus === 'PENDING' ? (
+                <View
+                  style={[
+                    styles.guaranteedPill,
+                    {
+                      backgroundColor: theme.colors.warningBg,
+                    },
+                  ]}
+                >
+                  <Typography
+                    variant="caption"
+                    weight="bold"
+                    style={{ color: theme.colors.warning, fontSize: 10 }}
+                  >
+                    Pending
+                  </Typography>
+                </View>
+              ) : null}
             </View>
           </View>
 
@@ -744,7 +792,7 @@ export function BookingCard({
                       <Typography
                         variant="caption"
                         weight="bold"
-                        style={{ color: theme.colors.textInverse }}
+                        style={{ color: theme.colors.accentOn }}
                       >
                         Accept
                       </Typography>
@@ -786,7 +834,7 @@ export function BookingCard({
                         normalizedStatus === 'ACCEPTED' ||
                         normalizedStatus === 'CONFIRMED'
                           ? theme.colors.success
-                          : theme.colors.primary,
+                          : theme.colors.accent,
                     },
                   ]}
                 >
@@ -794,7 +842,7 @@ export function BookingCard({
                     variant="caption"
                     weight="bold"
                     style={{
-                      color: theme.colors.textInverse,
+                      color: theme.colors.accentOn,
                       fontSize: 12,
                       letterSpacing: 0.2,
                     }}
@@ -809,7 +857,7 @@ export function BookingCard({
                   <AppIcon
                     name="arrow-right"
                     size={12}
-                    color={theme.colors.textInverse}
+                    color={theme.colors.accentOn}
                     style={{ marginLeft: 4 }}
                   />
                 </View>
@@ -817,7 +865,7 @@ export function BookingCard({
             )}
           </View>
         </View>
-      </GlassCard>
+      </Card>
     </TouchableOpacity>
   );
 }
@@ -897,7 +945,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     overflow: 'hidden',
     position: 'relative',
-    backgroundColor: '#1E293B',
+    backgroundColor: '#141416',
   },
   thumbnail: {
     width: '100%',

@@ -18,8 +18,10 @@ import Animated, { FadeInDown, Layout } from 'react-native-reanimated';
 import GlobalLoader from '../../components/common/GlobalLoader';
 import AppIcon from '../../components/common/AppIcon';
 import { GlobalBackground } from '../../components/ui/GlobalBackground';
+import { Card } from '../../components/ui/Card';
 import { Avatar } from '../../components/ui/Avatar';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { typeScale, radius } from '@tripsplit/design-system';
 import {
   usePendingInvitations,
   useAcceptInvitation,
@@ -172,16 +174,19 @@ export default function InvitationsScreen() {
         layout={Layout.springify()}
         style={styles.cardCol}
       >
-        <View
-          style={[
-            styles.invitationCard,
-            { backgroundColor: theme.colors.surface },
-          ]}
-        >
+        <Card variant="outlined" padding={16} style={styles.invitationCard}>
           {/* Card Top: Type Pill & Icon */}
           <View style={styles.cardHeader}>
-            <View style={[styles.iconAura, { backgroundColor: '#EFF6FF' }]}>
-              <AppIcon name="mail" size={18} color="#2563EB" />
+            <View
+              style={[
+                styles.iconAura,
+                {
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderColor: theme.colors.border,
+                },
+              ]}
+            >
+              <AppIcon name="mail" size={18} color={theme.colors.accent} />
             </View>
 
             <View style={styles.headerTextGroup}>
@@ -189,7 +194,7 @@ export default function InvitationsScreen() {
                 <View
                   style={[
                     styles.typeBadge,
-                    { backgroundColor: 'rgba(37,99,235,0.12)' },
+                    { backgroundColor: `${theme.colors.accent}1A` },
                   ]}
                 >
                   <Text style={styles.typeBadgeText}>TRIP INVITATION</Text>
@@ -197,8 +202,8 @@ export default function InvitationsScreen() {
               </View>
               <Text
                 style={[
-                  styles.tripTitleText,
-                  { color: theme.colors.textPrimary },
+                  typeScale.body,
+                  { color: theme.colors.textPrimary, fontWeight: '700' },
                 ]}
                 numberOfLines={1}
               >
@@ -216,14 +221,13 @@ export default function InvitationsScreen() {
                   <AppIcon
                     name="calendar"
                     size={12}
-                    color={theme.colors.primary}
+                    color={theme.colors.accent}
                   />
                   <Text
-                    style={{
-                      fontSize: 12,
-                      fontWeight: '500',
-                      color: theme.colors.textSecondary,
-                    }}
+                    style={[
+                      typeScale.caption,
+                      { color: theme.colors.textSecondary, fontWeight: '500' },
+                    ]}
                   >
                     {format(new Date(item.tripId.startDate), 'MMM d')} –{' '}
                     {format(new Date(item.tripId.endDate), 'MMM d, yyyy')}
@@ -237,7 +241,10 @@ export default function InvitationsScreen() {
           <View
             style={[
               styles.inviterBlock,
-              { backgroundColor: theme.colors.background },
+              {
+                backgroundColor: theme.colors.surfaceElevated,
+                borderColor: theme.colors.border,
+              },
             ]}
           >
             <Avatar
@@ -247,17 +254,18 @@ export default function InvitationsScreen() {
             />
             <View style={{ flex: 1, gap: 1 }}>
               <Text
-                style={[
-                  styles.inviterSub,
-                  { color: theme.colors.textTertiary },
-                ]}
+                style={[typeScale.micro, { color: theme.colors.textTertiary }]}
               >
                 Invited by
               </Text>
               <Text
                 style={[
-                  styles.inviterName,
-                  { color: theme.colors.textPrimary },
+                  typeScale.body,
+                  {
+                    fontSize: 14,
+                    color: theme.colors.textPrimary,
+                    fontWeight: '700',
+                  },
                 ]}
                 numberOfLines={1}
               >
@@ -271,7 +279,10 @@ export default function InvitationsScreen() {
             <View
               style={[
                 styles.messageBox,
-                { backgroundColor: theme.colors.background },
+                {
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderColor: theme.colors.border,
+                },
               ]}
             >
               <AppIcon
@@ -302,7 +313,7 @@ export default function InvitationsScreen() {
                 pressed && { opacity: 0.88, transform: [{ scale: 0.98 }] },
               ]}
             >
-              <AppIcon name="check" size={14} color="#FFFFFF" />
+              <AppIcon name="check" size={14} color={theme.colors.accentOn} />
               <Text style={styles.acceptBtnText}>Accept & Join</Text>
             </Pressable>
 
@@ -312,19 +323,15 @@ export default function InvitationsScreen() {
               style={({ pressed }) => [
                 styles.actionBtn,
                 styles.declineBtn,
-                {
-                  borderColor: theme.isDark
-                    ? 'rgba(255,255,255,0.1)'
-                    : 'rgba(0,0,0,0.08)',
-                },
+                { borderColor: theme.colors.border },
                 pressed && { opacity: 0.88, transform: [{ scale: 0.98 }] },
               ]}
             >
-              <AppIcon name="x" size={14} color="#EF4444" />
+              <AppIcon name="x" size={14} color={theme.colors.negative} />
               <Text style={styles.declineBtnText}>Decline</Text>
             </Pressable>
           </View>
-        </View>
+        </Card>
       </Animated.View>
     );
   };
@@ -432,39 +439,38 @@ export default function InvitationsScreen() {
       >
         {/* Top Bento Status Tile */}
         {pendingInvites.length > 0 && (
-          <View
-            style={[
-              styles.overviewTile,
-              { backgroundColor: theme.colors.surface },
-            ]}
-          >
+          <Card variant="outlined" padding={16} style={styles.overviewTile}>
             <View style={styles.overviewTopRow}>
               <View
                 style={[
                   styles.overviewIconWrap,
-                  { backgroundColor: '#EFF6FF' },
+                  {
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderColor: theme.colors.border,
+                    borderWidth: 1,
+                  },
                 ]}
               >
-                <AppIcon name="inbox" size={16} color="#2563EB" />
+                <AppIcon name="inbox" size={16} color={theme.colors.accent} />
               </View>
               <Text style={styles.overviewTag}>EXPEDITION ACCESS</Text>
             </View>
             <Text
               style={[
-                styles.overviewTitle,
-                { color: theme.colors.textPrimary },
+                typeScale.body,
+                { color: theme.colors.textPrimary, fontWeight: '700' },
               ]}
             >
               You have {pendingInvites.length} trip invite
               {pendingInvites.length !== 1 ? 's' : ''} awaiting your response
             </Text>
             <Text
-              style={[styles.overviewSub, { color: theme.colors.textTertiary }]}
+              style={[typeScale.caption, { color: theme.colors.textTertiary }]}
             >
               Accepting will grant you full access to trip itineraries, group
               chats, and expense split tracking.
             </Text>
-          </View>
+          </Card>
         )}
 
         <FlatList
@@ -534,9 +540,7 @@ function createStyles(theme: Theme) {
       paddingHorizontal: 16,
       paddingBottom: 12,
       borderBottomWidth: 1,
-      borderBottomColor: theme.isDark
-        ? 'rgba(255,255,255,0.06)'
-        : 'rgba(15,23,42,0.05)',
+      borderBottomColor: theme.colors.border,
       zIndex: 10,
     },
     headerInner: {
@@ -555,24 +559,21 @@ function createStyles(theme: Theme) {
       gap: 12,
     },
     headerBtn: {
-      width: 36,
-      height: 36,
+      width: 38,
+      height: 38,
       borderRadius: 12,
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1,
-      borderColor: theme.isDark
-        ? 'rgba(255,255,255,0.06)'
-        : 'rgba(15,23,42,0.05)',
+      borderColor: theme.colors.border,
     },
     headerTitle: {
-      fontSize: 18,
-      fontWeight: '900',
-      letterSpacing: -0.4,
+      ...typeScale.title,
+      fontSize: 20,
+      fontWeight: '700',
     },
     headerSub: {
-      fontSize: 12,
-      fontWeight: '500',
+      ...typeScale.caption,
       marginTop: 1,
     },
     headerActions: {
@@ -584,7 +585,7 @@ function createStyles(theme: Theme) {
     // Main Container
     mainWrapper: {
       flex: 1,
-      paddingTop: 16,
+      paddingTop: 14,
       paddingHorizontal: 16,
       gap: 14,
     },
@@ -597,32 +598,6 @@ function createStyles(theme: Theme) {
 
     // Bento Overview Tile
     overviewTile: {
-      borderRadius: 20,
-      padding: 16,
-      borderWidth: 1,
-      borderColor: theme.isDark
-        ? 'rgba(255,255,255,0.06)'
-        : 'rgba(15,23,42,0.05)',
-
-      ...Platform.select({
-        web: {
-          boxShadow: '0 4px 16px rgba(0,0,0,0.02)',
-        } as any,
-
-        default: {
-          shadowColor: '#000',
-
-          shadowOffset: {
-            width: 0,
-            height: 4,
-          },
-
-          shadowOpacity: 0.1,
-          shadowRadius: 10,
-          elevation: 4,
-        },
-      }),
-
       gap: 6,
     },
     overviewTopRow: {
@@ -632,27 +607,17 @@ function createStyles(theme: Theme) {
       marginBottom: 2,
     },
     overviewIconWrap: {
-      width: 26,
-      height: 26,
+      width: 28,
+      height: 28,
       borderRadius: 8,
       alignItems: 'center',
       justifyContent: 'center',
     },
     overviewTag: {
-      fontSize: 9.5,
-      fontWeight: '800',
-      color: '#2563EB',
+      fontSize: 10,
+      fontWeight: '700',
+      color: theme.colors.accent,
       letterSpacing: 0.6,
-    },
-    overviewTitle: {
-      fontSize: 15,
-      fontWeight: '800',
-      letterSpacing: -0.2,
-    },
-    overviewSub: {
-      fontSize: 12,
-      lineHeight: 17,
-      fontWeight: '500',
     },
 
     // List & Grid
@@ -672,32 +637,6 @@ function createStyles(theme: Theme) {
 
     // Invitation Card
     invitationCard: {
-      borderRadius: 20,
-      padding: 16,
-      borderWidth: 1,
-      borderColor: theme.isDark
-        ? 'rgba(255,255,255,0.06)'
-        : 'rgba(15,23,42,0.05)',
-
-      ...Platform.select({
-        web: {
-          boxShadow: '0 4px 16px rgba(0,0,0,0.02)',
-        } as any,
-
-        default: {
-          shadowColor: '#000',
-
-          shadowOffset: {
-            width: 0,
-            height: 4,
-          },
-
-          shadowOpacity: 0.1,
-          shadowRadius: 10,
-          elevation: 4,
-        },
-      }),
-
       gap: 12,
     },
     cardHeader: {
@@ -708,7 +647,8 @@ function createStyles(theme: Theme) {
     iconAura: {
       width: 40,
       height: 40,
-      borderRadius: 13,
+      borderRadius: 12,
+      borderWidth: 1,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -725,15 +665,10 @@ function createStyles(theme: Theme) {
       borderRadius: 6,
     },
     typeBadgeText: {
-      fontSize: 8.5,
-      fontWeight: '800',
-      color: '#2563EB',
+      fontSize: 9.5,
+      fontWeight: '700',
+      color: theme.colors.accent,
       letterSpacing: 0.6,
-    },
-    tripTitleText: {
-      fontSize: 15,
-      fontWeight: '900',
-      letterSpacing: -0.3,
     },
 
     // Inviter Identity Box
@@ -742,15 +677,8 @@ function createStyles(theme: Theme) {
       alignItems: 'center',
       gap: 10,
       padding: 10,
-      borderRadius: 14,
-    },
-    inviterSub: {
-      fontSize: 10,
-      fontWeight: '600',
-    },
-    inviterName: {
-      fontSize: 13,
-      fontWeight: '800',
+      borderRadius: 12,
+      borderWidth: 1,
     },
 
     // Message
@@ -760,12 +688,13 @@ function createStyles(theme: Theme) {
       gap: 8,
       padding: 10,
       borderRadius: 12,
+      borderWidth: 1,
     },
     messageText: {
-      fontSize: 12,
+      ...typeScale.caption,
       fontStyle: 'italic',
       flex: 1,
-      lineHeight: 16,
+      lineHeight: 17,
     },
 
     // Actions
@@ -780,16 +709,16 @@ function createStyles(theme: Theme) {
       justifyContent: 'center',
       gap: 6,
       paddingVertical: 10,
-      borderRadius: 12,
+      borderRadius: radius.button,
     },
     acceptBtn: {
       flex: 1.4,
-      backgroundColor: '#2563EB',
+      backgroundColor: theme.colors.accent,
     },
     acceptBtnText: {
-      color: '#FFFFFF',
-      fontSize: 12,
-      fontWeight: '800',
+      color: theme.colors.accentOn,
+      fontSize: 13,
+      fontWeight: '700',
     },
     declineBtn: {
       flex: 1,
@@ -797,9 +726,9 @@ function createStyles(theme: Theme) {
       borderWidth: 1,
     },
     declineBtnText: {
-      color: '#EF4444',
-      fontSize: 12,
-      fontWeight: '800',
+      color: theme.colors.negative,
+      fontSize: 13,
+      fontWeight: '700',
     },
   });
 }

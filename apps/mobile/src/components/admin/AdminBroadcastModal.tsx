@@ -12,7 +12,7 @@ import {
   Pressable,
 } from 'react-native';
 import { useTheme } from '../../providers/ThemeProvider';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { Typography } from '../ui/Typography';
 import AppIcon from '../common/AppIcon';
 import GlobalLoader from '../common/GlobalLoader';
@@ -126,9 +126,9 @@ export function AdminBroadcastModal({
 
   if (!visible) return null;
 
-  const cardBg = theme.isDark ? '#1E293B' : '#FFFFFF';
-  const inputBg = theme.isDark ? 'rgba(255, 255, 255, 0.05)' : '#F8FAFC';
-  const borderColor = theme.colors.borderLight;
+  const cardBg = theme.colors.surface;
+  const inputBg = theme.colors.surfaceElevated;
+  const borderColor = theme.colors.border;
 
   return (
     <Modal
@@ -141,9 +141,10 @@ export function AdminBroadcastModal({
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
 
         <View style={[styles.container, isDesktop && styles.desktopContainer]}>
-          <GlassCard
+          <Card
+            variant="outlined"
+            padding={20}
             style={[styles.card, { backgroundColor: cardBg, borderColor }]}
-            intensity={theme.isDark ? 25 : 40}
           >
             {/* Header */}
             <View style={styles.header}>
@@ -153,14 +154,14 @@ export function AdminBroadcastModal({
                 <View
                   style={[
                     styles.iconWrap,
-                    { backgroundColor: `${theme.colors.primary}15` },
+                    {
+                      backgroundColor: theme.colors.surfaceElevated,
+                      borderWidth: 1,
+                      borderColor: theme.colors.border,
+                    },
                   ]}
                 >
-                  <AppIcon
-                    name="radio"
-                    size={20}
-                    color={theme.colors.primary}
-                  />
+                  <AppIcon name="radio" size={20} color={theme.colors.accent} />
                 </View>
                 <View>
                   <Typography variant="title" weight="bold">
@@ -186,17 +187,21 @@ export function AdminBroadcastModal({
               <View
                 style={[
                   styles.permissionBanner,
-                  { backgroundColor: `${theme.colors.primary}10` },
+                  {
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderWidth: 1,
+                    borderColor: theme.colors.border,
+                  },
                 ]}
               >
                 <GlobalLoader
                   variant="inline"
                   size="small"
-                  color={theme.colors.primary}
+                  color={theme.colors.accent}
                 />
                 <Typography
                   variant="caption"
-                  color="primary"
+                  color="accent"
                   weight="medium"
                   style={{ marginLeft: 8 }}
                 >
@@ -373,8 +378,8 @@ export function AdminBroadcastModal({
                   value={forceUpdate}
                   onValueChange={setForceUpdate}
                   trackColor={{
-                    false: theme.colors.borderLight,
-                    true: theme.colors.primary,
+                    false: theme.colors.border,
+                    true: theme.colors.accent,
                   }}
                   thumbColor="#FFFFFF"
                 />
@@ -400,21 +405,29 @@ export function AdminBroadcastModal({
               <TouchableOpacity
                 style={[
                   styles.broadcastBtn,
-                  { backgroundColor: theme.colors.primary },
+                  { backgroundColor: theme.colors.accent },
                   (!isOwnerAuthorized || isBroadcasting) && { opacity: 0.5 },
                 ]}
                 onPress={handleBroadcast}
                 disabled={!isOwnerAuthorized || isBroadcasting}
               >
                 {isBroadcasting ? (
-                  <GlobalLoader variant="inline" size="small" color="#FFFFFF" />
+                  <GlobalLoader
+                    variant="inline"
+                    size="small"
+                    color={theme.colors.accentOn}
+                  />
                 ) : (
                   <>
-                    <AppIcon name="send" size={16} color="#FFFFFF" />
+                    <AppIcon
+                      name="send"
+                      size={16}
+                      color={theme.colors.accentOn}
+                    />
                     <Typography
                       variant="bodySm"
                       weight="bold"
-                      style={{ color: '#FFFFFF', marginLeft: 8 }}
+                      style={{ color: theme.colors.accentOn, marginLeft: 8 }}
                     >
                       Broadcast to Users
                     </Typography>
@@ -422,7 +435,7 @@ export function AdminBroadcastModal({
                 )}
               </TouchableOpacity>
             </View>
-          </GlassCard>
+          </Card>
         </View>
       </View>
     </Modal>

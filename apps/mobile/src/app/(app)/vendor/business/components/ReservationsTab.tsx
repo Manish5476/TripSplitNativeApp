@@ -261,7 +261,7 @@ export function ReservationsTab({
                       { color: theme.colors.textSecondary },
                     ]}
                   >
-                    CONFIRMATION #{code}
+                    CONFIRMATION #{res.bookingReference || code}
                   </Text>
                   <Text
                     style={[
@@ -269,7 +269,10 @@ export function ReservationsTab({
                       { color: theme.colors.textPrimary },
                     ]}
                   >
-                    {res.guestName || 'Registered Guest'}
+                    {res.guestName ||
+                      (res.partySize
+                        ? `Guest Party (${res.partySize})`
+                        : 'Confirmed Guest')}
                   </Text>
                 </View>
 
@@ -288,7 +291,7 @@ export function ReservationsTab({
               </View>
 
               <View style={styles.detailsGrid}>
-                {res.checkInDate && (
+                {(res.startAt || res.checkInDate) && (
                   <View style={styles.detailItem}>
                     <Text
                       style={[
@@ -304,12 +307,34 @@ export function ReservationsTab({
                         { color: theme.colors.textPrimary },
                       ]}
                     >
-                      {formatDate(res.checkInDate)}
+                      {formatDate(res.startAt || res.checkInDate)}
                     </Text>
                   </View>
                 )}
 
-                {res.totalAmountMinor != null && (
+                {res.endAt && (
+                  <View style={styles.detailItem}>
+                    <Text
+                      style={[
+                        styles.detailKey,
+                        { color: theme.colors.textSecondary },
+                      ]}
+                    >
+                      Check-out:
+                    </Text>
+                    <Text
+                      style={[
+                        styles.detailVal,
+                        { color: theme.colors.textPrimary },
+                      ]}
+                    >
+                      {formatDate(res.endAt)}
+                    </Text>
+                  </View>
+                )}
+
+                {(res.priceSnapshotMinor != null ||
+                  res.totalAmountMinor != null) && (
                   <View style={styles.detailItem}>
                     <Text
                       style={[
@@ -326,7 +351,8 @@ export function ReservationsTab({
                       ]}
                     >
                       {formatAmount(
-                        res.totalAmountMinor,
+                        (res.priceSnapshotMinor ??
+                          (res.totalAmountMinor || 0) * 100) / 100,
                         res.currency || 'INR',
                       )}
                     </Text>
@@ -337,7 +363,9 @@ export function ReservationsTab({
               {(status === 'CANCELLED' ||
                 status === 'DECLINED' ||
                 status === 'REJECTED') &&
-                (res.rejectionReason || res.reason) && (
+                (res.cancellationReason ||
+                  res.rejectionReason ||
+                  res.reason) && (
                   <View
                     style={[
                       styles.rejectionRow,
@@ -359,7 +387,10 @@ export function ReservationsTab({
                       ]}
                       numberOfLines={2}
                     >
-                      Reason: {res.rejectionReason || res.reason}
+                      Reason:{' '}
+                      {res.cancellationReason ||
+                        res.rejectionReason ||
+                        res.reason}
                     </Text>
                   </View>
                 )}

@@ -5,7 +5,7 @@ import { useTheme } from '../../providers/ThemeProvider';
 import { Typography } from '../ui/Typography';
 import { AmountDisplay } from '../ui/AmountDisplay';
 import { Avatar } from '../ui/Avatar';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { InteractiveWrapper } from './InteractiveWrapper';
 import AppIcon from '../common/AppIcon';
@@ -45,7 +45,7 @@ export function SettlementCard({ transaction, onPress }: SettlementCardProps) {
 
   return (
     <InteractiveWrapper onPress={onPress} hoverElevation>
-      <GlassCard intensity={theme.isDark ? 20 : 30} style={styles.card}>
+      <Card variant="outlined" padding={14} style={styles.card}>
         <View style={styles.userSection}>
           <Avatar fallback={transaction.fromName.charAt(0)} size="md" />
           <View style={styles.userInfo}>
@@ -120,7 +120,7 @@ export function SettlementCard({ transaction, onPress }: SettlementCardProps) {
             </View>
           )}
         </View>
-      </GlassCard>
+      </Card>
     </InteractiveWrapper>
   );
 }

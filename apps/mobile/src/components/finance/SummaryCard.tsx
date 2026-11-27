@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
 
 import { useTheme } from '../../providers/ThemeProvider';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { Typography } from '../ui/Typography';
 import { AmountDisplay } from '../ui/AmountDisplay';
 import AppIcon from '../common/AppIcon';
@@ -39,10 +39,19 @@ export function SummaryCard({
   };
 
   return (
-    <GlassCard variant="subtle" padding="md" style={styles.container}>
+    <Card variant="outlined" padding={14} style={styles.container}>
       <View style={styles.content}>
         {/* Icon */}
-        <View style={[styles.iconBox, { backgroundColor: iconBgColor }]}>
+        <View
+          style={[
+            styles.iconBox,
+            {
+              backgroundColor: theme.colors.surfaceElevated,
+              borderWidth: 1,
+              borderColor: theme.colors.border,
+            },
+          ]}
+        >
           <AppIcon name={icon as any} size={18} color={iconColor} />
         </View>
 
@@ -80,7 +89,7 @@ export function SummaryCard({
           {label}
         </Typography>
       </View>
-    </GlassCard>
+    </Card>
   );
 }
 

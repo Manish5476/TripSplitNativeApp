@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { useTheme } from '../../../providers/ThemeProvider';
 import AppIcon from '../../common/AppIcon';
-import { GlassCard } from '../../ui/GlassCard';
+import { Card } from '../../ui/Card';
 import { Avatar } from '../../ui/Avatar';
 import { ExpenseTimelineItemUI } from './PresentationModels';
 import Animated, { FadeInUp } from 'react-native-reanimated';
@@ -27,7 +27,7 @@ const CATEGORY_MAP: Record<
   { icon: string; color: string; emoji: string }
 > = {
   food: { icon: 'utensils', color: '#F59E0B', emoji: '\uD83C\uDF7D\uFE0F' },
-  transport: { icon: 'car', color: '#3B82F6', emoji: '\uD83D\uDE97' },
+  transport: { icon: 'car', color: '#06B6D4', emoji: '\uD83D\uDE97' },
   stay: { icon: 'hotel', color: '#8B5CF6', emoji: '\uD83C\uDFE8' },
   health: { icon: 'heart-pulse', color: '#EF4444', emoji: '\uD83D\uDC8A' },
   shopping: {
@@ -70,12 +70,7 @@ export function ExpenseTimelineItem({
         onPress={onPress}
         style={styles.touchable}
       >
-        <GlassCard
-          variant="prominent"
-          padding="none"
-          style={styles.card}
-          intensity={theme.isDark ? 30 : 50}
-        >
+        <Card variant="outlined" padding={0} style={styles.card}>
           <View style={styles.cardInner}>
             {/* Category Icon Bubble */}
             <View
@@ -155,7 +150,7 @@ export function ExpenseTimelineItem({
               </View>
             </View>
           </View>
-        </GlassCard>
+        </Card>
       </TouchableOpacity>
     </Animated.View>
   );

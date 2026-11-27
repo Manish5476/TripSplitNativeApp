@@ -38,10 +38,8 @@ import { openUPIApp } from '../../utils/upi';
 import { useTheme } from '../../providers/ThemeProvider';
 import { useGlobalStyles } from '../../hooks/useGlobalStyles';
 import { useCreateSettlementReminder } from '../../hooks/useReminders';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
-
-import { LinearGradient } from 'expo-linear-gradient';
 
 type WebPressableState = PressableStateCallbackType & { hovered?: boolean };
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -334,7 +332,7 @@ export default function SettlementTab({ tripId }: { tripId: string }) {
         <GlobalLoader
           variant="inline"
           size="large"
-          color={theme.colors.primary}
+          color={theme.colors.accent}
         />
         <Text
           style={[
@@ -362,7 +360,7 @@ export default function SettlementTab({ tripId }: { tripId: string }) {
     >
       {/* SETTLEMENT SUMMARY */}
       <Animated.View entering={FadeInDown.duration(600).springify()}>
-        <GlassCard style={styles.summaryCard} intensity={theme.isDark ? 15 : 8}>
+        <Card variant="outlined" padding={18} style={styles.summaryCard}>
           <View style={styles.summaryHeader}>
             <Text
               style={[
@@ -440,7 +438,7 @@ export default function SettlementTab({ tripId }: { tripId: string }) {
               </Text>
             </View>
           </View>
-        </GlassCard>
+        </Card>
       </Animated.View>
 
       {/* SMART INSIGHTS */}
@@ -448,7 +446,7 @@ export default function SettlementTab({ tripId }: { tripId: string }) {
         entering={FadeInDown.delay(100).duration(600).springify()}
         style={styles.insightsRow}
       >
-        <GlassCard style={styles.insightCard} intensity={theme.isDark ? 10 : 5}>
+        <Card variant="outlined" padding={14} style={styles.insightCard}>
           <Text style={styles.insightEmoji}>
             {netBalance === 0 ? '🎉' : netBalance > 0 ? '💰' : '💸'}
           </Text>
@@ -461,19 +459,16 @@ export default function SettlementTab({ tripId }: { tripId: string }) {
                 ? `You are owed ${formatCurrency(Math.abs(netBalance), baseCurrency)}`
                 : `You owe ${formatCurrency(Math.abs(netBalance), baseCurrency)}`}
           </Text>
-        </GlassCard>
+        </Card>
         {pendingTxns.length > 0 && (
-          <GlassCard
-            style={styles.insightCard}
-            intensity={theme.isDark ? 10 : 5}
-          >
+          <Card variant="outlined" padding={14} style={styles.insightCard}>
             <Text style={styles.insightEmoji}>⏱️</Text>
             <Text
               style={[styles.insightText, { color: theme.colors.textPrimary }]}
             >
               {pendingTxns.length} settlements remain.
             </Text>
-          </GlassCard>
+          </Card>
         )}
       </Animated.View>
 
@@ -605,10 +600,7 @@ export default function SettlementTab({ tripId }: { tripId: string }) {
         ]}
       >
         {/* Sticky Action Bar */}
-        <GlassCard
-          style={styles.stickyActionBar}
-          intensity={theme.isDark ? 15 : 8}
-        >
+        <Card variant="outlined" padding={6} style={styles.stickyActionBar}>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -632,17 +624,17 @@ export default function SettlementTab({ tripId }: { tripId: string }) {
                 <GlobalLoader
                   variant="inline"
                   size="small"
-                  color={theme.colors.primary}
+                  color={theme.colors.accent}
                 />
               ) : (
                 <AppIcon
                   name="refresh-cw"
                   size={16}
-                  color={theme.colors.primary}
+                  color={theme.colors.accent}
                 />
               )}
               <Text
-                style={[styles.actionItemText, { color: theme.colors.primary }]}
+                style={[styles.actionItemText, { color: theme.colors.accent }]}
               >
                 Refresh
               </Text>
@@ -702,7 +694,7 @@ export default function SettlementTab({ tripId }: { tripId: string }) {
               </Text>
             </Pressable>
           </ScrollView>
-        </GlassCard>
+        </Card>
         {renderContent()}
       </View>
     </View>
@@ -785,9 +777,10 @@ function PaymentRow({
           { transform: [{ scale: cardScale }] },
         ]}
       >
-        <GlassCard
+        <Card
+          variant="outlined"
+          padding={16}
           style={[styles.transferCard, isConfirmed && { opacity: 0.7 }]}
-          intensity={theme.isDark ? 15 : 8}
         >
           <View style={styles.transferHeader}>
             <Text
@@ -905,12 +898,19 @@ function PaymentRow({
                 <Pressable
                   style={[
                     styles.primaryButton,
-                    { backgroundColor: theme.colors.primary },
+                    { backgroundColor: theme.colors.accent },
                   ]}
                   onPress={onPay}
                   disabled={isProcessing}
                 >
-                  <Text style={styles.primaryButtonText}>Pay via UPI</Text>
+                  <Text
+                    style={[
+                      styles.primaryButtonText,
+                      { color: theme.colors.accentOn },
+                    ]}
+                  >
+                    Pay via UPI
+                  </Text>
                 </Pressable>
               )}
 
@@ -963,7 +963,11 @@ function PaymentRow({
                   <View
                     style={[
                       styles.breakEmojiWrap,
-                      { backgroundColor: theme.colors.primaryBg },
+                      {
+                        backgroundColor: theme.colors.surfaceElevated,
+                        borderWidth: 1,
+                        borderColor: theme.colors.border,
+                      },
                     ]}
                   >
                     <Text style={styles.breakEmoji}>
@@ -1001,7 +1005,7 @@ function PaymentRow({
               ))}
             </View>
           )}
-        </GlassCard>
+        </Card>
       </AnimatedPressable>
     </Animated.View>
   );

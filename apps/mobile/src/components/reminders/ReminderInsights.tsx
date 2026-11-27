@@ -6,7 +6,7 @@ import { useTheme } from '../../providers/ThemeProvider';
 import { useResponsive } from '../../hooks/useResponsive';
 import { ReminderAPIModel, extractAmount } from '../../utils/reminder.utils';
 import AppIcon from '../common/AppIcon';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { Typography } from '../ui/Typography';
 import type { Theme } from '../../theme';
 
@@ -134,16 +134,16 @@ export function ReminderInsights({ reminders }: ReminderInsightsProps) {
         nextReminder?.title ||
         (activeReminders.length > 0 ? 'Recurring cadence' : 'Queue is empty'),
       icon: 'clock',
-      color: theme.colors.primary,
+      color: theme.colors.accent,
       badge: nextReminder ? 'UPCOMING' : undefined,
     },
   ];
 
   const renderCard = (insight: (typeof insights)[0], index: number) => (
-    <GlassCard
+    <Card
       key={index}
-      variant="subtle"
-      padding="md"
+      variant="outlined"
+      padding={16}
       style={styles.insightCard}
     >
       <View style={styles.cardHeader}>
@@ -200,7 +200,7 @@ export function ReminderInsights({ reminders }: ReminderInsightsProps) {
           </Typography>
         )}
       </View>
-    </GlassCard>
+    </Card>
   );
 
   return (

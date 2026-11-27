@@ -22,7 +22,7 @@ import Animated, {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../providers/ThemeProvider';
 import AppIcon from '../common/AppIcon';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { Typography } from '../ui/Typography';
 import { Badge } from '../ui/Badge';
 import { haptics } from '../../utils/haptics';
@@ -332,7 +332,7 @@ export function GroupMatchDeck({
   if (!currentBiz) {
     return (
       <View style={styles.emptyContainer}>
-        <GlassCard variant="prominent" padding="lg" style={styles.emptyCard}>
+        <Card variant="outlined" padding={20} style={styles.emptyCard}>
           <View style={styles.emptyIconWrap}>
             <Text style={{ fontSize: 44 }}>🌴</Text>
           </View>
@@ -345,22 +345,22 @@ export function GroupMatchDeck({
 
           {matchedBusinesses.length > 0 && (
             <View style={styles.matchPillContainer}>
-              <LinearGradient
-                colors={['#10B981', '#059669']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.matchPill}
+              <View
+                style={[
+                  styles.matchPill,
+                  { backgroundColor: theme.colors.positive },
+                ]}
               >
                 <Text style={{ fontSize: 16 }}>🎉</Text>
                 <Typography
                   variant="caption"
                   weight="bold"
-                  style={{ color: '#fff', marginLeft: 6 }}
+                  style={{ color: theme.colors.accentOn, marginLeft: 6 }}
                 >
                   {matchedBusinesses.length} Group Match
                   {matchedBusinesses.length !== 1 ? 'es' : ''} Saved
                 </Typography>
-              </LinearGradient>
+              </View>
             </View>
           )}
 
@@ -371,18 +371,22 @@ export function GroupMatchDeck({
               setCurrentIndex(0);
               setHistory([]);
             }}
-            style={[styles.resetBtn, { backgroundColor: theme.colors.primary }]}
+            style={[styles.resetBtn, { backgroundColor: theme.colors.accent }]}
           >
-            <AppIcon name="rotate-ccw" size={16} color="#fff" />
+            <AppIcon
+              name="rotate-ccw"
+              size={16}
+              color={theme.colors.accentOn}
+            />
             <Typography
               variant="body"
               weight="bold"
-              style={{ color: '#fff', marginLeft: 8 }}
+              style={{ color: theme.colors.accentOn, marginLeft: 8 }}
             >
               Explore Deck Again
             </Typography>
           </TouchableOpacity>
-        </GlassCard>
+        </Card>
       </View>
     );
   }
@@ -455,11 +459,7 @@ export function GroupMatchDeck({
               resizeMode="cover"
             />
             <LinearGradient
-              colors={[
-                'transparent',
-                'rgba(15,23,42,0.6)',
-                'rgba(15,23,42,0.95)',
-              ]}
+              colors={['transparent', 'rgba(0,0,0,0.55)', 'rgba(0,0,0,0.92)']}
               style={styles.gradientScrim}
             />
             <View style={styles.cardBottomContent}>
@@ -493,10 +493,10 @@ export function GroupMatchDeck({
             {/* Gradient Scrim */}
             <LinearGradient
               colors={[
-                'rgba(15,23,42,0.25)',
+                'rgba(0,0,0,0.22)',
                 'transparent',
-                'rgba(15,23,42,0.65)',
-                'rgba(15,23,42,0.98)',
+                'rgba(0,0,0,0.6)',
+                'rgba(0,0,0,0.94)',
               ]}
               locations={[0, 0.25, 0.65, 1]}
               style={styles.gradientScrim}
@@ -697,16 +697,12 @@ export function GroupMatchDeck({
       {/* GROUP MATCH CELEBRATION MODAL */}
       <Modal visible={!!activeMatch} transparent animationType="fade">
         <View style={styles.modalBackdrop}>
-          <GlassCard
-            variant="prominent"
-            padding="none"
-            style={styles.matchModalCard}
-          >
-            <LinearGradient
-              colors={['#065F46', '#047857', '#0F172A']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 0, y: 1 }}
-              style={styles.matchModalContent}
+          <Card variant="outlined" padding={0} style={styles.matchModalCard}>
+            <View
+              style={[
+                styles.matchModalContent,
+                { backgroundColor: theme.colors.surface },
+              ]}
             >
               {/* Confetti & Sparkles Header */}
               <View style={styles.matchSparkleWrap}>
@@ -716,28 +712,45 @@ export function GroupMatchDeck({
               <Typography
                 variant="h2"
                 weight="bold"
-                style={styles.matchHeaderTitle}
+                style={[
+                  styles.matchHeaderTitle,
+                  { color: theme.colors.textPrimary },
+                ]}
               >
                 IT'S A GROUP MATCH!
               </Typography>
-              <Typography variant="body" style={styles.matchHeaderSubtitle}>
+              <Typography
+                variant="body"
+                style={[
+                  styles.matchHeaderSubtitle,
+                  { color: theme.colors.textSecondary },
+                ]}
+              >
                 {memberNames.slice(0, 2).join(' & ')} also voted for this spot!
               </Typography>
 
               {/* Matched Venue Preview Card */}
               {activeMatch && (
-                <View style={styles.matchedVenueBox}>
+                <View
+                  style={[
+                    styles.matchedVenueBox,
+                    {
+                      backgroundColor: theme.colors.surfaceElevated,
+                      borderColor: theme.colors.border,
+                    },
+                  ]}
+                >
                   <Image
                     source={{ uri: getBusinessImage(activeMatch) }}
                     style={styles.matchedVenueImg}
                     resizeMode="cover"
                   />
                   <View style={{ flex: 1, marginLeft: 12 }}>
-                    <Badge label={activeMatch.category} variant="primary" />
+                    <Badge label={activeMatch.category} variant="accent" />
                     <Typography
                       variant="body"
                       weight="bold"
-                      style={{ color: '#fff', marginTop: 4 }}
+                      style={{ color: theme.colors.textPrimary, marginTop: 4 }}
                       numberOfLines={1}
                     >
                       {activeMatch.businessName}
@@ -745,7 +758,7 @@ export function GroupMatchDeck({
                     <Typography
                       variant="caption"
                       weight="bold"
-                      style={{ color: '#34D399', marginTop: 2 }}
+                      style={{ color: theme.colors.positive, marginTop: 2 }}
                     >
                       {formatAmount(splitPerPerson, currency)} / person
                     </Typography>
@@ -762,13 +775,20 @@ export function GroupMatchDeck({
                   setActiveMatch(null);
                   if (target) onReserve?.(target);
                 }}
-                style={styles.reserveMatchBtn}
+                style={[
+                  styles.reserveMatchBtn,
+                  { backgroundColor: theme.colors.accent },
+                ]}
               >
-                <AppIcon name="calendar-check" size={18} color="#0F172A" />
+                <AppIcon
+                  name="calendar-check"
+                  size={18}
+                  color={theme.colors.accentOn}
+                />
                 <Typography
                   variant="body"
                   weight="bold"
-                  style={{ color: '#0F172A', marginLeft: 8 }}
+                  style={{ color: theme.colors.accentOn, marginLeft: 8 }}
                 >
                   Reserve & Split with Group
                 </Typography>
@@ -785,13 +805,13 @@ export function GroupMatchDeck({
                 <Typography
                   variant="caption"
                   weight="bold"
-                  style={{ color: '#94A3B8' }}
+                  style={{ color: theme.colors.textSecondary }}
                 >
                   Keep Swiping Deck
                 </Typography>
               </TouchableOpacity>
-            </LinearGradient>
-          </GlassCard>
+            </View>
+          </Card>
         </View>
       </Modal>
     </View>
@@ -874,7 +894,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 20,
-    backgroundColor: 'rgba(15, 23, 42, 0.75)',
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(255, 255, 255, 0.25)',
   },
@@ -958,7 +978,7 @@ const styles = StyleSheet.create({
   splitBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(15, 23, 42, 0.72)',
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
     borderRadius: 16,
     padding: 12,
     borderWidth: StyleSheet.hairlineWidth,
@@ -1100,7 +1120,7 @@ const styles = StyleSheet.create({
   matchedVenueBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(15, 23, 42, 0.65)',
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
     borderRadius: 16,
     padding: 12,
     width: '100%',

@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, Image } from 'react-native';
 import { useTheme } from '../../../providers/ThemeProvider';
-import { GlassCard } from '../../ui/GlassCard';
+import { Card } from '../../ui/Card';
 import { PlayerCardUI } from './PresentationModels';
 import Animated, {
   useSharedValue,
@@ -109,8 +109,9 @@ function PodiumBar({ player, height, delay, color, icon, theme }: any) {
           {player.displayName}
         </Text>
 
-        <GlassCard
-          intensity={theme.isDark ? 20 : 15}
+        <Card
+          variant="outlined"
+          padding={12}
           style={[
             styles.bar,
             { height, borderTopColor: color, borderTopWidth: 2 },
@@ -132,7 +133,7 @@ function PodiumBar({ player, height, delay, color, icon, theme }: any) {
               </Text>
             </View>
           )}
-        </GlassCard>
+        </Card>
       </Animated.View>
     </View>
   );

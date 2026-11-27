@@ -7,6 +7,7 @@ export type GuestStackParamList = {
   Register: undefined;
   ForgotPassword: undefined;
   SetPassword: undefined;
+  TwoFactorChallenge: undefined;
   Onboarding: undefined;
   VerifyEmail: { email?: string } | undefined;
 };
@@ -108,6 +109,7 @@ export type RootStackParamList = {
   Balances: undefined;
   Splits: undefined;
   DevLogs: undefined;
+  TwoFactorSettings: undefined;
 };
 
 export type GuestNavigationProp<T extends keyof GuestStackParamList> =

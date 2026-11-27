@@ -127,14 +127,14 @@ export const QuickAddBottomSheet = forwardRef<
         <Pressable
           style={({ pressed }) => [
             styles.submitButton,
-            { backgroundColor: theme.colors.primary },
+            { backgroundColor: theme.colors.accent },
             pressed && { opacity: 0.8 },
             (!amount || !title) && { opacity: 0.5 },
           ]}
           onPress={handleSubmit}
           disabled={!amount || !title || isLoading}
         >
-          <Text style={styles.submitText}>
+          <Text style={[styles.submitText, { color: theme.colors.accentOn }]}>
             {isLoading ? 'Saving...' : 'Save Expense'}
           </Text>
         </Pressable>

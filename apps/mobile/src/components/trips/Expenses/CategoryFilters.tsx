@@ -10,7 +10,6 @@ import {
   Platform,
   PressableStateCallbackType,
 } from 'react-native';
-import { GlassCard } from '../../ui/GlassCard';
 import { useTheme } from '../../../providers/ThemeProvider';
 import { useResponsive } from '../../../hooks/useResponsive';
 import { haptics } from '../../../utils/haptics';

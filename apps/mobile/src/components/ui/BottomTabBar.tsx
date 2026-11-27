@@ -16,9 +16,7 @@ import Animated, {
 
 import AppIcon from '../common/AppIcon';
 import { useTheme } from '../../providers/ThemeProvider';
-import { GlassCard } from './GlassCard';
 import { haptics } from '../../utils/haptics';
-import { LinearGradient } from 'expo-linear-gradient';
 
 export interface BottomTabBarProps {
   state: {
@@ -108,13 +106,22 @@ export function BottomTabBar({
           onPress={toggleVisibility}
           style={[styles.showButton, { bottom: (insets.bottom || 10) + 5 }]}
         >
-          <GlassCard intensity={25} style={styles.showButtonGlass}>
+          <View
+            style={[
+              styles.showButtonGlass,
+              {
+                backgroundColor: theme.colors.surface,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
             <AppIcon
               name="chevron-up"
               size={20}
               color={theme.colors.textSecondary}
             />
-          </GlassCard>
+          </View>
         </TouchableOpacity>
       )}
 
@@ -126,7 +133,16 @@ export function BottomTabBar({
           animatedStyle,
         ]}
       >
-        <GlassCard style={styles.pillContainer} intensity={30}>
+        <View
+          style={[
+            styles.pillContainer,
+            {
+              backgroundColor: theme.colors.surface,
+              borderWidth: 1,
+              borderColor: theme.colors.border,
+            },
+          ]}
+        >
           {state.routes.map((route, index) => {
             const { options } = descriptors[route.key];
             const isFocused = state.index === index;
@@ -159,7 +175,7 @@ export function BottomTabBar({
                   name={config.icon}
                   size={isFocused ? 22 : 20}
                   color={
-                    isFocused ? theme.colors.primary : theme.colors.textTertiary
+                    isFocused ? theme.colors.accent : theme.colors.textTertiary
                   }
                 />
                 <Text
@@ -167,7 +183,7 @@ export function BottomTabBar({
                     styles.label,
                     {
                       color: isFocused
-                        ? theme.colors.primary
+                        ? theme.colors.accent
                         : theme.colors.textTertiary,
                     },
                     isFocused && styles.labelFocused,
@@ -178,7 +194,7 @@ export function BottomTabBar({
               </TouchableOpacity>
             );
           })}
-        </GlassCard>
+        </View>
 
         {/* 
                    FAB - Nested properly inside the pill container using `position: 'absolute'`.
@@ -194,14 +210,16 @@ export function BottomTabBar({
           <Animated.View style={fabAnimatedStyle}>
             <TouchableOpacity
               activeOpacity={0.9}
-              style={styles.fab}
+              style={[
+                styles.fab,
+                {
+                  backgroundColor: theme.colors.accent,
+                  borderColor: theme.colors.background,
+                },
+              ]}
               onPress={handleFabPress}
             >
-              <LinearGradient
-                colors={theme.gradients?.primary ?? ['#18181B', '#3F3F46']}
-                style={StyleSheet.absoluteFill}
-              />
-              <AppIcon name="plus" size={30} color="#FFF" />
+              <AppIcon name="plus" size={28} color={theme.colors.accentOn} />
             </TouchableOpacity>
           </Animated.View>
         </View>

@@ -51,24 +51,24 @@ export function BudgetRing({
   let gradientEnd: string;
 
   if (percentage > 90) {
-    statusColor = theme.colors.danger;
-    gradientStart = theme.colors.danger;
-    gradientEnd = theme.colors.dangerDark || theme.colors.danger;
+    statusColor = theme.colors.negative;
+    gradientStart = theme.colors.negative;
+    gradientEnd = theme.colors.dangerDark || theme.colors.negative;
   } else if (percentage > 70) {
     statusColor = theme.colors.warning;
     gradientStart = theme.colors.warning;
     gradientEnd = theme.colors.warningDark || theme.colors.warning;
   } else if (percentage > 40) {
-    statusColor = theme.colors.primary;
-    gradientStart = theme.colors.primary;
-    gradientEnd = theme.colors.primaryDark || theme.colors.primary;
+    statusColor = theme.colors.accent;
+    gradientStart = theme.colors.accent;
+    gradientEnd = theme.colors.accent;
   } else {
-    statusColor = theme.colors.success;
-    gradientStart = theme.colors.success;
-    gradientEnd = theme.colors.successDark || theme.colors.success;
+    statusColor = theme.colors.positive;
+    gradientStart = theme.colors.positive;
+    gradientEnd = theme.colors.successDark || theme.colors.positive;
   }
 
-  const bgColor = theme.colors.borderLight;
+  const bgColor = theme.colors.border;
 
   return (
     <View style={[ringStyles(theme).container, { width: size, height: size }]}>

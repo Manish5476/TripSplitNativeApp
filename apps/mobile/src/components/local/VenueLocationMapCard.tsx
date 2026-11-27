@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import { useTheme } from '../../providers/ThemeProvider';
 import AppIcon from '../common/AppIcon';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { Typography } from '../ui/Typography';
 import { Badge } from '../ui/Badge';
 import { LeafletMap, LeafletMarker } from '../map/LeafletMap';
@@ -166,7 +166,7 @@ export function VenueLocationMapCard({
       cat.includes('bike') ||
       cat.includes('taxi')
     ) {
-      return '#3B82F6'; // Cobalt Blue
+      return '#06B6D4'; // Transport Cyan
     }
     if (
       cat.includes('tour') ||
@@ -313,7 +313,7 @@ export function VenueLocationMapCard({
               variant="body"
               weight="bold"
               style={{
-                color: theme.isDark ? '#F8FAFC' : '#0F172A',
+                color: theme.colors.textPrimary,
                 fontSize: 16,
               }}
             >
@@ -322,7 +322,7 @@ export function VenueLocationMapCard({
             <Typography
               variant="caption"
               style={{
-                color: theme.isDark ? '#94A3B8' : '#64748B',
+                color: theme.colors.textSecondary,
                 marginTop: 2,
               }}
             >
@@ -336,23 +336,19 @@ export function VenueLocationMapCard({
         {isConfirmedBooking ? (
           <Badge label="Confirmed Destination" variant="verified" />
         ) : (
-          <Badge label="GPS Verified" variant="primary" />
+          <Badge label="GPS Verified" variant="accent" />
         )}
       </View>
 
-      {/* Main Luxury Glass Card Container */}
-      <GlassCard
-        variant="subtle"
-        padding="none"
+      {/* Main Container Card */}
+      <Card
+        variant="outlined"
+        padding={0}
         style={[
           styles.card,
           {
-            borderColor: theme.isDark
-              ? 'rgba(255, 255, 255, 0.12)'
-              : 'rgba(0, 0, 0, 0.08)',
-            backgroundColor: theme.isDark
-              ? 'rgba(15, 23, 42, 0.75)'
-              : 'rgba(255, 255, 255, 0.95)',
+            borderColor: theme.colors.border,
+            backgroundColor: theme.colors.surface,
           },
         ]}
       >
@@ -389,24 +385,20 @@ export function VenueLocationMapCard({
             style={[
               styles.exploreFloatingBtn,
               {
-                backgroundColor: theme.isDark
-                  ? 'rgba(15, 23, 42, 0.88)'
-                  : 'rgba(255, 255, 255, 0.92)',
-                borderColor: theme.isDark
-                  ? 'rgba(255, 255, 255, 0.18)'
-                  : 'rgba(0, 0, 0, 0.1)',
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.border,
               },
             ]}
           >
             <AppIcon
               name="maximize-2"
               size={13}
-              color={theme.isDark ? '#F8FAFC' : '#0F172A'}
+              color={theme.colors.textPrimary}
             />
             <Text
               style={[
                 styles.exploreFloatingText,
-                { color: theme.isDark ? '#F8FAFC' : '#0F172A' },
+                { color: theme.colors.textPrimary },
               ]}
             >
               Explore Map
@@ -419,10 +411,8 @@ export function VenueLocationMapCard({
           style={[
             styles.footer,
             {
-              backgroundColor: theme.isDark
-                ? 'rgba(15, 23, 42, 0.5)'
-                : theme.colors.surface,
-              borderTopColor: theme.colors.borderLight,
+              backgroundColor: theme.colors.surface,
+              borderTopColor: theme.colors.border,
             },
           ]}
         >
@@ -625,7 +615,7 @@ export function VenueLocationMapCard({
             </View>
           )}
         </View>
-      </GlassCard>
+      </Card>
 
       {/* Fullscreen Interactive Map Modal with Floating Bottom Luxury Sheet */}
       {hasCoords && (
@@ -648,10 +638,8 @@ export function VenueLocationMapCard({
               style={[
                 styles.fullscreenHeader,
                 {
-                  borderBottomColor: theme.colors.borderLight,
-                  backgroundColor: theme.isDark
-                    ? 'rgba(15, 23, 42, 0.95)'
-                    : 'rgba(255, 255, 255, 0.95)',
+                  borderBottomColor: theme.colors.border,
+                  backgroundColor: theme.colors.surface,
                 },
               ]}
             >
@@ -726,12 +714,8 @@ export function VenueLocationMapCard({
                   styles.fullscreenFloatingSheet,
                   {
                     bottom: insets.bottom + 16,
-                    backgroundColor: theme.isDark
-                      ? 'rgba(15, 23, 42, 0.92)'
-                      : 'rgba(255, 255, 255, 0.96)',
-                    borderColor: theme.isDark
-                      ? 'rgba(255, 255, 255, 0.15)'
-                      : 'rgba(0, 0, 0, 0.08)',
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.border,
                   },
                 ]}
               >
@@ -824,7 +808,7 @@ export function VenueLocationMapCard({
                     <AppIcon
                       name="copy"
                       size={12}
-                      color={theme.colors.primary}
+                      color={theme.colors.accent}
                     />
                   </TouchableOpacity>
                 </View>

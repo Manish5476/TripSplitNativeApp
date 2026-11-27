@@ -10,7 +10,7 @@ import {
   Alert,
   TextInput,
 } from 'react-native';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { useTheme } from '../../providers/ThemeProvider';
 import { useFriends } from '../../hooks/useFriends';
 import { useSendInvitation } from '../../hooks/useInvitations';
@@ -89,7 +89,7 @@ export function InviteFriendModal({
       onRequestClose={onClose}
     >
       <View style={[styles.overlay, { backgroundColor: theme.colors.overlay }]}>
-        <GlassCard style={styles.content} intensity={theme.isDark ? 20 : 10}>
+        <Card variant="outlined" padding={20} style={styles.content}>
           <View style={styles.header}>
             <Text style={[styles.title, { color: theme.colors.textPrimary }]}>
               Invite a Friend
@@ -105,7 +105,9 @@ export function InviteFriendModal({
             style={[
               styles.searchInput,
               {
-                backgroundColor: theme.colors.surface,
+                backgroundColor: theme.colors.surfaceElevated,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
                 color: theme.colors.textPrimary,
               },
             ]}
@@ -122,8 +124,8 @@ export function InviteFriendModal({
               style={[
                 styles.emailInviteBanner,
                 {
-                  backgroundColor: theme.colors.primaryBg,
-                  borderColor: theme.colors.borderLight,
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderColor: theme.colors.border,
                 },
               ]}
             >
@@ -148,14 +150,14 @@ export function InviteFriendModal({
               <Pressable
                 style={[
                   styles.inviteBtn,
-                  { backgroundColor: theme.colors.primary },
+                  { backgroundColor: theme.colors.accent },
                 ]}
                 onPress={() => handleInviteEmail(search)}
                 disabled={isPending}
               >
                 <Text
                   style={{
-                    color: theme.colors.textInverse,
+                    color: theme.colors.accentOn,
                     fontWeight: 'bold',
                     fontSize: 12,
                   }}
@@ -171,7 +173,7 @@ export function InviteFriendModal({
               <GlobalLoader
                 variant="inline"
                 size="small"
-                color={theme.colors.primary}
+                color={theme.colors.accent}
               />
             </View>
           ) : (
@@ -193,12 +195,16 @@ export function InviteFriendModal({
                     <View
                       style={[
                         styles.avatar,
-                        { backgroundColor: theme.colors.primaryBg },
+                        {
+                          backgroundColor: theme.colors.surfaceElevated,
+                          borderWidth: 1,
+                          borderColor: theme.colors.border,
+                        },
                       ]}
                     >
                       <Text
                         style={{
-                          color: theme.colors.primary,
+                          color: theme.colors.accent,
                           fontWeight: 'bold',
                         }}
                       >
@@ -216,14 +222,14 @@ export function InviteFriendModal({
                     <Pressable
                       style={[
                         styles.inviteBtn,
-                        { backgroundColor: theme.colors.primary },
+                        { backgroundColor: theme.colors.accent },
                       ]}
                       onPress={() => handleInvite(friendId, item.displayName)}
                       disabled={isPending}
                     >
                       <Text
                         style={{
-                          color: theme.colors.textInverse,
+                          color: theme.colors.accentOn,
                           fontWeight: 'bold',
                           fontSize: 12,
                         }}
@@ -250,7 +256,7 @@ export function InviteFriendModal({
               }
             />
           )}
-        </GlassCard>
+        </Card>
       </View>
     </Modal>
   );

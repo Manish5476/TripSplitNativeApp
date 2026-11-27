@@ -15,8 +15,7 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
-import { LinearGradient } from 'expo-linear-gradient';
-import { GlassCard } from '../../ui/GlassCard';
+import { Card } from '../../ui/Card';
 import { AvatarGroup } from '../../ui/AvatarGroup';
 import AppIcon from '../../common/AppIcon';
 import { useTheme } from '../../../providers/ThemeProvider';
@@ -180,32 +179,23 @@ export function ExpenseCardPremium({
           Platform.OS === 'web' && hovered && styles.hoverLift,
         ]}
       >
-        <GlassCard intensity={theme.isDark ? 15 : 12} style={styles.card}>
-          <LinearGradient
-            colors={
-              (theme.gradients[categoryConfig.gradientKey] as readonly [
-                string,
-                string,
-                string,
-              ]) || theme.gradients.primary
-            }
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={styles.accentBar}
-          />
-
+        <Card variant="outlined" padding={0} style={styles.card}>
           <View style={styles.content}>
             {/* Left: Category Icon */}
             <View
               style={[
                 styles.categoryIconContainer,
-                { backgroundColor: theme.colors.primaryBg },
+                {
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
+                },
               ]}
             >
               <AppIcon
                 name={categoryConfig.icon}
                 size={16}
-                color={theme.colors.primary}
+                color={theme.colors.accent}
               />
             </View>
 
@@ -249,7 +239,7 @@ export function ExpenseCardPremium({
               </View>
             </View>
           </View>
-        </GlassCard>
+        </Card>
       </AnimatedPressable>
     </Animated.View>
   );

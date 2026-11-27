@@ -13,6 +13,9 @@ import { router } from 'expo-router';
 import { useTheme } from '../../../providers/ThemeProvider';
 import { GlobalBackground } from '../../../components/ui/GlobalBackground';
 import { EmptyState } from '../../../components/ui/EmptyState';
+import { BusinessThemeScope } from '@tripsplit/design-system';
+import { ModeSwitch } from '../../../components/navigation/ModeSwitch';
+import { writePersistedActiveMode } from '../../../utils/modePersistence';
 import AppIcon from '../../../components/common/AppIcon';
 import { haptics } from '../../../utils/haptics';
 import {
@@ -31,6 +34,14 @@ import { VendorListingCard } from './components/VendorListingCard';
 import { VendorActivationCard } from './components/VendorActivationCard';
 
 export default function VendorDashboardScreen() {
+  return (
+    <BusinessThemeScope>
+      <VendorDashboardInner />
+    </BusinessThemeScope>
+  );
+}
+
+function VendorDashboardInner() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const user = useAuthStore(s => s.user);
@@ -47,6 +58,7 @@ export default function VendorDashboardScreen() {
   const {
     data: rawBusinesses = [],
     isLoading: isBizLoading,
+    error: bizError,
     refetch: refetchBiz,
   } = useVendorBusinesses(hasVendor);
 
@@ -93,15 +105,17 @@ export default function VendorDashboardScreen() {
   const handleActivate = async () => {
     try {
       await activateBusinessMode.mutateAsync(user?.phoneNumber);
+      writePersistedActiveMode('vendor');
       await refetchSession();
       if (refetchBiz) refetchBiz();
+      router.replace('/(app)/(business-tabs)/home' as any);
     } catch (e: any) {
       console.error('Failed to activate business mode', e);
       const isUnavailable =
         e?.message?.toLowerCase().includes('unavailable') ||
         e?.statusCode === 500;
       const msg = isUnavailable
-        ? 'The merchant database service is starting up on the cloud server. Please retry in a moment.'
+        ? 'The business service is starting up on the server. Please retry in a moment.'
         : e?.message || 'Could not activate Business Mode. Please try again.';
       Alert.alert('Business Activation', msg);
     }
@@ -161,38 +175,16 @@ export default function VendorDashboardScreen() {
                 { color: theme.colors.textSecondary },
               ]}
             >
-              MERCHANT PARTNER PORTAL
+              MY BUSINESSES
             </Text>
             <Text
               style={[styles.headerTitle, { color: theme.colors.textPrimary }]}
             >
-              Business Hub
+              Business Home
             </Text>
           </View>
 
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => {
-              haptics.selection();
-              router.replace('/(app)/(tabs)' as any);
-            }}
-            style={[
-              styles.switchModeBtn,
-              {
-                backgroundColor: theme.colors.card,
-                borderColor: theme.colors.borderLight,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.switchModeText,
-                { color: theme.colors.textPrimary },
-              ]}
-            >
-              Traveler Mode ↗
-            </Text>
-          </TouchableOpacity>
+          <ModeSwitch compact />
         </View>
 
         {/* Main Scroll Content */}
@@ -245,7 +237,7 @@ export default function VendorDashboardScreen() {
                 onExplore={() => router.push('/(app)/explore' as any)}
               />
 
-              {/* Managed Listings Section Header */}
+              {/* Managed Businesses Section Header */}
               <View style={styles.sectionHeader}>
                 <View>
                   <Text
@@ -254,7 +246,7 @@ export default function VendorDashboardScreen() {
                       { color: theme.colors.textPrimary },
                     ]}
                   >
-                    Your Businesses & Venues
+                    My Businesses
                   </Text>
                   <Text
                     style={[
@@ -262,8 +254,8 @@ export default function VendorDashboardScreen() {
                       { color: theme.colors.textSecondary },
                     ]}
                   >
-                    {businesses.length} registered listing
-                    {businesses.length === 1 ? '' : 's'}
+                    {businesses.length} registered business
+                    {businesses.length === 1 ? '' : 'es'}
                   </Text>
                 </View>
 
@@ -289,7 +281,7 @@ export default function VendorDashboardScreen() {
                       { color: theme.colors.textInverse },
                     ]}
                   >
-                    Add Venue
+                    Add Business
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -401,20 +393,35 @@ export default function VendorDashboardScreen() {
                 </View>
               )}
 
-              {/* Listings Feed */}
-              {filteredBusinesses.length === 0 && !isLoading ? (
+              {/* Businesses Feed */}
+              {bizError && !isLoading ? (
+                <EmptyState
+                  icon="alert-circle"
+                  title="Could not load businesses"
+                  description={
+                    (bizError as any)?.message ||
+                    'Please check your connection and try again.'
+                  }
+                  actionLabel="Retry"
+                  onAction={handleRefresh}
+                />
+              ) : filteredBusinesses.length === 0 && !isLoading ? (
                 <EmptyState
                   icon="store"
-                  title="No businesses matching filter"
+                  title={
+                    businessFilter === 'ALL'
+                      ? 'No businesses yet'
+                      : 'No businesses matching filter'
+                  }
                   description={
                     businessFilter === 'ALL'
-                      ? 'Register your hotel, rental, or activity to reach travelers on Wakeru.'
-                      : `You have no ${businessFilter.toLowerCase()} business listings.`
+                      ? 'Add your hotel, rental, cafe, or activity to reach travelers on Wakeru.'
+                      : `You have no ${businessFilter.toLowerCase()} businesses.`
                   }
                   actionLabel={
                     businessFilter !== 'ALL'
-                      ? 'Show All Venues'
-                      : 'Create Business Listing'
+                      ? 'Show All Businesses'
+                      : 'Add Business'
                   }
                   onAction={() =>
                     businessFilter !== 'ALL'

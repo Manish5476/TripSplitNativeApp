@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import * as Location from 'expo-location';
 import { useTheme } from '../../providers/ThemeProvider';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { InteractiveWrapper } from '../ui/InteractiveWrapper';
 import { Typography } from '../ui/Typography';
 import AppIcon from '../common/AppIcon';
@@ -235,9 +235,9 @@ export function MapTravelSuggestions({
       title: `Stays & Hotels`,
       subtitle: `Top-rated stays in ${activeLocation.name}`,
       badge: 'Booking.com',
-      badgeColor: '#2563EB',
+      badgeColor: '#0EA5E9',
       icon: 'hotel',
-      iconColor: '#3B82F6',
+      iconColor: '#0EA5E9',
       cta: 'View Hotels',
       url: getHotelDealUrl(activeLocation.name, locCoords),
     },
@@ -284,7 +284,7 @@ export function MapTravelSuggestions({
   if (variant === 'embedded') {
     return (
       <View style={styles.embeddedWrapper}>
-        <GlassCard variant="subtle" padding="none" style={styles.embeddedCard}>
+        <Card variant="outlined" padding={0} style={styles.embeddedCard}>
           <View style={styles.embeddedHeader}>
             <View style={styles.headerLeftRow}>
               <View style={styles.sparkleBadge}>
@@ -341,11 +341,7 @@ export function MapTravelSuggestions({
                 hoverElevation
                 style={styles.dealCardOuter}
               >
-                <GlassCard
-                  variant="prominent"
-                  padding="sm"
-                  style={styles.dealCard}
-                >
+                <Card variant="outlined" padding={12} style={styles.dealCard}>
                   <View style={styles.dealCardHeader}>
                     <View
                       style={[
@@ -401,11 +397,11 @@ export function MapTravelSuggestions({
                       {deal.cta} →
                     </Text>
                   </View>
-                </GlassCard>
+                </Card>
               </InteractiveWrapper>
             ))}
           </ScrollView>
-        </GlassCard>
+        </Card>
       </View>
     );
   }
@@ -427,12 +423,7 @@ export function MapTravelSuggestions({
           }}
           hoverElevation
         >
-          <GlassCard
-            variant="prominent"
-            padding="none"
-            intensity={theme.isDark ? 65 : 85}
-            style={styles.collapsedPill}
-          >
+          <Card variant="outlined" padding={0} style={styles.collapsedPill}>
             <View style={styles.collapsedContent}>
               <View style={styles.pulseDot}>
                 <View style={styles.pulseDotInner} />
@@ -473,16 +464,11 @@ export function MapTravelSuggestions({
                 <AppIcon name="x" size={11} color={theme.colors.textTertiary} />
               </Pressable>
             </View>
-          </GlassCard>
+          </Card>
         </InteractiveWrapper>
       ) : (
         /* Expanded Floating Card */
-        <GlassCard
-          variant="prominent"
-          padding="none"
-          intensity={theme.isDark ? 75 : 90}
-          style={styles.expandedCard}
-        >
+        <Card variant="outlined" padding={0} style={styles.expandedCard}>
           {/* Card Header */}
           <View style={styles.expandedHeader}>
             <View style={{ flex: 1 }}>
@@ -617,7 +603,7 @@ export function MapTravelSuggestions({
               </InteractiveWrapper>
             ))}
           </View>
-        </GlassCard>
+        </Card>
       )}
     </View>
   );

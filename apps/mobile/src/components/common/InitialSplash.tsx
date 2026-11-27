@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '../../providers/ThemeProvider';
 import { Typography } from '../ui/Typography';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import AppIcon from './AppIcon';
 
 import type { Theme } from '../../theme';
@@ -197,22 +197,22 @@ function LogoMark({
           },
         ]}
       >
-        <LinearGradient
-          colors={theme.gradients.primary as readonly [string, string, string]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
+        <View
           style={[
             splashStyles(theme).logoBox,
-            { borderRadius: theme.borderRadius['2xl'] },
+            {
+              borderRadius: theme.borderRadius['2xl'],
+              backgroundColor: theme.colors.accent,
+            },
             theme.shadows.xl,
           ]}
         >
           <AppIcon
             name="map"
             size={theme.icon['2xl']}
-            color={theme.colors.textInverse}
+            color={theme.colors.accentOn}
           />
-        </LinearGradient>
+        </View>
       </Animated.View>
     </View>
   );
@@ -271,9 +271,12 @@ function BrandContent({ theme }: { theme: Theme }) {
         <Typography
           variant="display"
           weight="extrabold"
-          color="textInverse"
           align="center"
-          style={{ letterSpacing: -1.5, marginBottom: theme.spacing.md }}
+          style={{
+            color: '#FFFFFF',
+            letterSpacing: -1.5,
+            marginBottom: theme.spacing.md,
+          }}
           accessibilityRole="header"
           premium
         >
@@ -287,38 +290,15 @@ function BrandContent({ theme }: { theme: Theme }) {
           transform: [{ scale: badgeScale }],
         }}
       >
-        <GlassCard
-          variant="subtle"
-          padding="sm"
-          intensity={45}
+        <Card
+          variant="outlined"
+          padding={14}
           style={{
             borderRadius: theme.borderRadius.full,
             paddingVertical: theme.spacing.sm,
             paddingHorizontal: theme.spacing.xl,
             alignItems: 'center',
-            borderWidth: 1,
-            borderColor: theme.isDark
-              ? 'rgba(255, 255, 255, 0.08)'
-              : 'rgba(15, 23, 42, 0.06)',
-
-            ...Platform.select({
-              web: {
-                boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
-              } as any,
-
-              default: {
-                shadowColor: '#000',
-
-                shadowOffset: {
-                  width: 0,
-                  height: 4,
-                },
-
-                shadowOpacity: 0.1,
-                shadowRadius: 10,
-                elevation: 4,
-              },
-            }),
+            borderColor: theme.colors.border,
           }}
         >
           <View
@@ -332,7 +312,7 @@ function BrandContent({ theme }: { theme: Theme }) {
             <AppIcon
               name="star"
               size={theme.icon.xl}
-              color={theme.colors.secondary}
+              color={theme.colors.accent}
             />
             <Typography
               variant="caption"
@@ -346,12 +326,12 @@ function BrandContent({ theme }: { theme: Theme }) {
           <Typography
             variant="bodySm"
             weight="semibold"
-            color="textInverse"
+            color="textPrimary"
             style={{ letterSpacing: 0.4 }}
           >
             Travel Smarter Together
           </Typography>
-        </GlassCard>
+        </Card>
       </Animated.View>
     </View>
   );

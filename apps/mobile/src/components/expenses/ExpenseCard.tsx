@@ -17,7 +17,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 import { router } from 'expo-router';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import AppIcon from '../common/AppIcon';
 import { Badge } from '../ui/Badge';
 import { useTheme } from '../../providers/ThemeProvider';
@@ -145,7 +145,7 @@ export function ExpenseCard({
 
   const animationDelay = Math.min(index * 30, 400);
   const categoryColor =
-    (theme.colors as any)[expense.categoryColorToken] || theme.colors.primary;
+    (theme.colors as any)[expense.categoryColorToken] || theme.colors.accent;
 
   return (
     <Animated.View
@@ -165,7 +165,7 @@ export function ExpenseCard({
         onLongPress={handleLongPress}
         delayLongPress={350}
       >
-        <GlassCard style={styles.card} intensity={theme.isDark ? 20 : 15}>
+        <Card variant="outlined" padding={14} style={styles.card}>
           {/* Collapsed State */}
           <View style={styles.collapsedHeader}>
             {/* Icon */}
@@ -173,8 +173,8 @@ export function ExpenseCard({
               style={[
                 styles.iconBox,
                 {
-                  backgroundColor: `${categoryColor}15`,
-                  borderColor: `${categoryColor}30`,
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderColor: theme.colors.border,
                 },
               ]}
             >
@@ -400,23 +400,23 @@ export function ExpenseCard({
                     style={({ pressed, hovered }: WebPressableState) => [
                       styles.actionBtn,
                       {
-                        backgroundColor: `${theme.colors.primary}10`,
-                        borderColor: `${theme.colors.primary}30`,
+                        backgroundColor: theme.colors.surfaceElevated,
+                        borderColor: theme.colors.border,
                       },
                       (pressed || hovered) && {
-                        backgroundColor: `${theme.colors.primary}15`,
+                        opacity: 0.85,
                       },
                     ]}
                   >
                     <AppIcon
                       name="map-pin"
                       size={14}
-                      color={theme.colors.primary}
+                      color={theme.colors.accent}
                     />
                     <Text
                       style={[
                         styles.actionText,
-                        { color: theme.colors.primary },
+                        { color: theme.colors.accent },
                       ]}
                     >
                       Map
@@ -429,19 +429,19 @@ export function ExpenseCard({
                   style={({ pressed, hovered }: WebPressableState) => [
                     styles.actionBtn,
                     styles.actionBtnPrimary,
-                    { backgroundColor: theme.colors.textPrimary },
+                    { backgroundColor: theme.colors.accent },
                     (pressed || hovered) && { opacity: 0.9 },
                   ]}
                 >
                   <AppIcon
                     name="file-text"
                     size={14}
-                    color={theme.colors.textInverse}
+                    color={theme.colors.accentOn}
                   />
                   <Text
                     style={[
                       styles.actionText,
-                      { color: theme.colors.textInverse },
+                      { color: theme.colors.accentOn },
                     ]}
                   >
                     Full Details
@@ -450,7 +450,7 @@ export function ExpenseCard({
               </View>
             </Animated.View>
           )}
-        </GlassCard>
+        </Card>
       </AnimatedPressable>
     </Animated.View>
   );

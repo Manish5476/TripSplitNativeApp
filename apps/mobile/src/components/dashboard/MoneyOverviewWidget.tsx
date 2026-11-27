@@ -35,7 +35,7 @@ import {
   type FinanceOverviewData,
 } from '../../hooks/useFinance';
 import { useTheme } from '../../providers/ThemeProvider';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import AppIcon from '../common/AppIcon';
 import { safeFormatCurrency } from '../../utils/formatters';
 import { haptics } from '../../utils/haptics';
@@ -74,7 +74,7 @@ function SkeletonBlock({
 
 function MoneyOverviewSkeleton({ theme }: { theme: Theme }) {
   return (
-    <GlassCard style={styles(theme).card} intensity={theme.isDark ? 25 : 45}>
+    <Card variant="outlined" padding={16} style={styles(theme).card}>
       {/* Header */}
       <View style={styles(theme).header}>
         <SkeletonBlock width={120} height={10} />
@@ -106,7 +106,7 @@ function MoneyOverviewSkeleton({ theme }: { theme: Theme }) {
           </View>
         ))}
       </View>
-    </GlassCard>
+    </Card>
   );
 }
 
@@ -180,7 +180,11 @@ function PersonRow({
       <View
         style={[
           styles(theme).personAvatar,
-          { backgroundColor: isOwed ? '#D1FAE5' : '#FEE2E2' },
+          {
+            backgroundColor: theme.colors.surfaceElevated,
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+          },
         ]}
       >
         <Text style={[styles(theme).personAvatarText, { color: accent }]}>
@@ -242,7 +246,7 @@ export function MoneyOverviewWidget({ month }: MoneyOverviewWidgetProps) {
   // ── ERROR ──
   if (isError || !data) {
     return (
-      <GlassCard style={styles(theme).card} intensity={theme.isDark ? 25 : 45}>
+      <Card variant="outlined" padding={16} style={styles(theme).card}>
         <View style={styles(theme).errorContainer}>
           <AppIcon
             name="alert-circle"
@@ -267,13 +271,13 @@ export function MoneyOverviewWidget({ month }: MoneyOverviewWidgetProps) {
             ]}
           >
             <Text
-              style={[styles(theme).retryText, { color: theme.colors.primary }]}
+              style={[styles(theme).retryText, { color: theme.colors.accent }]}
             >
               Retry
             </Text>
           </Pressable>
         </View>
-      </GlassCard>
+      </Card>
     );
   }
 
@@ -291,7 +295,7 @@ export function MoneyOverviewWidget({ month }: MoneyOverviewWidgetProps) {
 
   if (!hasActivity) {
     return (
-      <GlassCard style={styles(theme).card} intensity={theme.isDark ? 25 : 45}>
+      <Card variant="outlined" padding={16} style={styles(theme).card}>
         <View style={styles(theme).header}>
           <Text
             style={[
@@ -307,7 +311,7 @@ export function MoneyOverviewWidget({ month }: MoneyOverviewWidgetProps) {
             hitSlop={8}
           >
             <Text
-              style={[styles(theme).viewAll, { color: theme.colors.primary }]}
+              style={[styles(theme).viewAll, { color: theme.colors.accent }]}
             >
               Finance →
             </Text>
@@ -330,21 +334,21 @@ export function MoneyOverviewWidget({ month }: MoneyOverviewWidgetProps) {
             }}
             style={({ pressed }) => [
               styles(theme).addFirstBtn,
-              { borderColor: theme.colors.primary },
+              { borderColor: theme.colors.accent },
               pressed && { opacity: 0.7 },
             ]}
           >
             <Text
               style={[
                 styles(theme).addFirstText,
-                { color: theme.colors.primary },
+                { color: theme.colors.accent },
               ]}
             >
               + Add Transaction
             </Text>
           </Pressable>
         </View>
-      </GlassCard>
+      </Card>
     );
   }
 
@@ -353,7 +357,7 @@ export function MoneyOverviewWidget({ month }: MoneyOverviewWidgetProps) {
 
   return (
     <Animated.View entering={FadeIn.duration(350)}>
-      <GlassCard style={styles(theme).card} intensity={theme.isDark ? 25 : 45}>
+      <Card variant="outlined" padding={16} style={styles(theme).card}>
         {/* ── HEADER ── */}
         <View style={styles(theme).header}>
           <Text
@@ -373,14 +377,14 @@ export function MoneyOverviewWidget({ month }: MoneyOverviewWidgetProps) {
               style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}
             >
               <Text
-                style={[styles(theme).viewAll, { color: theme.colors.primary }]}
+                style={[styles(theme).viewAll, { color: theme.colors.accent }]}
               >
                 Finance Overview
               </Text>
               <AppIcon
                 name="arrow-right"
                 size={12}
-                color={theme.colors.primary}
+                color={theme.colors.accent}
               />
             </View>
           </Pressable>
@@ -590,7 +594,7 @@ export function MoneyOverviewWidget({ month }: MoneyOverviewWidgetProps) {
                   <Text
                     style={[
                       styles(theme).moreText,
-                      { color: theme.colors.primary },
+                      { color: theme.colors.accent },
                     ]}
                   >
                     +{data.peopleBreakdown.length - topPeople.length} more →
@@ -600,7 +604,7 @@ export function MoneyOverviewWidget({ month }: MoneyOverviewWidgetProps) {
             </View>
           </>
         )}
-      </GlassCard>
+      </Card>
     </Animated.View>
   );
 }

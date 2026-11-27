@@ -1,18 +1,12 @@
 import React, { useMemo, useCallback, useState } from 'react';
-import {
-  View,
-  StyleSheet,
-  Pressable,
-  Alert,
-  Switch,
-  Platform,
-} from 'react-native';
+import { View, Text, StyleSheet, Pressable, Alert, Switch } from 'react-native';
 import { router } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeIn } from 'react-native-reanimated';
+import { typeScale, radius } from '@tripsplit/design-system';
 
 import { useTheme } from '../../providers/ThemeProvider';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
+import { AmountText } from '../ui/AmountText';
 import { Typography } from '../ui/Typography';
 import { Badge } from '../ui/Badge';
 import { EmptyState } from '../ui/EmptyState';
@@ -27,6 +21,7 @@ import {
 } from '../../hooks/useFinance';
 import { formatDate } from '../../utils/formatters';
 import AppIcon from '../common/AppIcon';
+import type { Theme } from '../../theme';
 
 interface FinanceOverviewProps {
   month: string;
@@ -71,6 +66,7 @@ export function FinanceOverview({
 }: FinanceOverviewProps) {
   const theme = useTheme();
   const { width } = useResponsive();
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   const [localIncludeTripExpenses, setLocalIncludeTripExpenses] =
     useState(false);
@@ -177,7 +173,7 @@ export function FinanceOverview({
         <GlobalLoader
           variant="inline"
           size="large"
-          color={theme.colors.primary}
+          color={theme.colors.accent}
         />
         <Typography
           variant="bodySm"
@@ -210,28 +206,28 @@ export function FinanceOverview({
       icon: 'plus',
       label: 'Add Expense',
       sub: 'Manual entry',
-      color: '#06B6D4',
+      primary: true,
       onPress: () => router.push('/finance/add' as any),
     },
     {
       icon: 'pie-chart',
       label: 'Set Budget',
       sub: 'Monthly limit',
-      color: '#8B5CF6',
+      primary: false,
       onPress: () => router.push('/finance/budget' as any),
     },
     {
       icon: isSyncing ? 'clock' : 'refresh-cw',
       label: isSyncing ? 'Syncing...' : 'Sync Trips',
       sub: 'Pull trip splits',
-      color: '#10B981',
+      primary: false,
       onPress: handleSync,
     },
     {
       icon: 'arrow-left-right',
       label: 'Settle Up',
       sub: 'Debt balances',
-      color: '#F59E0B',
+      primary: false,
       onPress: () => router.push('/settlements' as any),
     },
   ];
@@ -243,376 +239,361 @@ export function FinanceOverview({
   const renderHeroBudgetCard = () => {
     if (budget <= 0) {
       return (
-        <GlassCard variant="prominent" padding="lg" style={styles.noBudgetCard}>
-          <View style={styles.noBudgetInner}>
+        <Card variant="outlined" padding={16} style={styles.noBudgetCard}>
+          <View style={styles.noBudgetTop}>
             <View
               style={[
                 styles.noBudgetIconBubble,
                 {
-                  backgroundColor: `${theme.colors.primary}18`,
-                  borderColor: `${theme.colors.primary}30`,
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderColor: theme.colors.border,
                 },
               ]}
             >
-              <AppIcon
-                name="pie-chart"
-                size={26}
-                color={theme.colors.primary}
-              />
+              <AppIcon name="pie-chart" size={20} color={theme.colors.accent} />
             </View>
-            <View style={{ flex: 1, gap: 4 }}>
-              <Typography variant="body" weight="bold" color="textPrimary">
+            <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+              <Text
+                style={[
+                  typeScale.body,
+                  { color: theme.colors.textPrimary, fontWeight: '700' },
+                ]}
+                numberOfLines={1}
+              >
                 No Monthly Budget Set
-              </Typography>
-              <Typography variant="caption" color="textSecondary">
-                Set a spending limit for this month to monitor health and
+              </Text>
+              <Text
+                style={[
+                  typeScale.caption,
+                  { color: theme.colors.textSecondary, lineHeight: 18 },
+                ]}
+              >
+                Set a spending cap for this month to monitor burn rate and
                 overspending alerts.
-              </Typography>
+              </Text>
             </View>
-            <Pressable
-              onPress={() => {
-                haptics.light();
-                router.push('/finance/budget' as any);
-              }}
+          </View>
+
+          <Pressable
+            onPress={() => {
+              haptics.light();
+              router.push('/finance/budget' as any);
+            }}
+            style={({ pressed }) => [
+              styles.setBudgetBtn,
+              { backgroundColor: theme.colors.accent },
+              pressed && { opacity: 0.85, transform: [{ scale: 0.99 }] },
+            ]}
+          >
+            <Text
               style={[
-                styles.setBudgetBtn,
-                { backgroundColor: theme.colors.primary },
+                typeScale.body,
+                {
+                  fontSize: 14,
+                  color: theme.colors.accentOn,
+                  fontWeight: '700',
+                },
               ]}
             >
-              <Typography variant="caption" weight="bold" color="textInverse">
-                Set Budget
-              </Typography>
-            </Pressable>
-          </View>
-        </GlassCard>
+              Set Monthly Budget
+            </Text>
+            <AppIcon
+              name="arrow-right"
+              size={15}
+              color={theme.colors.accentOn}
+            />
+          </Pressable>
+        </Card>
       );
     }
 
+    const budgetTone = isOverBudget
+      ? theme.colors.negative
+      : theme.colors.positive;
+
     return (
-      <GlassCard
-        variant="prominent"
-        padding="none"
-        style={styles.heroCard}
-        intensity={theme.isDark ? 35 : 70}
-      >
-        <LinearGradient
-          colors={
-            isOverBudget
-              ? theme.isDark
-                ? ['rgba(244, 63, 94, 0.14)', 'rgba(244, 63, 94, 0.02)']
-                : ['rgba(254, 226, 226, 0.65)', 'rgba(255, 255, 255, 0.85)']
-              : theme.isDark
-                ? ['rgba(16, 185, 129, 0.12)', 'rgba(16, 185, 129, 0.02)']
-                : ['rgba(209, 250, 229, 0.65)', 'rgba(255, 255, 255, 0.85)']
-          }
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.heroCardInner}
-        >
-          {/* Top row: Label + Badges */}
-          <View style={styles.heroTopRow}>
-            <View style={styles.heroTitleBlock}>
-              <View
-                style={[
-                  styles.heroIconBubble,
-                  {
-                    backgroundColor: isOverBudget
-                      ? 'rgba(244, 63, 94, 0.15)'
-                      : 'rgba(16, 185, 129, 0.15)',
-                    borderColor: isOverBudget
-                      ? 'rgba(244, 63, 94, 0.3)'
-                      : 'rgba(16, 185, 129, 0.3)',
-                  },
-                ]}
-              >
-                <AppIcon
-                  name="wallet"
-                  size={14}
-                  color={isOverBudget ? '#F43F5E' : '#10B981'}
-                />
-              </View>
-              <Typography
-                variant="caption"
-                weight="black"
-                color="textSecondary"
-                style={{ letterSpacing: 0.8 }}
-              >
-                MONTHLY BUDGET
-              </Typography>
-              <Badge
-                label={isOverBudget ? 'OVER BUDGET' : 'ON TRACK'}
-                variant={isOverBudget ? 'danger' : 'success'}
-              />
-            </View>
-
+      <Card variant="outlined" padding={18} style={styles.heroCard}>
+        {/* Top row: Label + Badges */}
+        <View style={styles.heroTopRow}>
+          <View style={styles.heroTitleBlock}>
             <View
               style={[
-                styles.healthBadge,
+                styles.heroIconBubble,
                 {
-                  backgroundColor: `${healthColor}18`,
-                  borderColor: `${healthColor}35`,
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderColor: theme.colors.border,
                 },
               ]}
             >
-              <View
-                style={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: 3,
-                  backgroundColor: healthColor,
-                  marginRight: 6,
-                }}
-              />
-              <Typography
-                variant="caption"
-                weight="extrabold"
-                style={{ color: healthColor }}
-              >
-                {healthScore}% • {healthLabel}
-              </Typography>
+              <AppIcon name="wallet" size={14} color={budgetTone} />
             </View>
-          </View>
-
-          {/* Amount and Ratio */}
-          <View style={styles.heroAmountRow}>
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'baseline',
-                gap: 6,
-                flexWrap: 'wrap',
-              }}
-            >
-              <Typography
-                variant="h1"
-                weight="black"
-                color="textPrimary"
-                style={{ letterSpacing: -1, fontSize: 30 }}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-              >
-                {'\u20B9'}
-                {spent.toLocaleString('en-IN')}
-              </Typography>
-              <Typography
-                variant="body"
-                weight="semibold"
-                color="textTertiary"
-                style={{ paddingBottom: 3 }}
-              >
-                / {'\u20B9'}
-                {budget.toLocaleString('en-IN')} limit
-              </Typography>
-            </View>
-
-            <View
+            <Text
               style={[
-                styles.percentPill,
+                typeScale.micro,
                 {
-                  backgroundColor: isOverBudget
-                    ? 'rgba(244, 63, 94, 0.12)'
-                    : 'rgba(16, 185, 129, 0.12)',
-                  borderColor: isOverBudget
-                    ? 'rgba(244, 63, 94, 0.25)'
-                    : 'rgba(16, 185, 129, 0.25)',
+                  color: theme.colors.textSecondary,
+                  letterSpacing: 0.8,
+                  fontWeight: '700',
                 },
               ]}
             >
-              <Typography
-                variant="caption"
-                weight="extrabold"
-                style={{ color: isOverBudget ? '#F43F5E' : '#10B981' }}
-              >
-                {spent > 0 && budget > 0
-                  ? `${Math.round((spent / budget) * 100)}% Used`
-                  : '0%'}
-              </Typography>
-            </View>
-          </View>
-
-          {/* Refined Smooth Pill Progress Bar */}
-          <View
-            style={[
-              styles.progressTrack,
-              {
-                backgroundColor: theme.isDark
-                  ? 'rgba(255,255,255,0.08)'
-                  : 'rgba(0,0,0,0.06)',
-              },
-            ]}
-          >
-            <LinearGradient
-              colors={
-                isOverBudget ? ['#F43F5E', '#BE123C'] : ['#10B981', '#059669']
-              }
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={[
-                styles.progressFill,
-                { width: `${Math.min(budgetUsedPercent, 100)}%` },
-              ]}
+              MONTHLY BUDGET
+            </Text>
+            <Badge
+              label={isOverBudget ? 'OVER BUDGET' : 'ON TRACK'}
+              variant={isOverBudget ? 'danger' : 'success'}
             />
           </View>
 
-          {/* 3 Bento Sub-Metric Tiles */}
-          <View style={styles.heroStatsGrid}>
+          <View
+            style={[
+              styles.healthBadge,
+              {
+                backgroundColor: `${healthColor}18`,
+                borderColor: `${healthColor}35`,
+              },
+            ]}
+          >
             <View
+              style={{
+                width: 6,
+                height: 6,
+                borderRadius: 3,
+                backgroundColor: healthColor,
+                marginRight: 6,
+              }}
+            />
+            <Text
               style={[
-                styles.heroStatTile,
-                {
-                  backgroundColor: theme.isDark
-                    ? 'rgba(255,255,255,0.04)'
-                    : 'rgba(255,255,255,0.7)',
-                  borderColor: theme.isDark
-                    ? 'rgba(255,255,255,0.06)'
-                    : 'rgba(0,0,0,0.04)',
-                },
+                typeScale.micro,
+                { color: healthColor, fontWeight: '700' },
               ]}
             >
-              <View
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}
-              >
-                <AppIcon
-                  name={netSavings >= 0 ? 'trending-up' : 'trending-down'}
-                  size={12}
-                  color={netSavings >= 0 ? '#10B981' : '#F43F5E'}
-                />
-                <Typography
-                  variant="caption"
-                  weight="semibold"
-                  color="textTertiary"
-                  numberOfLines={1}
-                >
-                  Net Savings
-                </Typography>
-              </View>
-              <Typography
-                variant="bodySm"
-                weight="bold"
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                style={{ color: netSavings >= 0 ? '#10B981' : '#F43F5E' }}
-              >
-                {netSavings < 0
-                  ? `-₹${Math.abs(netSavings).toLocaleString('en-IN')}`
-                  : `+₹${netSavings.toLocaleString('en-IN')}`}
-              </Typography>
-            </View>
-
-            <View
-              style={[
-                styles.heroStatTile,
-                {
-                  backgroundColor: theme.isDark
-                    ? 'rgba(255,255,255,0.04)'
-                    : 'rgba(255,255,255,0.7)',
-                  borderColor: theme.isDark
-                    ? 'rgba(255,255,255,0.06)'
-                    : 'rgba(0,0,0,0.04)',
-                },
-              ]}
-            >
-              <View
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}
-              >
-                <AppIcon
-                  name="calendar"
-                  size={12}
-                  color={theme.colors.textTertiary}
-                />
-                <Typography
-                  variant="caption"
-                  weight="semibold"
-                  color="textTertiary"
-                  numberOfLines={1}
-                >
-                  Daily Avg
-                </Typography>
-              </View>
-              <Typography
-                variant="bodySm"
-                weight="bold"
-                color="textPrimary"
-                numberOfLines={1}
-                adjustsFontSizeToFit
-              >
-                {'\u20B9'}
-                {Math.round(averageDaily).toLocaleString('en-IN')}/day
-              </Typography>
-            </View>
-
-            <View
-              style={[
-                styles.heroStatTile,
-                {
-                  backgroundColor: theme.isDark
-                    ? 'rgba(255,255,255,0.04)'
-                    : 'rgba(255,255,255,0.7)',
-                  borderColor: theme.isDark
-                    ? 'rgba(255,255,255,0.06)'
-                    : 'rgba(0,0,0,0.04)',
-                },
-              ]}
-            >
-              <View
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}
-              >
-                <AppIcon
-                  name="pie-chart"
-                  size={12}
-                  color={remainingBudget > 0 ? '#10B981' : '#F43F5E'}
-                />
-                <Typography
-                  variant="caption"
-                  weight="semibold"
-                  color="textTertiary"
-                  numberOfLines={1}
-                >
-                  Remaining
-                </Typography>
-              </View>
-              <Typography
-                variant="bodySm"
-                weight="bold"
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                style={{ color: remainingBudget > 0 ? '#10B981' : '#F43F5E' }}
-              >
-                {'\u20B9'}
-                {remainingBudget.toLocaleString('en-IN')}
-              </Typography>
-            </View>
+              {healthScore}% · {healthLabel}
+            </Text>
           </View>
-        </LinearGradient>
-      </GlassCard>
+        </View>
+
+        {/* Amount and Ratio */}
+        <View style={styles.heroAmountRow}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'baseline',
+              gap: 6,
+              flexWrap: 'wrap',
+            }}
+          >
+            <AmountText amount={spent} polarity="neutral" variant="display" />
+            <Text
+              style={[
+                typeScale.caption,
+                {
+                  fontSize: 14,
+                  color: theme.colors.textTertiary,
+                  fontWeight: '600',
+                },
+              ]}
+            >
+              / ₹{budget.toLocaleString('en-IN')} limit
+            </Text>
+          </View>
+
+          <View
+            style={[
+              styles.percentPill,
+              {
+                backgroundColor: `${budgetTone}18`,
+                borderColor: `${budgetTone}33`,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                typeScale.micro,
+                { color: budgetTone, fontWeight: '700' },
+              ]}
+            >
+              {spent > 0 && budget > 0
+                ? `${Math.round((spent / budget) * 100)}% Used`
+                : '0% Used'}
+            </Text>
+          </View>
+        </View>
+
+        {/* Smooth Pill Progress Bar */}
+        <View
+          style={[
+            styles.progressTrack,
+            { backgroundColor: theme.colors.surfaceElevated },
+          ]}
+        >
+          <View
+            style={[
+              styles.progressFill,
+              {
+                width: `${Math.min(budgetUsedPercent, 100)}%`,
+                backgroundColor: budgetTone,
+              },
+            ]}
+          />
+        </View>
+
+        {/* 3 Bento Sub-Metric Tiles */}
+        <View style={styles.heroStatsGrid}>
+          <View
+            style={[
+              styles.heroStatTile,
+              {
+                backgroundColor: theme.colors.surfaceElevated,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            <View
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}
+            >
+              <AppIcon
+                name={netSavings >= 0 ? 'trending-up' : 'trending-down'}
+                size={12}
+                color={
+                  netSavings >= 0
+                    ? theme.colors.positive
+                    : theme.colors.negative
+                }
+              />
+              <Text
+                style={[
+                  typeScale.micro,
+                  { color: theme.colors.textTertiary, fontWeight: '600' },
+                ]}
+                numberOfLines={1}
+              >
+                Net Savings
+              </Text>
+            </View>
+            <AmountText
+              amount={netSavings}
+              showSign
+              polarity={netSavings >= 0 ? 'positive' : 'negative'}
+              variant="body"
+            />
+          </View>
+
+          <View
+            style={[
+              styles.heroStatTile,
+              {
+                backgroundColor: theme.colors.surfaceElevated,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            <View
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}
+            >
+              <AppIcon
+                name="calendar"
+                size={12}
+                color={theme.colors.textTertiary}
+              />
+              <Text
+                style={[
+                  typeScale.micro,
+                  { color: theme.colors.textTertiary, fontWeight: '600' },
+                ]}
+                numberOfLines={1}
+              >
+                Daily Avg
+              </Text>
+            </View>
+            <AmountText
+              amount={Math.round(averageDaily)}
+              polarity="neutral"
+              variant="body"
+            />
+          </View>
+
+          <View
+            style={[
+              styles.heroStatTile,
+              {
+                backgroundColor: theme.colors.surfaceElevated,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            <View
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}
+            >
+              <AppIcon
+                name="pie-chart"
+                size={12}
+                color={
+                  remainingBudget > 0
+                    ? theme.colors.positive
+                    : theme.colors.negative
+                }
+              />
+              <Text
+                style={[
+                  typeScale.micro,
+                  { color: theme.colors.textTertiary, fontWeight: '600' },
+                ]}
+                numberOfLines={1}
+              >
+                Remaining
+              </Text>
+            </View>
+            <AmountText
+              amount={remainingBudget}
+              polarity={remainingBudget > 0 ? 'positive' : 'negative'}
+              variant="body"
+            />
+          </View>
+        </View>
+      </Card>
     );
   };
 
   // ── Trip Expenses Lens Companion Card ──
   const renderTripLensCard = () => (
-    <GlassCard variant="prominent" padding="md" style={styles.tripLensCard}>
+    <Card variant="outlined" padding={16} style={styles.tripLensCard}>
       <View style={styles.tripLensTopRow}>
         <View style={styles.tripLensLeft}>
           <View
             style={[
               styles.tripLensIconWrap,
               {
-                backgroundColor: `${theme.colors.primary}18`,
-                borderColor: `${theme.colors.primary}30`,
+                backgroundColor: theme.colors.surfaceElevated,
+                borderColor: theme.colors.border,
               },
             ]}
           >
-            <AppIcon name="plane" size={16} color={theme.colors.primary} />
+            <AppIcon name="plane" size={16} color={theme.colors.accent} />
           </View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Typography variant="bodySm" weight="bold" color="textPrimary">
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <Text
+              style={[
+                typeScale.body,
+                {
+                  fontSize: 14,
+                  color: theme.colors.textPrimary,
+                  fontWeight: '700',
+                },
+              ]}
+              numberOfLines={1}
+            >
               Include Trip Expenses
-            </Typography>
-            <Typography variant="caption" color="textTertiary">
+            </Text>
+            <Text
+              style={[typeScale.caption, { color: theme.colors.textSecondary }]}
+              numberOfLines={1}
+            >
               {includeTripExpenses
                 ? 'Shared trip splits included'
                 : 'Personal expenses only'}
-            </Typography>
+            </Text>
           </View>
         </View>
         <Switch
@@ -622,10 +603,14 @@ export function FinanceOverview({
             setIncludeTripExpenses(val);
           }}
           trackColor={{
-            false: theme.colors.borderLight,
-            true: theme.colors.primary,
+            false: theme.colors.surfaceElevated,
+            true: theme.colors.accent,
           }}
-          thumbColor="#FFF"
+          thumbColor={
+            includeTripExpenses
+              ? theme.colors.accentOn
+              : theme.colors.textSecondary
+          }
         />
       </View>
 
@@ -635,46 +620,53 @@ export function FinanceOverview({
           style={[
             styles.tripBreakdownTile,
             {
-              backgroundColor: theme.isDark
-                ? 'rgba(255,255,255,0.04)'
-                : 'rgba(0,0,0,0.02)',
+              backgroundColor: theme.colors.surfaceElevated,
+              borderColor: theme.colors.border,
             },
           ]}
         >
-          <Typography variant="caption" color="textTertiary">
+          <Text
+            style={[typeScale.micro, { color: theme.colors.textTertiary }]}
+            numberOfLines={1}
+          >
             Personal (Regular)
-          </Typography>
-          <Typography variant="bodySm" weight="bold" color="textPrimary">
-            {'\u20B9'}
-            {Number(manualExpenses).toLocaleString('en-IN')}
-          </Typography>
+          </Text>
+          <AmountText
+            amount={Number(manualExpenses)}
+            polarity="neutral"
+            variant="body"
+          />
         </View>
 
         <View
           style={[
             styles.tripBreakdownTile,
             {
-              backgroundColor: theme.isDark
-                ? 'rgba(255,255,255,0.04)'
-                : 'rgba(0,0,0,0.02)',
+              backgroundColor: theme.colors.surfaceElevated,
+              borderColor: theme.colors.border,
             },
           ]}
         >
-          <Typography variant="caption" color="textTertiary">
+          <Text
+            style={[typeScale.micro, { color: theme.colors.textTertiary }]}
+            numberOfLines={1}
+          >
             Shared Trip Splits
-          </Typography>
-          <Typography variant="bodySm" weight="bold" color="primary">
-            {'\u20B9'}
-            {Number(tripExpenses).toLocaleString('en-IN')}
-          </Typography>
+          </Text>
+          <AmountText
+            amount={Number(tripExpenses)}
+            polarity="neutral"
+            variant="body"
+            style={{ color: theme.colors.accent }}
+          />
         </View>
       </View>
-    </GlassCard>
+    </Card>
   );
 
   // ── Category Spending Component ──
   const renderCategoryCard = () => (
-    <GlassCard variant="prominent" padding="md" style={styles.sectionCard}>
+    <Card variant="outlined" padding={16} style={styles.sectionCard}>
       <View style={styles.sectionHeaderRow}>
         <View
           style={{
@@ -683,10 +675,15 @@ export function FinanceOverview({
             gap: theme.spacing[2],
           }}
         >
-          <AppIcon name="pie-chart" size={16} color={theme.colors.primary} />
-          <Typography variant="body" weight="bold" color="textPrimary">
+          <AppIcon name="pie-chart" size={16} color={theme.colors.accent} />
+          <Text
+            style={[
+              typeScale.body,
+              { color: theme.colors.textPrimary, fontWeight: '700' },
+            ]}
+          >
             Category Spending
-          </Typography>
+          </Text>
         </View>
         <Pressable
           onPress={() => {
@@ -698,9 +695,14 @@ export function FinanceOverview({
             }
           }}
         >
-          <Typography variant="caption" weight="bold" color="primary">
+          <Text
+            style={[
+              typeScale.caption,
+              { color: theme.colors.accent, fontWeight: '700' },
+            ]}
+          >
             View All →
-          </Typography>
+          </Text>
         </Pressable>
       </View>
 
@@ -724,13 +726,17 @@ export function FinanceOverview({
                 <View
                   style={[
                     styles.catIconWrap,
-                    { backgroundColor: `${config.color}18` },
+                    {
+                      backgroundColor: theme.colors.surfaceElevated,
+                      borderColor: theme.colors.border,
+                      borderWidth: 1,
+                    },
                   ]}
                 >
                   <AppIcon
                     name={config.icon as any}
                     size={14}
-                    color={config.color}
+                    color={theme.colors.accent}
                   />
                 </View>
                 <View style={{ flex: 1, gap: 5 }}>
@@ -741,31 +747,36 @@ export function FinanceOverview({
                       alignItems: 'center',
                     }}
                   >
-                    <Typography
-                      variant="bodySm"
-                      weight="semibold"
-                      color="textPrimary"
+                    <Text
+                      style={[
+                        typeScale.body,
+                        {
+                          fontSize: 14,
+                          color: theme.colors.textPrimary,
+                          fontWeight: '600',
+                        },
+                      ]}
                     >
                       {config.label}
-                    </Typography>
-                    <Typography
-                      variant="bodySm"
-                      weight="bold"
-                      color="textPrimary"
+                    </Text>
+                    <Text
+                      style={[
+                        typeScale.body,
+                        {
+                          fontSize: 14,
+                          color: theme.colors.textPrimary,
+                          fontWeight: '700',
+                        },
+                      ]}
                     >
-                      {'\u20B9'}
-                      {Number(catAmount).toLocaleString('en-IN')} ({catPercent}
+                      ₹{Number(catAmount).toLocaleString('en-IN')} ({catPercent}
                       %)
-                    </Typography>
+                    </Text>
                   </View>
                   <View
                     style={[
                       styles.catTrack,
-                      {
-                        backgroundColor: theme.isDark
-                          ? 'rgba(255,255,255,0.06)'
-                          : 'rgba(0,0,0,0.05)',
-                      },
+                      { backgroundColor: theme.colors.surfaceElevated },
                     ]}
                   >
                     <View
@@ -773,7 +784,7 @@ export function FinanceOverview({
                         styles.catFill,
                         {
                           width: `${catPercent}%`,
-                          backgroundColor: config.color,
+                          backgroundColor: theme.colors.accent,
                         },
                       ]}
                     />
@@ -784,12 +795,12 @@ export function FinanceOverview({
           })}
         </View>
       )}
-    </GlassCard>
+    </Card>
   );
 
   // ── Recent Activity Component ──
   const renderRecentActivityCard = () => (
-    <GlassCard variant="prominent" padding="md" style={styles.sectionCard}>
+    <Card variant="outlined" padding={16} style={styles.sectionCard}>
       <View style={styles.sectionHeaderRow}>
         <View
           style={{
@@ -798,10 +809,15 @@ export function FinanceOverview({
             gap: theme.spacing[2],
           }}
         >
-          <AppIcon name="clock" size={16} color={theme.colors.info} />
-          <Typography variant="body" weight="bold" color="textPrimary">
+          <AppIcon name="clock" size={16} color={theme.colors.accent} />
+          <Text
+            style={[
+              typeScale.body,
+              { color: theme.colors.textPrimary, fontWeight: '700' },
+            ]}
+          >
             Recent Activity
-          </Typography>
+          </Text>
         </View>
         <Pressable
           onPress={() => {
@@ -809,9 +825,14 @@ export function FinanceOverview({
             router.push('/finance/transactions' as any);
           }}
         >
-          <Typography variant="caption" weight="bold" color="primary">
+          <Text
+            style={[
+              typeScale.caption,
+              { color: theme.colors.accent, fontWeight: '700' },
+            ]}
+          >
             History →
-          </Typography>
+          </Text>
         </Pressable>
       </View>
 
@@ -838,63 +859,67 @@ export function FinanceOverview({
                 }}
                 style={[
                   styles.txItemRow,
-                  { borderBottomColor: theme.colors.borderLight },
-                  index === 4 && { borderBottomWidth: 0 },
+                  { borderBottomColor: theme.colors.border },
+                  index === Math.min(recentTransactions.length, 5) - 1 && {
+                    borderBottomWidth: 0,
+                  },
                 ]}
               >
                 <View
                   style={[
                     styles.txIconBox,
                     {
-                      backgroundColor: isTrip
-                        ? 'rgba(6, 182, 212, 0.12)'
-                        : `${config.color}18`,
+                      backgroundColor: theme.colors.surfaceElevated,
+                      borderColor: theme.colors.border,
+                      borderWidth: 1,
                     },
                   ]}
                 >
                   <AppIcon
                     name={isTrip ? 'plane' : (config.icon as any)}
                     size={14}
-                    color={isTrip ? '#06B6D4' : config.color}
+                    color={theme.colors.accent}
                   />
                 </View>
 
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Typography
-                    variant="bodySm"
-                    weight="semibold"
-                    color="textPrimary"
+                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                  <Text
+                    style={[
+                      typeScale.body,
+                      {
+                        fontSize: 14,
+                        color: theme.colors.textPrimary,
+                        fontWeight: '600',
+                      },
+                    ]}
                     numberOfLines={1}
                   >
                     {tx.title || 'Expense'}
-                  </Typography>
-                  <Typography
-                    variant="caption"
-                    color="textTertiary"
+                  </Text>
+                  <Text
+                    style={[
+                      typeScale.micro,
+                      { color: theme.colors.textTertiary },
+                    ]}
                     numberOfLines={1}
                   >
                     {isTrip ? `Trip: ${tx.tripName || 'Travel'}` : config.label}{' '}
-                    • {formatDate(tx.date) || 'Recent'}
-                  </Typography>
+                    · {formatDate(tx.date) || 'Recent'}
+                  </Text>
                 </View>
 
-                <Typography
-                  variant="bodySm"
-                  weight="bold"
-                  style={{
-                    color: isIncome ? '#10B981' : theme.colors.textPrimary,
-                  }}
-                >
-                  {isIncome ? '+' : ''}
-                  {'\u20B9'}
-                  {Number(tx.amount || 0).toLocaleString('en-IN')}
-                </Typography>
+                <AmountText
+                  amount={Number(tx.amount || 0)}
+                  showSign={isIncome}
+                  polarity={isIncome ? 'positive' : 'neutral'}
+                  variant="body"
+                />
               </Pressable>
             );
           })}
         </View>
       )}
-    </GlassCard>
+    </Card>
   );
 
   return (
@@ -902,59 +927,65 @@ export function FinanceOverview({
       {/* ── 1. Quick Actions Row ── */}
       <View style={styles.quickActionsGrid}>
         {quickActions.map((action, i) => (
-          <Pressable
+          <Card
             key={i}
+            variant="outlined"
+            padding={12}
             onPress={() => {
               haptics.light();
               action.onPress();
             }}
-            style={({ pressed }) => [
-              styles.actionCardWrap,
-              pressed && { transform: [{ scale: 0.98 }] },
-            ]}
+            style={styles.actionCardWrap}
           >
-            <GlassCard
-              variant="prominent"
-              padding="none"
-              style={styles.actionCard}
-              intensity={theme.isDark ? 30 : 60}
-            >
-              <View style={styles.actionCardInner}>
-                <View
+            <View style={styles.actionCardInner}>
+              <View
+                style={[
+                  styles.actionIconBubble,
+                  action.primary
+                    ? {
+                        backgroundColor: theme.colors.accent,
+                        borderColor: theme.colors.accent,
+                      }
+                    : {
+                        backgroundColor: theme.colors.surfaceElevated,
+                        borderColor: theme.colors.border,
+                      },
+                ]}
+              >
+                <AppIcon
+                  name={action.icon as any}
+                  size={17}
+                  color={
+                    action.primary ? theme.colors.accentOn : theme.colors.accent
+                  }
+                />
+              </View>
+              <View style={styles.actionTextWrap}>
+                <Text
                   style={[
-                    styles.actionIconBubble,
+                    typeScale.body,
                     {
-                      backgroundColor: `${action.color}18`,
-                      borderColor: `${action.color}35`,
+                      fontSize: 14,
+                      color: theme.colors.textPrimary,
+                      fontWeight: '700',
                     },
                   ]}
+                  numberOfLines={1}
                 >
-                  <AppIcon
-                    name={action.icon as any}
-                    size={18}
-                    color={action.color}
-                  />
-                </View>
-                <View style={styles.actionTextWrap}>
-                  <Typography
-                    variant="bodySm"
-                    weight="bold"
-                    color="textPrimary"
-                    numberOfLines={1}
-                  >
-                    {action.label}
-                  </Typography>
-                  <Typography
-                    variant="caption"
-                    color="textTertiary"
-                    numberOfLines={1}
-                  >
-                    {action.sub}
-                  </Typography>
-                </View>
+                  {action.label}
+                </Text>
+                <Text
+                  style={[
+                    typeScale.micro,
+                    { color: theme.colors.textTertiary, marginTop: 1 },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {action.sub}
+                </Text>
               </View>
-            </GlassCard>
-          </Pressable>
+            </View>
+          </Card>
         ))}
       </View>
 
@@ -992,275 +1023,249 @@ export function FinanceOverview({
 // STYLES
 // ============================================================
 
-const styles = StyleSheet.create({
-  container: {
-    gap: 16,
-    width: '100%',
-    maxWidth: 1200,
-    alignSelf: 'center',
-  },
-  centerContainer: {
-    padding: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+function createStyles(theme: Theme) {
+  return StyleSheet.create({
+    container: {
+      gap: 14,
+      width: '100%',
+      maxWidth: 1200,
+      alignSelf: 'center',
+    },
+    centerContainer: {
+      padding: 40,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
 
-  // ── Quick Actions ──
-  quickActionsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  actionCardWrap: {
-    flexGrow: 1,
-    flexShrink: 1,
-    minWidth: 140,
-  },
-  actionCard: {
-    borderRadius: 16,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  actionCardInner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 12,
-    gap: 10,
-  },
-  actionIconBubble: {
-    width: 36,
-    height: 36,
-    borderRadius: 11,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actionTextWrap: {
-    flex: 1,
-  },
+    // ── Quick Actions ──
+    quickActionsGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 10,
+    },
+    actionCardWrap: {
+      width: '48%',
+      flexGrow: 1,
+      flexBasis: '47%',
+      minWidth: 140,
+    },
+    actionCardInner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    actionIconBubble: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    actionTextWrap: {
+      flex: 1,
+      minWidth: 0,
+    },
 
-  // ── Bento Layout ──
-  bentoTwoCol: {
-    flexDirection: 'row',
-    gap: 16,
-    alignItems: 'flex-start',
-  },
-  bentoLeftCol: {
-    flex: 1.18,
-    gap: 16,
-  },
-  bentoRightCol: {
-    flex: 0.82,
-    gap: 16,
-  },
-  mobileStack: {
-    flexDirection: 'column',
-    gap: 16,
-  },
+    // ── Bento Layout ──
+    bentoTwoCol: {
+      flexDirection: 'row',
+      gap: 16,
+      alignItems: 'flex-start',
+    },
+    bentoLeftCol: {
+      flex: 1.18,
+      gap: 14,
+    },
+    bentoRightCol: {
+      flex: 0.82,
+      gap: 14,
+    },
+    mobileStack: {
+      flexDirection: 'column',
+      gap: 14,
+    },
 
-  // ── Hero Budget Card ──
-  heroCard: {
-    borderRadius: 22,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-    ...Platform.select({
-      web: {
-        boxShadow: '0 8px 24px rgba(0, 0, 0, 0.06)',
-      } as any,
-      default: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.08,
-        shadowRadius: 12,
-      },
-    }),
-  },
-  heroCardInner: {
-    padding: 20,
-    gap: 16,
-  },
-  heroTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  heroTitleBlock: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flexShrink: 1,
-    flexWrap: 'wrap',
-  },
-  heroIconBubble: {
-    width: 26,
-    height: 26,
-    borderRadius: 8,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  healthBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-    borderWidth: 1,
-    flexShrink: 0,
-  },
-  heroAmountRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  percentPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  progressTrack: {
-    height: 8,
-    borderRadius: 999,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    borderRadius: 999,
-  },
-  heroStatsGrid: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingTop: 4,
-  },
-  heroStatTile: {
-    flex: 1,
-    padding: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    gap: 4,
-  },
+    // ── Hero Budget Card ──
+    heroCard: {
+      gap: 14,
+    },
+    heroTopRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+    },
+    heroTitleBlock: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      flexShrink: 1,
+      flexWrap: 'wrap',
+    },
+    heroIconBubble: {
+      width: 28,
+      height: 28,
+      borderRadius: 8,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    healthBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 999,
+      borderWidth: 1,
+      flexShrink: 0,
+    },
+    heroAmountRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    percentPill: {
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 999,
+      borderWidth: 1,
+    },
+    progressTrack: {
+      height: 8,
+      borderRadius: 999,
+      overflow: 'hidden',
+    },
+    progressFill: {
+      height: '100%',
+      borderRadius: 999,
+    },
+    heroStatsGrid: {
+      flexDirection: 'row',
+      gap: 8,
+      paddingTop: 2,
+    },
+    heroStatTile: {
+      flex: 1,
+      minWidth: 0,
+      padding: 10,
+      borderRadius: 12,
+      borderWidth: 1,
+      gap: 4,
+    },
 
-  // ── No Budget Card ──
-  noBudgetCard: {
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  noBudgetInner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-  },
-  noBudgetIconBubble: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  setBudgetBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 10,
-  },
+    // ── No Budget Card ──
+    noBudgetCard: {
+      gap: 14,
+    },
+    noBudgetTop: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 12,
+    },
+    noBudgetIconBubble: {
+      width: 42,
+      height: 42,
+      borderRadius: 12,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    setBudgetBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      height: 42,
+      borderRadius: radius.button,
+      paddingHorizontal: 16,
+    },
 
-  // ── Trip Expenses Lens Card ──
-  tripLensCard: {
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    gap: 12,
-  },
-  tripLensTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  tripLensLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flex: 1,
-  },
-  tripLensIconWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tripLensBreakdown: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  tripBreakdownTile: {
-    flex: 1,
-    padding: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
-    gap: 2,
-  },
+    // ── Trip Expenses Lens Card ──
+    tripLensCard: {
+      gap: 12,
+    },
+    tripLensTopRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 10,
+    },
+    tripLensLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      flex: 1,
+      minWidth: 0,
+    },
+    tripLensIconWrap: {
+      width: 34,
+      height: 34,
+      borderRadius: 10,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    tripLensBreakdown: {
+      flexDirection: 'row',
+      gap: 8,
+    },
+    tripBreakdownTile: {
+      flex: 1,
+      minWidth: 0,
+      padding: 11,
+      borderRadius: 12,
+      borderWidth: 1,
+      gap: 4,
+    },
 
-  // ── General Section Cards ──
-  streakCard: {
-    borderRadius: 20,
-  },
-  sectionCard: {
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingBottom: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.06)',
-  },
-  categoryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  catIconWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  catTrack: {
-    height: 5,
-    borderRadius: 2.5,
-    overflow: 'hidden',
-  },
-  catFill: {
-    height: '100%',
-    borderRadius: 2.5,
-  },
-  txItemRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 9,
-    borderBottomWidth: 1,
-  },
-  txIconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
+    // ── General Section Cards ──
+    streakCard: {},
+    sectionCard: {},
+    sectionHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingBottom: 10,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.border,
+    },
+    categoryRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    catIconWrap: {
+      width: 30,
+      height: 30,
+      borderRadius: 8,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    catTrack: {
+      height: 5,
+      borderRadius: 2.5,
+      overflow: 'hidden',
+    },
+    catFill: {
+      height: '100%',
+      borderRadius: 2.5,
+    },
+    txItemRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingVertical: 10,
+      borderBottomWidth: 1,
+    },
+    txIconBox: {
+      width: 34,
+      height: 34,
+      borderRadius: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+  });
+}

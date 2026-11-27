@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import Animated, { FadeInDown, FadeOutUp } from 'react-native-reanimated';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import AppIcon from './AppIcon';
 import { useTheme } from '../../providers/ThemeProvider';
 import { storage } from '../../utils/storage';
@@ -41,29 +41,19 @@ export function ContextualHint({
       exiting={FadeOutUp.duration(200)}
       style={styles.container}
     >
-      <GlassCard
-        variant="subtle"
-        padding="none"
-        style={[
-          styles.card,
-          {
-            borderColor: theme.isDark
-              ? 'rgba(56, 189, 248, 0.25)'
-              : 'rgba(37, 99, 235, 0.2)',
-            backgroundColor: theme.isDark
-              ? 'rgba(15, 23, 42, 0.65)'
-              : 'rgba(239, 246, 255, 0.75)',
-          },
-        ]}
-      >
+      <Card variant="outlined" padding={0} style={styles.card}>
         <View style={styles.content}>
           <View
             style={[
               styles.iconWrap,
-              { backgroundColor: 'rgba(37, 99, 235, 0.12)' },
+              {
+                backgroundColor: theme.colors.surfaceElevated,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+              },
             ]}
           >
-            <AppIcon name={icon} size={16} color="#2563EB" />
+            <AppIcon name={icon} size={16} color={theme.colors.accent} />
           </View>
 
           <View style={styles.textWrap}>
@@ -78,8 +68,16 @@ export function ContextualHint({
 
             {actionLabel && onAction && (
               <Pressable onPress={onAction} style={styles.actionBtn}>
-                <Text style={styles.actionBtnText}>{actionLabel}</Text>
-                <AppIcon name="arrow-right" size={12} color="#2563EB" />
+                <Text
+                  style={[styles.actionBtnText, { color: theme.colors.accent }]}
+                >
+                  {actionLabel}
+                </Text>
+                <AppIcon
+                  name="arrow-right"
+                  size={12}
+                  color={theme.colors.accent}
+                />
               </Pressable>
             )}
           </View>
@@ -93,7 +91,7 @@ export function ContextualHint({
             <AppIcon name="x" size={14} color={theme.colors.textTertiary} />
           </Pressable>
         </View>
-      </GlassCard>
+      </Card>
     </Animated.View>
   );
 }
@@ -142,7 +140,6 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   actionBtnText: {
-    color: '#2563EB',
     fontSize: 12,
     fontWeight: '800',
   },

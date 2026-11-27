@@ -31,6 +31,7 @@ import {
 } from '../../../hooks/usePerson';
 import { useTheme } from '../../../providers/ThemeProvider';
 import { Badge } from '../../../components/ui/Badge';
+import { Card } from '../../../components/ui/Card';
 import { StatCard } from '../../../components/ui/StatCard';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import { Avatar } from '../../../components/ui/Avatar';
@@ -240,9 +241,16 @@ function SectionHeader({
   return (
     <View style={sh.row}>
       <View
-        style={[sh.iconWrap, { backgroundColor: `${theme.colors.primary}14` }]}
+        style={[
+          sh.iconWrap,
+          {
+            backgroundColor: theme.colors.surfaceElevated,
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+          },
+        ]}
       >
-        <AppIcon name={icon as any} size={15} color={theme.colors.primary} />
+        <AppIcon name={icon as any} size={15} color={theme.colors.accent} />
       </View>
       <Text style={[sh.title, { color: theme.colors.textPrimary }]}>
         {title}
@@ -594,7 +602,7 @@ function ActivityRow({ activity }: { activity: any }) {
             {formatDistanceToNow(new Date(activity.date), { addSuffix: true })}
           </Text>
           {activity.tripName && (
-            <Text style={[actStyle.tripTag, { color: theme.colors.primary }]}>
+            <Text style={[actStyle.tripTag, { color: theme.colors.accent }]}>
               · {activity.tripName}
             </Text>
           )}
@@ -882,14 +890,6 @@ export default function PersonDetailScreen() {
     );
   }
 
-  // ── BALANCE GRADIENT CONFIG ────────────────────────
-  const balanceGradient: readonly [string, string, ...string[]] =
-    netBalance > 0
-      ? ['#059669', '#047857']
-      : netBalance < 0
-        ? ['#DC2626', '#B91C1C']
-        : ['#374151', '#1F2937'];
-
   const tabs = [
     { id: 'overview', label: 'Overview', icon: 'layout-dashboard' },
     { id: 'trips', label: 'Trips', icon: 'map', count: trips.length },
@@ -960,7 +960,7 @@ export default function PersonDetailScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor={theme.colors.primary}
+              tintColor={theme.colors.accent}
             />
           }
         >
@@ -1110,46 +1110,104 @@ export default function PersonDetailScreen() {
           </View>
 
           {/* ── BALANCE CARD ─────────────────────────── */}
-          <LinearGradient
-            colors={balanceGradient}
-            style={styles.balanceCard}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-          >
-            <Text style={styles.balanceLabel}>
+          <Card variant="outlined" padding={24} style={styles.balanceCard}>
+            <Text
+              style={[
+                styles.balanceLabel,
+                { color: theme.colors.textTertiary },
+              ]}
+            >
               {netBalance === 0
-                ? 'ALL SETTLED UP 🎉'
+                ? 'ALL SETTLED UP'
                 : netBalance > 0
                   ? 'THEY OWE YOU'
                   : 'YOU OWE THEM'}
             </Text>
-            <Text style={styles.balanceAmount}>
-              {netBalance > 0 ? '+' : ''}
+            <Text
+              style={[
+                styles.balanceAmount,
+                {
+                  color:
+                    netBalance > 0
+                      ? theme.colors.positive
+                      : netBalance < 0
+                        ? theme.colors.negative
+                        : theme.colors.textPrimary,
+                },
+              ]}
+            >
+              {netBalance > 0 ? '+' : netBalance < 0 ? '−' : ''}
               {formatCurrency(Math.abs(netBalance))}
             </Text>
             <View style={styles.balanceSubRow}>
               <View style={styles.balanceSubItem}>
-                <Text style={styles.balanceSubValue}>
+                <Text
+                  style={[
+                    styles.balanceSubValue,
+                    { color: theme.colors.textPrimary },
+                  ]}
+                >
                   {formatCurrency(balance?.youOwe || 0)}
                 </Text>
-                <Text style={styles.balanceSubLabel}>You Owe</Text>
+                <Text
+                  style={[
+                    styles.balanceSubLabel,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  You Owe
+                </Text>
               </View>
-              <View style={styles.balanceDivider} />
+              <View
+                style={[
+                  styles.balanceDivider,
+                  { backgroundColor: theme.colors.border },
+                ]}
+              />
               <View style={styles.balanceSubItem}>
-                <Text style={styles.balanceSubValue}>
+                <Text
+                  style={[
+                    styles.balanceSubValue,
+                    { color: theme.colors.textPrimary },
+                  ]}
+                >
                   {formatCurrency(balance?.theyOwe || 0)}
                 </Text>
-                <Text style={styles.balanceSubLabel}>They Owe</Text>
+                <Text
+                  style={[
+                    styles.balanceSubLabel,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  They Owe
+                </Text>
               </View>
-              <View style={styles.balanceDivider} />
+              <View
+                style={[
+                  styles.balanceDivider,
+                  { backgroundColor: theme.colors.border },
+                ]}
+              />
               <View style={styles.balanceSubItem}>
-                <Text style={styles.balanceSubValue}>
+                <Text
+                  style={[
+                    styles.balanceSubValue,
+                    { color: theme.colors.textPrimary },
+                  ]}
+                >
                   {balance?.pendingSettlementCount || 0}
                 </Text>
-                <Text style={styles.balanceSubLabel}>Pending</Text>
+                <Text
+                  style={[
+                    styles.balanceSubLabel,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  Pending
+                </Text>
               </View>
             </View>
-          </LinearGradient>
+          </Card>
 
           {/* ── KPI STAT CARDS ───────────────────────── */}
           <View style={[styles.kpiGrid, isTablet && styles.kpiGridTablet]}>
@@ -1196,12 +1254,12 @@ export default function PersonDetailScreen() {
                       styles.settlementBtn,
                       {
                         backgroundColor: theme.colors.surface,
-                        borderColor: theme.colors.borderLight,
+                        borderColor: theme.colors.border,
                       },
                       Platform.OS === 'web' &&
                         hovered && {
-                          backgroundColor: theme.colors.primaryBg,
-                          borderColor: theme.colors.primary,
+                          backgroundColor: theme.colors.surfaceElevated,
+                          borderColor: theme.colors.accent,
                         },
                     ]}
                     onPress={() => handleSettlementAction(option)}
@@ -1215,7 +1273,7 @@ export default function PersonDetailScreen() {
                             : 'check-circle'
                       }
                       size={16}
-                      color={theme.colors.primary}
+                      color={theme.colors.accent}
                     />
                     <Text
                       style={[
@@ -1235,10 +1293,8 @@ export default function PersonDetailScreen() {
             style={[
               styles.tabBar,
               {
-                backgroundColor: theme.isDark
-                  ? 'rgba(255,255,255,0.06)'
-                  : 'rgba(0,0,0,0.04)',
-                borderColor: theme.colors.borderLight,
+                backgroundColor: theme.colors.surfaceElevated,
+                borderColor: theme.colors.border,
               },
             ]}
           >
@@ -1250,8 +1306,7 @@ export default function PersonDetailScreen() {
                   style={[
                     styles.tabItem,
                     isActive && {
-                      backgroundColor: theme.colors.surface,
-                      ...theme.shadows.sm,
+                      backgroundColor: theme.colors.accent,
                     },
                   ]}
                   onPress={() => {
@@ -1264,7 +1319,7 @@ export default function PersonDetailScreen() {
                     size={14}
                     color={
                       isActive
-                        ? theme.colors.primary
+                        ? theme.colors.accentOn
                         : theme.colors.textTertiary
                     }
                   />
@@ -1273,7 +1328,7 @@ export default function PersonDetailScreen() {
                       styles.tabLabel,
                       {
                         color: isActive
-                          ? theme.colors.primary
+                          ? theme.colors.accentOn
                           : theme.colors.textTertiary,
                       },
                       isActive && { fontWeight: '700' },
@@ -1307,7 +1362,7 @@ export default function PersonDetailScreen() {
                       <Text
                         style={[
                           styles.viewMoreHeaderLink,
-                          { color: theme.colors.primary },
+                          { color: theme.colors.accent },
                         ]}
                       >
                         View all →
@@ -1351,7 +1406,7 @@ export default function PersonDetailScreen() {
                         <Text
                           style={[
                             styles.viewMoreHeaderLink,
-                            { color: theme.colors.primary },
+                            { color: theme.colors.accent },
                           ]}
                         >
                           View all →
@@ -1379,7 +1434,7 @@ export default function PersonDetailScreen() {
                         <Text
                           style={[
                             styles.viewMoreHeaderLink,
-                            { color: theme.colors.primary },
+                            { color: theme.colors.accent },
                           ]}
                         >
                           View all →
@@ -1406,7 +1461,7 @@ export default function PersonDetailScreen() {
                       <Text
                         style={[
                           styles.viewMoreHeaderLink,
-                          { color: theme.colors.primary },
+                          { color: theme.colors.accent },
                         ]}
                       >
                         Expand Map →
@@ -1502,13 +1557,13 @@ export default function PersonDetailScreen() {
                       {isFetchingNextTrips ? (
                         <ActivityIndicator
                           size="small"
-                          color={theme.colors.primary}
+                          color={theme.colors.accent}
                         />
                       ) : (
                         <Text
                           style={[
                             styles.loadMoreText,
-                            { color: theme.colors.primary },
+                            { color: theme.colors.accent },
                           ]}
                         >
                           Load More Trips
@@ -1564,13 +1619,13 @@ export default function PersonDetailScreen() {
                       {isFetchingNextPage ? (
                         <ActivityIndicator
                           size="small"
-                          color={theme.colors.primary}
+                          color={theme.colors.accent}
                         />
                       ) : (
                         <Text
                           style={[
                             styles.loadMoreText,
-                            { color: theme.colors.primary },
+                            { color: theme.colors.accent },
                           ]}
                         >
                           Load More Expenses

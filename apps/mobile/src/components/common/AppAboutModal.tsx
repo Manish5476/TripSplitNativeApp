@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { useTheme } from '../../providers/ThemeProvider';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { Typography } from '../ui/Typography';
 import AppIcon from './AppIcon';
 import { haptics } from '../../utils/haptics';
@@ -39,7 +39,7 @@ const APP_FEATURES = [
     icon: 'globe',
     title: '150+ Currencies & Live FX Rates',
     desc: 'Log expenses in any world currency; TripSplit normalizes costs into your trip currency with live interbank rates.',
-    color: '#2563EB',
+    color: '#0EA5E9',
   },
   {
     icon: 'git-merge',
@@ -137,17 +137,16 @@ export function AppAboutModal({
       >
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
 
-        <GlassCard
-          variant="prominent"
-          padding="none"
-          intensity={theme.isDark ? 55 : 75}
+        <Card
+          variant="outlined"
+          padding={0}
           style={[
             styles.modalCard,
             {
               height: modalHeight,
               width: modalWidth,
               maxWidth: 620,
-              borderColor: theme.colors.borderLight,
+              borderColor: theme.colors.border,
             },
           ]}
         >
@@ -155,21 +154,21 @@ export function AppAboutModal({
           <View
             style={[
               styles.headerRow,
-              { borderBottomColor: theme.colors.borderLight },
+              { borderBottomColor: theme.colors.border },
             ]}
           >
             <View style={styles.headerTitleWrap}>
               <View
                 style={[
                   styles.logoIcon,
-                  { backgroundColor: `${theme.colors.primary}18` },
+                  {
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderWidth: 1,
+                    borderColor: theme.colors.border,
+                  },
                 ]}
               >
-                <AppIcon
-                  name="map-pin"
-                  size={18}
-                  color={theme.colors.primary}
-                />
+                <AppIcon name="map-pin" size={18} color={theme.colors.accent} />
               </View>
               <View>
                 <View
@@ -201,16 +200,14 @@ export function AppAboutModal({
           <View
             style={[
               styles.tabsContainer,
-              { borderBottomColor: theme.colors.borderLight },
+              { borderBottomColor: theme.colors.border },
             ]}
           >
             <View
               style={[
                 styles.tabsSegment,
                 {
-                  backgroundColor: theme.isDark
-                    ? 'rgba(255, 255, 255, 0.05)'
-                    : 'rgba(0, 0, 0, 0.04)',
+                  backgroundColor: theme.colors.surfaceElevated,
                 },
               ]}
             >
@@ -224,14 +221,7 @@ export function AppAboutModal({
                   activeTab === 'about' && [
                     styles.tabBtnActive,
                     {
-                      backgroundColor: theme.isDark
-                        ? 'rgba(255, 255, 255, 0.12)'
-                        : '#FFFFFF',
-                      shadowColor: '#000',
-                      shadowOffset: { width: 0, height: 2 },
-                      shadowOpacity: theme.isDark ? 0.2 : 0.08,
-                      shadowRadius: 4,
-                      elevation: 2,
+                      backgroundColor: theme.colors.accent,
                     },
                   ],
                 ]}
@@ -241,7 +231,7 @@ export function AppAboutModal({
                   size={14}
                   color={
                     activeTab === 'about'
-                      ? theme.colors.primary
+                      ? theme.colors.accentOn
                       : theme.colors.textTertiary
                   }
                 />
@@ -251,7 +241,7 @@ export function AppAboutModal({
                     {
                       color:
                         activeTab === 'about'
-                          ? theme.colors.textPrimary
+                          ? theme.colors.accentOn
                           : theme.colors.textSecondary,
                     },
                     activeTab === 'about' && { fontWeight: '800' },
@@ -271,14 +261,7 @@ export function AppAboutModal({
                   activeTab === 'support' && [
                     styles.tabBtnActive,
                     {
-                      backgroundColor: theme.isDark
-                        ? 'rgba(255, 255, 255, 0.12)'
-                        : '#FFFFFF',
-                      shadowColor: '#000',
-                      shadowOffset: { width: 0, height: 2 },
-                      shadowOpacity: theme.isDark ? 0.2 : 0.08,
-                      shadowRadius: 4,
-                      elevation: 2,
+                      backgroundColor: theme.colors.accent,
                     },
                   ],
                 ]}
@@ -288,7 +271,7 @@ export function AppAboutModal({
                   size={14}
                   color={
                     activeTab === 'support'
-                      ? theme.colors.primary
+                      ? theme.colors.accentOn
                       : theme.colors.textTertiary
                   }
                 />
@@ -298,7 +281,7 @@ export function AppAboutModal({
                     {
                       color:
                         activeTab === 'support'
-                          ? theme.colors.textPrimary
+                          ? theme.colors.accentOn
                           : theme.colors.textSecondary,
                     },
                     activeTab === 'support' && { fontWeight: '800' },
@@ -492,7 +475,7 @@ export function AppAboutModal({
                     <AppIcon
                       name="mail"
                       size={16}
-                      color={theme.colors.primary}
+                      color={theme.colors.accent}
                     />
                     <Text
                       style={[
@@ -509,19 +492,25 @@ export function AppAboutModal({
                         {
                           backgroundColor: copied
                             ? 'rgba(16, 185, 129, 0.15)'
-                            : `${theme.colors.primary}12`,
+                            : theme.colors.surfaceElevated,
                         },
                       ]}
                     >
                       <AppIcon
                         name={copied ? 'check' : 'copy'}
                         size={11}
-                        color={copied ? '#10B981' : theme.colors.primary}
+                        color={
+                          copied ? theme.colors.positive : theme.colors.accent
+                        }
                       />
                       <Text
                         style={[
                           styles.copyBadgeText,
-                          { color: copied ? '#10B981' : theme.colors.primary },
+                          {
+                            color: copied
+                              ? theme.colors.positive
+                              : theme.colors.accent,
+                          },
                         ]}
                       >
                         {copied ? 'Copied' : 'Copy'}
@@ -534,12 +523,21 @@ export function AppAboutModal({
                       onPress={handleEmailSupport}
                       style={({ pressed }) => [
                         styles.primaryActionBtn,
-                        { backgroundColor: theme.colors.primary },
+                        { backgroundColor: theme.colors.accent },
                         pressed && { opacity: 0.8 },
                       ]}
                     >
-                      <AppIcon name="send" size={13} color="#FFFFFF" />
-                      <Text style={styles.primaryActionBtnText}>
+                      <AppIcon
+                        name="send"
+                        size={13}
+                        color={theme.colors.accentOn}
+                      />
+                      <Text
+                        style={[
+                          styles.primaryActionBtnText,
+                          { color: theme.colors.accentOn },
+                        ]}
+                      >
                         Email Support
                       </Text>
                     </Pressable>
@@ -598,10 +596,18 @@ export function AppAboutModal({
                   <View
                     style={[
                       styles.resourceIconBox,
-                      { backgroundColor: 'rgba(59, 130, 246, 0.12)' },
+                      {
+                        backgroundColor: theme.colors.surfaceElevated,
+                        borderWidth: 1,
+                        borderColor: theme.colors.border,
+                      },
                     ]}
                   >
-                    <AppIcon name="help-circle" size={15} color="#3B82F6" />
+                    <AppIcon
+                      name="help-circle"
+                      size={15}
+                      color={theme.colors.accent}
+                    />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Typography
@@ -684,7 +690,7 @@ export function AppAboutModal({
               </View>
             )}
           </ScrollView>
-        </GlassCard>
+        </Card>
       </View>
     </Modal>
   );

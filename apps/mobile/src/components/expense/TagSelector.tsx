@@ -157,12 +157,10 @@ export function TagSelector({
           style={[
             styles.tag,
             {
-              borderColor: isActive
-                ? theme.colors.primary
-                : theme.colors.borderLight,
+              borderColor: isActive ? theme.colors.accent : theme.colors.border,
               backgroundColor: isActive
-                ? `${theme.colors.primary}15`
-                : theme.colors.surface,
+                ? theme.colors.accent
+                : theme.colors.surfaceElevated,
               opacity: isDisabled ? 0.5 : 1,
             },
             isActive && styles.tagActive,
@@ -177,7 +175,7 @@ export function TagSelector({
           <Typography
             variant="caption"
             weight={isActive ? 'bold' : 'medium'}
-            color={isActive ? 'primary' : 'textSecondary'}
+            color={isActive ? 'accentOn' : 'textSecondary'}
             style={isActive && styles.tagTextActive}
             premium={isActive}
           >
@@ -185,7 +183,7 @@ export function TagSelector({
           </Typography>
           {isActive && (
             <View style={styles.checkmark}>
-              <AppIcon name="check" size={11} color={theme.colors.primary} />
+              <AppIcon name="check" size={11} color={theme.colors.accentOn} />
             </View>
           )}
         </Animated.View>
@@ -219,8 +217,8 @@ export function TagSelector({
               style={[
                 styles.selectedTag,
                 {
-                  backgroundColor: `${theme.colors.primary}15`,
-                  borderColor: `${theme.colors.primary}30`,
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderColor: theme.colors.accent,
                 },
               ]}
             >
@@ -232,7 +230,7 @@ export function TagSelector({
               <Typography
                 variant="caption"
                 weight="bold"
-                color="primary"
+                color="accent"
                 style={styles.selectedTagText}
                 premium
               >
@@ -242,7 +240,7 @@ export function TagSelector({
                 onPress={() => handleToggle(tagLabel)}
                 style={styles.selectedTagRemove}
               >
-                <AppIcon name="x" size={12} color={theme.colors.primary} />
+                <AppIcon name="x" size={12} color={theme.colors.accent} />
               </InteractiveWrapper>
             </View>
           );
@@ -369,9 +367,9 @@ export function TagSelector({
               styles.customInputContainer,
               {
                 borderColor: isFocused
-                  ? theme.colors.primary
-                  : theme.colors.borderLight,
-                backgroundColor: theme.colors.surface,
+                  ? theme.colors.accent
+                  : theme.colors.border,
+                backgroundColor: theme.colors.surfaceElevated,
               },
               isFocused && styles.customInputFocused,
             ]}
@@ -380,7 +378,7 @@ export function TagSelector({
               name="tag"
               size={16}
               color={
-                isFocused ? theme.colors.primary : theme.colors.textTertiary
+                isFocused ? theme.colors.accent : theme.colors.textTertiary
               }
             />
             <TextInput
@@ -427,16 +425,16 @@ export function TagSelector({
               style={[
                 styles.addButton,
                 {
-                  backgroundColor: theme.colors.primary,
+                  backgroundColor: theme.colors.accent,
                   opacity: isAtMaxTags || !customTag.trim() ? 0.5 : 1,
                 },
               ]}
             >
-              <AppIcon name="plus" size={16} color="#FFF" />
+              <AppIcon name="plus" size={16} color={theme.colors.accentOn} />
               <Typography
                 variant="caption"
                 weight="bold"
-                color="textInverse"
+                color="accentOn"
                 style={styles.addButtonText}
                 premium
               >

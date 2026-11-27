@@ -84,9 +84,31 @@ const CODE_TO_FRIENDLY_MESSAGE: Record<string, string> = {
     'Too many password attempts. Please wait 15 minutes before trying again.',
   TOO_MANY_REQUESTS: 'Too many requests. Please wait a bit and try again.',
   REAUTH_REQUIRED:
-    'Please re-verify your identity before changing your password.',
+    'Please re-verify your identity before updating security settings.',
   REAUTH_CANCELLED:
     'Identity verification was cancelled. Please verify to continue.',
+  INVALID_2FA_CODE:
+    'Invalid 6-digit code. Check your authenticator app and ensure automatic time is enabled.',
+  INVALID_BACKUP_CODE:
+    'Invalid or already-used recovery code. Each backup code can only be used once.',
+  CODE_REPLAYED:
+    'This authenticator code was already used. Wait for the next 6-digit code.',
+  CLOCK_DRIFT_DETECTED:
+    'Your device clock looks out of sync with the server. Enable automatic date & time in device settings and try the next code.',
+  TWO_FA_LOCKED:
+    'Too many failed verification attempts. Wait 15 minutes and try again.',
+  TWO_FA_RATE_LIMITED:
+    'Too many verification attempts. Wait 15 minutes before trying again.',
+  PENDING_2FA_EXPIRED:
+    'Your verification session expired. Please sign in again.',
+  TWO_FA_ALREADY_ENABLED:
+    'Two-factor authentication is already enabled on this account.',
+  TWO_FA_NOT_ENABLED:
+    'Two-factor authentication is not enabled on this account.',
+  TOTP_SETUP_EXPIRED:
+    'Setup QR code expired. Generate a new setup key and try again.',
+  TOTP_CONFIG_ERROR:
+    'Two-factor service is temporarily unavailable on the server.',
   PASSWORD_ALREADY_SET:
     'A password is already set on this account. Use Change Password instead.',
   PASSWORD_NOT_SET:

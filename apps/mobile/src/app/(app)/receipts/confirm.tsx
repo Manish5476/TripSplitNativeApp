@@ -15,7 +15,6 @@ import {
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import GlobalLoader from '../../../components/common/GlobalLoader';
 import AppIcon from '../../../components/common/AppIcon';
 import { GlobalBackground } from '../../../components/ui/GlobalBackground';
@@ -1198,6 +1197,8 @@ export default function ReceiptConfirmScreen() {
                 disabled={isSaving}
                 style={({ hovered, pressed }: WebPressableState) => [
                   styles.submitBtn,
+                  styles.submitGrad,
+                  { backgroundColor: theme.colors.accent },
                   isSaving && { opacity: 0.7 },
                   Platform.OS === 'web' &&
                     hovered &&
@@ -1206,23 +1207,28 @@ export default function ReceiptConfirmScreen() {
                   pressed && !isSaving && { opacity: 0.85 },
                 ]}
               >
-                <LinearGradient
-                  colors={theme.gradients.primary || ['#3B82F6', '#1D4ED8']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.submitGrad}
-                >
-                  {isSaving ? (
-                    <GlobalLoader variant="inline" color="#FFF" />
-                  ) : (
-                    <>
-                      <AppIcon name="receipt" size={20} color="#FFF" />
-                      <Text style={styles.submitBtnText}>
-                        {`✨ Add ₹${parseFloat(totalStr || '0').toFixed(0)} & Split with Trip`}
-                      </Text>
-                    </>
-                  )}
-                </LinearGradient>
+                {isSaving ? (
+                  <GlobalLoader
+                    variant="inline"
+                    color={theme.colors.accentOn}
+                  />
+                ) : (
+                  <>
+                    <AppIcon
+                      name="receipt"
+                      size={20}
+                      color={theme.colors.accentOn}
+                    />
+                    <Text
+                      style={[
+                        styles.submitBtnText,
+                        { color: theme.colors.accentOn },
+                      ]}
+                    >
+                      {`Add ₹${parseFloat(totalStr || '0').toFixed(0)} & Split with Trip`}
+                    </Text>
+                  </>
+                )}
               </Pressable>
             </ScrollView>
           )}

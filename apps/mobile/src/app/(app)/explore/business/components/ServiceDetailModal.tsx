@@ -31,6 +31,7 @@ interface ServiceDetailModalProps {
   service: BusinessService | null;
   business: Business;
   reviews?: BusinessReview[];
+  isOwnListing?: boolean;
   onClose: () => void;
   onBook: (service: BusinessService) => void;
   onWriteReview?: (serviceId: string) => void;
@@ -50,6 +51,7 @@ export function ServiceDetailModal({
   service,
   business,
   reviews,
+  isOwnListing = false,
   onClose,
   onBook,
   onWriteReview,
@@ -173,7 +175,7 @@ export function ServiceDetailModal({
         return cand.url.trim();
       }
     }
-    return 'https://www.youtube.com/watch?v=d_k8y08V4qM'; // 4K Luxury Sanctuary Tour default
+    return '';
   }, [attrs, service, business]);
 
   const youtubeId = useMemo(() => getYouTubeId(rawYoutubeUrl), [rawYoutubeUrl]);
@@ -251,58 +253,42 @@ export function ServiceDetailModal({
     setIsVideoModalOpen(true);
   };
 
-  // Inclusions checklist
-  const inclusions: string[] = [];
-  if (isRoom) {
-    if (attrs.breakfastIncluded)
-      inclusions.push(
-        'Daily artisanal breakfast included for registered guests',
-      );
-    if (attrs.cancellationPolicy)
+  // Inclusions checklist (only explicit attributes, never fabricated)
+  const inclusions: string[] = Array.isArray(attrs.inclusions)
+    ? attrs.inclusions.filter(
+        (x: unknown) => typeof x === 'string' && x.trim().length > 0,
+      )
+    : [];
+  if (inclusions.length === 0 && isRoom) {
+    if (attrs.breakfastIncluded) {
+      inclusions.push('Breakfast included for registered guests');
+    }
+    if (attrs.cancellationPolicy) {
       inclusions.push(
         attrs.cancellationPolicy === 'flexible'
           ? 'Flexible 24h cancellation prior to arrival'
           : `Cancellation policy: ${attrs.cancellationPolicy}`,
       );
-    inclusions.push(
-      'Complimentary high-speed optical WiFi throughout property',
-    );
-    inclusions.push('Dedicated 24/7 retreat concierge & luggage assistance');
-    inclusions.push(
-      'Bottled artisan spring water & welcome beverage on arrival',
-    );
-  } else if (isDining) {
-    inclusions.push('Guaranteed private table reservation');
-    inclusions.push('Chef’s amuse-bouche welcome greeting');
-    inclusions.push('Sommelier pairings and curated beverage recommendations');
-  } else {
-    inclusions.push('Comprehensive safety orientation and certified equipment');
-    inclusions.push('Dedicated certified local instructor or operator');
+    }
   }
 
-  // Curated room features
-  const amenities: string[] = [];
-  if (isRoom) {
-    if (attrs.view) amenities.push(`${attrs.view} Sanctuary View`);
-    if (attrs.airConditioning !== false) amenities.push('Climate Control & AC');
-    if (attrs.bathtub) amenities.push('Soaking Deep Bathtub');
+  // Room features (only explicit attributes)
+  const amenities: string[] = Array.isArray(attrs.amenities)
+    ? attrs.amenities.filter(
+        (x: unknown) => typeof x === 'string' && x.trim().length > 0,
+      )
+    : [];
+  if (amenities.length === 0 && isRoom) {
+    if (attrs.view) amenities.push(`${attrs.view} View`);
+    if (attrs.airConditioning === true) amenities.push('Air Conditioning');
+    if (attrs.bathtub) amenities.push('Bathtub');
     if (attrs.balcony) amenities.push('Private Balcony / Terrace');
-    if (attrs.minibar) amenities.push('In-Room Gourmet Minibar');
-    if (attrs.safe) amenities.push('In-Room Electronic Safe');
-    if (attrs.smartTv) amenities.push('High-Definition Smart TV');
-    if (attrs.soundproofing) amenities.push('Soundproof Architecture');
-    if (attrs.espresso) amenities.push('Espresso Machine & Tea Selection');
-    if (attrs.toiletries) amenities.push('Organic Botanical Toiletries');
-    if (amenities.length === 0) {
-      amenities.push(
-        'King Cloud Mattress',
-        'Rain Shower',
-        'High-Speed WiFi',
-        'Workspace Desk',
-        'Air Conditioning',
-        'Bathrobes & Slippers',
-      );
-    }
+    if (attrs.minibar) amenities.push('Minibar');
+    if (attrs.safe) amenities.push('In-Room Safe');
+    if (attrs.smartTv) amenities.push('Smart TV');
+    if (attrs.soundproofing) amenities.push('Soundproofing');
+    if (attrs.espresso) amenities.push('Coffee / Tea Maker');
+    if (attrs.toiletries) amenities.push('Toiletries');
   }
 
   return (
@@ -1098,28 +1084,67 @@ export function ServiceDetailModal({
                 / {unit.replace('per ', '')}
               </Text>
             </View>
-            <Text style={[styles.stickyTaxes, { color: theme.colors.success }]}>
-              ✓ Includes taxes & fees · Free Cancellation
+            <Text
+              style={[
+                styles.stickyTaxes,
+                { color: theme.colors.textSecondary },
+              ]}
+            >
+              {attrs.cancellationPolicy === 'flexible'
+                ? 'Flexible 24h cancellation'
+                : 'Rate before taxes & fees'}
             </Text>
           </View>
 
-          {/* Luxury High-Contrast Emerald Action CTA */}
-          <TouchableOpacity
-            activeOpacity={0.88}
-            onPress={() => {
-              haptics.selection();
-              onBook(service);
-            }}
-            style={styles.bookThisStayBtn}
-          >
-            <Typography
-              variant="body"
-              weight="bold"
-              style={{ color: '#FFFFFF', fontSize: 15, letterSpacing: 0.2 }}
+          {/* Primary Action CTA or Owner Notice */}
+          {isOwnListing ? (
+            <View
+              style={[
+                styles.bookThisStayBtn,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderWidth: 1,
+                  borderColor: theme.colors.borderLight,
+                },
+              ]}
             >
-              Book This Stay
-            </Typography>
-          </TouchableOpacity>
+              <Typography
+                variant="body"
+                weight="bold"
+                style={{
+                  color: theme.colors.textSecondary,
+                  fontSize: 13,
+                  letterSpacing: 0.2,
+                }}
+              >
+                This is your business
+              </Typography>
+            </View>
+          ) : (
+            <TouchableOpacity
+              activeOpacity={0.88}
+              onPress={() => {
+                haptics.selection();
+                onBook(service);
+              }}
+              style={[
+                styles.bookThisStayBtn,
+                { backgroundColor: theme.colors.positive },
+              ]}
+            >
+              <Typography
+                variant="body"
+                weight="bold"
+                style={{
+                  color: theme.colors.white,
+                  fontSize: 15,
+                  letterSpacing: 0.2,
+                }}
+              >
+                Request Booking
+              </Typography>
+            </TouchableOpacity>
+          )}
         </View>
 
         {/* Direct In-App YouTube Video Player Overlay (Full-screen absolute overlay instead of nested Modal to prevent Android WindowManager bad-token crash) */}

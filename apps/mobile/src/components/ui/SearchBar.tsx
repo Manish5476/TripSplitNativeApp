@@ -2,9 +2,10 @@
 import React from 'react';
 import { StyleSheet, View, TextInput, Platform } from 'react-native';
 import { useTheme } from '../../providers/ThemeProvider';
-import { GlassCard } from './GlassCard';
+import { Card } from './Card';
 import AppIcon from '../common/AppIcon';
 import { IconButton } from './IconButton';
+import { radius } from '@tripsplit/design-system';
 
 export interface SearchBarProps {
   value: string;
@@ -38,16 +39,19 @@ export function SearchBar({
       : {};
 
   return (
-    <GlassCard
-      variant="medium"
-      padding="sm"
-      intensity={theme.isDark ? 30 : 40}
-      style={styles.container}
-      // Note: 'elevated' prop removed because it doesn't exist on GlassCard.
-      // Variant="medium" already handles the shadow/blur automatically via theme.
+    <Card
+      variant="outlined"
+      padding={10}
+      style={[
+        styles.container,
+        {
+          backgroundColor: theme.colors.surfaceElevated,
+          borderRadius: radius.input,
+        },
+      ]}
     >
       <View style={styles.row}>
-        <AppIcon name="search" size={20} color={theme.colors.textTertiary} />
+        <AppIcon name="search" size={18} color={theme.colors.textTertiary} />
 
         <TextInput
           value={value}
@@ -64,8 +68,8 @@ export function SearchBar({
               fontFamily: theme.typography.fontFamily.sans,
             },
           ]}
-          selectionColor={theme.colors.primary}
-          cursorColor={theme.colors.primary}
+          selectionColor={theme.colors.accent}
+          cursorColor={theme.colors.accent}
           // Accessibility
           accessibilityLabel="Search"
           accessibilityHint="Type to search for trips or expenses"
@@ -82,7 +86,7 @@ export function SearchBar({
           />
         )}
       </View>
-    </GlassCard>
+    </Card>
   );
 }
 

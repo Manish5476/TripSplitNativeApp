@@ -61,6 +61,7 @@ const linking: LinkingOptions<any> = {
       ProfileDashboard: 'profile/dashboard',
       ProfileEdit: 'profile/edit',
       ChangePassword: 'profile/change-password',
+      TwoFactorSettings: 'profile/two-factor',
       SetPassword: 'set-password',
       Reviews: 'profile/reviews',
       ReviewDetail: 'profile/review-detail',

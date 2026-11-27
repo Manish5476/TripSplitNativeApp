@@ -214,4 +214,55 @@ export const localNotificationService = {
       status: 'DECLINED',
     });
   },
+
+  async notifyBookingCancelled(
+    businessName: string,
+    bookingRef?: string,
+    bookingId?: string,
+    reason?: string,
+  ) {
+    const ref = bookingRef || 'BK-CANCELLED';
+    return this.notifyBookingEvent({
+      title: 'Booking Cancelled',
+      body: reason
+        ? `${businessName} (#${ref}) was cancelled: "${reason}"`
+        : `${businessName} (#${ref}) has been cancelled.`,
+      bookingId,
+      bookingReference: ref,
+      businessName,
+      status: 'CANCELLED',
+    });
+  },
+
+  async notifyBookingExpired(
+    businessName: string,
+    bookingRef?: string,
+    bookingId?: string,
+  ) {
+    const ref = bookingRef || 'BK-EXPIRED';
+    return this.notifyBookingEvent({
+      title: 'Booking Request Expired',
+      body: `The request for ${businessName} (#${ref}) expired because the host did not respond in time.`,
+      bookingId,
+      bookingReference: ref,
+      businessName,
+      status: 'EXPIRED',
+    });
+  },
+
+  async notifyBookingCompleted(
+    businessName: string,
+    bookingRef?: string,
+    bookingId?: string,
+  ) {
+    const ref = bookingRef || 'BK-DONE';
+    return this.notifyBookingEvent({
+      title: 'Stay Completed — Share a Review',
+      body: `Your reservation at ${businessName} (#${ref}) is marked completed.`,
+      bookingId,
+      bookingReference: ref,
+      businessName,
+      status: 'COMPLETED',
+    });
+  },
 };

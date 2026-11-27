@@ -1,31 +1,34 @@
-// src/components/ui/FAB.tsx
 import React from 'react';
 import {
-  TouchableOpacity,
-  TouchableOpacityProps,
+  Pressable,
+  PressableProps,
   ActivityIndicator,
-  View,
-  StyleSheet,
+  Text,
+  StyleProp,
+  ViewStyle,
 } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
-  withSpring,
+  useReducedMotion,
+  withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../../providers/ThemeProvider';
-import { Typography } from './Typography';
-import { ThemeColors } from '../../theme';
+import { elevation, motion, typeScale } from '@tripsplit/design-system';
+import { haptics } from '../../utils/haptics';
 
-export interface FABProps extends Omit<TouchableOpacityProps, 'style'> {
+export interface FABProps extends Omit<PressableProps, 'style'> {
   icon: React.ReactNode;
   label?: string;
   loading?: boolean;
   disabled?: boolean;
   position?: 'bottom-right' | 'bottom-left' | 'bottom-center';
-  style?: any;
-  color?: keyof ThemeColors;
-  elevation?: keyof typeof import('../../theme').shadows;
+  style?: StyleProp<ViewStyle>;
+  color?: string;
+  elevation?: string;
 }
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export function FAB({
   icon,
@@ -34,109 +37,88 @@ export function FAB({
   disabled = false,
   position = 'bottom-right',
   style,
-  color,
-  elevation = 'lg',
   onPress,
   onPressIn,
   onPressOut,
   ...props
 }: FABProps) {
   const theme = useTheme();
+  const reducedMotion = useReducedMotion();
   const scale = useSharedValue(1);
+  const isDisabled = disabled || loading;
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
   }));
 
-  const handlePressIn = (e: any) => {
-    scale.value = withSpring(0.9, { damping: 15, stiffness: 400 });
-    onPressIn?.(e);
-  };
-
-  const handlePressOut = (e: any) => {
-    scale.value = withSpring(1, { damping: 15, stiffness: 400 });
-    onPressOut?.(e);
-  };
-
-  const getPositionStyles = () => {
-    switch (position) {
-      case 'bottom-left':
-        return { bottom: theme.spacing['6'], left: theme.spacing['6'] };
-      case 'bottom-center':
-        return { bottom: theme.spacing['6'], alignSelf: 'center' };
-      case 'bottom-right':
-      default:
-        return { bottom: theme.spacing['6'], right: theme.spacing['6'] };
-    }
-  };
-
-  const bgColor = color ? theme.colors[color] : theme.colors.primary;
-  const shadowStyles = theme.shadows[elevation];
-
-  const buttonStyles = [
-    styles.button,
-    shadowStyles,
-    {
-      backgroundColor: bgColor,
-      opacity: disabled ? 0.6 : 1,
-      borderRadius: label ? theme.borderRadius['3xl'] : 28,
-      minWidth: label ? undefined : 56,
-      minHeight: 56,
-      paddingHorizontal: label ? theme.spacing['5'] : theme.spacing['0'],
-    },
-  ];
+  const positionStyle: ViewStyle =
+    position === 'bottom-left'
+      ? { position: 'absolute', bottom: 24, left: 20 }
+      : position === 'bottom-center'
+        ? { position: 'absolute', bottom: 24, alignSelf: 'center' }
+        : { position: 'absolute', bottom: 24, right: 20 };
 
   return (
-    <Animated.View
-      style={[styles.container, getPositionStyles(), animatedStyle, style]}
+    <AnimatedPressable
+      onPress={e => {
+        if (isDisabled) return;
+        haptics.medium();
+        onPress?.(e);
+      }}
+      onPressIn={e => {
+        if (!isDisabled && !reducedMotion) {
+          scale.value = withTiming(motion.pressScale, {
+            duration: motion.durationFast,
+          });
+        }
+        onPressIn?.(e);
+      }}
+      onPressOut={e => {
+        if (!reducedMotion) {
+          scale.value = withTiming(1, { duration: motion.durationFast });
+        }
+        onPressOut?.(e);
+      }}
+      disabled={isDisabled}
+      accessibilityRole="button"
+      style={[
+        positionStyle,
+        {
+          height: 56,
+          minWidth: 56,
+          paddingHorizontal: label ? 20 : 0,
+          borderRadius: 28,
+          backgroundColor: isDisabled
+            ? theme.colors.surfaceElevated
+            : theme.colors.accent,
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexDirection: 'row',
+          gap: 8,
+          ...(theme.isDark ? elevation.dark.fab : elevation.light.fab),
+        },
+        animatedStyle,
+        style,
+      ]}
+      {...props}
     >
-      <TouchableOpacity
-        activeOpacity={1}
-        disabled={disabled || loading}
-        onPress={onPress}
-        onPressIn={handlePressIn}
-        onPressOut={handlePressOut}
-        style={buttonStyles as any}
-        {...props}
-      >
-        {loading ? (
-          <ActivityIndicator color={theme.colors.textInverse} size="small" />
-        ) : (
-          <View style={styles.content}>
-            {React.isValidElement(icon)
-              ? React.cloneElement(icon as any, {
-                  color: (icon.props as any).color || theme.colors.textInverse,
-                  size: (icon.props as any).size || 24,
-                })
-              : icon}
-            {label && (
-              <Typography
-                weight="semibold"
-                style={{
-                  color: theme.colors.textInverse,
-                  marginLeft: theme.spacing['2'],
-                }}
-              >
-                {label}
-              </Typography>
-            )}
-          </View>
-        )}
-      </TouchableOpacity>
-    </Animated.View>
+      {loading ? (
+        <ActivityIndicator size="small" color={theme.colors.accentOn} />
+      ) : (
+        <>
+          {icon}
+          {label ? (
+            <Text
+              style={[
+                typeScale.body,
+                { fontWeight: '600', color: theme.colors.accentOn },
+              ]}
+            >
+              {label}
+            </Text>
+          ) : null}
+        </>
+      )}
+    </AnimatedPressable>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { position: 'absolute', zIndex: 1000 },
-  button: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexDirection: 'row',
-  },
-  content: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});

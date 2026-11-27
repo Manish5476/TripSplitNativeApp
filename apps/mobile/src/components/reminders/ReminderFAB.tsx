@@ -53,13 +53,13 @@ export function ReminderFAB({ onPress, onLongPress, style }: ReminderFABProps) {
         style={[
           styles.fab,
           {
-            backgroundColor: theme.colors.primary,
-            shadowColor: theme.colors.primary,
+            backgroundColor: theme.colors.accent,
+            shadowColor: theme.colors.accent,
           },
           animatedStyle,
         ]}
       >
-        <AppIcon name="plus" size={24} color={theme.colors.textInverse} />
+        <AppIcon name="plus" size={24} color={theme.colors.accentOn} />
       </AnimatedPressable>
     </Animated.View>
   );

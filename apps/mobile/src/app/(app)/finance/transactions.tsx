@@ -381,17 +381,15 @@ function SearchField({
       style={[
         fieldStyles.box,
         {
-          backgroundColor: theme.isDark
-            ? 'rgba(30, 41, 59, 0.6)'
-            : 'rgba(241, 245, 249, 0.9)',
-          borderColor: focused ? theme.colors.primary : hairlineFor(theme),
+          backgroundColor: theme.colors.surfaceElevated,
+          borderColor: focused ? theme.colors.accent : hairlineFor(theme),
         },
       ]}
     >
       <AppIcon
         name="search"
         size={16}
-        color={focused ? theme.colors.primary : theme.colors.textTertiary}
+        color={focused ? theme.colors.accent : theme.colors.textTertiary}
       />
       <TextInput
         style={[
@@ -765,7 +763,7 @@ export default function TransactionsScreen() {
                 size={15}
                 color={
                   isRefetching
-                    ? theme.colors.primary
+                    ? theme.colors.accent
                     : theme.colors.textSecondary
                 }
               />
@@ -780,7 +778,7 @@ export default function TransactionsScreen() {
               accessibilityRole="button"
               accessibilityLabel="Add transaction"
             >
-              <AppIcon name="plus" size={15} color="#FFFFFF" />
+              <AppIcon name="plus" size={15} color={theme.colors.accentOn} />
               <Text style={styles.addBtnText}>
                 {isDesktop ? 'Add transaction' : 'Add'}
               </Text>
@@ -805,8 +803,8 @@ export default function TransactionsScreen() {
               haptics.light();
               refetch();
             }}
-            tintColor={theme.colors.primary}
-            colors={[theme.colors.primary]}
+            tintColor={theme.colors.accent}
+            colors={[theme.colors.accent]}
           />
         }
       >
@@ -859,7 +857,7 @@ export default function TransactionsScreen() {
                   accessibilityLabel="Clear all filters"
                 >
                   <Text
-                    style={[styles.clearText, { color: theme.colors.primary }]}
+                    style={[styles.clearText, { color: theme.colors.accent }]}
                   >
                     Clear
                   </Text>
@@ -896,7 +894,7 @@ export default function TransactionsScreen() {
                         <AppIcon
                           name="calendar"
                           size={13}
-                          color={theme.colors.primary}
+                          color={theme.colors.accent}
                         />
                         <Text
                           style={[
@@ -1092,9 +1090,7 @@ function createStyles(theme: Theme) {
       justifyContent: 'center',
       borderWidth: 1,
       borderColor: hairline,
-      backgroundColor: theme.isDark
-        ? 'rgba(255,255,255,0.06)'
-        : 'rgba(255,255,255,0.85)',
+      backgroundColor: theme.colors.surfaceElevated,
     },
     headerTitle: { fontSize: 19, fontWeight: '800', letterSpacing: -0.4 },
     headerSub: { fontSize: 12, fontWeight: '500', marginTop: 1 },
@@ -1105,9 +1101,13 @@ function createStyles(theme: Theme) {
       height: 38,
       paddingHorizontal: 14,
       borderRadius: 12,
-      backgroundColor: theme.colors.primary,
+      backgroundColor: theme.colors.accent,
     },
-    addBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+    addBtnText: {
+      color: theme.colors.accentOn,
+      fontSize: 13,
+      fontWeight: '700',
+    },
 
     scrollContent: { paddingTop: 16, paddingHorizontal: 16 },
     // +32 = side padding, so the inner width equals the header's width.
@@ -1182,10 +1182,8 @@ function createTileStyles(theme: Theme) {
       justifyContent: 'space-between',
       gap: 6,
       borderWidth: 1,
-      borderColor: hairlineFor(theme),
-      backgroundColor: theme.isDark
-        ? 'rgba(255,255,255,0.05)'
-        : 'rgba(255,255,255,0.78)',
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.surface,
       overflow: 'hidden',
     },
     tileFluid: { flex: 1, width: 'auto', minWidth: 0, minHeight: 104 },

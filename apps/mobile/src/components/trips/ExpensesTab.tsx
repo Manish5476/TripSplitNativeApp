@@ -14,7 +14,7 @@ import { useAuthStore } from '../../stores/auth.store';
 // UI Components
 import GlobalLoader from '../common/GlobalLoader';
 import AppIcon from '../common/AppIcon';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { Typography } from '../ui/Typography';
 import { InteractiveWrapper } from '../ui/InteractiveWrapper';
 
@@ -47,7 +47,7 @@ function ListFooter({
         <GlobalLoader
           variant="inline"
           size="small"
-          color={theme.colors.primary}
+          color={theme.colors.accent}
         />
         <Typography variant="caption" weight="bold" color="textSecondary">
           Loading more…
@@ -69,7 +69,7 @@ function ListFooter({
             },
           ]}
         >
-          <AppIcon name="arrow-down" size={14} color={theme.colors.primary} />
+          <AppIcon name="arrow-down" size={14} color={theme.colors.accent} />
           <Typography
             variant="caption"
             weight="bold"
@@ -196,7 +196,7 @@ export default function ExpensesTab({ tripId }: { tripId: string }) {
         <GlobalLoader
           variant="inline"
           size="large"
-          color={theme.colors.primary}
+          color={theme.colors.accent}
         />
         <Typography
           variant="bodySm"
@@ -231,18 +231,18 @@ export default function ExpensesTab({ tripId }: { tripId: string }) {
       entering={FadeInDown.duration(500).springify()}
       style={styles.emptyContainer}
     >
-      <GlassCard
-        variant="subtle"
-        intensity={theme.isDark ? 15 : 8}
-        style={styles.emptyCard}
-      >
+      <Card variant="outlined" padding={24} style={styles.emptyCard}>
         <View
           style={[
             styles.emptyIconWrap,
-            { backgroundColor: theme.colors.overlayLight },
+            {
+              backgroundColor: theme.colors.surfaceElevated,
+              borderWidth: 1,
+              borderColor: theme.colors.border,
+            },
           ]}
         >
-          <AppIcon name="credit-card" size={32} color={theme.colors.primary} />
+          <AppIcon name="credit-card" size={32} color={theme.colors.accent} />
         </View>
         <Typography
           variant="h3"
@@ -273,19 +273,19 @@ export default function ExpensesTab({ tripId }: { tripId: string }) {
             <View
               style={[
                 styles.emptyAddBtn,
-                { backgroundColor: theme.colors.primary },
+                { backgroundColor: theme.colors.accent },
               ]}
             >
               <AppIcon
                 name="plus"
                 size={16}
-                color={theme.colors.textInverse}
+                color={theme.colors.accentOn}
                 style={{ marginRight: 6 }}
               />
               <Typography
                 variant="bodySm"
                 weight="extrabold"
-                color="textInverse"
+                color="accentOn"
                 style={{ letterSpacing: 0.5 }}
               >
                 Add Your First Expense
@@ -293,7 +293,7 @@ export default function ExpensesTab({ tripId }: { tripId: string }) {
             </View>
           </InteractiveWrapper>
         )}
-      </GlassCard>
+      </Card>
     </Animated.View>
   );
 

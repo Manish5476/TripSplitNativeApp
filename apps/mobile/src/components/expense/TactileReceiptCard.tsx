@@ -8,7 +8,6 @@ import {
   ScrollView,
   Platform,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../providers/ThemeProvider';
 import AppIcon from '../common/AppIcon';
 import { Typography } from '../ui/Typography';
@@ -125,7 +124,7 @@ export function TactileReceiptCard({
             key={i}
             style={[
               styles.serratedTooth,
-              { backgroundColor: theme.isDark ? '#1E293B' : '#FFFFFF' },
+              { backgroundColor: theme.colors.surfaceElevated },
             ]}
           />
         ))}
@@ -136,9 +135,9 @@ export function TactileReceiptCard({
         style={[
           styles.receiptBody,
           {
-            backgroundColor: theme.isDark ? '#1E293B' : '#FFFFFF',
+            backgroundColor: theme.colors.surfaceElevated,
             shadowColor: '#000',
-            borderColor: theme.isDark ? '#334155' : '#E2E8F0',
+            borderColor: theme.colors.border,
           },
         ]}
       >
@@ -224,14 +223,18 @@ export function TactileReceiptCard({
             }}
             style={[
               styles.splitAllBtn,
-              { backgroundColor: theme.colors.primaryLight },
+              {
+                backgroundColor: theme.colors.surface,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+              },
             ]}
           >
             <Text style={{ fontSize: 12 }}>⚡</Text>
             <Typography
               variant="caption"
               weight="bold"
-              style={{ color: theme.colors.primary, marginLeft: 4 }}
+              style={{ color: theme.colors.accent, marginLeft: 4 }}
             >
               Split All Evenly
             </Typography>
@@ -274,7 +277,8 @@ export function TactileReceiptCard({
                     const isAssigned = item.assignedMemberIds.includes(
                       member.id,
                     );
-                    const color = memberColorMap[member.id] || '#3B82F6';
+                    const color =
+                      memberColorMap[member.id] || theme.colors.accent;
 
                     return (
                       <TouchableOpacity
@@ -289,10 +293,8 @@ export function TactileReceiptCard({
                           isAssigned
                             ? { backgroundColor: color, borderColor: color }
                             : {
-                                backgroundColor: theme.isDark
-                                  ? '#334155'
-                                  : '#F1F5F9',
-                                borderColor: 'transparent',
+                                backgroundColor: theme.colors.surface,
+                                borderColor: theme.colors.border,
                               },
                         ]}
                       >
@@ -394,7 +396,7 @@ export function TactileReceiptCard({
             <Typography
               variant="h2"
               weight="bold"
-              style={{ color: theme.colors.primary }}
+              style={{ color: theme.colors.accent }}
             >
               {formatAmount(totalAmount, currency)}
             </Typography>
@@ -414,7 +416,7 @@ export function TactileReceiptCard({
           <View style={styles.sharesGrid}>
             {members.map(member => {
               const share = memberShares[member.id] || 0;
-              const color = memberColorMap[member.id] || '#3B82F6';
+              const color = memberColorMap[member.id] || theme.colors.accent;
 
               return (
                 <View
@@ -422,7 +424,7 @@ export function TactileReceiptCard({
                   style={[
                     styles.shareChip,
                     {
-                      backgroundColor: theme.isDark ? '#0F172A' : '#F8FAFC',
+                      backgroundColor: theme.colors.surface,
                       borderColor: color,
                     },
                   ]}
@@ -467,7 +469,7 @@ export function TactileReceiptCard({
             key={i}
             style={[
               styles.serratedToothBottom,
-              { backgroundColor: theme.isDark ? '#1E293B' : '#FFFFFF' },
+              { backgroundColor: theme.colors.surfaceElevated },
             ]}
           />
         ))}

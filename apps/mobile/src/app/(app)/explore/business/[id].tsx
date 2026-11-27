@@ -27,7 +27,11 @@ import {
   useBusinessReviews,
   useReviewsSummary,
   useRecordInteraction,
+  useVendorSession,
+  useVendorBusinesses,
+  useStartTravelerConversation,
 } from '../../../../hooks/useLocal';
+import { normalizeApiError } from '../../../../utils/error';
 import { BusinessService } from '../../../../types/local.types';
 import {
   BusinessHeroGallery,
@@ -41,10 +45,15 @@ import {
 } from './components';
 
 export default function BusinessDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, preview } = useLocalSearchParams<{
+    id: string;
+    preview?: string;
+  }>();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const recordInteraction = useRecordInteraction();
+  const startConversationMutation = useStartTravelerConversation();
+  const isPreviewAsCustomer = preview === 'customer';
 
   // Modal & Selection States
   const [bookingModalVisible, setBookingModalVisible] = useState(false);
@@ -63,6 +72,38 @@ export default function BusinessDetailScreen() {
   const { data: business, isLoading: isLoadingBusiness } =
     useBusinessDetail(id);
   const { data: services = [] } = useBusinessServices(id);
+  const { data: vendorSession } = useVendorSession();
+  const hasVendorAccount = Boolean(
+    vendorSession?.hasVendorAccount && vendorSession?.vendor,
+  );
+  const { data: vendorBusinessesRaw = [] } =
+    useVendorBusinesses(hasVendorAccount);
+  const vendorBusinesses = Array.isArray(vendorBusinessesRaw)
+    ? vendorBusinessesRaw
+    : [];
+
+  const isOwnListing = Boolean(
+    business?.isOwnedByCurrentUser ||
+    (vendorSession?.vendor?.id &&
+      business?.vendorId &&
+      vendorSession.vendor.id === business.vendorId) ||
+    (business?.id &&
+      vendorBusinesses.some((b: any) => (b.id || b._id) === business.id)),
+  );
+
+  const handleTogglePreview = () => {
+    if (!business?.id) return;
+    haptics.selection();
+    router.setParams({
+      preview: isPreviewAsCustomer ? undefined : 'customer',
+    });
+  };
+
+  const handleManageListing = () => {
+    if (!business?.id) return;
+    haptics.selection();
+    router.push(`/(app)/vendor/business/${business.id}` as any);
+  };
   const { data: offers = [] } = useBusinessOffers(id);
   const { data: reviews = [] } = useBusinessReviews(id);
   const { data: summary } = useReviewsSummary(id);
@@ -117,18 +158,57 @@ export default function BusinessDetailScreen() {
     router.push(`/(app)/explore/compare?ids=${business.id}` as any);
   };
 
+  const handleMessageHost = async () => {
+    if (isOwnListing) {
+      Alert.alert(
+        'This is your listing',
+        'Switch to Business Mode Inbox to reply to travelers.',
+      );
+      return;
+    }
+    try {
+      const res: any = await startConversationMutation.mutateAsync({
+        businessId: business.id,
+      });
+      const convId = res?.data?.conversation?.id;
+      if (convId) {
+        router.push(
+          `/(app)/vendor/inbox/${convId}?asTraveler=1&title=${encodeURIComponent(
+            business.businessName || 'Business',
+          )}&subtitle=${encodeURIComponent(business.city || '')}` as any,
+        );
+      }
+    } catch (err: any) {
+      Alert.alert('Unable to Message', normalizeApiError(err).message);
+    }
+  };
+
   // Service Interactions: Open full detail modal vs. direct booking
   const handleViewServiceDetails = (service: BusinessService) => {
     setSelectedServiceForDetail(service);
   };
 
   const handleBookService = (service: BusinessService) => {
+    if (isOwnListing) {
+      Alert.alert(
+        'This is your listing',
+        'Owners cannot book their own business listing.',
+      );
+      return;
+    }
     setSelectedServiceForBooking(service);
     setSelectedServiceForDetail(null);
     setBookingModalVisible(true);
   };
 
   const handleRequestGeneralBooking = () => {
+    if (isOwnListing) {
+      Alert.alert(
+        'This is your listing',
+        'Owners cannot book their own business listing.',
+      );
+      return;
+    }
     setSelectedServiceForBooking(services[0] || null);
     setBookingModalVisible(true);
   };
@@ -170,6 +250,10 @@ export default function BusinessDetailScreen() {
         <BusinessHeaderOverview
           business={business}
           onDirections={handleDirections}
+          isOwnListing={isOwnListing}
+          isPreviewAsCustomer={isPreviewAsCustomer}
+          onTogglePreview={handleTogglePreview}
+          onManageListing={handleManageListing}
         />
 
         {/* 3. Curated Luxury Hospitality Amenities Strip */}
@@ -222,6 +306,7 @@ export default function BusinessDetailScreen() {
           <BusinessServicesListView
             services={services}
             reviews={reviews}
+            isOwnListing={isOwnListing}
             onViewDetails={handleViewServiceDetails}
             onBook={handleBookService}
           />
@@ -248,7 +333,15 @@ export default function BusinessDetailScreen() {
           <BusinessReviewsSection
             reviews={reviews}
             services={services}
+            isOwnListing={isOwnListing}
             onWriteReview={(serviceId?: string) => {
+              if (isOwnListing) {
+                Alert.alert(
+                  'This is your listing',
+                  'Owners cannot review their own business.',
+                );
+                return;
+              }
               if (serviceId) {
                 setSelectedServiceForBooking(
                   services.find(s => s.id === serviceId) || null,
@@ -264,10 +357,15 @@ export default function BusinessDetailScreen() {
       <BusinessBottomBar
         insetsBottom={insets.bottom}
         startingPriceMinor={startingPriceMinor}
+        isOwnListing={isOwnListing}
+        isPreviewAsCustomer={isPreviewAsCustomer}
         onCall={handleCall}
         onWhatsApp={handleWhatsApp}
+        onMessage={handleMessageHost}
         onDirections={handleDirections}
         onRequestBooking={handleRequestGeneralBooking}
+        onPreviewAsCustomer={handleTogglePreview}
+        onManageListing={handleManageListing}
       />
 
       {/* 10. Complete Booking & Suite Details Modal (Mounted on demand with Room Reviews) */}
@@ -277,9 +375,17 @@ export default function BusinessDetailScreen() {
           service={selectedServiceForDetail}
           business={business}
           reviews={reviews}
+          isOwnListing={isOwnListing}
           onClose={() => setSelectedServiceForDetail(null)}
           onBook={handleBookService}
           onWriteReview={(serviceId: string) => {
+            if (isOwnListing) {
+              Alert.alert(
+                'This is your listing',
+                'Owners cannot review their own business.',
+              );
+              return;
+            }
             setSelectedServiceForBooking(selectedServiceForDetail);
             setReviewModalVisible(true);
           }}
@@ -296,6 +402,7 @@ export default function BusinessDetailScreen() {
         business={business}
         services={services}
         initialServiceId={selectedServiceForBooking?.id}
+        isOwnListing={isOwnListing}
       />
 
       {/* 12. Review & Report Modals */}

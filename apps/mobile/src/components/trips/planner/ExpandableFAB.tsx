@@ -10,7 +10,6 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useTheme } from '../../../providers/ThemeProvider';
 import AppIcon from '../../common/AppIcon';
-import { LinearGradient } from 'expo-linear-gradient';
 
 export interface ActionItem {
   id: string;
@@ -79,14 +78,11 @@ export function ExpandableFAB({
 
         <Animated.View style={[styles.mainBtnWrapper, mainBtnStyle]}>
           <Pressable onPress={toggleMenu} style={styles.pressable}>
-            <LinearGradient
-              colors={['#FF6B00', '#EA580C']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.mainBtn}
+            <View
+              style={[styles.mainBtn, { backgroundColor: theme.colors.accent }]}
             >
-              <AppIcon name="plus" size={28} color="#FFFFFF" />
-            </LinearGradient>
+              <AppIcon name="plus" size={28} color={theme.colors.accentOn} />
+            </View>
           </Pressable>
         </Animated.View>
       </View>
@@ -204,7 +200,7 @@ const styles = StyleSheet.create({
     color: '#FFF',
     fontSize: 13,
     fontWeight: '700',
-    backgroundColor: 'rgba(15, 23, 42, 0.85)',
+    backgroundColor: 'rgba(11, 11, 12, 0.92)',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,

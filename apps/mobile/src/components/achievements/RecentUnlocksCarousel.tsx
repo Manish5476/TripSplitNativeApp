@@ -32,15 +32,13 @@ function UnlockCard({
         <LinearGradient
           colors={
             theme.isDark
-              ? ['rgba(30, 41, 59, 0.9)', 'rgba(15, 23, 42, 0.95)']
-              : ['#FFFFFF', 'rgba(248, 250, 252, 0.95)']
+              ? [theme.colors.surfaceElevated, theme.colors.surface]
+              : [theme.colors.surface, theme.colors.surfaceElevated]
           }
           style={[
             styles.card,
             {
-              borderColor: theme.isDark
-                ? 'rgba(255,255,255,0.1)'
-                : 'rgba(0,0,0,0.06)',
+              borderColor: theme.colors.border,
             },
           ]}
         >
@@ -80,13 +78,17 @@ function UnlockCard({
                 style={[
                   styles.pointsBadge,
                   {
-                    backgroundColor: theme.isDark
-                      ? 'rgba(234, 88, 12, 0.18)'
-                      : '#FFF7ED',
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderWidth: 1,
+                    borderColor: theme.colors.border,
                   },
                 ]}
               >
-                <AppIcon name="sparkles" size={10} color="#EA580C" />
+                <AppIcon
+                  name="sparkles"
+                  size={10}
+                  color={theme.colors.accent}
+                />
                 <Text style={styles.pointsText}>
                   +{achievement.pointsValue} XP
                 </Text>

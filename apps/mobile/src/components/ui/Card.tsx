@@ -1,35 +1,23 @@
-// src/components/ui/Card.tsx
 import React from 'react';
-import {
-  View,
-  Pressable,
-  ViewStyle,
-  StyleProp,
-  StyleSheet,
-} from 'react-native';
+import { View, Pressable, ViewStyle, StyleProp } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
-  withSpring,
+  useReducedMotion,
+  withTiming,
 } from 'react-native-reanimated';
-import { useResponsive } from '../../hooks/useResponsive';
 import { useTheme } from '../../providers/ThemeProvider';
-import { GlassCard, GlassCardVariant } from './GlassCard';
+import { elevation, motion, radius, layout } from '@tripsplit/design-system';
 
 export type CardVariant = 'elevated' | 'outlined' | 'filled' | 'glass';
 
 interface CardProps {
   children: React.ReactNode;
   onPress?: () => void;
-  /**
-   * 'glass' uses the premium GlassCard primitive.
-   * 'elevated' uses a solid card with theme shadows.
-   * 'outlined' uses a solid card with border.
-   * 'filled' uses a solid card with surface background.
-   */
   variant?: CardVariant;
   padding?: number;
   style?: StyleProp<ViewStyle>;
+  accessibilityLabel?: string;
 }
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -37,58 +25,53 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 export function Card({
   children,
   onPress,
-  variant = 'elevated',
-  padding,
+  variant = 'outlined',
+  padding = layout.cardPadding,
   style,
+  accessibilityLabel,
 }: CardProps) {
-  const { isMobile } = useResponsive();
   const theme = useTheme();
-  const cardPadding =
-    padding ?? (isMobile ? theme.spacing.lg : theme.spacing.xl);
-
+  const reducedMotion = useReducedMotion();
   const scale = useSharedValue(1);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
   }));
 
-  // If it's a glass card, we use our premium GlassCard primitive
-  if (variant === 'glass') {
-    return (
-      <GlassCard
-        variant="prominent"
-        padding="lg"
-        pressable={!!onPress}
-        onPress={onPress}
-        style={style}
-      >
-        {children}
-      </GlassCard>
-    );
-  }
-
-  // Standard Solid Cards
+  const isElevatedSurface = variant === 'elevated';
   const baseStyle: ViewStyle = {
-    backgroundColor:
-      variant === 'filled' ? theme.colors.surface : theme.colors.card,
-    borderRadius: theme.borderRadius['2xl'],
-    padding: cardPadding,
-    ...(variant === 'elevated' ? theme.shadows.md : {}),
-    ...(variant === 'outlined'
-      ? { borderWidth: 1, borderColor: theme.colors.border }
-      : {}),
+    backgroundColor: isElevatedSurface
+      ? theme.colors.surfaceElevated
+      : theme.colors.surface,
+    borderRadius: radius.card,
+    padding,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    ...(theme.isDark
+      ? elevation.dark.none
+      : variant === 'elevated'
+        ? elevation.light.card
+        : elevation.light.none),
   };
 
   if (onPress) {
     return (
       <AnimatedPressable
         onPress={onPress}
-        onPressIn={() =>
-          (scale.value = withSpring(0.97, { damping: 15, stiffness: 300 }))
-        }
-        onPressOut={() =>
-          (scale.value = withSpring(1, { damping: 15, stiffness: 300 }))
-        }
+        onPressIn={() => {
+          if (!reducedMotion) {
+            scale.value = withTiming(motion.pressScale, {
+              duration: motion.durationFast,
+            });
+          }
+        }}
+        onPressOut={() => {
+          if (!reducedMotion) {
+            scale.value = withTiming(1, { duration: motion.durationFast });
+          }
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
         style={[baseStyle, style, animatedStyle]}
       >
         {children}

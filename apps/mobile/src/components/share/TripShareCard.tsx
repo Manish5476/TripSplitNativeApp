@@ -18,7 +18,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { LinearGradient } from 'expo-linear-gradient';
 import { format } from 'date-fns';
 import { useTheme } from '../../providers/ThemeProvider';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -27,7 +27,7 @@ const CARD_WIDTH = SCREEN_WIDTH - 80;
 const CATEGORY_COLORS: Record<string, string> = {
   food: '#F59E0B',
   stay: '#8B5CF6',
-  transport: '#3B82F6',
+  transport: '#06B6D4',
   activity: '#10B981',
   shopping: '#EC4899',
   health: '#EF4444',
@@ -299,11 +299,11 @@ export function TripShareCard({
       gap: 8,
       paddingVertical: 14,
       borderRadius: theme.borderRadius.lg,
-      backgroundColor: theme.colors.primary,
+      backgroundColor: theme.colors.accent,
       ...theme.shadows.md,
     },
     shareBtnText: {
-      color: '#FFFFFF',
+      color: theme.colors.accentOn,
       fontSize: 15,
       fontWeight: '700',
     },
@@ -327,7 +327,7 @@ export function TripShareCard({
       onRequestClose={onClose}
     >
       <View style={styles.modalOverlay}>
-        <GlassCard style={styles.container} intensity={theme.isDark ? 20 : 10}>
+        <Card variant="outlined" padding={20} style={styles.container}>
           <View style={styles.header}>
             <Text style={styles.headerTitle}>Share Trip Summary</Text>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
@@ -339,7 +339,7 @@ export function TripShareCard({
           <View style={styles.cardWrapper}>
             <ViewShot ref={viewShotRef} options={{ format: 'png', quality: 1 }}>
               <LinearGradient
-                colors={['#0F172A', '#1E1B4B', '#312E81']}
+                colors={['#0B0B0C', '#141416', '#1F1F23']}
                 locations={[0, 0.5, 1]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
@@ -486,10 +486,14 @@ export function TripShareCard({
               activeOpacity={0.8}
             >
               {isGenerating ? (
-                <GlobalLoader variant="inline" color="#FFFFFF" />
+                <GlobalLoader variant="inline" color={theme.colors.accentOn} />
               ) : (
                 <>
-                  <AppIcon name="share-2" size={18} color="#FFFFFF" />
+                  <AppIcon
+                    name="share-2"
+                    size={18}
+                    color={theme.colors.accentOn}
+                  />
                   <Text style={styles.shareBtnText}>Share Card</Text>
                 </>
               )}
@@ -498,7 +502,7 @@ export function TripShareCard({
               <Text style={styles.cancelBtnText}>Cancel</Text>
             </TouchableOpacity>
           </View>
-        </GlassCard>
+        </Card>
       </View>
     </Modal>
   );

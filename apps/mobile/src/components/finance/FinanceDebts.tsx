@@ -30,7 +30,7 @@ import {
 import { safeFormatCurrency } from '../../utils/formatters';
 import { APP_NAME } from '../../config/branding';
 
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { Typography } from '../ui/Typography';
 import { AmountDisplay } from '../ui/AmountDisplay';
 import { Badge } from '../ui/Badge';
@@ -74,7 +74,7 @@ function FilterTabBar({
   const theme = useTheme();
 
   return (
-    <GlassCard variant="subtle" padding="xs" intensity={theme.isDark ? 20 : 30}>
+    <Card variant="outlined" padding={6}>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -105,7 +105,7 @@ function FilterTabBar({
                 <Typography
                   variant="caption"
                   weight="semibold"
-                  color={isActive ? 'textInverse' : 'textSecondary'}
+                  color={isActive ? 'accentOn' : 'textSecondary'}
                   numberOfLines={1}
                 >
                   {opt.label}
@@ -115,7 +115,7 @@ function FilterTabBar({
           );
         })}
       </ScrollView>
-    </GlassCard>
+    </Card>
   );
 }
 
@@ -284,7 +284,7 @@ function BentoSummaryCards({
 
   return (
     <Animated.View entering={FadeInDown.delay(100).springify().damping(18)}>
-      <GlassCard variant="medium" padding="lg">
+      <Card variant="outlined" padding={20}>
         {isMobile ? (
           <View style={{ gap: theme.spacing[2] }}>
             {stats.map((stat, index) => renderStat(stat, index))}
@@ -300,7 +300,7 @@ function BentoSummaryCards({
             {stats.map((stat, index) => renderStat(stat, index))}
           </View>
         )}
-      </GlassCard>
+      </Card>
     </Animated.View>
   );
 }
@@ -326,12 +326,12 @@ function TripBalanceCard({
       layout={Layout.springify()}
     >
       <InteractiveWrapper onPress={onPress}>
-        <GlassCard
-          variant="medium"
-          padding="lg"
+        <Card
+          variant="outlined"
+          padding={20}
           style={
             isSelected
-              ? { borderWidth: 1.5, borderColor: theme.colors.primary }
+              ? { borderWidth: 1.5, borderColor: theme.colors.accent }
               : undefined
           }
         >
@@ -349,12 +349,14 @@ function TripBalanceCard({
                   width: 44,
                   height: 44,
                   borderRadius: theme.borderRadius.xl,
-                  backgroundColor: `${theme.colors.primary}15`,
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <AppIcon name="map" size={20} color={theme.colors.primary} />
+                <AppIcon name="map" size={20} color={theme.colors.accent} />
               </View>
               <View style={{ flex: 1 }}>
                 <Typography
@@ -408,7 +410,7 @@ function TripBalanceCard({
               </View>
             </View>
           </View>
-        </GlassCard>
+        </Card>
       </InteractiveWrapper>
     </Animated.View>
   );
@@ -427,7 +429,7 @@ function PersonCard({ user }: { user: any }) {
       entering={FadeInDown.springify().damping(18)}
       layout={Layout.springify()}
     >
-      <GlassCard variant="medium" padding="lg">
+      <Card variant="outlined" padding={20}>
         <View
           style={{
             flexDirection: 'row',
@@ -478,7 +480,7 @@ function PersonCard({ user }: { user: any }) {
             />
           )}
         </View>
-      </GlassCard>
+      </Card>
     </Animated.View>
   );
 }
@@ -519,7 +521,7 @@ function TransactionCard({
       entering={FadeInDown.springify().damping(18)}
       layout={Layout.springify()}
     >
-      <GlassCard variant="medium" padding="lg">
+      <Card variant="outlined" padding={20}>
         <View style={{ gap: theme.spacing[3] }}>
           {/* Main Info Row */}
           <View
@@ -535,9 +537,9 @@ function TransactionCard({
                 width: 44,
                 height: 44,
                 borderRadius: theme.borderRadius.full,
-                backgroundColor: lentFlag
-                  ? 'rgba(16, 185, 129, 0.12)'
-                  : 'rgba(239, 68, 68, 0.12)',
+                backgroundColor: theme.colors.surfaceElevated,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
@@ -545,7 +547,7 @@ function TransactionCard({
               <AppIcon
                 name={lentFlag ? 'arrow-down-left' : 'arrow-up-right'}
                 size={20}
-                color={lentFlag ? '#10B981' : '#EF4444'}
+                color={lentFlag ? theme.colors.positive : theme.colors.negative}
               />
             </View>
 
@@ -615,9 +617,7 @@ function TransactionCard({
                 gap: theme.spacing[2],
                 paddingTop: theme.spacing[2],
                 borderTopWidth: 1,
-                borderTopColor: theme.isDark
-                  ? 'rgba(255,255,255,0.06)'
-                  : 'rgba(0,0,0,0.06)',
+                borderTopColor: theme.colors.border,
               }}
             >
               {lentFlag && (
@@ -626,12 +626,8 @@ function TransactionCard({
                   style={({ pressed }) => [
                     debtsActionStyles.btnSecondary,
                     {
-                      borderColor: theme.isDark
-                        ? 'rgba(255,255,255,0.14)'
-                        : theme.colors.border,
-                      backgroundColor: theme.isDark
-                        ? 'rgba(255,255,255,0.06)'
-                        : 'rgba(0,0,0,0.03)',
+                      borderColor: theme.colors.border,
+                      backgroundColor: theme.colors.surfaceElevated,
                     },
                     pressed && { opacity: 0.7 },
                   ]}
@@ -659,16 +655,16 @@ function TransactionCard({
                 disabled={isSettling}
                 style={({ pressed }) => [
                   debtsActionStyles.btnPrimary,
-                  { backgroundColor: '#10B981' },
+                  { backgroundColor: theme.colors.accent },
                   pressed && { opacity: 0.8 },
                 ]}
                 hitSlop={4}
               >
-                <AppIcon name="check" size={13} color="#FFFFFF" />
+                <AppIcon name="check" size={13} color={theme.colors.accentOn} />
                 <Typography
                   variant="caption"
                   weight="bold"
-                  style={{ color: '#FFFFFF' }}
+                  style={{ color: theme.colors.accentOn }}
                 >
                   Mark Settled
                 </Typography>
@@ -676,7 +672,7 @@ function TransactionCard({
             </View>
           )}
         </View>
-      </GlassCard>
+      </Card>
     </Animated.View>
   );
 }
@@ -850,7 +846,7 @@ export function FinanceDebts() {
         <GlobalLoader
           variant="inline"
           size="large"
-          color={theme.colors.primary}
+          color={theme.colors.accent}
         />
         <Typography
           variant="bodySm"
@@ -872,8 +868,8 @@ export function FinanceDebts() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={theme.colors.primary}
-            colors={[theme.colors.primary]}
+            tintColor={theme.colors.accent}
+            colors={[theme.colors.accent]}
             progressBackgroundColor={theme.colors.surface}
           />
         }
@@ -919,14 +915,14 @@ export function FinanceDebts() {
                   <AppIcon
                     name="plus"
                     size={16}
-                    color={theme.colors.textInverse}
+                    color={theme.colors.accentOn}
                   />
                 }
               />
             </View>
 
             {/* Toggle */}
-            <GlassCard variant="subtle" padding="md">
+            <Card variant="outlined" padding={16}>
               <View
                 style={{
                   flexDirection: 'row',
@@ -946,16 +942,14 @@ export function FinanceDebts() {
                       width: 36,
                       height: 36,
                       borderRadius: theme.borderRadius.full,
-                      backgroundColor: theme.colors.primaryBg,
+                      backgroundColor: theme.colors.surfaceElevated,
+                      borderWidth: 1,
+                      borderColor: theme.colors.border,
                       alignItems: 'center',
                       justifyContent: 'center',
                     }}
                   >
-                    <AppIcon
-                      name="map"
-                      size={16}
-                      color={theme.colors.primary}
-                    />
+                    <AppIcon name="map" size={16} color={theme.colors.accent} />
                   </View>
                   <View>
                     <Typography
@@ -978,12 +972,12 @@ export function FinanceDebts() {
                   }}
                   trackColor={{
                     false: theme.colors.border,
-                    true: theme.colors.primary,
+                    true: theme.colors.accent,
                   }}
                   thumbColor="#FFF"
                 />
               </View>
-            </GlassCard>
+            </Card>
 
             {/* Summary Cards */}
             <BentoSummaryCards
@@ -1177,7 +1171,7 @@ function tabBarStyles(theme: Theme) {
       borderRadius: theme.borderRadius.lg,
     },
     tabItemActive: {
-      backgroundColor: theme.colors.primary,
+      backgroundColor: theme.colors.accent,
     },
   });
 }

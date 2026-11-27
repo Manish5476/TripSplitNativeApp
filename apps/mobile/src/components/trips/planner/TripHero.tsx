@@ -58,11 +58,7 @@ export function TripHero({
       >
         {/* Rich Cinematic Dark Gradient Overlay */}
         <LinearGradient
-          colors={[
-            'rgba(15,23,42,0.25)',
-            'rgba(15,23,42,0.6)',
-            'rgba(15,23,42,0.92)',
-          ]}
+          colors={['rgba(0,0,0,0.2)', 'rgba(0,0,0,0.55)', 'rgba(0,0,0,0.92)']}
           locations={[0, 0.5, 1]}
           style={styles.gradient}
         />
@@ -121,11 +117,14 @@ export function TripHero({
                 <Text style={styles.healthValue}>{progress}%</Text>
               </View>
               <View style={styles.healthTrack}>
-                <LinearGradient
-                  colors={['#2563EB', '#06B6D4']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={[styles.healthFill, { width: `${progress}%` }]}
+                <View
+                  style={[
+                    styles.healthFill,
+                    {
+                      width: `${progress}%`,
+                      backgroundColor: theme.colors.accent,
+                    },
+                  ]}
                 />
               </View>
             </View>
@@ -144,7 +143,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     borderRadius: 24,
     overflow: 'hidden',
-    backgroundColor: '#0F172A',
+    backgroundColor: '#141416',
 
     ...Platform.select({
       web: {

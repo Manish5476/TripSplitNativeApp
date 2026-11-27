@@ -73,17 +73,15 @@ export function AchievementsHero({ hero }: AchievementsHeroProps) {
       <LinearGradient
         colors={
           theme.isDark
-            ? ['rgba(30, 41, 59, 0.95)', 'rgba(15, 23, 42, 0.98)']
-            : ['#FFFFFF', 'rgba(248, 250, 252, 0.95)']
+            ? [theme.colors.surfaceElevated, theme.colors.surface]
+            : [theme.colors.surface, theme.colors.surfaceElevated]
         }
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={[
           styles.card,
           {
-            borderColor: theme.isDark
-              ? 'rgba(255, 255, 255, 0.1)'
-              : 'rgba(0, 0, 0, 0.08)',
+            borderColor: theme.colors.border,
           },
         ]}
       >

@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../providers/ThemeProvider';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import AppIcon from '../common/AppIcon';
 import { useAds } from '../../hooks/useAds';
 import { showToast } from '../../utils/toast';
@@ -190,7 +190,7 @@ function TravelAffiliateCardInner({
 
   if (compact) {
     return (
-      <GlassCard variant="soft" padding="sm" style={styles.compactCard}>
+      <Card variant="outlined" padding={12} style={styles.compactCard}>
         <View style={styles.compactRow}>
           <Pressable
             style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}
@@ -201,13 +201,17 @@ function TravelAffiliateCardInner({
             <View
               style={[
                 styles.compactIconWrap,
-                { backgroundColor: `${theme.colors.primary}18` },
+                {
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
+                },
               ]}
             >
               <AppIcon
                 name={config.icon as any}
                 size={18}
-                color={theme.colors.primary}
+                color={theme.colors.accent}
               />
             </View>
             <View style={styles.compactInfo}>
@@ -232,7 +236,7 @@ function TravelAffiliateCardInner({
             </View>
             <View style={styles.compactCta}>
               <Text
-                style={[styles.compactCtaText, { color: theme.colors.primary }]}
+                style={[styles.compactCtaText, { color: theme.colors.accent }]}
               >
                 {config.cta}
               </Text>
@@ -248,12 +252,12 @@ function TravelAffiliateCardInner({
             <AppIcon name="x" size={13} color={theme.colors.textTertiary} />
           </Pressable>
         </View>
-      </GlassCard>
+      </Card>
     );
   }
 
   return (
-    <GlassCard variant="medium" padding="none" style={styles.card}>
+    <Card variant="outlined" padding={0} style={styles.card}>
       <View style={styles.imageWrap}>
         {/* Background Image & Gradient (Clickable surface) */}
         <Pressable
@@ -318,7 +322,7 @@ function TravelAffiliateCardInner({
           </View>
         </Pressable>
       </View>
-    </GlassCard>
+    </Card>
   );
 }
 
@@ -333,7 +337,7 @@ const styles = StyleSheet.create({
     height: 190,
     width: '100%',
     position: 'relative',
-    backgroundColor: '#1E293B',
+    backgroundColor: '#141416',
   },
   image: {
     width: '100%',

@@ -15,7 +15,6 @@ import { useRouter, usePathname } from 'expo-router';
 import { useTheme } from '../../providers/ThemeProvider';
 import { useAuthStore } from '../../stores/auth.store';
 import { useUnreadCount } from '../../hooks';
-import { GlassCard } from './GlassCard';
 import AppIcon from '../common/AppIcon';
 
 // ─── Route metadata ───────────────────────────────────────────
@@ -104,9 +103,7 @@ function HeaderIconBtn({
         iconBtnStyles.btn,
         {
           backgroundColor: hovered
-            ? theme.isDark
-              ? 'rgba(255,255,255,0.08)'
-              : 'rgba(0,0,0,0.06)'
+            ? theme.colors.surfaceElevated
             : 'transparent',
         },
       ]}
@@ -190,15 +187,12 @@ export function GlobalHeader({ onMenuPress, sidebarOpen }: GlobalHeaderProps) {
         zIndex: 100,
       }}
     >
-      <GlassCard
-        padding="none"
-        intensity={theme.isDark ? 20 : 30}
+      <View
         style={[
           styles.headerPill,
           {
-            borderColor: theme.isDark
-              ? 'rgba(255,255,255,0.08)'
-              : 'rgba(0,0,0,0.05)',
+            backgroundColor: theme.colors.surface,
+            borderColor: theme.colors.border,
           },
         ]}
       >
@@ -269,12 +263,8 @@ export function GlobalHeader({ onMenuPress, sidebarOpen }: GlobalHeaderProps) {
                 style={[
                   styles.searchPill,
                   {
-                    backgroundColor: theme.isDark
-                      ? 'rgba(255,255,255,0.05)'
-                      : 'rgba(0,0,0,0.04)',
-                    borderColor: theme.isDark
-                      ? 'rgba(255,255,255,0.1)'
-                      : 'rgba(0,0,0,0.08)',
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderColor: theme.colors.border,
                   },
                 ]}
                 accessibilityRole="search"
@@ -297,12 +287,8 @@ export function GlobalHeader({ onMenuPress, sidebarOpen }: GlobalHeaderProps) {
                   style={[
                     styles.kbd,
                     {
-                      borderColor: theme.isDark
-                        ? 'rgba(255,255,255,0.12)'
-                        : 'rgba(0,0,0,0.1)',
-                      backgroundColor: theme.isDark
-                        ? 'rgba(255,255,255,0.06)'
-                        : 'rgba(0,0,0,0.04)',
+                      borderColor: theme.colors.border,
+                      backgroundColor: theme.colors.surface,
                     },
                   ]}
                 >
@@ -353,11 +339,7 @@ export function GlobalHeader({ onMenuPress, sidebarOpen }: GlobalHeaderProps) {
             <View
               style={[
                 styles.vertDivider,
-                {
-                  backgroundColor: theme.isDark
-                    ? 'rgba(255,255,255,0.1)'
-                    : 'rgba(0,0,0,0.08)',
-                },
+                { backgroundColor: theme.colors.border },
               ]}
             />
 
@@ -388,7 +370,7 @@ export function GlobalHeader({ onMenuPress, sidebarOpen }: GlobalHeaderProps) {
                     <Text
                       style={[
                         styles.avatarInitials,
-                        { color: theme.colors.textInverse },
+                        { color: theme.colors.accentOn },
                       ]}
                     >
                       {initials}
@@ -399,7 +381,7 @@ export function GlobalHeader({ onMenuPress, sidebarOpen }: GlobalHeaderProps) {
             </TouchableOpacity>
           </View>
         </View>
-      </GlassCard>
+      </View>
     </View>
   );
 }

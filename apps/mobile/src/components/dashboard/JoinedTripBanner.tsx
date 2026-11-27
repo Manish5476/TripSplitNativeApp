@@ -9,9 +9,8 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 import { format } from 'date-fns';
-import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import AppIcon from '../common/AppIcon';
 import { AvatarGroup } from '../ui/AvatarGroup';
 import { useTheme } from '../../providers/ThemeProvider';
@@ -69,217 +68,182 @@ export function JoinedTripBanner({ trip, onDismiss }: JoinedTripBannerProps) {
       entering={FadeInDown.duration(400).springify()}
       style={styles.container}
     >
-      <GlassCard
-        variant="prominent"
-        padding="none"
-        style={[
-          styles.card,
-          {
-            borderColor: theme.isDark
-              ? 'rgba(56, 189, 248, 0.3)'
-              : 'rgba(37, 99, 235, 0.25)',
-            backgroundColor: theme.isDark
-              ? 'rgba(15, 23, 42, 0.85)'
-              : 'rgba(255, 255, 255, 0.92)',
-          },
-        ]}
-      >
-        <LinearGradient
-          colors={
-            theme.isDark
-              ? ['rgba(37, 99, 235, 0.18)', 'rgba(56, 189, 248, 0.04)']
-              : ['rgba(37, 99, 235, 0.08)', 'rgba(255, 255, 255, 0)']
-          }
-          style={styles.gradientBg}
-        >
-          <View style={styles.content}>
-            {/* Top Badge & Header */}
-            <View style={styles.topRow}>
-              <View
-                style={[
-                  styles.badge,
-                  { backgroundColor: 'rgba(37, 99, 235, 0.15)' },
-                ]}
-              >
-                <AppIcon name="sparkles" size={13} color="#2563EB" />
-                <Text style={styles.badgeText}>INVITATION ACCEPTED</Text>
-              </View>
-
-              {onDismiss && (
-                <Pressable
-                  onPress={onDismiss}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  style={styles.closeBtn}
-                  accessibilityLabel="Dismiss banner"
-                >
-                  <AppIcon
-                    name="x"
-                    size={16}
-                    color={theme.colors.textTertiary}
-                  />
-                </Pressable>
-              )}
-            </View>
-
-            <View style={styles.heroSection}>
-              <Text
-                style={[
-                  styles.heroHeading,
-                  { color: theme.colors.textPrimary },
-                ]}
-              >
-                You're in! 🎉
-              </Text>
-              <Text
-                style={[styles.heroSub, { color: theme.colors.textSecondary }]}
-              >
-                You have successfully joined{' '}
-                <Text
-                  style={[
-                    styles.tripHighlight,
-                    { color: theme.colors.primary },
-                  ]}
-                >
-                  {tripTitle}
-                </Text>
-              </Text>
-            </View>
-
-            {/* Trip Snapshot Stats Card */}
+      <Card variant="outlined" padding={20} style={styles.card}>
+        <View style={styles.content}>
+          {/* Top Badge & Header */}
+          <View style={styles.topRow}>
             <View
               style={[
-                styles.statsCard,
+                styles.badge,
                 {
-                  backgroundColor: theme.isDark
-                    ? 'rgba(255, 255, 255, 0.05)'
-                    : 'rgba(0, 0, 0, 0.03)',
-                  borderColor: theme.isDark
-                    ? 'rgba(255, 255, 255, 0.08)'
-                    : 'rgba(0, 0, 0, 0.06)',
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
                 },
               ]}
             >
-              {dateRange ? (
-                <View style={styles.statRow}>
-                  <AppIcon
-                    name="calendar"
-                    size={14}
-                    color={theme.colors.primary}
-                  />
-                  <Text
-                    style={[
-                      styles.statText,
-                      { color: theme.colors.textPrimary },
-                    ]}
-                  >
-                    {dateRange}
-                  </Text>
-                </View>
-              ) : null}
-
-              <View style={styles.statRow}>
-                <AppIcon name="receipt" size={14} color="#10B981" />
-                <Text
-                  style={[styles.statText, { color: theme.colors.textPrimary }]}
-                >
-                  ₹{totalSpent.toLocaleString('en-IN')} spent so far
-                </Text>
-              </View>
-
-              <View style={styles.statRow}>
-                <AppIcon name="users" size={14} color="#6366F1" />
-                <Text
-                  style={[styles.statText, { color: theme.colors.textPrimary }]}
-                >
-                  {memberCount} travel member{memberCount !== 1 ? 's' : ''}
-                </Text>
-                {memberAvatars.length > 0 && (
-                  <View style={styles.avatarWrap}>
-                    <AvatarGroup urls={memberAvatars} max={3} size={20} />
-                  </View>
-                )}
-              </View>
+              <AppIcon name="sparkles" size={13} color={theme.colors.accent} />
+              <Text style={[styles.badgeText, { color: theme.colors.accent }]}>
+                INVITATION ACCEPTED
+              </Text>
             </View>
 
-            {/* Primary & Secondary Action Cluster */}
-            <View style={styles.actionsContainer}>
+            {onDismiss && (
               <Pressable
-                onPress={handleOpenTrip}
-                style={({ pressed }) => [
-                  styles.primaryBtn,
-                  { backgroundColor: theme.colors.primary },
-                  pressed && { opacity: 0.88, transform: [{ scale: 0.98 }] },
-                ]}
+                onPress={onDismiss}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                style={styles.closeBtn}
+                accessibilityLabel="Dismiss banner"
               >
-                <AppIcon name="compass" size={16} color="#FFFFFF" />
-                <Text style={styles.primaryBtnText}>View Trip</Text>
+                <AppIcon name="x" size={16} color={theme.colors.textTertiary} />
               </Pressable>
+            )}
+          </View>
 
-              <View style={styles.secondaryBtnRow}>
-                <Pressable
-                  onPress={handleAddExpense}
-                  style={({ pressed }) => [
-                    styles.secondaryBtn,
-                    {
-                      borderColor: theme.isDark
-                        ? 'rgba(255,255,255,0.12)'
-                        : 'rgba(0,0,0,0.1)',
-                      backgroundColor: theme.isDark
-                        ? 'rgba(255,255,255,0.06)'
-                        : 'rgba(0,0,0,0.02)',
-                    },
-                    pressed && { opacity: 0.75 },
-                  ]}
-                >
-                  <AppIcon
-                    name="plus"
-                    size={14}
-                    color={theme.colors.textPrimary}
-                  />
-                  <Text
-                    style={[
-                      styles.secondaryBtnText,
-                      { color: theme.colors.textPrimary },
-                    ]}
-                  >
-                    Add Expense
-                  </Text>
-                </Pressable>
+          <View style={styles.heroSection}>
+            <Text
+              style={[styles.heroHeading, { color: theme.colors.textPrimary }]}
+            >
+              You're in! 🎉
+            </Text>
+            <Text
+              style={[styles.heroSub, { color: theme.colors.textSecondary }]}
+            >
+              You have successfully joined{' '}
+              <Text
+                style={[styles.tripHighlight, { color: theme.colors.accent }]}
+              >
+                {tripTitle}
+              </Text>
+            </Text>
+          </View>
 
-                <Pressable
-                  onPress={handleMeetCrew}
-                  style={({ pressed }) => [
-                    styles.secondaryBtn,
-                    {
-                      borderColor: theme.isDark
-                        ? 'rgba(255,255,255,0.12)'
-                        : 'rgba(0,0,0,0.1)',
-                      backgroundColor: theme.isDark
-                        ? 'rgba(255,255,255,0.06)'
-                        : 'rgba(0,0,0,0.02)',
-                    },
-                    pressed && { opacity: 0.75 },
-                  ]}
+          {/* Trip Snapshot Stats Card */}
+          <View
+            style={[
+              styles.statsCard,
+              {
+                backgroundColor: theme.colors.surfaceElevated,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            {dateRange ? (
+              <View style={styles.statRow}>
+                <AppIcon
+                  name="calendar"
+                  size={14}
+                  color={theme.colors.accent}
+                />
+                <Text
+                  style={[styles.statText, { color: theme.colors.textPrimary }]}
                 >
-                  <AppIcon
-                    name="users"
-                    size={14}
-                    color={theme.colors.textPrimary}
-                  />
-                  <Text
-                    style={[
-                      styles.secondaryBtnText,
-                      { color: theme.colors.textPrimary },
-                    ]}
-                  >
-                    Meet Crew
-                  </Text>
-                </Pressable>
+                  {dateRange}
+                </Text>
               </View>
+            ) : null}
+
+            <View style={styles.statRow}>
+              <AppIcon name="receipt" size={14} color={theme.colors.positive} />
+              <Text
+                style={[styles.statText, { color: theme.colors.textPrimary }]}
+              >
+                ₹{totalSpent.toLocaleString('en-IN')} spent so far
+              </Text>
+            </View>
+
+            <View style={styles.statRow}>
+              <AppIcon name="users" size={14} color="#8B5CF6" />
+              <Text
+                style={[styles.statText, { color: theme.colors.textPrimary }]}
+              >
+                {memberCount} travel member{memberCount !== 1 ? 's' : ''}
+              </Text>
+              {memberAvatars.length > 0 && (
+                <View style={styles.avatarWrap}>
+                  <AvatarGroup urls={memberAvatars} max={3} size={20} />
+                </View>
+              )}
             </View>
           </View>
-        </LinearGradient>
-      </GlassCard>
+
+          {/* Primary & Secondary Action Cluster */}
+          <View style={styles.actionsContainer}>
+            <Pressable
+              onPress={handleOpenTrip}
+              style={({ pressed }) => [
+                styles.primaryBtn,
+                { backgroundColor: theme.colors.accent },
+                pressed && { opacity: 0.88, transform: [{ scale: 0.98 }] },
+              ]}
+            >
+              <AppIcon name="compass" size={16} color={theme.colors.accentOn} />
+              <Text
+                style={[
+                  styles.primaryBtnText,
+                  { color: theme.colors.accentOn },
+                ]}
+              >
+                View Trip
+              </Text>
+            </Pressable>
+
+            <View style={styles.secondaryBtnRow}>
+              <Pressable
+                onPress={handleAddExpense}
+                style={({ pressed }) => [
+                  styles.secondaryBtn,
+                  {
+                    borderColor: theme.colors.border,
+                    backgroundColor: theme.colors.surfaceElevated,
+                  },
+                  pressed && { opacity: 0.75 },
+                ]}
+              >
+                <AppIcon
+                  name="plus"
+                  size={14}
+                  color={theme.colors.textPrimary}
+                />
+                <Text
+                  style={[
+                    styles.secondaryBtnText,
+                    { color: theme.colors.textPrimary },
+                  ]}
+                >
+                  Add Expense
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={handleMeetCrew}
+                style={({ pressed }) => [
+                  styles.secondaryBtn,
+                  {
+                    borderColor: theme.colors.border,
+                    backgroundColor: theme.colors.surfaceElevated,
+                  },
+                  pressed && { opacity: 0.75 },
+                ]}
+              >
+                <AppIcon
+                  name="users"
+                  size={14}
+                  color={theme.colors.textPrimary}
+                />
+                <Text
+                  style={[
+                    styles.secondaryBtnText,
+                    { color: theme.colors.textPrimary },
+                  ]}
+                >
+                  Meet Crew
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Card>
     </Animated.View>
   );
 }
@@ -291,14 +255,9 @@ const styles = StyleSheet.create({
   },
   card: {
     borderRadius: 24,
-    borderWidth: 1.5,
     overflow: 'hidden',
   },
-  gradientBg: {
-    width: '100%',
-  },
   content: {
-    padding: 20,
     gap: 14,
   },
   topRow: {
@@ -317,7 +276,6 @@ const styles = StyleSheet.create({
   badgeText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#2563EB',
     letterSpacing: 0.6,
   },
   closeBtn: {

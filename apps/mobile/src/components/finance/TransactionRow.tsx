@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
 
 import { useTheme } from '../../providers/ThemeProvider';
-import { GlassCard } from '../ui/GlassCard';
+import { Card } from '../ui/Card';
 import { Typography } from '../ui/Typography';
 import { AmountDisplay } from '../ui/AmountDisplay';
 import { Badge } from '../ui/Badge';
@@ -75,7 +75,7 @@ export function TransactionRow({
       }}
       style={styles.container}
     >
-      <GlassCard variant="medium" padding="md">
+      <Card variant="outlined" padding={14}>
         <View style={styles.row}>
           {/* LEFT: Icon / Image */}
           <View style={styles.iconContainer}>
@@ -86,9 +86,9 @@ export function TransactionRow({
                 style={[
                   styles.iconBox,
                   {
-                    backgroundColor:
-                      iconBgColor ||
-                      `${iconColor || theme.colors.textTertiary}18`,
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderWidth: 1,
+                    borderColor: theme.colors.border,
                   },
                 ]}
               >
@@ -108,7 +108,7 @@ export function TransactionRow({
                 style={[
                   styles.miniBadge,
                   {
-                    backgroundColor: miniBadgeColor || theme.colors.primary,
+                    backgroundColor: miniBadgeColor || theme.colors.accent,
                     borderColor: theme.colors.surface,
                   },
                 ]}
@@ -116,7 +116,7 @@ export function TransactionRow({
                 <AppIcon
                   name={miniBadgeIcon as any}
                   size={10}
-                  color={theme.colors.textInverse}
+                  color={miniBadgeColor ? '#FFFFFF' : theme.colors.accentOn}
                 />
               </View>
             )}
@@ -181,7 +181,7 @@ export function TransactionRow({
             </Typography>
           </View>
         </View>
-      </GlassCard>
+      </Card>
     </InteractiveWrapper>
   );
 }

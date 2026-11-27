@@ -5,10 +5,10 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../providers/ThemeProvider';
 import AppIcon from '../common/AppIcon';
-import { GlassCard } from './GlassCard';
+import { Card } from './Card';
+import { tabularNumbersStyle } from '@tripsplit/design-system';
 import { haptics } from '../../utils/haptics';
 import { formatDistanceToNow, isValid } from 'date-fns';
 
@@ -58,83 +58,58 @@ export const ExpenseCard = React.memo(function ExpenseCard({
   const theme = useTheme();
   const scale = useSharedValue(1);
 
-  // Dynamic category mapping with proper LinearGradient tuple typing
   const categoryConfig = useMemo(() => {
     const key = (expense.category || 'other').toLowerCase();
 
     type CategoryItem = {
       icon: string;
       color: string;
-      bg: string;
-      gradient: readonly [string, string, ...string[]];
     };
 
     const configs: Record<string, CategoryItem> = {
       food: {
         icon: 'coffee',
-        color: theme.colors.danger,
-        bg: theme.colors.dangerBg,
-        gradient: theme.gradients.danger,
+        color: theme.colors.negative,
       },
       transport: {
         icon: 'map',
-        color: theme.colors.info,
-        bg: theme.colors.infoBg,
-        gradient: theme.gradients.info,
+        color: theme.colors.accent,
       },
       stay: {
         icon: 'home',
         color: theme.colors.purple,
-        bg: 'rgba(139, 92, 246, 0.12)',
-        gradient: ['#A78BFA', '#8B5CF6'],
       },
       accommodation: {
         icon: 'home',
         color: theme.colors.purple,
-        bg: 'rgba(139, 92, 246, 0.12)',
-        gradient: ['#A78BFA', '#8B5CF6'],
       },
       activities: {
         icon: 'zap',
         color: theme.colors.warning,
-        bg: theme.colors.warningBg,
-        gradient: theme.gradients.warning,
       },
       activity: {
         icon: 'zap',
         color: theme.colors.warning,
-        bg: theme.colors.warningBg,
-        gradient: theme.gradients.warning,
       },
       shopping: {
         icon: 'shopping-bag',
-        color: theme.colors.success,
-        bg: theme.colors.successBg,
-        gradient: theme.gradients.success,
+        color: theme.colors.positive,
       },
       bills: {
         icon: 'file-text',
         color: '#6366F1',
-        bg: 'rgba(99, 102, 241, 0.12)',
-        gradient: ['#818CF8', '#6366F1'],
       },
       health: {
         icon: 'heart',
-        color: theme.colors.danger,
-        bg: theme.colors.dangerBg,
-        gradient: theme.gradients.danger,
+        color: theme.colors.negative,
       },
       entertainment: {
         icon: 'film',
         color: '#EC4899',
-        bg: 'rgba(236, 72, 153, 0.12)',
-        gradient: ['#F472B6', '#DB2777'],
       },
       other: {
         icon: 'tag',
-        color: theme.colors.secondary,
-        bg: theme.colors.secondaryBg,
-        gradient: theme.gradients.secondary,
+        color: theme.colors.textSecondary,
       },
     };
 
@@ -213,14 +188,14 @@ export const ExpenseCard = React.memo(function ExpenseCard({
   const statusColors = useMemo(() => {
     if (isFullySettled) {
       return {
-        bg: theme.colors.successBg,
-        border: theme.colors.successBorder,
-        text: theme.colors.success,
+        bg: `${theme.colors.positive}16`,
+        border: `${theme.colors.positive}35`,
+        text: theme.colors.positive,
       };
     }
     return {
-      bg: theme.colors.warningBg,
-      border: theme.colors.borderDefault,
+      bg: `${theme.colors.warning}16`,
+      border: `${theme.colors.warning}35`,
       text: theme.colors.warning,
     };
   }, [isFullySettled, theme]);
@@ -236,33 +211,29 @@ export const ExpenseCard = React.memo(function ExpenseCard({
         Platform.OS === 'web' && (styles.webHoverable as any),
       ]}
     >
-      <GlassCard
-        intensity={theme.isDark ? 18 : 30}
+      <Card
+        variant="outlined"
+        padding={0}
         style={[
           styles.card,
           {
-            borderRadius: theme.borderRadius.xl,
-            borderColor: isSelected
-              ? theme.colors.secondary
-              : theme.isDark
-                ? 'rgba(255, 255, 255, 0.08)'
-                : 'rgba(0, 0, 0, 0.06)',
+            borderRadius: 16,
+            borderColor: isSelected ? theme.colors.accent : theme.colors.border,
           },
           isSelected && { borderWidth: 1.5 },
         ]}
       >
-        {/* Category Gradient Top Line */}
-        <LinearGradient
-          colors={categoryConfig.gradient}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          style={styles.accentLine}
-        />
-
         <View style={styles.innerContent}>
           {/* Category Icon Aura */}
           <View
-            style={[styles.iconAura, { backgroundColor: categoryConfig.bg }]}
+            style={[
+              styles.iconAura,
+              {
+                backgroundColor: theme.colors.surfaceElevated,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+              },
+            ]}
           >
             <AppIcon
               name={categoryConfig.icon as any}
@@ -314,6 +285,7 @@ export const ExpenseCard = React.memo(function ExpenseCard({
               <Text
                 style={[
                   styles.amountText,
+                  tabularNumbersStyle,
                   {
                     color: theme.colors.textPrimary,
                     fontSize: theme.typography.fontSize.base,
@@ -329,6 +301,7 @@ export const ExpenseCard = React.memo(function ExpenseCard({
                 <Text
                   style={[
                     styles.yourShareText,
+                    tabularNumbersStyle,
                     {
                       color: theme.colors.textTertiary,
                       fontSize: theme.typography.fontSize.xs - 1,
@@ -359,7 +332,7 @@ export const ExpenseCard = React.memo(function ExpenseCard({
                   <AppIcon
                     name="refresh-cw"
                     size={11}
-                    color={theme.colors.info}
+                    color={theme.colors.accent}
                   />
                 </View>
               )}
@@ -371,7 +344,7 @@ export const ExpenseCard = React.memo(function ExpenseCard({
                   <AppIcon
                     name="alert-circle"
                     size={11}
-                    color={theme.colors.danger}
+                    color={theme.colors.negative}
                   />
                 </View>
               )}
@@ -416,7 +389,7 @@ export const ExpenseCard = React.memo(function ExpenseCard({
             </View>
           </View>
         </View>
-      </GlassCard>
+      </Card>
     </AnimatedPressable>
   );
 });

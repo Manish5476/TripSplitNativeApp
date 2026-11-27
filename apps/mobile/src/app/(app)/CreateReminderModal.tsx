@@ -230,10 +230,12 @@ export function CreateReminderModal({
                     {
                       backgroundColor:
                         type === key
-                          ? theme.colors.primary
-                          : theme.colors.primaryBg,
+                          ? theme.colors.accent
+                          : theme.colors.surfaceElevated,
                       borderColor:
-                        type === key ? theme.colors.primary : 'transparent',
+                        type === key
+                          ? theme.colors.accent
+                          : theme.colors.border,
                     },
                   ]}
                   onPress={() => {
@@ -245,15 +247,18 @@ export function CreateReminderModal({
                     name={icon}
                     size={13}
                     color={
-                      type === key
-                        ? theme.colors.textInverse
-                        : theme.colors.primary
+                      type === key ? theme.colors.accentOn : theme.colors.accent
                     }
                   />
                   <Typography
                     variant="caption"
                     weight="semibold"
-                    color={type === key ? 'textInverse' : 'primary'}
+                    style={{
+                      color:
+                        type === key
+                          ? theme.colors.accentOn
+                          : theme.colors.accent,
+                    }}
                   >
                     {lbl}
                   </Typography>
@@ -285,21 +290,21 @@ export function CreateReminderModal({
                 style={[
                   styles.selectedPill,
                   {
-                    backgroundColor: theme.colors.primaryBg,
-                    borderColor: theme.colors.primary,
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderColor: theme.colors.accent,
                   },
                 ]}
               >
                 <View
                   style={[
                     styles.avatarSmall,
-                    { backgroundColor: theme.colors.primary },
+                    { backgroundColor: theme.colors.accent },
                   ]}
                 >
                   <Typography
                     variant="caption"
                     weight="black"
-                    color="textInverse"
+                    style={{ color: theme.colors.accentOn }}
                   >
                     {targetUserName?.charAt(0)?.toUpperCase() || '?'}
                   </Typography>
@@ -307,8 +312,7 @@ export function CreateReminderModal({
                 <Typography
                   variant="bodySm"
                   weight="semibold"
-                  color="primary"
-                  style={{ flex: 1 }}
+                  style={{ flex: 1, color: theme.colors.accent }}
                 >
                   {targetUserName}
                 </Typography>
@@ -319,7 +323,7 @@ export function CreateReminderModal({
                     setTargetUserName('');
                   }}
                 >
-                  <AppIcon name="x" size={16} color={theme.colors.primary} />
+                  <AppIcon name="x" size={16} color={theme.colors.accent} />
                 </Pressable>
               </View>
             ) : (
@@ -385,13 +389,17 @@ export function CreateReminderModal({
                         <View
                           style={[
                             styles.avatarSmall,
-                            { backgroundColor: theme.colors.primaryBg },
+                            {
+                              backgroundColor: theme.colors.surfaceElevated,
+                              borderWidth: 1,
+                              borderColor: theme.colors.border,
+                            },
                           ]}
                         >
                           <Typography
                             variant="caption"
                             weight="black"
-                            color="primary"
+                            style={{ color: theme.colors.accent }}
                           >
                             {friend.displayName?.charAt(0)?.toUpperCase() ||
                               '?'}
@@ -691,12 +699,12 @@ export function CreateReminderModal({
                     {
                       backgroundColor:
                         frequency === key
-                          ? theme.colors.primary
-                          : theme.colors.primaryBg,
+                          ? theme.colors.accent
+                          : theme.colors.surfaceElevated,
                       borderColor:
                         frequency === key
-                          ? theme.colors.primary
-                          : 'transparent',
+                          ? theme.colors.accent
+                          : theme.colors.border,
                     },
                   ]}
                   onPress={() => {
@@ -707,7 +715,12 @@ export function CreateReminderModal({
                   <Typography
                     variant="caption"
                     weight="semibold"
-                    color={frequency === key ? 'textInverse' : 'primary'}
+                    style={{
+                      color:
+                        frequency === key
+                          ? theme.colors.accentOn
+                          : theme.colors.accent,
+                    }}
                   >
                     {lbl}
                   </Typography>
@@ -766,12 +779,12 @@ export function CreateReminderModal({
                     {
                       backgroundColor:
                         escalationInterval === day
-                          ? theme.colors.primary
-                          : theme.colors.primaryBg,
+                          ? theme.colors.accent
+                          : theme.colors.surfaceElevated,
                       borderColor:
                         escalationInterval === day
-                          ? theme.colors.primary
-                          : 'transparent',
+                          ? theme.colors.accent
+                          : theme.colors.border,
                     },
                   ]}
                   onPress={() => {
@@ -782,9 +795,12 @@ export function CreateReminderModal({
                   <Typography
                     variant="caption"
                     weight="semibold"
-                    color={
-                      escalationInterval === day ? 'textInverse' : 'primary'
-                    }
+                    style={{
+                      color:
+                        escalationInterval === day
+                          ? theme.colors.accentOn
+                          : theme.colors.accent,
+                    }}
                   >
                     {day}d
                   </Typography>
@@ -818,7 +834,7 @@ export function CreateReminderModal({
             <Pressable
               style={[
                 styles.modalBtn,
-                { backgroundColor: theme.colors.primary },
+                { backgroundColor: theme.colors.accent },
               ]}
               onPress={handleSubmit}
               disabled={createMutation.isPending || !title.trim()}
@@ -826,7 +842,7 @@ export function CreateReminderModal({
               {createMutation.isPending ? (
                 <GlobalLoader
                   variant="inline"
-                  color={theme.colors.textInverse}
+                  color={theme.colors.accentOn}
                   size="small"
                 />
               ) : (
@@ -834,12 +850,12 @@ export function CreateReminderModal({
                   <AppIcon
                     name="bell"
                     size={16}
-                    color={theme.colors.textInverse}
+                    color={theme.colors.accentOn}
                   />
                   <Typography
                     variant="bodySm"
                     weight="bold"
-                    color="textInverse"
+                    style={{ color: theme.colors.accentOn }}
                   >
                     {targetUserId ? 'Send Reminder' : 'Create Reminder'}
                   </Typography>

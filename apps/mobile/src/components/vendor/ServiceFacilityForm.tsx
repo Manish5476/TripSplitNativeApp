@@ -164,13 +164,17 @@ export function ServiceFacilityForm({
           <Typography
             variant="caption"
             weight="bold"
-            style={{ color: theme.colors.primary }}
+            style={{ color: theme.colors.accent }}
           >
             📷 ORIGINAL SERVICE PHOTO & MEDIA
           </Typography>
           {attributes.isCustomPhoto ? (
             <Text
-              style={{ fontSize: 10, color: '#10B981', fontWeight: 'bold' }}
+              style={{
+                fontSize: 10,
+                color: theme.colors.positive,
+                fontWeight: 'bold',
+              }}
             >
               ✓ Original Photo Attached
             </Text>
@@ -178,14 +182,19 @@ export function ServiceFacilityForm({
         </View>
 
         {/* Live Image Preview Banner */}
-        <View style={styles.previewCard}>
+        <View
+          style={[
+            styles.previewCard,
+            { backgroundColor: theme.colors.surfaceElevated },
+          ]}
+        >
           <Image
             source={{ uri: previewUri }}
             style={styles.previewImage}
             resizeMode="cover"
           />
           <View style={styles.previewOverlay}>
-            <Text style={styles.previewBadge}>
+            <Text style={[styles.previewBadge, { color: theme.colors.white }]}>
               {attributes.isCustomPhoto
                 ? '🌟 Original Service Photo'
                 : currentPhoto
@@ -195,8 +204,12 @@ export function ServiceFacilityForm({
           </View>
           {isUploadingPhoto && (
             <View style={styles.uploadingOverlay}>
-              <ActivityIndicator size="small" color="#FFFFFF" />
-              <Text style={styles.uploadingText}>Processing photo...</Text>
+              <ActivityIndicator size="small" color={theme.colors.white} />
+              <Text
+                style={[styles.uploadingText, { color: theme.colors.white }]}
+              >
+                Processing photo...
+              </Text>
             </View>
           )}
         </View>
@@ -207,26 +220,28 @@ export function ServiceFacilityForm({
             style={[
               styles.uploadBtn,
               {
-                backgroundColor: theme.colors.primary,
-                borderColor: theme.colors.primary,
+                backgroundColor: theme.colors.accent,
+                borderColor: theme.colors.accent,
               },
             ]}
             onPress={() => handlePickPhoto(false)}
             disabled={isUploadingPhoto}
             activeOpacity={0.8}
           >
-            <AppIcon name="image" size={14} color="#FFFFFF" />
-            <Text style={styles.uploadBtnText}>Upload from Gallery</Text>
+            <AppIcon name="image" size={14} color={theme.colors.accentOn} />
+            <Text
+              style={[styles.uploadBtnText, { color: theme.colors.accentOn }]}
+            >
+              Upload from Gallery
+            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             style={[
               styles.uploadBtn,
               {
-                backgroundColor: theme.isDark
-                  ? 'rgba(255,255,255,0.08)'
-                  : '#F1F5F9',
-                borderColor: theme.colors.borderLight,
+                backgroundColor: theme.colors.surfaceElevated,
+                borderColor: theme.colors.border,
               },
             ]}
             onPress={() => handlePickPhoto(true)}
@@ -249,8 +264,8 @@ export function ServiceFacilityForm({
               style={[
                 styles.clearBtn,
                 {
-                  borderColor: '#EF4444',
-                  backgroundColor: 'rgba(239, 68, 68, 0.08)',
+                  borderColor: theme.colors.negative,
+                  backgroundColor: `${theme.colors.negative}18`,
                 },
               ]}
               onPress={() => {
@@ -259,8 +274,12 @@ export function ServiceFacilityForm({
               }}
               activeOpacity={0.8}
             >
-              <AppIcon name="x" size={13} color="#EF4444" />
-              <Text style={styles.clearBtnText}>Clear</Text>
+              <AppIcon name="x" size={13} color={theme.colors.negative} />
+              <Text
+                style={[styles.clearBtnText, { color: theme.colors.negative }]}
+              >
+                Clear
+              </Text>
             </TouchableOpacity>
           ) : null}
         </View>
@@ -284,9 +303,7 @@ export function ServiceFacilityForm({
               {
                 color: theme.colors.textPrimary,
                 borderColor: theme.colors.borderLight,
-                backgroundColor: theme.isDark
-                  ? 'rgba(255,255,255,0.04)'
-                  : '#F8FAFC',
+                backgroundColor: theme.colors.surfaceMuted,
               },
             ]}
             autoCapitalize="none"
@@ -319,7 +336,7 @@ export function ServiceFacilityForm({
                   styles.presetThumbWrap,
                   {
                     borderColor: isSel
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : theme.colors.borderLight,
                     borderWidth: isSel ? 2 : 1,
                   },
@@ -334,7 +351,7 @@ export function ServiceFacilityForm({
                     styles.presetThumbLabel,
                     {
                       color: isSel
-                        ? theme.colors.primary
+                        ? theme.colors.accent
                         : theme.colors.textSecondary,
                       fontWeight: isSel ? '700' : '500',
                     },
@@ -361,7 +378,7 @@ export function ServiceFacilityForm({
                     styles.presetThumbWrap,
                     {
                       borderColor: isSel
-                        ? theme.colors.primary
+                        ? theme.colors.accent
                         : theme.colors.borderLight,
                       borderWidth: isSel ? 2 : 1,
                     },
@@ -373,14 +390,14 @@ export function ServiceFacilityForm({
                       styles.presetThumbLabel,
                       {
                         color: isSel
-                          ? theme.colors.primary
+                          ? theme.colors.accent
                           : theme.colors.textSecondary,
                         fontWeight: isSel ? '700' : '500',
                       },
                     ]}
                     numberOfLines={1}
                   >
-                    Shop Photo
+                    Service Photo
                   </Text>
                 </TouchableOpacity>
               );
@@ -390,8 +407,13 @@ export function ServiceFacilityForm({
         {/* YouTube Video Showcase Link */}
         <View style={styles.youtubeInputSection}>
           <View style={styles.youtubeHeaderRow}>
-            <View style={styles.youtubeIconWrap}>
-              <AppIcon name="play" size={10} color="#FFFFFF" />
+            <View
+              style={[
+                styles.youtubeIconWrap,
+                { backgroundColor: theme.colors.negative },
+              ]}
+            >
+              <AppIcon name="play" size={10} color={theme.colors.white} />
             </View>
             <Typography
               variant="caption"
@@ -418,9 +440,7 @@ export function ServiceFacilityForm({
               {
                 color: theme.colors.textPrimary,
                 borderColor: theme.colors.borderLight,
-                backgroundColor: theme.isDark
-                  ? 'rgba(255,255,255,0.04)'
-                  : '#F8FAFC',
+                backgroundColor: theme.colors.surfaceMuted,
                 marginTop: 6,
               },
             ]}
@@ -472,7 +492,7 @@ export function ServiceFacilityForm({
           variant="caption"
           weight="bold"
           style={{
-            color: theme.colors.primary,
+            color: theme.colors.accent,
             marginTop: 12,
             marginBottom: 8,
           }}
@@ -503,10 +523,10 @@ export function ServiceFacilityForm({
                   chipBaseStyle,
                   {
                     borderColor: isSel
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : theme.colors.borderLight,
                     backgroundColor: isSel
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : 'transparent',
                   },
                 ]}
@@ -515,7 +535,7 @@ export function ServiceFacilityForm({
                   variant="caption"
                   style={{
                     color: isSel
-                      ? theme.colors.textInverse
+                      ? theme.colors.accentOn
                       : theme.colors.textSecondary,
                     fontSize: 11,
                   }}
@@ -549,10 +569,10 @@ export function ServiceFacilityForm({
                   chipBaseStyle,
                   {
                     borderColor: isSel
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : theme.colors.borderLight,
                     backgroundColor: isSel
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : 'transparent',
                   },
                 ]}
@@ -561,7 +581,7 @@ export function ServiceFacilityForm({
                   variant="caption"
                   style={{
                     color: isSel
-                      ? theme.colors.textInverse
+                      ? theme.colors.accentOn
                       : theme.colors.textSecondary,
                     fontSize: 11,
                   }}
@@ -595,10 +615,10 @@ export function ServiceFacilityForm({
                       chipBaseStyle,
                       {
                         borderColor: isSel
-                          ? theme.colors.primary
+                          ? theme.colors.accent
                           : theme.colors.borderLight,
                         backgroundColor: isSel
-                          ? theme.colors.primary
+                          ? theme.colors.accent
                           : 'transparent',
                       },
                     ]}
@@ -607,7 +627,7 @@ export function ServiceFacilityForm({
                       variant="caption"
                       style={{
                         color: isSel
-                          ? theme.colors.textInverse
+                          ? theme.colors.accentOn
                           : theme.colors.textSecondary,
                         fontSize: 11,
                       }}
@@ -645,10 +665,10 @@ export function ServiceFacilityForm({
                         flex: 1,
                         alignItems: 'center',
                         borderColor: isSel
-                          ? theme.colors.primary
+                          ? theme.colors.accent
                           : theme.colors.borderLight,
                         backgroundColor: isSel
-                          ? theme.colors.primary
+                          ? theme.colors.accent
                           : 'transparent',
                       },
                     ]}
@@ -657,7 +677,7 @@ export function ServiceFacilityForm({
                       variant="caption"
                       style={{
                         color: isSel
-                          ? theme.colors.textInverse
+                          ? theme.colors.accentOn
                           : theme.colors.textSecondary,
                         fontSize: 11,
                       }}
@@ -693,10 +713,10 @@ export function ServiceFacilityForm({
                   chipBaseStyle,
                   {
                     borderColor: isSel
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : theme.colors.borderLight,
                     backgroundColor: isSel
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : 'transparent',
                   },
                 ]}
@@ -705,7 +725,7 @@ export function ServiceFacilityForm({
                   variant="caption"
                   style={{
                     color: isSel
-                      ? theme.colors.textInverse
+                      ? theme.colors.accentOn
                       : theme.colors.textSecondary,
                     fontSize: 11,
                   }}
@@ -739,10 +759,10 @@ export function ServiceFacilityForm({
                   chipBaseStyle,
                   {
                     borderColor: isSel
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : theme.colors.borderLight,
                     backgroundColor: isSel
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : 'transparent',
                   },
                 ]}
@@ -751,7 +771,7 @@ export function ServiceFacilityForm({
                   variant="caption"
                   style={{
                     color: isSel
-                      ? theme.colors.textInverse
+                      ? theme.colors.accentOn
                       : theme.colors.textSecondary,
                     fontSize: 11,
                   }}
@@ -784,9 +804,11 @@ export function ServiceFacilityForm({
                 style={[
                   chipBaseStyle,
                   {
-                    borderColor: isSel ? '#10B981' : theme.colors.borderLight,
+                    borderColor: isSel
+                      ? theme.colors.positive
+                      : theme.colors.borderLight,
                     backgroundColor: isSel
-                      ? 'rgba(16, 185, 129, 0.15)'
+                      ? `${theme.colors.positive}20`
                       : 'transparent',
                   },
                 ]}
@@ -795,7 +817,9 @@ export function ServiceFacilityForm({
                   variant="caption"
                   weight={isSel ? 'bold' : 'normal'}
                   style={{
-                    color: isSel ? '#059669' : theme.colors.textSecondary,
+                    color: isSel
+                      ? theme.colors.positive
+                      : theme.colors.textSecondary,
                     fontSize: 11,
                   }}
                 >
@@ -828,7 +852,7 @@ export function ServiceFacilityForm({
                   chipBaseStyle,
                   {
                     borderColor: isSel
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : theme.colors.borderLight,
                     backgroundColor: isSel
                       ? theme.isDark
@@ -843,7 +867,7 @@ export function ServiceFacilityForm({
                   weight={isSel ? 'bold' : 'normal'}
                   style={{
                     color: isSel
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : theme.colors.textSecondary,
                     fontSize: 11,
                   }}
@@ -886,7 +910,7 @@ export function ServiceFacilityForm({
           variant="caption"
           weight="bold"
           style={{
-            color: theme.colors.primary,
+            color: theme.colors.accent,
             marginTop: 12,
             marginBottom: 8,
           }}
@@ -911,10 +935,10 @@ export function ServiceFacilityForm({
                   chipBaseStyle,
                   {
                     borderColor: isSel
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : theme.colors.borderLight,
                     backgroundColor: isSel
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : 'transparent',
                   },
                 ]}
@@ -923,7 +947,7 @@ export function ServiceFacilityForm({
                   variant="caption"
                   style={{
                     color: isSel
-                      ? theme.colors.textInverse
+                      ? theme.colors.accentOn
                       : theme.colors.textSecondary,
                     fontSize: 11,
                   }}
@@ -991,7 +1015,7 @@ export function ServiceFacilityForm({
                     flex: 1,
                     alignItems: 'center',
                     borderColor: isSel
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : theme.colors.borderLight,
                     backgroundColor: isSel
                       ? theme.isDark
@@ -1006,7 +1030,7 @@ export function ServiceFacilityForm({
                   weight={isSel ? 'bold' : 'normal'}
                   style={{
                     color: isSel
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : theme.colors.textSecondary,
                     fontSize: 11,
                   }}
@@ -1039,10 +1063,10 @@ export function ServiceFacilityForm({
                   chipBaseStyle,
                   {
                     borderColor: isSel
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : theme.colors.borderLight,
                     backgroundColor: isSel
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : 'transparent',
                   },
                 ]}
@@ -1051,7 +1075,7 @@ export function ServiceFacilityForm({
                   variant="caption"
                   style={{
                     color: isSel
-                      ? theme.colors.textInverse
+                      ? theme.colors.accentOn
                       : theme.colors.textSecondary,
                     fontSize: 11,
                   }}
@@ -1092,7 +1116,7 @@ export function ServiceFacilityForm({
           variant="caption"
           weight="bold"
           style={{
-            color: theme.colors.primary,
+            color: theme.colors.accent,
             marginTop: 12,
             marginBottom: 8,
           }}
@@ -1123,10 +1147,10 @@ export function ServiceFacilityForm({
                   chipBaseStyle,
                   {
                     borderColor: isSel
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : theme.colors.borderLight,
                     backgroundColor: isSel
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : 'transparent',
                   },
                 ]}
@@ -1135,7 +1159,7 @@ export function ServiceFacilityForm({
                   variant="caption"
                   style={{
                     color: isSel
-                      ? theme.colors.textInverse
+                      ? theme.colors.accentOn
                       : theme.colors.textSecondary,
                     fontSize: 11,
                   }}
@@ -1169,10 +1193,10 @@ export function ServiceFacilityForm({
                         flex: 1,
                         alignItems: 'center',
                         borderColor: isSel
-                          ? theme.colors.primary
+                          ? theme.colors.accent
                           : theme.colors.borderLight,
                         backgroundColor: isSel
-                          ? theme.colors.primary
+                          ? theme.colors.accent
                           : 'transparent',
                       },
                     ]}
@@ -1181,7 +1205,7 @@ export function ServiceFacilityForm({
                       variant="caption"
                       style={{
                         color: isSel
-                          ? theme.colors.textInverse
+                          ? theme.colors.accentOn
                           : theme.colors.textSecondary,
                         fontSize: 11,
                       }}
@@ -1214,10 +1238,10 @@ export function ServiceFacilityForm({
                         flex: 1,
                         alignItems: 'center',
                         borderColor: isSel
-                          ? theme.colors.primary
+                          ? theme.colors.accent
                           : theme.colors.borderLight,
                         backgroundColor: isSel
-                          ? theme.colors.primary
+                          ? theme.colors.accent
                           : 'transparent',
                       },
                     ]}
@@ -1226,7 +1250,7 @@ export function ServiceFacilityForm({
                       variant="caption"
                       style={{
                         color: isSel
-                          ? theme.colors.textInverse
+                          ? theme.colors.accentOn
                           : theme.colors.textSecondary,
                         fontSize: 11,
                       }}
@@ -1262,7 +1286,7 @@ export function ServiceFacilityForm({
                   chipBaseStyle,
                   {
                     borderColor: isSel
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : theme.colors.borderLight,
                     backgroundColor: isSel
                       ? theme.isDark
@@ -1277,7 +1301,7 @@ export function ServiceFacilityForm({
                   weight={isSel ? 'bold' : 'normal'}
                   style={{
                     color: isSel
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : theme.colors.textSecondary,
                     fontSize: 11,
                   }}
@@ -1318,7 +1342,7 @@ export function ServiceFacilityForm({
           variant="caption"
           weight="bold"
           style={{
-            color: theme.colors.primary,
+            color: theme.colors.accent,
             marginTop: 12,
             marginBottom: 8,
           }}
@@ -1344,10 +1368,10 @@ export function ServiceFacilityForm({
                   chipBaseStyle,
                   {
                     borderColor: isSel
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : theme.colors.borderLight,
                     backgroundColor: isSel
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : 'transparent',
                   },
                 ]}
@@ -1356,7 +1380,7 @@ export function ServiceFacilityForm({
                   variant="caption"
                   style={{
                     color: isSel
-                      ? theme.colors.textInverse
+                      ? theme.colors.accentOn
                       : theme.colors.textSecondary,
                     fontSize: 11,
                   }}
@@ -1392,10 +1416,10 @@ export function ServiceFacilityForm({
                     flex: 1,
                     alignItems: 'center',
                     borderColor: isSel
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : theme.colors.borderLight,
                     backgroundColor: isSel
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : 'transparent',
                   },
                 ]}
@@ -1404,7 +1428,7 @@ export function ServiceFacilityForm({
                   variant="caption"
                   style={{
                     color: isSel
-                      ? theme.colors.textInverse
+                      ? theme.colors.accentOn
                       : theme.colors.textSecondary,
                     fontSize: 11,
                   }}
@@ -1438,7 +1462,7 @@ export function ServiceFacilityForm({
                   chipBaseStyle,
                   {
                     borderColor: isSel
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : theme.colors.borderLight,
                     backgroundColor: isSel
                       ? theme.isDark
@@ -1453,7 +1477,7 @@ export function ServiceFacilityForm({
                   weight={isSel ? 'bold' : 'normal'}
                   style={{
                     color: isSel
-                      ? theme.colors.primary
+                      ? theme.colors.accent
                       : theme.colors.textSecondary,
                     fontSize: 11,
                   }}
@@ -1507,7 +1531,6 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     overflow: 'hidden',
     position: 'relative',
-    backgroundColor: '#1E293B',
   },
   previewImage: {
     width: '100%',
@@ -1523,7 +1546,6 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   previewBadge: {
-    color: '#FFFFFF',
     fontSize: 10,
     fontWeight: '700',
   },
@@ -1533,7 +1555,6 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     overflow: 'hidden',
     position: 'relative',
-    backgroundColor: '#1E293B',
   },
   presetThumb: {
     width: '100%',
@@ -1558,7 +1579,6 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   uploadingText: {
-    color: '#FFFFFF',
     fontSize: 12,
     fontWeight: '600',
   },
@@ -1579,7 +1599,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   uploadBtnText: {
-    color: '#FFFFFF',
     fontSize: 12,
     fontWeight: '600',
   },
@@ -1593,7 +1612,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   clearBtnText: {
-    color: '#EF4444',
     fontSize: 12,
     fontWeight: '600',
   },
@@ -1621,7 +1639,6 @@ const styles = StyleSheet.create({
     width: 18,
     height: 18,
     borderRadius: 5,
-    backgroundColor: '#EF4444',
     alignItems: 'center',
     justifyContent: 'center',
   },

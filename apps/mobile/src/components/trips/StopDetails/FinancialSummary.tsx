@@ -2,7 +2,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Dimensions, Platform } from 'react-native';
 import { useTheme } from '../../../providers/ThemeProvider';
-import { GlassCard } from '../../ui';
+import { Card } from '../../ui';
 import AppIcon from '../../common/AppIcon';
 import { StopFinancialSummaryUI } from './PresentationModels';
 import Animated, { FadeInUp } from 'react-native-reanimated';
@@ -32,14 +32,19 @@ export function FinancialSummary({ data }: Props) {
       entering={FadeInUp.delay(index * 80).duration(400)}
       style={styles.cardWrapper}
     >
-      <GlassCard
-        variant="prominent"
-        style={styles.card}
-        intensity={theme.isDark ? 35 : 55}
-      >
+      <Card variant="outlined" padding={16} style={styles.card}>
         <View style={styles.cardHeader}>
           <View style={styles.titleRow}>
-            <View style={[styles.iconWrap, { backgroundColor: color + '18' }]}>
+            <View
+              style={[
+                styles.iconWrap,
+                {
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
+                },
+              ]}
+            >
               <AppIcon name={icon} size={15} color={color} />
             </View>
             <Text style={[styles.label, { color: theme.colors.textTertiary }]}>
@@ -102,7 +107,7 @@ export function FinancialSummary({ data }: Props) {
             </View>
           )}
         </View>
-      </GlassCard>
+      </Card>
     </Animated.View>
   );
 
@@ -117,7 +122,7 @@ export function FinancialSummary({ data }: Props) {
             ? `of ${data.budgetFormatted}`
             : 'No budget set',
           'wallet',
-          '#EA580C',
+          theme.colors.accent,
           data.spentPercentage > 0
             ? {
                 direction: safeSpentPercentage > 100 ? 'up' : 'down',
@@ -139,7 +144,7 @@ export function FinancialSummary({ data }: Props) {
           data.memberCount,
           'in this stop',
           'users',
-          '#3B82F6',
+          '#06B6D4',
         )}
         {renderCard(
           3,
