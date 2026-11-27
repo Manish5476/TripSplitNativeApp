@@ -64,14 +64,16 @@ export function mapPathToRoute(
   ) {
     return { name: 'Tabs', params: { screen: 'FinanceTab', ...queryParams } };
   }
-  if (
-    cleanPath === '(app)/(tabs)/notifications' ||
-    cleanPath === '(app)/notifications' ||
-    cleanPath === 'notifications'
-  ) {
+  if (cleanPath === '(app)/(tabs)/notifications') {
     return {
       name: 'Tabs',
       params: { screen: 'NotificationsTab', ...queryParams },
+    };
+  }
+  if (cleanPath === '(app)/notifications' || cleanPath === 'notifications') {
+    return {
+      name: 'Notifications',
+      params: queryParams,
     };
   }
   // ⚠️  (app)/profile  →  ProfileTab  (this was the missing mapping causing the crash)

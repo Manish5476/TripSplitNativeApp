@@ -613,6 +613,10 @@ function AuthenticatedNavigatorBody({
               name="BusinessTabs"
               component={BusinessTabsNavigator}
             />
+            <Stack.Screen
+              name="Notifications"
+              component={NotificationsScreen}
+            />
             <Stack.Screen name="AllTrips" component={AllTripsScreen} />
             <Stack.Screen
               name="CreateTrip"

@@ -120,7 +120,7 @@ export default function BusinessAccountTabScreen() {
             label="Notification Preferences"
             subtitle="Manage alerts and push notification activity"
             actionLabel="Open"
-            onPress={() => router.push('/(app)/(tabs)/notifications' as any)}
+            onPress={() => router.push('/(app)/notifications' as any)}
             showDivider
           />
           <ChecklistRow

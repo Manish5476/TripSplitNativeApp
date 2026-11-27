@@ -32,6 +32,7 @@ export type BusinessTabParamList = {
 export type RootStackParamList = {
   Tabs: undefined;
   BusinessTabs: { screen?: keyof BusinessTabParamList } | undefined;
+  Notifications: undefined;
   AllTrips:
     { status?: string; filter?: string; searchName?: string } | undefined;
   CreateTrip: undefined;
