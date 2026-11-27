@@ -13,14 +13,8 @@ import {
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, {
-  FadeInDown,
-  Layout,
-  withSpring,
-  useSharedValue,
-  useAnimatedStyle,
-} from 'react-native-reanimated';
+import BottomSheet, { BottomSheetScrollView } from '@gorhom/bottom-sheet';
+import Animated, { FadeInDown, Layout } from 'react-native-reanimated';
 
 import {
   LeafletMap,
@@ -140,111 +134,28 @@ export default function TripMapScreen() {
     durationMins?: number;
   } | null>(null);
 
-  // Bottom Sheet Gesture Logic (Mobile Only) - 3 snap points: Expanded, Middle, Collapsed (Peek)
-  const SNAP_EXPANDED = Math.max(insets.top + 52, 88);
-  const SNAP_MIDDLE = Math.round(height * 0.52);
-  const SNAP_COLLAPSED = Math.max(
-    SNAP_MIDDLE + 80,
-    Math.round(height - insets.bottom - 108),
-  );
-
-  const translateY = useSharedValue(SNAP_MIDDLE);
-  const startTranslateY = useSharedValue(SNAP_MIDDLE);
-  const startAbsY = useSharedValue(0);
-
-  // Sync initial middle position if dimensions change
-  useEffect(() => {
-    translateY.value = withSpring(SNAP_MIDDLE, {
-      damping: 26,
-      stiffness: 260,
-      mass: 0.65,
-    });
-  }, [SNAP_MIDDLE]);
-
-  // Using absoluteY makes dragging 100% immune to coordinate-frame drift when the sheet translates
-  const panGesture = useMemo(
-    () =>
-      Gesture.Pan()
-        .activeOffsetY([-6, 6])
-        .onStart(event => {
-          'worklet';
-          startTranslateY.value = translateY.value;
-          startAbsY.value = event.absoluteY;
-        })
-        .onUpdate(event => {
-          'worklet';
-          const delta = event.absoluteY - startAbsY.value;
-          const next = startTranslateY.value + delta;
-          translateY.value = Math.max(
-            SNAP_EXPANDED - 12,
-            Math.min(SNAP_COLLAPSED + 12, next),
-          );
-        })
-        .onEnd(event => {
-          'worklet';
-          const SPRING_CONFIG = { damping: 26, stiffness: 270, mass: 0.6 };
-          const current = translateY.value;
-          const v = event.velocityY;
-          let target = SNAP_MIDDLE;
-
-          if (v < -250) {
-            target = current <= SNAP_MIDDLE + 80 ? SNAP_EXPANDED : SNAP_MIDDLE;
-          } else if (v > 250) {
-            target = current >= SNAP_MIDDLE - 80 ? SNAP_COLLAPSED : SNAP_MIDDLE;
-          } else {
-            const midToExpanded = (SNAP_EXPANDED + SNAP_MIDDLE) / 2;
-            const midToCollapsed = (SNAP_MIDDLE + SNAP_COLLAPSED) / 2;
-            if (current < midToExpanded) {
-              target = SNAP_EXPANDED;
-            } else if (current > midToCollapsed) {
-              target = SNAP_COLLAPSED;
-            } else {
-              target = SNAP_MIDDLE;
-            }
-          }
-          translateY.value = withSpring(target, SPRING_CONFIG);
-        }),
-    [SNAP_EXPANDED, SNAP_MIDDLE, SNAP_COLLAPSED],
-  );
+  // Bottom Sheet (@gorhom/bottom-sheet) for Mobile
+  const bottomSheetRef = useRef<BottomSheet>(null);
+  const snapPoints = useMemo(() => ['15%', '48%', '88%'], []);
+  const [sheetIndex, setSheetIndex] = useState(1);
 
   const handleToggleExpand = () => {
     haptics.light();
-    const current = translateY.value;
-    const SPRING_CONFIG = { damping: 26, stiffness: 270, mass: 0.6 };
-    if (current <= (SNAP_EXPANDED + SNAP_MIDDLE) / 2) {
-      translateY.value = withSpring(SNAP_MIDDLE, SPRING_CONFIG);
-    } else if (current >= (SNAP_MIDDLE + SNAP_COLLAPSED) / 2) {
-      translateY.value = withSpring(SNAP_MIDDLE, SPRING_CONFIG);
+    if (sheetIndex >= 2) {
+      bottomSheetRef.current?.snapToIndex(1);
     } else {
-      translateY.value = withSpring(SNAP_EXPANDED, SPRING_CONFIG);
+      bottomSheetRef.current?.snapToIndex(2);
     }
   };
 
   const handleCollapseToPeek = () => {
     haptics.light();
-    const current = translateY.value;
-    const SPRING_CONFIG = { damping: 26, stiffness: 270, mass: 0.6 };
-    if (current >= (SNAP_MIDDLE + SNAP_COLLAPSED) / 2) {
-      translateY.value = withSpring(SNAP_MIDDLE, SPRING_CONFIG);
+    if (sheetIndex === 0) {
+      bottomSheetRef.current?.snapToIndex(1);
     } else {
-      translateY.value = withSpring(SNAP_COLLAPSED, SPRING_CONFIG);
+      bottomSheetRef.current?.snapToIndex(0);
     }
   };
-
-  const animatedPanelStyle = useAnimatedStyle(() => {
-    if (isWebDesktop || isWebTablet) return {};
-    return {
-      transform: [{ translateY: translateY.value }],
-    };
-  });
-
-  const chevronAnimatedStyle = useAnimatedStyle(() => {
-    const isNearExpanded =
-      translateY.value <= (SNAP_EXPANDED + SNAP_MIDDLE) / 2;
-    return {
-      transform: [{ rotate: isNearExpanded ? '180deg' : '0deg' }],
-    };
-  });
 
   // Derived Data with Multi-Format Coordinate Resolution + Free Photon Geocoding
   const stops = trip?.stops || [];
@@ -532,12 +443,8 @@ export default function TripMapScreen() {
       mapRef.current.selectMarker(`exp-${exp._id}`);
     }
     // Reveal map if sheet is currently covering it
-    if (!(isWebDesktop || isWebTablet) && translateY.value < SNAP_MIDDLE - 40) {
-      translateY.value = withSpring(SNAP_MIDDLE, {
-        damping: 24,
-        stiffness: 240,
-        mass: 0.7,
-      });
+    if (!(isWebDesktop || isWebTablet) && sheetIndex >= 2) {
+      bottomSheetRef.current?.snapToIndex(1);
     }
   };
 
@@ -545,12 +452,8 @@ export default function TripMapScreen() {
     haptics.selection();
     mapRef.current?.fitToMarkers(0.2);
     // Reveal map if sheet is currently covering it
-    if (!(isWebDesktop || isWebTablet) && translateY.value < SNAP_MIDDLE - 40) {
-      translateY.value = withSpring(SNAP_MIDDLE, {
-        damping: 24,
-        stiffness: 240,
-        mass: 0.7,
-      });
+    if (!(isWebDesktop || isWebTablet) && sheetIndex >= 2) {
+      bottomSheetRef.current?.snapToIndex(1);
     }
   };
 
@@ -598,7 +501,7 @@ export default function TripMapScreen() {
             controls={{
               showZoom: isWebDesktop,
               showFullscreen: false,
-              showLocate: true,
+              showLocate: isWebDesktop,
               showScale: isWebDesktop,
               showAttribution: false,
               showLayerToggle: false,
@@ -855,225 +758,33 @@ export default function TripMapScreen() {
           )}
         </View>
 
-        {/* ── SIDEBAR PANEL (SEPARATE FLOATING CARD) ── */}
-        <Animated.View
-          style={[
-            styles.panelContainer,
-            isWebDesktop
-              ? styles.webPanelContainer
-              : isWebTablet
-                ? styles.tabletPanelContainer
-                : styles.mobileBottomPanel,
-            animatedPanelStyle,
-          ]}
-        >
-          <View
-            style={[
-              styles.panelGlass,
-              {
-                backgroundColor: theme.colors.card,
-                borderColor: theme.colors.border,
-              },
-            ]}
+        {/* ── SIDEBAR / BOTTOM SHEET PANEL ── */}
+        {!(isWebDesktop || isWebTablet) ? (
+          <BottomSheet
+            ref={bottomSheetRef}
+            index={1}
+            snapPoints={snapPoints}
+            onChange={setSheetIndex}
+            enablePanDownToClose={false}
+            enableDynamicSizing={false}
+            backgroundStyle={{
+              backgroundColor: theme.colors.card,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              borderTopWidth: 1,
+              borderColor: theme.colors.border,
+            }}
+            handleIndicatorStyle={{
+              backgroundColor: theme.colors.border,
+              width: 48,
+              height: 5,
+            }}
           >
-            {/* Drag Handle & Header for Mobile */}
-            {!(isWebDesktop || isWebTablet) ? (
-              <GestureDetector gesture={panGesture}>
-                <View collapsable={false}>
-                  {/* Dedicated Drag Handle: Dragging anywhere on header moves sheet smoothly */}
-                  <View style={styles.dragHandleContainer}>
-                    <View
-                      style={[
-                        styles.dragHandle,
-                        {
-                          backgroundColor: theme.colors.border,
-                        },
-                      ]}
-                    />
-                  </View>
-                  <View
-                    style={[
-                      styles.panelHeader,
-                      { borderBottomColor: theme.colors.borderLight },
-                    ]}
-                  >
-                    <View style={styles.panelTitleRow}>
-                      <View style={{ flex: 1 }}>
-                        <Typography
-                          variant="h2"
-                          weight="extrabold"
-                          color="textPrimary"
-                          style={{ letterSpacing: -0.5 }}
-                        >
-                          {trip?.title || 'Trip Map'}
-                        </Typography>
-                        <Typography
-                          variant="caption"
-                          color="textSecondary"
-                          style={{ marginTop: 2 }}
-                        >
-                          {stops.length} stop{stops.length === 1 ? '' : 's'} •{' '}
-                          {expenses.length} expenses
-                          {osrmRoute?.distanceKm
-                            ? ` • ${osrmRoute.distanceKm} km`
-                            : ''}
-                          {osrmRoute?.durationMins
-                            ? ` (${Math.floor(osrmRoute.durationMins / 60)}h ${osrmRoute.durationMins % 60}m)`
-                            : ''}
-                        </Typography>
-                      </View>
-
-                      {/* Interactive Controls: Peek Map button & Animated Chevron toggle */}
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 6,
-                        }}
-                      >
-                        <Pressable
-                          onPress={handleCollapseToPeek}
-                          hitSlop={8}
-                          style={({ pressed }) => [
-                            styles.sheetActionBtn,
-                            pressed && { opacity: 0.6 },
-                          ]}
-                        >
-                          <Typography
-                            variant="caption"
-                            style={{
-                              fontSize: 10,
-                              fontWeight: '700',
-                              color: theme.colors.textSecondary,
-                            }}
-                          >
-                            Peek Map
-                          </Typography>
-                        </Pressable>
-
-                        <Pressable
-                          onPress={handleToggleExpand}
-                          hitSlop={8}
-                          style={({ pressed }) => [
-                            styles.sheetToggleBtn,
-                            pressed && { opacity: 0.7 },
-                          ]}
-                        >
-                          <Animated.View style={chevronAnimatedStyle}>
-                            <AppIcon
-                              name="chevron-up"
-                              size={18}
-                              color={theme.colors.textPrimary}
-                            />
-                          </Animated.View>
-                        </Pressable>
-                      </View>
-                    </View>
-
-                    {/* Stats Grid */}
-                    <View style={styles.statsGrid}>
-                      <GlassCard
-                        variant="subtle"
-                        padding="sm"
-                        style={styles.statCardGlass}
-                      >
-                        <View style={styles.statCardHeader}>
-                          <View
-                            style={[
-                              styles.statIconBadge,
-                              { backgroundColor: 'rgba(234, 88, 12, 0.12)' },
-                            ]}
-                          >
-                            <AppIcon name="wallet" size={13} color="#EA580C" />
-                          </View>
-                          <Typography
-                            variant="caption"
-                            weight="bold"
-                            color="textTertiary"
-                            style={{
-                              textTransform: 'uppercase',
-                              letterSpacing: 0.5,
-                              fontSize: 9,
-                            }}
-                          >
-                            Total Spent
-                          </Typography>
-                        </View>
-                        <Typography
-                          variant="body"
-                          weight="extrabold"
-                          color="textPrimary"
-                          style={{ marginTop: 4, fontSize: 16 }}
-                        >
-                          ₹{totalSpent.toLocaleString()}
-                        </Typography>
-                      </GlassCard>
-
-                      <GlassCard
-                        variant="subtle"
-                        padding="sm"
-                        style={styles.statCardGlass}
-                      >
-                        <View style={styles.statCardHeader}>
-                          <View
-                            style={[
-                              styles.statIconBadge,
-                              {
-                                backgroundColor:
-                                  budgetProgress > 90
-                                    ? 'rgba(239, 68, 68, 0.12)'
-                                    : 'rgba(16, 185, 129, 0.12)',
-                              },
-                            ]}
-                          >
-                            <AppIcon
-                              name="pie-chart"
-                              size={13}
-                              color={
-                                budgetProgress > 90 ? '#EF4444' : '#10B981'
-                              }
-                            />
-                          </View>
-                          <Typography
-                            variant="caption"
-                            weight="bold"
-                            color="textTertiary"
-                            style={{
-                              textTransform: 'uppercase',
-                              letterSpacing: 0.5,
-                              fontSize: 9,
-                            }}
-                          >
-                            Budget
-                          </Typography>
-                        </View>
-                        <View style={{ marginTop: 6 }}>
-                          <ProgressBar
-                            progress={budget > 0 ? budgetProgress / 100 : 0}
-                            height={4}
-                            variant={budgetProgress > 90 ? 'danger' : 'success'}
-                          />
-                          <Typography
-                            variant="caption"
-                            weight="semibold"
-                            color="textTertiary"
-                            style={{
-                              marginTop: 3,
-                              fontSize: 9,
-                              textAlign: 'right',
-                            }}
-                          >
-                            {budget > 0
-                              ? `${budgetProgress.toFixed(0)}% used`
-                              : 'No budget'}
-                          </Typography>
-                        </View>
-                      </GlassCard>
-                    </View>
-                  </View>
-                </View>
-              </GestureDetector>
-            ) : (
+            <BottomSheetScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
+            >
               <View
                 style={[
                   styles.panelHeader,
@@ -1097,7 +808,56 @@ export default function TripMapScreen() {
                     >
                       {stops.length} stop{stops.length === 1 ? '' : 's'} •{' '}
                       {expenses.length} expenses
+                      {osrmRoute?.distanceKm
+                        ? ` • ${osrmRoute.distanceKm} km`
+                        : ''}
+                      {osrmRoute?.durationMins
+                        ? ` (${Math.floor(osrmRoute.durationMins / 60)}h ${osrmRoute.durationMins % 60}m)`
+                        : ''}
                     </Typography>
+                  </View>
+
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <Pressable
+                      onPress={handleCollapseToPeek}
+                      hitSlop={8}
+                      style={({ pressed }) => [
+                        styles.sheetActionBtn,
+                        pressed && { opacity: 0.6 },
+                      ]}
+                    >
+                      <Typography
+                        variant="caption"
+                        style={{
+                          fontSize: 10,
+                          fontWeight: '700',
+                          color: theme.colors.textSecondary,
+                        }}
+                      >
+                        {sheetIndex === 0 ? 'Show Sheet' : 'Peek Map'}
+                      </Typography>
+                    </Pressable>
+
+                    <Pressable
+                      onPress={handleToggleExpand}
+                      hitSlop={8}
+                      style={({ pressed }) => [
+                        styles.sheetToggleBtn,
+                        pressed && { opacity: 0.7 },
+                      ]}
+                    >
+                      <AppIcon
+                        name={sheetIndex >= 2 ? 'chevron-down' : 'chevron-up'}
+                        size={18}
+                        color={theme.colors.textPrimary}
+                      />
+                    </Pressable>
                   </View>
                 </View>
 
@@ -1200,401 +960,391 @@ export default function TripMapScreen() {
                   </GlassCard>
                 </View>
               </View>
-            )}
 
-            {/* Quick-Fly Stop Pills */}
-            {stopsWithLocation.length > 0 && (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{
-                  paddingHorizontal: 16,
-                  paddingTop: 10,
-                  gap: 6,
-                }}
-              >
-                {stopsWithLocation.map((stop: any, sIdx: number) => (
-                  <Pressable
-                    key={stop._id || sIdx}
-                    onPress={() => {
-                      haptics.selection();
-                      mapRef.current?.flyTo(
-                        {
-                          latitude: stop.location.lat,
-                          longitude: stop.location.lng,
-                        },
-                        13,
-                      );
-                      if (
-                        !(isWebDesktop || isWebTablet) &&
-                        translateY.value < SNAP_MIDDLE - 40
-                      ) {
-                        translateY.value = withSpring(SNAP_MIDDLE, {
-                          damping: 26,
-                          stiffness: 270,
-                          mass: 0.6,
-                        });
-                      }
-                    }}
-                    style={[
-                      styles.stopFlyChip,
-                      {
-                        backgroundColor: theme.colors.surface,
-                        borderColor: theme.colors.border,
-                      },
-                    ]}
-                  >
-                    <AppIcon
-                      name="map-pin"
-                      size={11}
-                      color={theme.colors.accent}
-                    />
-                    <Text
-                      style={[
-                        styles.stopFlyText,
-                        { color: theme.colors.textPrimary },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {stop.name || `Stop ${sIdx + 1}`}
-                    </Text>
-                  </Pressable>
-                ))}
-              </ScrollView>
-            )}
-
-            <View
-              style={{
-                paddingHorizontal: 16,
-                paddingTop: 10,
-                paddingBottom: 10,
-                gap: 10,
-              }}
-            >
-              {/* Search Input */}
-              <View
-                style={[
-                  styles.searchContainer,
-                  {
-                    backgroundColor: theme.colors.card,
-                    borderColor: theme.colors.borderLight,
-                  },
-                ]}
-              >
-                <AppIcon
-                  name="search"
-                  size={15}
-                  color={theme.colors.textTertiary}
-                />
-                <TextInput
-                  placeholder="Search expenses & places..."
-                  placeholderTextColor={theme.colors.textTertiary}
-                  style={[
-                    styles.searchInput,
-                    { color: theme.colors.textPrimary },
-                  ]}
-                  value={searchQuery}
-                  onChangeText={setSearchQuery}
-                />
-                {searchQuery.length > 0 && (
-                  <Pressable onPress={() => setSearchQuery('')} hitSlop={10}>
-                    <AppIcon
-                      name="x-circle"
-                      size={15}
-                      color={theme.colors.textTertiary}
-                    />
-                  </Pressable>
-                )}
-              </View>
-
-              {/* Category Filter Chips */}
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.filterScroll}
-              >
-                <Pressable
-                  onPress={() => {
-                    haptics.light();
-                    setSelectedCategory(null);
+              {/* Quick-Fly Stop Pills */}
+              {stopsWithLocation.length > 0 && (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{
+                    paddingHorizontal: 16,
+                    paddingTop: 10,
+                    gap: 6,
                   }}
-                  style={[
-                    styles.categoryChip,
-                    !selectedCategory && {
-                      backgroundColor: theme.colors.textPrimary,
-                      borderColor: theme.colors.textPrimary,
-                    },
-                  ]}
                 >
-                  <Typography
-                    variant="caption"
-                    weight="bold"
-                    color={!selectedCategory ? 'textInverse' : 'textSecondary'}
-                  >
-                    All
-                  </Typography>
-                </Pressable>
-
-                {categoriesUsed.map((cat: any) => {
-                  const isCatActive = selectedCategory === cat;
-                  const catColor = getCategoryColor(theme, cat);
-                  const iconName = CATEGORY_ICONS[cat] || 'tag';
-                  return (
+                  {stopsWithLocation.map((stop: any, sIdx: number) => (
                     <Pressable
-                      key={cat}
+                      key={stop._id || sIdx}
                       onPress={() => {
-                        haptics.light();
-                        setSelectedCategory(isCatActive ? null : cat);
+                        haptics.selection();
+                        mapRef.current?.flyTo(
+                          {
+                            latitude: stop.location.lat,
+                            longitude: stop.location.lng,
+                          },
+                          13,
+                        );
+                        if (!(isWebDesktop || isWebTablet) && sheetIndex >= 2) {
+                          bottomSheetRef.current?.snapToIndex(1);
+                        }
                       }}
                       style={[
-                        styles.categoryChip,
-                        isCatActive && {
-                          backgroundColor: catColor,
-                          borderColor: catColor,
+                        styles.stopFlyChip,
+                        {
+                          backgroundColor: theme.colors.surface,
+                          borderColor: theme.colors.border,
                         },
                       ]}
                     >
                       <AppIcon
-                        name={iconName}
+                        name="map-pin"
                         size={11}
-                        color={isCatActive ? '#FFF' : catColor}
-                        style={{ marginRight: 3 }}
+                        color={theme.colors.accent}
                       />
-                      <Typography
-                        variant="caption"
-                        weight="bold"
-                        color={isCatActive ? 'textInverse' : 'textSecondary'}
+                      <Text
+                        style={[
+                          styles.stopFlyText,
+                          { color: theme.colors.textPrimary },
+                        ]}
+                        numberOfLines={1}
                       >
-                        {cat}
-                      </Typography>
+                        {stop.name || `Stop ${sIdx + 1}`}
+                      </Text>
                     </Pressable>
-                  );
-                })}
-              </ScrollView>
-            </View>
+                  ))}
+                </ScrollView>
+              )}
 
-            {/* Expense Items List */}
-            <ScrollView
-              style={styles.expensesList}
-              contentContainerStyle={styles.expensesListContent}
-              showsVerticalScrollIndicator={false}
-              nestedScrollEnabled={true}
-              keyboardShouldPersistTaps="handled"
-            >
-              {/* Contextual Travel Recommendations for Active Stop / Location */}
-              <MapTravelSuggestions
-                trip={trip}
-                stops={stops}
-                selectedStopId={
-                  selectedExpenseId
-                    ? expenses.find((e: any) => e._id === selectedExpenseId)
-                        ?.stopId
-                    : undefined
-                }
-                selectedExpenseId={selectedExpenseId}
-                expenses={expenses}
-                variant="embedded"
-              />
-
-              {filteredExpenses.length === 0 ? (
-                <Animated.View entering={FadeInDown.duration(300)}>
-                  <EmptyState
-                    icon="map-pin"
-                    title="No expenses found"
-                    description="Try adjusting your filters or search terms."
+              <View
+                style={{
+                  paddingHorizontal: 16,
+                  paddingTop: 10,
+                  paddingBottom: 10,
+                  gap: 10,
+                }}
+              >
+                {/* Search Input */}
+                <View
+                  style={[
+                    styles.searchContainer,
+                    {
+                      backgroundColor: theme.colors.card,
+                      borderColor: theme.colors.borderLight,
+                    },
+                  ]}
+                >
+                  <AppIcon
+                    name="search"
+                    size={15}
+                    color={theme.colors.textTertiary}
                   />
-                </Animated.View>
-              ) : (
-                <View style={styles.listHeaderRow}>
-                  <Typography variant="overline" color="textTertiary">
-                    {filteredExpenses.length} EXPENSE
-                    {filteredExpenses.length === 1 ? '' : 'S'} •{' '}
-                    {expensesWithMapData.length} PINNED
-                  </Typography>
-                  {selectedExpenseId && (
-                    <Pressable
-                      onPress={() => setSelectedExpenseId(null)}
-                      hitSlop={10}
-                    >
-                      <Typography
-                        variant="caption"
-                        style={{ color: '#EA580C', fontWeight: '700' }}
-                      >
-                        Clear Focus
-                      </Typography>
+                  <TextInput
+                    placeholder="Search expenses & places..."
+                    placeholderTextColor={theme.colors.textTertiary}
+                    style={[
+                      styles.searchInput,
+                      { color: theme.colors.textPrimary },
+                    ]}
+                    value={searchQuery}
+                    onChangeText={setSearchQuery}
+                  />
+                  {searchQuery.length > 0 && (
+                    <Pressable onPress={() => setSearchQuery('')} hitSlop={10}>
+                      <AppIcon
+                        name="x-circle"
+                        size={15}
+                        color={theme.colors.textTertiary}
+                      />
                     </Pressable>
                   )}
                 </View>
-              )}
 
-              {filteredExpenses.map((exp: any, index: number) => {
-                const isSelected = selectedExpenseId === exp._id;
-                const catColor = getCategoryColor(theme, exp.category);
-                const iconName = CATEGORY_ICONS[exp.category] || 'tag';
-                const canDelete =
-                  user && (exp.addedBy === user._id || exp.paidBy === user._id);
-
-                return (
-                  <Animated.View
-                    key={exp._id}
-                    entering={FadeInDown.delay(
-                      Math.min(index * 30, 250),
-                    ).duration(300)}
-                    layout={Layout.springify()}
+                {/* Category Filter Chips */}
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.filterScroll}
+                >
+                  <Pressable
+                    onPress={() => {
+                      haptics.light();
+                      setSelectedCategory(null);
+                    }}
+                    style={[
+                      styles.categoryChip,
+                      !selectedCategory && {
+                        backgroundColor: theme.colors.textPrimary,
+                        borderColor: theme.colors.textPrimary,
+                      },
+                    ]}
                   >
-                    <InteractiveWrapper
-                      onPress={() => handleExpensePress(exp)}
-                      hoverElevation
-                      style={{ marginBottom: 8 }}
+                    <Typography
+                      variant="caption"
+                      weight="bold"
+                      color={
+                        !selectedCategory ? 'textInverse' : 'textSecondary'
+                      }
                     >
-                      <GlassCard
-                        variant="subtle"
-                        padding="none"
+                      All
+                    </Typography>
+                  </Pressable>
+
+                  {categoriesUsed.map((cat: any) => {
+                    const isCatActive = selectedCategory === cat;
+                    const catColor = getCategoryColor(theme, cat);
+                    const iconName = CATEGORY_ICONS[cat] || 'tag';
+                    return (
+                      <Pressable
+                        key={cat}
+                        onPress={() => {
+                          haptics.light();
+                          setSelectedCategory(isCatActive ? null : cat);
+                        }}
                         style={[
-                          styles.expenseCard,
-                          isSelected && {
-                            borderColor: '#EA580C',
-                            borderWidth: 1.5,
-                            transform: [{ scale: 1.01 }],
+                          styles.categoryChip,
+                          isCatActive && {
+                            backgroundColor: catColor,
+                            borderColor: catColor,
                           },
                         ]}
                       >
-                        <View style={styles.expenseCardInner}>
-                          {/* Category Icon Bubble */}
-                          <View
-                            style={[
-                              styles.expenseIconBubble,
-                              {
-                                backgroundColor: `${catColor}15`,
-                                borderColor: `${catColor}30`,
-                              },
-                            ]}
-                          >
-                            <AppIcon
-                              name={iconName}
-                              size={15}
-                              color={catColor}
-                            />
-                          </View>
+                        <AppIcon
+                          name={iconName}
+                          size={11}
+                          color={isCatActive ? '#FFF' : catColor}
+                          style={{ marginRight: 3 }}
+                        />
+                        <Typography
+                          variant="caption"
+                          weight="bold"
+                          color={isCatActive ? 'textInverse' : 'textSecondary'}
+                        >
+                          {cat}
+                        </Typography>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </View>
 
-                          {/* Center Info */}
-                          <View style={styles.expenseInfoCenter}>
-                            <Typography
-                              variant="bodySm"
-                              weight="bold"
-                              color="textPrimary"
-                              numberOfLines={1}
+              {/* Expense Items List */}
+              <View style={styles.expensesListContent}>
+                {/* Contextual Travel Recommendations for Active Stop / Location */}
+                <MapTravelSuggestions
+                  trip={trip}
+                  stops={stops}
+                  selectedStopId={
+                    selectedExpenseId
+                      ? expenses.find((e: any) => e._id === selectedExpenseId)
+                          ?.stopId
+                      : undefined
+                  }
+                  selectedExpenseId={selectedExpenseId}
+                  expenses={expenses}
+                  variant="embedded"
+                />
+
+                {filteredExpenses.length === 0 ? (
+                  <Animated.View entering={FadeInDown.duration(300)}>
+                    <EmptyState
+                      icon="map-pin"
+                      title="No expenses found"
+                      description="Try adjusting your filters or search terms."
+                    />
+                  </Animated.View>
+                ) : (
+                  <View style={styles.listHeaderRow}>
+                    <Typography variant="overline" color="textTertiary">
+                      {filteredExpenses.length} EXPENSE
+                      {filteredExpenses.length === 1 ? '' : 'S'} •{' '}
+                      {expensesWithMapData.length} PINNED
+                    </Typography>
+                    {selectedExpenseId && (
+                      <Pressable
+                        onPress={() => setSelectedExpenseId(null)}
+                        hitSlop={10}
+                      >
+                        <Typography
+                          variant="caption"
+                          style={{ color: '#EA580C', fontWeight: '700' }}
+                        >
+                          Clear Focus
+                        </Typography>
+                      </Pressable>
+                    )}
+                  </View>
+                )}
+
+                {filteredExpenses.map((exp: any, index: number) => {
+                  const isSelected = selectedExpenseId === exp._id;
+                  const catColor = getCategoryColor(theme, exp.category);
+                  const iconName = CATEGORY_ICONS[exp.category] || 'tag';
+                  const canDelete =
+                    user &&
+                    (exp.addedBy === user._id || exp.paidBy === user._id);
+
+                  return (
+                    <Animated.View
+                      key={exp._id}
+                      entering={FadeInDown.delay(
+                        Math.min(index * 30, 250),
+                      ).duration(300)}
+                      layout={Layout.springify()}
+                    >
+                      <InteractiveWrapper
+                        onPress={() => handleExpensePress(exp)}
+                        hoverElevation
+                        style={{ marginBottom: 8 }}
+                      >
+                        <GlassCard
+                          variant="subtle"
+                          padding="none"
+                          style={[
+                            styles.expenseCard,
+                            isSelected && {
+                              borderColor: '#EA580C',
+                              borderWidth: 1.5,
+                              transform: [{ scale: 1.01 }],
+                            },
+                          ]}
+                        >
+                          <View style={styles.expenseCardInner}>
+                            {/* Category Icon Bubble */}
+                            <View
+                              style={[
+                                styles.expenseIconBubble,
+                                {
+                                  backgroundColor: `${catColor}15`,
+                                  borderColor: `${catColor}30`,
+                                },
+                              ]}
                             >
-                              {exp.title}
-                            </Typography>
-                            <Typography
-                              variant="caption"
-                              color="textSecondary"
-                              numberOfLines={1}
-                              style={{ fontSize: 11 }}
-                            >
-                              {exp.stopName} •{' '}
-                              {format(new Date(exp.date), 'MMM d, h:mm a')}
-                            </Typography>
-                            <View style={styles.paidByRow}>
-                              <Avatar
-                                fallback={exp.paidByName?.[0] || '?'}
-                                size="sm"
-                                previewable={false}
+                              <AppIcon
+                                name={iconName}
+                                size={15}
+                                color={catColor}
                               />
+                            </View>
+
+                            {/* Center Info */}
+                            <View style={styles.expenseInfoCenter}>
+                              <Typography
+                                variant="bodySm"
+                                weight="bold"
+                                color="textPrimary"
+                                numberOfLines={1}
+                              >
+                                {exp.title}
+                              </Typography>
                               <Typography
                                 variant="caption"
-                                style={{
-                                  fontSize: 10,
-                                  color: theme.colors.textTertiary,
-                                }}
+                                color="textSecondary"
+                                numberOfLines={1}
+                                style={{ fontSize: 11 }}
                               >
-                                Paid by{' '}
-                                {exp.paidByName?.split(' ')[0] || 'User'}
+                                {exp.stopName} •{' '}
+                                {format(new Date(exp.date), 'MMM d, h:mm a')}
                               </Typography>
-                            </View>
-                          </View>
-
-                          {/* Price, Maps & Delete */}
-                          <View style={styles.expensePriceColumn}>
-                            <Typography
-                              variant="bodySm"
-                              weight="extrabold"
-                              color="textPrimary"
-                              style={{ letterSpacing: -0.3 }}
-                            >
-                              ₹{exp.amountBase?.toLocaleString()}
-                            </Typography>
-                            <View
-                              style={{
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                gap: 6,
-                                marginTop: 2,
-                              }}
-                            >
-                              <Pressable
-                                onPress={e => {
-                                  e.stopPropagation?.();
-                                  const lat = exp.mapLat;
-                                  const lng = exp.mapLng;
-                                  if (lat && lng) {
-                                    const url = Platform.select({
-                                      ios: `maps://app?daddr=${lat},${lng}`,
-                                      android: `google.navigation:q=${lat},${lng}`,
-                                      default: `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`,
-                                    });
-                                    Linking.openURL(url as string);
-                                  }
-                                }}
-                                style={({ pressed, hovered }: any) => [
-                                  styles.gmapsActionBtn,
-                                  Platform.OS === 'web' &&
-                                    hovered && {
-                                      backgroundColor: '#EA580C',
-                                      borderColor: '#EA580C',
-                                    },
-                                  pressed && { opacity: 0.6 },
-                                ]}
-                                hitSlop={6}
-                                accessibilityLabel="Open in Google Maps"
-                              >
-                                <AppIcon
-                                  name="arrow-up-right"
-                                  size={12}
-                                  color="#EA580C"
+                              <View style={styles.paidByRow}>
+                                <Avatar
+                                  fallback={exp.paidByName?.[0] || '?'}
+                                  size="sm"
+                                  previewable={false}
                                 />
-                              </Pressable>
-                              {canDelete && (
+                                <Typography
+                                  variant="caption"
+                                  style={{
+                                    fontSize: 10,
+                                    color: theme.colors.textTertiary,
+                                  }}
+                                >
+                                  Paid by{' '}
+                                  {exp.paidByName?.split(' ')[0] || 'User'}
+                                </Typography>
+                              </View>
+                            </View>
+
+                            {/* Price, Maps & Delete */}
+                            <View style={styles.expensePriceColumn}>
+                              <Typography
+                                variant="bodySm"
+                                weight="extrabold"
+                                color="textPrimary"
+                                style={{ letterSpacing: -0.3 }}
+                              >
+                                ₹{exp.amountBase?.toLocaleString()}
+                              </Typography>
+                              <View
+                                style={{
+                                  flexDirection: 'row',
+                                  alignItems: 'center',
+                                  gap: 6,
+                                  marginTop: 2,
+                                }}
+                              >
                                 <Pressable
                                   onPress={e => {
                                     e.stopPropagation?.();
-                                    handleDelete(exp._id);
+                                    const lat = exp.mapLat;
+                                    const lng = exp.mapLng;
+                                    if (lat && lng) {
+                                      const url = Platform.select({
+                                        ios: `maps://app?daddr=${lat},${lng}`,
+                                        android: `google.navigation:q=${lat},${lng}`,
+                                        default: `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`,
+                                      });
+                                      Linking.openURL(url as string);
+                                    }
                                   }}
-                                  style={({ pressed }) => [
-                                    styles.deleteBtnSmall,
-                                    pressed && { opacity: 0.5 },
+                                  style={({ pressed, hovered }: any) => [
+                                    styles.gmapsActionBtn,
+                                    Platform.OS === 'web' &&
+                                      hovered && {
+                                        backgroundColor: '#EA580C',
+                                        borderColor: '#EA580C',
+                                      },
+                                    pressed && { opacity: 0.6 },
                                   ]}
-                                  hitSlop={8}
+                                  hitSlop={6}
+                                  accessibilityLabel="Open in Google Maps"
                                 >
                                   <AppIcon
-                                    name="trash-2"
+                                    name="arrow-up-right"
                                     size={12}
-                                    color={theme.colors.danger}
+                                    color="#EA580C"
                                   />
                                 </Pressable>
-                              )}
+                                {canDelete && (
+                                  <Pressable
+                                    onPress={e => {
+                                      e.stopPropagation?.();
+                                      handleDelete(exp._id);
+                                    }}
+                                    style={({ pressed }) => [
+                                      styles.deleteBtnSmall,
+                                      pressed && { opacity: 0.5 },
+                                    ]}
+                                    hitSlop={8}
+                                  >
+                                    <AppIcon
+                                      name="trash-2"
+                                      size={12}
+                                      color={theme.colors.danger}
+                                    />
+                                  </Pressable>
+                                )}
+                              </View>
                             </View>
                           </View>
-                        </View>
-                      </GlassCard>
-                    </InteractiveWrapper>
-                  </Animated.View>
-                );
-              })}
-            </ScrollView>
-          </View>
-        </Animated.View>
+                        </GlassCard>
+                      </InteractiveWrapper>
+                    </Animated.View>
+                  );
+                })}
+              </View>
+            </BottomSheetScrollView>
+          </BottomSheet>
+        ) : null}
       </View>
     </View>
   );
