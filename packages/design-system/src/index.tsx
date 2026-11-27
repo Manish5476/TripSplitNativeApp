@@ -12,7 +12,8 @@ import {
 import {
   lightTheme,
   darkTheme,
-  fontFamilies,
+  buildFontFamilyTokens,
+  resolveFontStyle,
   buildBusinessTheme,
   type FontPreset,
   type Theme,
@@ -98,23 +99,7 @@ export function ThemeProvider({
       base = lightTheme;
     }
 
-    const selectedFont = fontFamilies[fontPreset] ?? fontFamilies.system;
-    // CSS font stacks are not valid React Native family names. Resolve a
-    // concrete native family whenever a preset has no bundled native font.
-    const nativeSans =
-      selectedFont.nativeSans ??
-      Platform.select({
-        ios: 'System',
-        android: 'sans-serif',
-        default: selectedFont.sans,
-      })!;
-    const nativeMono =
-      selectedFont.nativeMono ??
-      Platform.select({
-        ios: 'Menlo',
-        android: 'monospace',
-        default: selectedFont.mono,
-      })!;
+    const resolvedFonts = buildFontFamilyTokens(fontPreset);
 
     const isDarkSurface = (base as any).isDark ?? isDark;
     const isFontSafe = fontColor ? isSafeFontColor(fontColor, isDarkSurface) : false;
@@ -123,12 +108,7 @@ export function ThemeProvider({
       ...base,
       typography: {
         ...base.typography,
-        fontFamily: {
-          ...base.typography.fontFamily,
-          sans: nativeSans,
-          mono: nativeMono,
-          display: nativeSans,
-        },
+        fontFamily: resolvedFonts,
       },
       ...(isFontSafe && fontColor
         ? {
@@ -207,9 +187,24 @@ export function AppText({
         return theme.typography.fontSize.base;
     }
   };
+  const fontStyle = resolveFontStyle(
+    theme.typography.fontFamily.preset ?? 'system',
+    variant === 'display' || variant === 'title'
+      ? 'display'
+      : variant === 'label'
+        ? 'label'
+        : 'sans',
+    variant === 'title' ? '600' : '400',
+  );
   const textStyle = {
     fontSize: getFontSize(),
-    fontFamily: theme.typography.fontFamily.sans,
+    ...fontStyle,
+    ...(variant === 'label'
+      ? {
+          textTransform: 'uppercase' as const,
+          letterSpacing: theme.typography.letterSpacing.wider,
+        }
+      : {}),
   } as TextStyle;
   return <Text style={[textStyle, { color: theme.colors.textPrimary }, style]}>{children}</Text>;
 }
@@ -244,8 +239,7 @@ export function PrimaryButton({
         style={[
           {
             fontSize: theme.typography.fontSize.sm,
-            fontFamily: theme.typography.fontFamily.sans,
-            fontWeight: '600',
+            ...resolveFontStyle(theme.typography.fontFamily.preset ?? 'system', 'sans', '600'),
           },
           { color: theme.colors.textInverse },
         ]}

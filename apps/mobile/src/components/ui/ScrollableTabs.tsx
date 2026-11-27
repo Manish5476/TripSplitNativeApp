@@ -11,6 +11,7 @@ import {
   ViewStyle,
 } from 'react-native';
 
+import { resolveFontStyle } from '@tripsplit/design-system';
 import { useTheme } from '../../providers/ThemeProvider';
 import { haptics } from '../../utils/haptics';
 import AppIcon from '../common/AppIcon';
@@ -193,9 +194,13 @@ export function ScrollableTabs<K extends string = string>({
                 numberOfLines={1}
                 style={[
                   styles.tabText,
+                  resolveFontStyle(
+                    theme.typography.fontFamily.preset ?? 'system',
+                    'sans',
+                    isActive ? '700' : '600',
+                  ),
                   {
                     fontSize,
-                    fontWeight: isActive ? '700' : '600',
                     color: isActive ? activeTextColor : inactiveTextColor,
                   },
                 ]}

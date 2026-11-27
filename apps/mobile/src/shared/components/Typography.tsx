@@ -1,6 +1,10 @@
 import React from 'react';
 import { Text, TextProps } from 'react-native';
 import Animated from 'react-native-reanimated';
+import {
+  resolveFontStyle,
+  type TypographyRole,
+} from '@tripsplit/design-system';
 import { useAppTheme } from '../theme/ThemeProvider';
 
 export type TypographyVariant =
@@ -31,6 +35,7 @@ export interface TypographyProps extends TextProps {
   weight?: 'normal' | 'medium' | 'semibold' | 'bold' | 'extrabold' | 'black';
   color?: TypographyColor;
   align?: 'auto' | 'left' | 'right' | 'center' | 'justify';
+  fontRole?: TypographyRole;
   animated?: boolean;
   opacity?: number;
   truncate?: boolean;
@@ -43,6 +48,7 @@ export function Typography({
   weight,
   color = 'textPrimary',
   align = 'auto',
+  fontRole,
   animated = false,
   opacity = 1,
   truncate = false,
@@ -127,7 +133,8 @@ export function Typography({
           lineHeight: f.xs * l.normal,
           fontWeight: theme.typography.fontWeight.extrabold,
           letterSpacing:
-            (theme.typography.letterSpacing.wider || 1) + (premium ? 0.4 : 0),
+            (theme.typography.letterSpacing.widest || 1.6) +
+            (premium ? 0.4 : 0),
           textTransform: 'uppercase' as const,
         };
       default:
@@ -136,14 +143,30 @@ export function Typography({
   };
 
   const variantStyle = getVariantStyle();
-  const fontWeight = weight
+  const resolvedRole: TypographyRole =
+    fontRole ??
+    (variant === 'display' ||
+    variant === 'h1' ||
+    variant === 'h2' ||
+    variant === 'h3' ||
+    variant === 'title'
+      ? 'display'
+      : variant === 'overline'
+        ? 'label'
+        : 'sans');
+  const rawWeight = weight
     ? theme.typography.fontWeight[weight]
     : variantStyle.fontWeight;
+  const resolvedFont = resolveFontStyle(
+    ((theme.typography.fontFamily as { preset?: any }).preset ??
+      'system') as any,
+    resolvedRole,
+    rawWeight,
+  );
 
   const baseStyle = {
-    fontFamily: theme.typography.fontFamily.sans,
     ...variantStyle,
-    fontWeight,
+    ...resolvedFont,
     color: theme.colors[color] || theme.colors.textPrimary,
     textAlign: align,
     opacity,

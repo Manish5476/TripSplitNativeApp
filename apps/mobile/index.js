@@ -18,7 +18,7 @@ if (typeof global.window.removeEventListener === 'undefined') {
 }
 
 import { AppRegistry, LogBox } from 'react-native';
-import messaging from '@react-native-firebase/messaging';
+import { PushNotificationService } from './src/services/notifications/PushService';
 import App from './App.tsx';
 import { name as appName } from './app.json';
 
@@ -26,10 +26,8 @@ try {
   LogBox.ignoreAllLogs(true);
 } catch {}
 
-// Register background handler for FCM push notifications
-messaging().setBackgroundMessageHandler(async remoteMessage => {
-  console.log('FCM message handled in background:', remoteMessage.messageId);
-});
+// Register background and quit-state FCM + Notifee handlers before app boot
+PushNotificationService.setupBackgroundHandlers();
 
 console.log('>>> [BOOT] Raw App import:', App, 'keys:', Object.keys(App || {}));
 const Root =

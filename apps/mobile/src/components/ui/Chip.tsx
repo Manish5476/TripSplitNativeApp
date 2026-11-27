@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, Text, View, StyleProp, ViewStyle } from 'react-native';
 import { useTheme } from '../../providers/ThemeProvider';
-import { radius, typeScale } from '@tripsplit/design-system';
+import { radius, typeScale, resolveFontStyle } from '@tripsplit/design-system';
 import { haptics } from '../../utils/haptics';
 
 export interface ChipProps {
@@ -64,7 +64,15 @@ export function Chip({
       {leftIcon}
       <Text
         numberOfLines={1}
-        style={[typeScale.caption, { fontWeight: '600', color: textColor }]}
+        style={[
+          typeScale.caption,
+          resolveFontStyle(
+            theme.typography.fontFamily.preset ?? 'system',
+            'sans',
+            '600',
+          ),
+          { color: textColor },
+        ]}
       >
         {label}
       </Text>

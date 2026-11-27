@@ -6,6 +6,21 @@ import {
 } from '@react-native-google-signin/google-signin';
 import { authApi, usersApi } from '@/services/api';
 import { biometricAuth } from '@/services/biometrics/biometricAuth';
+
+const sessionResetListeners = new Set<() => void>();
+export function registerSessionResetListener(listener: () => void): () => void {
+  sessionResetListeners.add(listener);
+  return () => {
+    sessionResetListeners.delete(listener);
+  };
+}
+function notifySessionReset(): void {
+  sessionResetListeners.forEach(fn => {
+    try {
+      fn();
+    } catch {}
+  });
+}
 import { storage } from '@/core/storage';
 import { IUser, CanonicalUserRole, UserActiveMode } from '@/types/user.types';
 import { TokenPair } from '@/types/auth.types';
@@ -662,6 +677,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
         storage.clearCachedData(),
         biometricAuth.disableForSecurityChange('logout'),
       ]);
+      notifySessionReset();
     } catch (e) {
       console.error('Failed to clear storage:', e);
     } finally {
@@ -689,6 +705,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
         storage.clearCachedData(),
         biometricAuth.disableForSecurityChange('logout'),
       ]);
+      notifySessionReset();
     } catch (e) {
       console.error('Failed to clear tokens:', e);
     } finally {

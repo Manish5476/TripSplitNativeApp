@@ -30,7 +30,13 @@ import { Chip } from '../../components/ui/Chip';
 import AppIcon from '../../components/common/AppIcon';
 import { haptics } from '../../utils/haptics';
 import { appAlert, showConfirmDialog } from '../../utils/dialog';
-import { fontFamilies, FontPreset, radius, type Theme } from '../../theme';
+import {
+  fontFamilies,
+  FontPreset,
+  radius,
+  resolveFontStyle,
+  type Theme,
+} from '../../theme';
 import { ThemePreset } from '../../theme/presets';
 import { TripTabs } from '../../components/ui/TripTabs';
 
@@ -504,15 +510,36 @@ export default function AppearanceScreen() {
           }}
         >
           <View style={styles.mockCardHeader}>
-            <Text
-              numberOfLines={1}
-              style={[
-                styles.mockCardTitle,
-                { color: theme.colors.textPrimary, flex: 1, marginRight: 8 },
-              ]}
-            >
-              🌴 Tokyo & Kyoto
-            </Text>
+            <View style={{ flex: 1, marginRight: 8 }}>
+              <Text
+                style={{
+                  fontSize: 10,
+                  textTransform: 'uppercase',
+                  letterSpacing: 1.4,
+                  marginBottom: 2,
+                  color: theme.colors.accent,
+                  ...resolveFontStyle(fontPreset || 'system', 'label', '600'),
+                }}
+              >
+                ACTIVE ITINERARY
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.mockCardTitle,
+                  {
+                    color: theme.colors.textPrimary,
+                    ...resolveFontStyle(
+                      fontPreset || 'system',
+                      'display',
+                      '700',
+                    ),
+                  },
+                ]}
+              >
+                🌴 Tokyo & Kyoto
+              </Text>
+            </View>
             <AmountText
               amount={2450}
               currency="USD"
@@ -1143,10 +1170,63 @@ export default function AppearanceScreen() {
               </View>
             </View>
 
+            <View
+              style={{
+                padding: 14,
+                borderRadius: 14,
+                backgroundColor: theme.isDark
+                  ? theme.colors.surfaceElevated
+                  : theme.colors.surfaceMuted,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+                marginBottom: 12,
+                gap: 4,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 10.5,
+                  textTransform: 'uppercase',
+                  letterSpacing: 1.6,
+                  color: theme.colors.accent,
+                  ...resolveFontStyle(fontPreset || 'system', 'label', '600'),
+                }}
+              >
+                WIDE-TRACKED KICKER ·{' '}
+                {fontFamilies[fontPreset || 'system']?.label.toUpperCase()}
+              </Text>
+              <Text
+                style={{
+                  fontSize: 22,
+                  lineHeight: 28,
+                  color: theme.colors.textPrimary,
+                  ...resolveFontStyle(fontPreset || 'system', 'display', '700'),
+                }}
+              >
+                Kyoto Autumn Escape
+              </Text>
+              <Text
+                style={{
+                  fontSize: 13,
+                  lineHeight: 19,
+                  color: theme.colors.textSecondary,
+                  ...resolveFontStyle(fontPreset || 'system', 'sans', '400'),
+                }}
+              >
+                Buttons, tabs, and split ledgers stay crisp across every screen.
+              </Text>
+            </View>
+
             <View style={{ gap: 8, marginTop: 4 }}>
               {(Object.keys(fontFamilies) as FontPreset[]).map(key => {
                 const font = fontFamilies[key];
                 const isSelected = (fontPreset || 'system') === key;
+                const displayFontStyle = resolveFontStyle(
+                  key,
+                  'display',
+                  '700',
+                );
+                const sansFontStyle = resolveFontStyle(key, 'sans', '400');
                 return (
                   <Pressable
                     key={key}
@@ -1172,6 +1252,7 @@ export default function AppearanceScreen() {
                         style={{
                           flexDirection: 'row',
                           alignItems: 'center',
+                          flexWrap: 'wrap',
                           gap: 8,
                         }}
                       >
@@ -1180,10 +1261,7 @@ export default function AppearanceScreen() {
                             styles.paletteTitle,
                             {
                               color: theme.colors.textPrimary,
-                              fontFamily:
-                                Platform.OS === 'web'
-                                  ? font.sans
-                                  : font.nativeSans || undefined,
+                              ...displayFontStyle,
                             },
                           ]}
                         >
@@ -1201,8 +1279,10 @@ export default function AppearanceScreen() {
                             <Text
                               style={{
                                 fontSize: 9.5,
-                                fontWeight: '800',
                                 color: theme.colors.primary,
+                                letterSpacing: 1.1,
+                                textTransform: 'uppercase',
+                                ...resolveFontStyle(key, 'label', '700'),
                               }}
                             >
                               DEFAULT
@@ -1215,14 +1295,22 @@ export default function AppearanceScreen() {
                           styles.paletteSub,
                           {
                             color: theme.colors.textSecondary,
-                            fontFamily:
-                              Platform.OS === 'web'
-                                ? font.sans
-                                : font.nativeSans || undefined,
+                            marginTop: 2,
+                            ...sansFontStyle,
                           },
                         ]}
                       >
                         {font.preview}
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: 10.5,
+                          color: theme.colors.textTertiary,
+                          marginTop: 3,
+                          ...sansFontStyle,
+                        }}
+                      >
+                        {font.description}
                       </Text>
                     </View>
 

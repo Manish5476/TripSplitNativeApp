@@ -29,6 +29,7 @@ module.exports = {
         root: ['./'],
       },
     ],
+    './scripts/babel-themed-text.js',
     'react-native-worklets/plugin',
   ],
 };

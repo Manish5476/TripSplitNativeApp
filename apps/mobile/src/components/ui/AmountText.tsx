@@ -1,7 +1,11 @@
 import React from 'react';
 import { Text, StyleProp, TextStyle } from 'react-native';
 import { useTheme } from '../../providers/ThemeProvider';
-import { tabularNumbersStyle, typeScale } from '@tripsplit/design-system';
+import {
+  tabularNumbersStyle,
+  typeScale,
+  resolveFontStyle,
+} from '@tripsplit/design-system';
 import { safeFormatCurrency } from '../../utils/formatters';
 
 export type AmountPolarity = 'auto' | 'positive' | 'negative' | 'neutral';
@@ -48,10 +52,26 @@ export function AmountText({
   const prefix =
     showSign && numeric > 0.009 ? '+' : numeric < -0.009 ? '-' : '';
 
+  const resolvedFont = resolveFontStyle(
+    theme.typography.fontFamily.preset ?? 'system',
+    variant === 'display' || variant === 'title' || variant === 'heading'
+      ? 'display'
+      : variant === 'micro'
+        ? 'label'
+        : 'sans',
+    typeScale[variant]?.fontWeight ?? '700',
+  );
+
   return (
     <Text
       numberOfLines={numberOfLines}
-      style={[typeScale[variant], tabularNumbersStyle, { color }, style]}
+      style={[
+        typeScale[variant],
+        resolvedFont,
+        tabularNumbersStyle,
+        { color },
+        style,
+      ]}
     >
       {`${prefix}${absFormatted}`}
     </Text>

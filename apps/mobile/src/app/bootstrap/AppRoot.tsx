@@ -11,6 +11,8 @@ import { AppBootstrap } from './AppBootstrap';
 
 export function AppRoot() {
   const currentMode = useThemeStore(s => s.mode) || 'system';
+  const currentPreset = useThemeStore(s => s.preset);
+  const currentFontPreset = useThemeStore(s => s.fontPreset);
   const queryClient = useMemo(
     () =>
       new QueryClient({
@@ -29,7 +31,11 @@ export function AppRoot() {
     <GestureHandlerRootView style={styles.root}>
       <AppErrorBoundary>
         <SafeAreaProvider>
-          <ThemeProvider mode={'system' as any}>
+          <ThemeProvider
+            mode={currentMode as any}
+            preset={currentPreset || undefined}
+            fontPreset={currentFontPreset}
+          >
             <QueryClientProvider client={queryClient}>
               <AppServicesProvider>
                 <AppBootstrap />

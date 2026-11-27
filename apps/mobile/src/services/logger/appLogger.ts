@@ -2,7 +2,14 @@ import config from '../../config';
 
 export type AppLogLevel = 'debug' | 'info' | 'warn' | 'error';
 export type AppLogCategory =
-  'API' | 'AUTH' | 'BOOKING' | 'VENDOR' | 'SOCKET' | 'NAVIGATION' | 'SYSTEM';
+  | 'API'
+  | 'AUTH'
+  | 'BOOKING'
+  | 'VENDOR'
+  | 'SOCKET'
+  | 'NAVIGATION'
+  | 'PUSH'
+  | 'SYSTEM';
 
 export interface AppLogEntry {
   id: string;

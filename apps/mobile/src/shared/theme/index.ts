@@ -384,9 +384,11 @@ export const spacing = { ...baseSpacing, ...spacingAlias } as const;
 
 export const typography = {
   fontFamily: {
-    sans: undefined, // Uses system font in React Native
-    mono: undefined,
-    display: undefined,
+    sans: undefined as string | undefined, // Uses system font in React Native
+    mono: undefined as string | undefined,
+    display: undefined as string | undefined,
+    label: undefined as string | undefined,
+    preset: 'system' as string,
   },
   fontSize: {
     xs: 12,

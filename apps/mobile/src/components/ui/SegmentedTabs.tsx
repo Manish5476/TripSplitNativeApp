@@ -9,6 +9,7 @@ import {
   ViewStyle,
 } from 'react-native';
 
+import { resolveFontStyle } from '@tripsplit/design-system';
 import { useTheme } from '../../providers/ThemeProvider';
 import { haptics } from '../../utils/haptics';
 import AppIcon from '../common/AppIcon';
@@ -172,9 +173,13 @@ export function SegmentedTabs<K extends string = string>({
             <Text
               style={[
                 styles.tabText,
+                resolveFontStyle(
+                  theme.typography.fontFamily.preset ?? 'system',
+                  'sans',
+                  isActive ? '700' : '600',
+                ),
                 {
                   fontSize,
-                  fontWeight: isActive ? '700' : '600',
                   color: isActive ? activeTextColor : inactiveTextColor,
                 },
               ]}

@@ -8,7 +8,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import { useTheme } from '../../providers/ThemeProvider';
-import { radius, typeScale } from '@tripsplit/design-system';
+import { radius, typeScale, resolveFontStyle } from '@tripsplit/design-system';
 
 export interface InputProps extends TextInputProps {
   label?: string;
@@ -54,9 +54,13 @@ export function Input({
         <Text
           style={[
             typeScale.caption,
+            resolveFontStyle(
+              theme.typography.fontFamily.preset ?? 'system',
+              'sans',
+              '600',
+            ),
             {
               color: error ? theme.colors.negative : theme.colors.textSecondary,
-              fontWeight: '600',
               marginBottom: 8,
             },
           ]}
@@ -95,6 +99,11 @@ export function Input({
           keyboardAppearance={theme.isDark ? 'dark' : 'light'}
           style={[
             typeScale.body,
+            resolveFontStyle(
+              theme.typography.fontFamily.preset ?? 'system',
+              'sans',
+              '400',
+            ),
             {
               flex: 1,
               color: theme.colors.textPrimary,

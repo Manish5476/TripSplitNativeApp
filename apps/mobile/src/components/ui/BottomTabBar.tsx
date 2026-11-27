@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { resolveFontStyle } from '@tripsplit/design-system';
 import { useTheme } from '../../providers/ThemeProvider';
 import { haptics } from '../../utils/haptics';
 import AppIcon from '../common/AppIcon';
@@ -136,9 +137,13 @@ export function BottomTabBar<K extends string = string>({
                 <Text
                   style={[
                     styles.tabText,
+                    resolveFontStyle(
+                      theme.typography.fontFamily.preset ?? 'system',
+                      'sans',
+                      isFocused ? '700' : '500',
+                    ),
                     {
                       color: tint,
-                      fontWeight: isFocused ? '700' : '500',
                     },
                   ]}
                   numberOfLines={1}

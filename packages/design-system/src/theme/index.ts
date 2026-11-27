@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { Platform, type TextStyle } from 'react-native';
 import { APP_NAME } from '../config/branding';
 import { darkColors as pureDarkColors, lightColors as pureLightColors } from './colors';
 import {
@@ -452,7 +452,178 @@ export const spacingAlias = {
 
 export const spacing = { ...baseSpacing, ...spacingAlias } as const;
 
-export type FontPreset = 'system' | 'inter' | 'modern' | 'rounded' | 'serif' | 'mono';
+export type FontPreset = 'system' | 'inter' | 'serif' | 'editorial' | 'modern' | 'rounded' | 'mono';
+
+export type TypographyRole = 'sans' | 'display' | 'label' | 'mono';
+
+type BundledTypefaceKey =
+  'system' | 'inter' | 'playfair' | 'lora' | 'jakarta' | 'dmsans' | 'grotesk' | 'jetbrains';
+
+export interface FontFamilyTokens {
+  sans: string;
+  mono: string;
+  display: string;
+  label: string;
+  preset: FontPreset;
+}
+
+const BUNDLED_FONT_WEIGHTS: Record<
+  Exclude<BundledTypefaceKey, 'system'>,
+  Partial<Record<300 | 400 | 500 | 600 | 700 | 800 | 900, string>>
+> = {
+  inter: {
+    300: 'Inter-Light',
+    400: 'Inter-Regular',
+    500: 'Inter-Medium',
+    600: 'Inter-SemiBold',
+    // Inter-Bold.ttf carries PostScript name Inter-ExtraBold in its binary table;
+    // Android ReactFontManager resolves by filename while iOS UIAppFonts resolves by PS name.
+    700: Platform.OS === 'ios' ? 'Inter-ExtraBold' : 'Inter-Bold',
+    800: 'Inter-ExtraBold',
+    900: 'Inter-Black',
+  },
+  playfair: {
+    400: 'PlayfairDisplay-Regular',
+    500: 'PlayfairDisplay-Medium',
+    600: 'PlayfairDisplay-SemiBold',
+    700: 'PlayfairDisplay-Bold',
+  },
+  lora: {
+    400: 'Lora-Regular',
+    500: 'Lora-Medium',
+    600: 'Lora-SemiBold',
+    700: 'Lora-Bold',
+  },
+  jakarta: {
+    400: 'PlusJakartaSans-Regular',
+    500: 'PlusJakartaSans-Medium',
+    600: 'PlusJakartaSans-SemiBold',
+    700: 'PlusJakartaSans-Bold',
+  },
+  dmsans: {
+    400: 'DMSans-Regular',
+    500: 'DMSans-Medium',
+    600: 'DMSans-SemiBold',
+    700: 'DMSans-Bold',
+  },
+  grotesk: {
+    400: 'SpaceGrotesk-Regular',
+    500: 'SpaceGrotesk-Medium',
+    600: 'SpaceGrotesk-SemiBold',
+    700: 'SpaceGrotesk-Bold',
+  },
+  jetbrains: {
+    400: 'JetBrainsMono-Regular',
+    500: 'JetBrainsMono-Medium',
+    600: 'JetBrainsMono-SemiBold',
+    700: 'JetBrainsMono-Bold',
+  },
+};
+
+const PRESET_ROLE_TYPEFACES: Record<FontPreset, Record<TypographyRole, BundledTypefaceKey>> = {
+  system: {
+    sans: 'system',
+    display: 'system',
+    label: 'system',
+    mono: 'system',
+  },
+  inter: {
+    sans: 'inter',
+    display: 'inter',
+    label: 'inter',
+    mono: 'jetbrains',
+  },
+  serif: {
+    // Editorial Serif: Playfair Display headings + Inter UI sans + Space Grotesk tracked all-caps
+    sans: 'inter',
+    display: 'playfair',
+    label: 'grotesk',
+    mono: 'jetbrains',
+  },
+  editorial: {
+    // Warm Editorial: Lora headings + DM Sans UI/body + JetBrains Mono kickers
+    sans: 'dmsans',
+    display: 'lora',
+    label: 'jetbrains',
+    mono: 'jetbrains',
+  },
+  modern: {
+    sans: 'jakarta',
+    display: 'jakarta',
+    label: 'grotesk',
+    mono: 'jetbrains',
+  },
+  rounded: {
+    sans: 'grotesk',
+    display: 'grotesk',
+    label: 'inter',
+    mono: 'jetbrains',
+  },
+  mono: {
+    sans: 'jetbrains',
+    display: 'jetbrains',
+    label: 'jetbrains',
+    mono: 'jetbrains',
+  },
+};
+
+export function normalizeFontWeight(
+  weight?: TextStyle['fontWeight'] | string | number,
+): 300 | 400 | 500 | 600 | 700 | 800 | 900 {
+  if (typeof weight === 'number') {
+    if (weight <= 300) return 300;
+    if (weight <= 450) return 400;
+    if (weight <= 550) return 500;
+    if (weight <= 650) return 600;
+    if (weight <= 750) return 700;
+    if (weight <= 850) return 800;
+    return 900;
+  }
+  switch (String(weight || '400').toLowerCase()) {
+    case '100':
+    case '200':
+    case '300':
+    case 'light':
+    case 'thin':
+      return 300;
+    case '500':
+    case 'medium':
+      return 500;
+    case '600':
+    case 'semibold':
+      return 600;
+    case '700':
+    case 'bold':
+      return 700;
+    case '800':
+    case 'extrabold':
+      return 800;
+    case '900':
+    case 'black':
+      return 900;
+    default:
+      return 400;
+  }
+}
+
+function pickNearestWeightFamily(
+  key: Exclude<BundledTypefaceKey, 'system'>,
+  numericWeight: 300 | 400 | 500 | 600 | 700 | 800 | 900,
+): string {
+  const map = BUNDLED_FONT_WEIGHTS[key];
+  if (map[numericWeight]) return map[numericWeight]!;
+  const available = ([300, 400, 500, 600, 700, 800, 900] as const).filter((w) => Boolean(map[w]));
+  let nearest = available[0] ?? 400;
+  let bestDiff = Math.abs(nearest - numericWeight);
+  for (const w of available) {
+    const diff = Math.abs(w - numericWeight);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      nearest = w;
+    }
+  }
+  return map[nearest] ?? 'Inter-Regular';
+}
 
 export const fontFamilies: Record<
   FontPreset,
@@ -461,9 +632,12 @@ export const fontFamilies: Record<
     mono: string;
     display: string;
     label: string;
+    labelText: string;
     preview: string;
     description: string;
     nativeSans?: string;
+    nativeDisplay?: string;
+    nativeLabel?: string;
     nativeMono?: string;
   }
 > = {
@@ -472,85 +646,238 @@ export const fontFamilies: Record<
     mono: 'Courier, "Courier New", monospace',
     display: 'System, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
     label: 'System Native',
-    preview: 'Quick brown fox jumps',
+    labelText: 'System, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+    preview: 'Quick brown fox jumps over lazy clouds',
     description: 'Clean native platform default typeface',
     nativeSans: undefined,
-    nativeMono: Platform.select({ ios: 'Courier', default: 'monospace' }),
+    nativeDisplay: undefined,
+    nativeLabel: undefined,
+    nativeMono: Platform.select({ ios: 'Menlo', default: 'monospace' }),
+  },
+  serif: {
+    sans: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+    mono: '"JetBrains Mono", monospace',
+    display: '"Playfair Display", Georgia, serif',
+    label: 'Editorial Serif',
+    labelText: '"Space Grotesk", Inter, sans-serif',
+    preview: 'Playfair headings paired with Inter UI & tracked labels',
+    description: 'Playfair Display headings, Inter UI sans, Space Grotesk kickers',
+    nativeSans: 'Inter-Regular',
+    nativeDisplay: 'PlayfairDisplay-Bold',
+    nativeLabel: 'SpaceGrotesk-SemiBold',
+    nativeMono: 'JetBrainsMono-Regular',
+  },
+  editorial: {
+    sans: '"DM Sans", -apple-system, BlinkMacSystemFont, sans-serif',
+    mono: '"JetBrains Mono", monospace',
+    display: 'Lora, Georgia, serif',
+    label: 'Journal Lora Serif',
+    labelText: '"JetBrains Mono", Inter, monospace',
+    preview: 'Lora literary headings with crisp DM Sans body copy',
+    description: 'High-contrast Lora serif headings paired with DM Sans UI',
+    nativeSans: 'DMSans-Regular',
+    nativeDisplay: 'Lora-Bold',
+    nativeLabel: 'JetBrainsMono-Medium',
+    nativeMono: 'JetBrainsMono-Regular',
   },
   inter: {
     sans: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
-    mono: 'JetBrains Mono, Fira Code, monospace',
+    mono: '"JetBrains Mono", "Fira Code", monospace',
     display: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
     label: 'Inter Sans',
-    preview: 'Fintech precision curves',
-    description: 'Crisp geometric sans engineered for mobile & web',
-    nativeSans: 'Inter_400Regular',
-    nativeMono: Platform.select({ ios: 'Menlo', default: 'monospace' }),
+    labelText: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif',
+    preview: 'Fintech geometric precision with wide-tracked kickers',
+    description: 'Crisp Inter UI sans across headings, tabs, buttons & body',
+    nativeSans: 'Inter-Regular',
+    nativeDisplay: Platform.OS === 'ios' ? 'Inter-ExtraBold' : 'Inter-Bold',
+    nativeLabel: 'Inter-SemiBold',
+    nativeMono: 'JetBrainsMono-Regular',
   },
   modern: {
     sans: '"Plus Jakarta Sans", "Poppins", -apple-system, BlinkMacSystemFont, sans-serif',
-    mono: 'JetBrains Mono, monospace',
+    mono: '"JetBrains Mono", monospace',
     display: '"Plus Jakarta Sans", -apple-system, sans-serif',
     label: 'Modern Clean',
-    preview: 'Contemporary travel aura',
-    description: 'Sophisticated contemporary typography',
-    nativeSans: Platform.select({
-      ios: 'Avenir-Medium',
-      android: 'sans-serif-medium',
-      default: undefined,
-    }),
-    nativeMono: Platform.select({ ios: 'Menlo', default: 'monospace' }),
+    labelText: '"Space Grotesk", Inter, sans-serif',
+    preview: 'Plus Jakarta Sans contemporary hospitality aura',
+    description: 'Plus Jakarta Sans display & body with Space Grotesk labels',
+    nativeSans: 'PlusJakartaSans-Regular',
+    nativeDisplay: 'PlusJakartaSans-Bold',
+    nativeLabel: 'SpaceGrotesk-SemiBold',
+    nativeMono: 'JetBrainsMono-Regular',
   },
   rounded: {
-    sans: '"SF Pro Rounded", "Quicksand", system-ui, -apple-system, sans-serif',
-    mono: '"Space Mono", monospace',
-    display: '"SF Pro Rounded", "Quicksand", system-ui, sans-serif',
-    label: 'Soft Rounded',
-    preview: 'Approachable friendly vibe',
-    description: 'Friendly curves with organic warmth',
-    nativeSans: Platform.select({
-      ios: 'System',
-      android: 'sans-serif-rounded',
-      default: undefined,
-    }),
-    nativeMono: Platform.select({ ios: 'Courier', default: 'monospace' }),
-  },
-  serif: {
-    sans: '"Playfair Display", "Merriweather", Georgia, "Times New Roman", serif',
-    mono: '"Courier New", monospace',
-    display: '"Playfair Display", Georgia, serif',
-    label: 'Editorial Serif',
-    preview: 'Timeless luxury journal',
-    description: 'Classic editorial serif for bespoke itineraries',
-    nativeSans: Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' }),
-    nativeMono: Platform.select({ ios: 'Courier', default: 'monospace' }),
+    sans: '"Space Grotesk", "DM Sans", -apple-system, sans-serif',
+    mono: '"JetBrains Mono", monospace',
+    display: '"Space Grotesk", -apple-system, sans-serif',
+    label: 'Space Grotesk',
+    labelText: 'Inter, sans-serif',
+    preview: 'Architectural geometric headlines with friendly rhythm',
+    description: 'Distinctive Space Grotesk geometric sans with Inter labels',
+    nativeSans: 'SpaceGrotesk-Regular',
+    nativeDisplay: 'SpaceGrotesk-Bold',
+    nativeLabel: 'Inter-SemiBold',
+    nativeMono: 'JetBrainsMono-Regular',
   },
   mono: {
-    sans: '"JetBrains Mono", "Fira Code", "Space Mono", monospace',
+    sans: '"JetBrains Mono", "Fira Code", monospace',
     mono: '"JetBrains Mono", "Fira Code", monospace',
     display: '"JetBrains Mono", monospace',
     label: 'Tech Monospace',
-    preview: '0123456789 Tabular Data',
-    description: 'Developer tabular monospace alignment',
-    nativeSans: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' }),
-    nativeMono: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' }),
+    labelText: '"JetBrains Mono", monospace',
+    preview: '0123456789 Tabular Ledger Mono',
+    description: 'Developer & ledger tabular JetBrains Mono precision',
+    nativeSans: 'JetBrainsMono-Regular',
+    nativeDisplay: 'JetBrainsMono-Bold',
+    nativeLabel: 'JetBrainsMono-SemiBold',
+    nativeMono: 'JetBrainsMono-Regular',
   },
 };
 
+export function buildFontFamilyTokens(preset: FontPreset = 'system'): FontFamilyTokens {
+  const safePreset: FontPreset = preset in fontFamilies ? preset : 'system';
+  const entry = fontFamilies[safePreset];
+  if (Platform.OS === 'web') {
+    return {
+      sans: entry.sans,
+      mono: entry.mono,
+      display: entry.display,
+      label: entry.labelText,
+      preset: safePreset,
+    };
+  }
+  return {
+    sans:
+      entry.nativeSans ??
+      Platform.select({ ios: 'System', android: 'sans-serif', default: 'System' })!,
+    mono:
+      entry.nativeMono ??
+      Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' })!,
+    display:
+      entry.nativeDisplay ??
+      entry.nativeSans ??
+      Platform.select({ ios: 'System', android: 'sans-serif', default: 'System' })!,
+    label:
+      entry.nativeLabel ??
+      entry.nativeSans ??
+      Platform.select({ ios: 'System', android: 'sans-serif', default: 'System' })!,
+    preset: safePreset,
+  };
+}
+
+const LEGACY_FAMILY_MAP: Record<string, Exclude<BundledTypefaceKey, 'system'>> = {
+  inter_300light: 'inter',
+  inter_400regular: 'inter',
+  inter_500medium: 'inter',
+  inter_600semibold: 'inter',
+  inter_700bold: 'inter',
+  inter_800extrabold: 'inter',
+  inter_900black: 'inter',
+  inter: 'inter',
+  'playfair display': 'playfair',
+  playfairdisplay: 'playfair',
+  lora: 'lora',
+  'plus jakarta sans': 'jakarta',
+  plusjakartasans: 'jakarta',
+  'dm sans': 'dmsans',
+  dmsans: 'dmsans',
+  'space grotesk': 'grotesk',
+  spacegrotesk: 'grotesk',
+  'jetbrains mono': 'jetbrains',
+  jetbrainsmono: 'jetbrains',
+};
+
+export function resolveFontStyle(
+  preset: FontPreset = 'system',
+  role: TypographyRole = 'sans',
+  weight?: TextStyle['fontWeight'] | string | number,
+): Pick<TextStyle, 'fontFamily' | 'fontWeight'> {
+  const safePreset: FontPreset = preset in PRESET_ROLE_TYPEFACES ? preset : 'system';
+  const typefaceKey = PRESET_ROLE_TYPEFACES[safePreset][role];
+  const numericWeight = normalizeFontWeight(weight);
+
+  if (Platform.OS === 'web') {
+    const entry = fontFamilies[safePreset];
+    const webFamily =
+      role === 'display'
+        ? entry.display
+        : role === 'label'
+          ? entry.labelText
+          : role === 'mono'
+            ? entry.mono
+            : entry.sans;
+    return {
+      fontFamily: webFamily,
+      fontWeight: String(numericWeight) as TextStyle['fontWeight'],
+    };
+  }
+
+  if (typefaceKey === 'system') {
+    return {
+      fontFamily:
+        role === 'mono'
+          ? Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' })
+          : undefined,
+      fontWeight: String(numericWeight) as TextStyle['fontWeight'],
+    };
+  }
+
+  return {
+    fontFamily: pickNearestWeightFamily(typefaceKey, numericWeight),
+    // On Android, ReactFontManager appends _bold if fontWeight >= 700 which breaks static *-Bold.ttf resolution.
+    fontWeight: undefined,
+  };
+}
+
+export function normalizeExplicitFontStyle(
+  explicitFamily: string,
+  weight?: TextStyle['fontWeight'] | string | number,
+): Pick<TextStyle, 'fontFamily' | 'fontWeight'> {
+  const numericWeight = normalizeFontWeight(weight);
+  if (Platform.OS === 'web') {
+    return {
+      fontFamily: explicitFamily,
+      fontWeight: weight ? (String(numericWeight) as TextStyle['fontWeight']) : undefined,
+    };
+  }
+  const normalized = explicitFamily.trim().toLowerCase();
+  const baseOnly = normalized.split('-')[0];
+  const mappedKey = LEGACY_FAMILY_MAP[normalized] || LEGACY_FAMILY_MAP[baseOnly];
+  if (mappedKey) {
+    // If caller explicitly passed a suffix like Inter-SemiBold with no overriding weight, honor its weight
+    let targetWeight = numericWeight;
+    if (!weight && normalized.includes('-')) {
+      const suffix = normalized.split('-')[1];
+      targetWeight = normalizeFontWeight(suffix);
+    }
+    return {
+      fontFamily: pickNearestWeightFamily(mappedKey, targetWeight),
+      fontWeight: undefined,
+    };
+  }
+  return {
+    fontFamily: explicitFamily,
+    fontWeight: weight ? (String(numericWeight) as TextStyle['fontWeight']) : undefined,
+  };
+}
+
+export function inferTypographyRole(style?: TextStyle | null): TypographyRole {
+  if (!style) return 'sans';
+  const size = typeof style.fontSize === 'number' ? style.fontSize : 15;
+  const weight = normalizeFontWeight(style.fontWeight);
+  const tracking = typeof style.letterSpacing === 'number' ? style.letterSpacing : 0;
+
+  if (style.textTransform === 'uppercase' || (tracking >= 0.8 && size <= 13.5)) {
+    return 'label';
+  }
+  if (size >= 20 || (size >= 17 && weight >= 600)) {
+    return 'display';
+  }
+  return 'sans';
+}
+
 export const typography = {
-  fontFamily: {
-    sans: (Platform.OS === 'web'
-      ? 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif'
-      : 'Inter_400Regular') as string,
-    mono: (Platform.OS === 'web'
-      ? 'JetBrains Mono, Fira Code, "Space Mono", monospace'
-      : Platform.OS === 'ios'
-        ? 'Menlo'
-        : 'monospace') as string,
-    display: (Platform.OS === 'web'
-      ? 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
-      : 'Inter_400Regular') as string,
-  },
+  fontFamily: buildFontFamilyTokens('system'),
   fontSize: {
     xs: 12,
     sm: 14,

@@ -2,6 +2,10 @@
 import React from 'react';
 import { Platform, Text, TextProps } from 'react-native';
 import Animated from 'react-native-reanimated';
+import {
+  resolveFontStyle,
+  type TypographyRole,
+} from '@tripsplit/design-system';
 import { useTheme } from '../../providers/ThemeProvider';
 
 export type TypographyVariant =
@@ -134,7 +138,8 @@ export function Typography({
           lineHeight: f.xs * l.normal,
           fontWeight: theme.typography.fontWeight.extrabold,
           letterSpacing:
-            (theme.typography.letterSpacing.wider || 1) + (premium ? 0.4 : 0),
+            (theme.typography.letterSpacing.widest || 1.6) +
+            (premium ? 0.4 : 0),
           textTransform: 'uppercase' as const,
         };
       default:
@@ -147,10 +152,25 @@ export function Typography({
     ? theme.typography.fontWeight[weight]
     : variantStyle.fontWeight;
 
-  const baseStyle = {
-    fontFamily: theme.typography.fontFamily.sans,
-    ...variantStyle,
+  const resolvedRole: TypographyRole =
+    variant === 'display' ||
+    variant === 'h1' ||
+    variant === 'h2' ||
+    variant === 'h3' ||
+    variant === 'title'
+      ? 'display'
+      : variant === 'overline'
+        ? 'label'
+        : 'sans';
+  const resolvedFont = resolveFontStyle(
+    theme.typography.fontFamily.preset ?? 'system',
+    resolvedRole,
     fontWeight,
+  );
+
+  const baseStyle = {
+    ...variantStyle,
+    ...resolvedFont,
     color: theme.colors[color],
     textAlign: align,
     opacity,

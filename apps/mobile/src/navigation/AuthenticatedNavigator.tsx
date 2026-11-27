@@ -214,9 +214,16 @@ export function AuthenticatedNavigator() {
   }, [isDesktop]);
 
   useEffect(() => {
-    PushNotificationService.syncToken();
     Location.requestForegroundPermissionsAsync().catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated || !user) {
+      PushNotificationService.resetSessionState();
+      return;
+    }
+    return PushNotificationService.startListeners();
+  }, [isAuthenticated, user?._id]);
 
   useEffect(() => {
     // Listen to route changes to update currentRoute state

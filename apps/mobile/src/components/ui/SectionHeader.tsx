@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, Pressable, StyleProp, ViewStyle } from 'react-native';
 import { useTheme } from '../../providers/ThemeProvider';
-import { typeScale } from '@tripsplit/design-system';
+import { typeScale, resolveFontStyle } from '@tripsplit/design-system';
 
 export interface SectionHeaderProps {
   title: string;
@@ -34,7 +34,15 @@ export function SectionHeader({
     >
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text
-          style={[typeScale.heading, { color: theme.colors.textPrimary }]}
+          style={[
+            typeScale.heading,
+            resolveFontStyle(
+              theme.typography.fontFamily.preset ?? 'system',
+              'display',
+              '700',
+            ),
+            { color: theme.colors.textPrimary },
+          ]}
           numberOfLines={1}
         >
           {title}
@@ -43,6 +51,11 @@ export function SectionHeader({
           <Text
             style={[
               typeScale.caption,
+              resolveFontStyle(
+                theme.typography.fontFamily.preset ?? 'system',
+                'sans',
+                '400',
+              ),
               { color: theme.colors.textSecondary, marginTop: 2 },
             ]}
             numberOfLines={1}

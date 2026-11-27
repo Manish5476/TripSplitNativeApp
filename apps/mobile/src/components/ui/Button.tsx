@@ -15,7 +15,13 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../../providers/ThemeProvider';
-import { radius, layout, motion, typeScale } from '@tripsplit/design-system';
+import {
+  radius,
+  layout,
+  motion,
+  typeScale,
+  resolveFontStyle,
+} from '@tripsplit/design-system';
 import { haptics } from '../../utils/haptics';
 
 export type ButtonVariant =
@@ -150,7 +156,14 @@ export function Button({
             numberOfLines={1}
             style={[
               size === 'sm' ? typeScale.caption : typeScale.body,
-              { fontWeight: '600', color: textColor },
+              {
+                ...resolveFontStyle(
+                  theme.typography.fontFamily.preset ?? 'system',
+                  'sans',
+                  '600',
+                ),
+                color: textColor,
+              },
             ]}
           >
             {title}

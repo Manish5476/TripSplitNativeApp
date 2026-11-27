@@ -8,7 +8,13 @@ import {
   darkForestTheme,
   darkAuroraTheme,
 } from '../theme/presets';
-import { lightTheme, Theme, FontPreset, fontFamilies } from '../theme';
+import {
+  lightTheme,
+  Theme,
+  FontPreset,
+  fontFamilies,
+  buildFontFamilyTokens,
+} from '../theme';
 import { authApi } from '../services/api';
 
 type ThemeMode = 'light' | 'dark' | 'system';
@@ -117,29 +123,13 @@ function resolveTheme(
     base = themePresets.light;
   }
 
-  const chosenFont = fontFamilies[fontPreset] || fontFamilies.system;
-  const isWeb = Platform.OS === 'web';
-  const resolvedSans = isWeb
-    ? chosenFont.sans
-    : chosenFont.nativeSans ||
-      chosenFont.sans.split(',')[0].replace(/['"]/g, '').trim();
-  const resolvedMono = isWeb
-    ? chosenFont.mono
-    : chosenFont.nativeMono || 'monospace';
-  const resolvedDisplay = isWeb
-    ? chosenFont.display
-    : chosenFont.nativeSans ||
-      chosenFont.display.split(',')[0].replace(/['"]/g, '').trim();
+  const resolvedFontTokens = buildFontFamilyTokens(fontPreset);
 
   base = {
     ...base,
     typography: {
       ...base.typography,
-      fontFamily: {
-        sans: resolvedSans,
-        mono: resolvedMono,
-        display: resolvedDisplay,
-      },
+      fontFamily: resolvedFontTokens,
     },
   };
 
