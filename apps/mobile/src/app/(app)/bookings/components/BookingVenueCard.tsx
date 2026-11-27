@@ -4,7 +4,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   Linking,
-  Alert,
   Clipboard,
   Platform,
 } from 'react-native';
@@ -12,6 +11,7 @@ import { useTheme } from '../../../../providers/ThemeProvider';
 import { Typography } from '../../../../components/ui/Typography';
 import { GlassCard } from '../../../../components/ui/GlassCard';
 import AppIcon from '../../../../components/common/AppIcon';
+import { appAlert } from '../../../../utils/dialog';
 import { haptics } from '../../../../utils/haptics';
 
 interface BookingVenueCardProps {
@@ -117,7 +117,7 @@ export function BookingVenueCard({
       haptics.light();
       Linking.openURL(`tel:${phone}`);
     } else {
-      Alert.alert(
+      appAlert(
         'Concierge Notice',
         'Direct phone concierge is provided upon check-in.',
       );
@@ -130,7 +130,7 @@ export function BookingVenueCard({
       haptics.light();
       Linking.openURL(`https://wa.me/${num.replace(/[^0-9]/g, '')}`);
     } else {
-      Alert.alert(
+      appAlert(
         'Notice',
         'Host WhatsApp concierge is available during stay hours.',
       );
@@ -140,7 +140,7 @@ export function BookingVenueCard({
   const handleCopyAddress = () => {
     haptics.selection();
     Clipboard.setString(`${venueName}, ${displayAddress}`);
-    Alert.alert('Address Copied', 'Venue location copied to your clipboard.');
+    appAlert('Address Copied', 'Venue location copied to your clipboard.');
   };
 
   return (

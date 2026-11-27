@@ -3,14 +3,13 @@ import {
   View,
   Text,
   StyleSheet,
-  Modal,
   FlatList,
   Pressable,
   Platform,
-  Alert,
   TextInput,
 } from 'react-native';
-import { Card } from '../ui/Card';
+import { BottomSheet } from '../ui/BottomSheet';
+import { appAlert } from '../../utils/dialog';
 import { useTheme } from '../../providers/ThemeProvider';
 import { useFriends } from '../../hooks/useFriends';
 import { useSendInvitation } from '../../hooks/useInvitations';
@@ -32,18 +31,18 @@ export function InviteFriendModal({
 
   const handleInvite = (friendUserId: string, friendName: string) => {
     if (!friendUserId) {
-      Alert.alert('Error', 'Invalid friend identifier');
+      appAlert('Error', 'Invalid friend identifier');
       return;
     }
     sendInvite(
       { tripId, toUserId: friendUserId, message: 'Please join my trip!' },
       {
         onSuccess: () => {
-          Alert.alert('Success', `Invitation sent to ${friendName}!`);
+          appAlert('Success', `Invitation sent to ${friendName}!`);
           onClose();
         },
         onError: (err: any) => {
-          Alert.alert(
+          appAlert(
             'Error',
             err?.response?.data?.message ||
               err.message ||
@@ -65,12 +64,12 @@ export function InviteFriendModal({
       },
       {
         onSuccess: () => {
-          Alert.alert('Success', `Invitation sent to ${emailToInvite}!`);
+          appAlert('Success', `Invitation sent to ${emailToInvite}!`);
           setSearch('');
           onClose();
         },
         onError: (err: any) => {
-          Alert.alert(
+          appAlert(
             'Error',
             err?.response?.data?.message ||
               err.message ||
@@ -82,183 +81,156 @@ export function InviteFriendModal({
   };
 
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      animationType="slide"
-      transparent={true}
-      onRequestClose={onClose}
+      onClose={onClose}
+      title="Invite a Friend"
+      snapPoints={['72%', '90%']}
+      scrollable={false}
+      testID="invite-friend-sheet"
     >
-      <View style={[styles.overlay, { backgroundColor: theme.colors.overlay }]}>
-        <Card variant="outlined" padding={20} style={styles.content}>
-          <View style={styles.header}>
-            <Text style={[styles.title, { color: theme.colors.textPrimary }]}>
-              Invite a Friend
-            </Text>
-            <Pressable onPress={onClose} style={styles.closeBtn}>
-              <Text style={{ color: theme.colors.textSecondary, fontSize: 18 }}>
-                ×
-              </Text>
-            </Pressable>
-          </View>
+      <TextInput
+        style={[
+          styles.searchInput,
+          {
+            backgroundColor: theme.colors.surfaceElevated,
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+            color: theme.colors.textPrimary,
+          },
+        ]}
+        placeholder="Search friends or type email..."
+        placeholderTextColor={theme.colors.textSecondary}
+        value={search}
+        onChangeText={setSearch}
+        keyboardType="email-address"
+        autoCapitalize="none"
+      />
 
-          <TextInput
-            style={[
-              styles.searchInput,
-              {
-                backgroundColor: theme.colors.surfaceElevated,
-                borderWidth: 1,
-                borderColor: theme.colors.border,
-                color: theme.colors.textPrimary,
-              },
-            ]}
-            placeholder="Search friends or type email..."
-            placeholderTextColor={theme.colors.textSecondary}
-            value={search}
-            onChangeText={setSearch}
-            keyboardType="email-address"
-            autoCapitalize="none"
-          />
-
-          {isEmail && (
-            <View
-              style={[
-                styles.emailInviteBanner,
-                {
-                  backgroundColor: theme.colors.surfaceElevated,
-                  borderColor: theme.colors.border,
-                },
-              ]}
+      {isEmail && (
+        <View
+          style={[
+            styles.emailInviteBanner,
+            {
+              backgroundColor: theme.colors.surfaceElevated,
+              borderColor: theme.colors.border,
+            },
+          ]}
+        >
+          <View style={{ flex: 1 }}>
+            <Text
+              style={[styles.emailPrompt, { color: theme.colors.textPrimary }]}
             >
-              <View style={{ flex: 1 }}>
+              Send Trip Invitation
+            </Text>
+            <Text
+              style={[styles.emailSub, { color: theme.colors.textSecondary }]}
+            >
+              {search.trim()}
+            </Text>
+          </View>
+          <Pressable
+            style={[styles.inviteBtn, { backgroundColor: theme.colors.accent }]}
+            onPress={() => handleInviteEmail(search)}
+            disabled={isPending}
+          >
+            <Text
+              style={{
+                color: theme.colors.accentOn,
+                fontWeight: 'bold',
+                fontSize: 12,
+              }}
+            >
+              {isPending ? 'Sending...' : 'Invite Email'}
+            </Text>
+          </Pressable>
+        </View>
+      )}
+
+      {isLoading ? (
+        <View style={styles.loader}>
+          <GlobalLoader
+            variant="inline"
+            size="small"
+            color={theme.colors.accent}
+          />
+        </View>
+      ) : (
+        <FlatList
+          data={friends}
+          keyExtractor={item => item.userId || item.friendUserId || item._id}
+          contentContainerStyle={styles.list}
+          renderItem={({ item }) => {
+            const friendId = item.userId || item.friendUserId || item._id;
+            return (
+              <View
+                style={[
+                  styles.friendItem,
+                  { borderBottomColor: theme.colors.borderLight },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.avatar,
+                    {
+                      backgroundColor: theme.colors.surfaceElevated,
+                      borderWidth: 1,
+                      borderColor: theme.colors.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      color: theme.colors.accent,
+                      fontWeight: 'bold',
+                    }}
+                  >
+                    {item.displayName?.charAt(0)?.toUpperCase()}
+                  </Text>
+                </View>
                 <Text
                   style={[
-                    styles.emailPrompt,
+                    styles.friendName,
                     { color: theme.colors.textPrimary },
                   ]}
                 >
-                  Send Trip Invitation
+                  {item.displayName}
                 </Text>
-                <Text
+                <Pressable
                   style={[
-                    styles.emailSub,
-                    { color: theme.colors.textSecondary },
+                    styles.inviteBtn,
+                    { backgroundColor: theme.colors.accent },
                   ]}
+                  onPress={() => handleInvite(friendId, item.displayName)}
+                  disabled={isPending}
                 >
-                  {search.trim()}
-                </Text>
-              </View>
-              <Pressable
-                style={[
-                  styles.inviteBtn,
-                  { backgroundColor: theme.colors.accent },
-                ]}
-                onPress={() => handleInviteEmail(search)}
-                disabled={isPending}
-              >
-                <Text
-                  style={{
-                    color: theme.colors.accentOn,
-                    fontWeight: 'bold',
-                    fontSize: 12,
-                  }}
-                >
-                  {isPending ? 'Sending...' : 'Invite Email'}
-                </Text>
-              </Pressable>
-            </View>
-          )}
-
-          {isLoading ? (
-            <View style={styles.loader}>
-              <GlobalLoader
-                variant="inline"
-                size="small"
-                color={theme.colors.accent}
-              />
-            </View>
-          ) : (
-            <FlatList
-              data={friends}
-              keyExtractor={item =>
-                item.userId || item.friendUserId || item._id
-              }
-              contentContainerStyle={styles.list}
-              renderItem={({ item }) => {
-                const friendId = item.userId || item.friendUserId || item._id;
-                return (
-                  <View
-                    style={[
-                      styles.friendItem,
-                      { borderBottomColor: theme.colors.borderLight },
-                    ]}
+                  <Text
+                    style={{
+                      color: theme.colors.accentOn,
+                      fontWeight: 'bold',
+                      fontSize: 12,
+                    }}
                   >
-                    <View
-                      style={[
-                        styles.avatar,
-                        {
-                          backgroundColor: theme.colors.surfaceElevated,
-                          borderWidth: 1,
-                          borderColor: theme.colors.border,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={{
-                          color: theme.colors.accent,
-                          fontWeight: 'bold',
-                        }}
-                      >
-                        {item.displayName?.charAt(0)?.toUpperCase()}
-                      </Text>
-                    </View>
-                    <Text
-                      style={[
-                        styles.friendName,
-                        { color: theme.colors.textPrimary },
-                      ]}
-                    >
-                      {item.displayName}
-                    </Text>
-                    <Pressable
-                      style={[
-                        styles.inviteBtn,
-                        { backgroundColor: theme.colors.accent },
-                      ]}
-                      onPress={() => handleInvite(friendId, item.displayName)}
-                      disabled={isPending}
-                    >
-                      <Text
-                        style={{
-                          color: theme.colors.accentOn,
-                          fontWeight: 'bold',
-                          fontSize: 12,
-                        }}
-                      >
-                        Invite
-                      </Text>
-                    </Pressable>
-                  </View>
-                );
-              }}
-              ListEmptyComponent={
-                <Text
-                  style={[
-                    styles.emptyText,
-                    { color: theme.colors.textSecondary },
-                  ]}
-                >
-                  {isEmail
-                    ? 'Press "Invite Email" above to send.'
-                    : search.trim()
-                      ? `No friends matching "${search}". Enter full email to invite.`
-                      : 'No friends found.'}
-                </Text>
-              }
-            />
-          )}
-        </Card>
-      </View>
-    </Modal>
+                    Invite
+                  </Text>
+                </Pressable>
+              </View>
+            );
+          }}
+          ListEmptyComponent={
+            <Text
+              style={[styles.emptyText, { color: theme.colors.textSecondary }]}
+            >
+              {isEmail
+                ? 'Press "Invite Email" above to send.'
+                : search.trim()
+                  ? `No friends matching "${search}". Enter full email to invite.`
+                  : 'No friends found.'}
+            </Text>
+          }
+        />
+      )}
+    </BottomSheet>
   );
 }
 

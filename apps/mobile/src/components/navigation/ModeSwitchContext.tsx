@@ -6,7 +6,6 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Alert } from 'react-native';
 import { router } from 'expo-router';
 import {
   Easing,
@@ -26,6 +25,7 @@ import {
   MODE_FLIP_HALF_MS,
   resolveModeHomeRoute,
 } from '../../utils/roleHelpers';
+import { appAlert } from '../../utils/dialog';
 import { haptics } from '../../utils/haptics';
 import { normalizeApiError } from '../../utils/error';
 
@@ -80,7 +80,7 @@ export function ModeFlipProvider({ children }: { children: React.ReactNode }) {
         if (normalized.code === 'VENDOR_ROLE_REQUIRED') {
           router.replace('/(app)/vendor' as any);
         } else {
-          Alert.alert(
+          appAlert(
             'Could not sync mode',
             normalized.message || 'Please check your connection.',
           );

@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   Platform,
-  Alert,
   RefreshControl,
   ScrollView,
   Pressable,
@@ -19,6 +18,7 @@ import { typeScale, radius } from '@tripsplit/design-system';
 import { remindersApi } from '../../services/api/reminders.api';
 import { useIncomingReminders } from '../../hooks/useReminders';
 import { useTheme } from '../../providers/ThemeProvider';
+import { appAlert, showConfirmDialog } from '../../utils/dialog';
 import { haptics } from '../../utils/haptics';
 
 import AppIcon from '../../components/common/AppIcon';
@@ -128,7 +128,7 @@ export default function RemindersScreen() {
       queryClient.invalidateQueries({ queryKey: ['reminders'] });
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      Alert.alert('Ping Sent!', 'They have been reminded successfully.');
+      appAlert('Ping Sent!', 'They have been reminded successfully.');
     },
   });
 
@@ -220,18 +220,14 @@ export default function RemindersScreen() {
 
   const renderItem = (item: ReminderAPIModel, index: number) => {
     const handleCancel = () => {
-      Alert.alert(
-        'Cancel Reminder',
-        'Are you sure you want to cancel this reminder?',
-        [
-          { text: 'No', style: 'cancel' },
-          {
-            text: 'Yes, Cancel',
-            onPress: () => cancelMutation.mutate(item._id),
-            style: 'destructive',
-          },
-        ],
-      );
+      showConfirmDialog({
+        title: 'Cancel Reminder',
+        message: 'Are you sure you want to cancel this reminder?',
+        confirmLabel: 'Yes, Cancel',
+        cancelLabel: 'No',
+        destructive: true,
+        onConfirm: () => cancelMutation.mutate(item._id),
+      });
     };
 
     const handlePing = () => {

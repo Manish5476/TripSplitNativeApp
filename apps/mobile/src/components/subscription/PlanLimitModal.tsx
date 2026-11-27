@@ -1,16 +1,9 @@
 import React from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Modal,
-  Pressable,
-  Platform,
-} from 'react-native';
+import { View, Text, StyleSheet, Pressable, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { useTheme } from '../../providers/ThemeProvider';
 import AppIcon from '../common/AppIcon';
-import { Card } from '../ui/Card';
+import { BottomSheet } from '../ui/BottomSheet';
 
 export interface PlanLimitModalProps {
   visible: boolean;
@@ -45,156 +38,132 @@ export const PlanLimitModal: React.FC<PlanLimitModalProps> = ({
   const defaultMessage = `Your ${currentPlanName} allows up to ${limitValue} ${limitKey}. Upgrade your plan for higher limits and premium travel tools.`;
 
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
+      onClose={onClose}
+      snapPoints={['52%', '68%']}
+      scrollable
+      testID="plan-limit-sheet"
     >
-      <View style={styles.overlay}>
-        <Pressable style={styles.backdrop} onPress={onClose} />
-
-        <Card
-          variant="outlined"
-          padding={20}
-          style={[styles.modalCard, { borderColor: theme.colors.border }]}
+      <View style={{ alignItems: 'center', width: '100%' }}>
+        {/* Icon Aura */}
+        <View
+          style={[
+            styles.iconAura,
+            {
+              backgroundColor: theme.colors.surfaceElevated,
+              borderWidth: 1,
+              borderColor: theme.colors.border,
+            },
+          ]}
         >
-          {/* Close button */}
-          <Pressable onPress={onClose} style={styles.closeBtn} hitSlop={10}>
-            <AppIcon name="x" size={18} color={theme.colors.textSecondary} />
-          </Pressable>
+          <AppIcon name="sparkles" size={26} color={theme.colors.accent} />
+        </View>
 
-          {/* Icon Aura */}
-          <View
-            style={[
-              styles.iconAura,
-              {
-                backgroundColor: theme.colors.surfaceElevated,
-                borderWidth: 1,
-                borderColor: theme.colors.border,
-              },
-            ]}
-          >
-            <AppIcon name="sparkles" size={26} color={theme.colors.accent} />
-          </View>
+        {/* Current Plan Badge */}
+        <View
+          style={[
+            styles.planBadge,
+            {
+              backgroundColor: `${theme.colors.warning}18`,
+              borderColor: `${theme.colors.warning}30`,
+            },
+          ]}
+        >
+          <AppIcon name="shield" size={12} color={theme.colors.warning} />
+          <Text style={[styles.planBadgeText, { color: theme.colors.warning }]}>
+            {currentPlanName.toUpperCase()}
+          </Text>
+        </View>
 
-          {/* Current Plan Badge */}
-          <View
-            style={[
-              styles.planBadge,
-              {
-                backgroundColor: `${theme.colors.warning}18`,
-                borderColor: `${theme.colors.warning}30`,
-              },
-            ]}
-          >
-            <AppIcon name="shield" size={12} color={theme.colors.warning} />
+        {/* Title & Description */}
+        <Text style={[styles.title, { color: theme.colors.textPrimary }]}>
+          {title}
+        </Text>
+        <Text style={[styles.message, { color: theme.colors.textSecondary }]}>
+          {message || defaultMessage}
+        </Text>
+
+        {/* Limit Progress Metric Meter */}
+        <View
+          style={[
+            styles.meterContainer,
+            {
+              backgroundColor: theme.colors.surfaceElevated,
+              borderColor: theme.colors.border,
+            },
+          ]}
+        >
+          <View style={styles.meterHeader}>
             <Text
-              style={[styles.planBadgeText, { color: theme.colors.warning }]}
+              style={[styles.meterLabel, { color: theme.colors.textSecondary }]}
             >
-              {currentPlanName.toUpperCase()}
+              {limitKey.charAt(0).toUpperCase() + limitKey.slice(1)} Allowance
+            </Text>
+            <Text
+              style={[styles.meterValue, { color: theme.colors.textPrimary }]}
+            >
+              {currentUsage} / {limitValue}
             </Text>
           </View>
 
-          {/* Title & Description */}
-          <Text style={[styles.title, { color: theme.colors.textPrimary }]}>
-            {title}
-          </Text>
-          <Text style={[styles.message, { color: theme.colors.textSecondary }]}>
-            {message || defaultMessage}
-          </Text>
-
-          {/* Limit Progress Metric Meter */}
           <View
             style={[
-              styles.meterContainer,
+              styles.progressBarBg,
               {
-                backgroundColor: theme.isDark
-                  ? 'rgba(255,255,255,0.04)'
-                  : 'rgba(0,0,0,0.03)',
-                borderColor: theme.colors.borderLight,
+                backgroundColor: theme.colors.surface,
               },
             ]}
           >
-            <View style={styles.meterHeader}>
-              <Text
-                style={[
-                  styles.meterLabel,
-                  { color: theme.colors.textSecondary },
-                ]}
-              >
-                {limitKey.charAt(0).toUpperCase() + limitKey.slice(1)} Allowance
-              </Text>
-              <Text
-                style={[styles.meterValue, { color: theme.colors.textPrimary }]}
-              >
-                {currentUsage} / {limitValue}
-              </Text>
-            </View>
-
             <View
               style={[
-                styles.progressBarBg,
+                styles.progressBarFill,
                 {
-                  backgroundColor: theme.isDark
-                    ? 'rgba(255,255,255,0.1)'
-                    : 'rgba(0,0,0,0.08)',
+                  backgroundColor: theme.colors.warning,
+                  width: '100%',
                 },
               ]}
-            >
-              <View
-                style={[
-                  styles.progressBarFill,
-                  {
-                    backgroundColor: theme.colors.warning,
-                    width: '100%',
-                  },
-                ]}
-              />
-            </View>
+            />
           </View>
+        </View>
 
-          {/* Action CTAs */}
-          <View style={styles.actionsRow}>
-            <Pressable
-              onPress={handleUpgrade}
-              style={({ pressed }) => [
-                styles.primaryBtn,
-                { backgroundColor: theme.colors.accent },
-                pressed && { opacity: 0.9 },
+        {/* Action CTAs */}
+        <View style={styles.actionsRow}>
+          <Pressable
+            onPress={handleUpgrade}
+            style={({ pressed }) => [
+              styles.primaryBtn,
+              { backgroundColor: theme.colors.accent },
+              pressed && { opacity: 0.9 },
+            ]}
+          >
+            <AppIcon name="zap" size={16} color={theme.colors.accentOn} />
+            <Text
+              style={[styles.primaryBtnText, { color: theme.colors.accentOn }]}
+            >
+              {actionLabel}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={onClose}
+            style={({ pressed }) => [
+              styles.secondaryBtn,
+              pressed && { opacity: 0.8 },
+            ]}
+          >
+            <Text
+              style={[
+                styles.secondaryBtnText,
+                { color: theme.colors.textTertiary },
               ]}
             >
-              <AppIcon name="zap" size={16} color={theme.colors.accentOn} />
-              <Text
-                style={[
-                  styles.primaryBtnText,
-                  { color: theme.colors.accentOn },
-                ]}
-              >
-                {actionLabel}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={onClose}
-              style={({ pressed }) => [
-                styles.secondaryBtn,
-                pressed && { opacity: 0.8 },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.secondaryBtnText,
-                  { color: theme.colors.textTertiary },
-                ]}
-              >
-                Maybe Later
-              </Text>
-            </Pressable>
-          </View>
-        </Card>
+              Maybe Later
+            </Text>
+          </Pressable>
+        </View>
       </View>
-    </Modal>
+    </BottomSheet>
   );
 };
 

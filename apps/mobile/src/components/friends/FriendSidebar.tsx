@@ -7,11 +7,11 @@ import {
   FlatList,
   RefreshControl,
   Platform,
-  Alert,
   Pressable,
   TextInput,
-  Modal,
 } from 'react-native';
+import { appAlert } from '../../utils/dialog';
+import { BottomSheet } from '../ui/BottomSheet';
 import Animated, {
   Easing,
   FadeIn,
@@ -268,194 +268,158 @@ function ManageFriendSheet({
   ];
 
   return (
-    <Modal
+    <BottomSheet
       visible={!!friend}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-      statusBarTranslucent
+      onClose={onClose}
+      title={
+        confirm
+          ? confirm === 'block'
+            ? `Block ${name}?`
+            : `Remove ${name}?`
+          : name
+      }
+      subtitle={confirm ? undefined : 'Manage this companion'}
+      snapPoints={['48%', '65%']}
+      scrollable
+      testID="friend-manage-sheet"
     >
-      <View
-        style={[
-          sheetStyles.overlay,
-          {
-            justifyContent: Platform.OS === 'web' ? 'center' : 'flex-end',
-            paddingBottom: Platform.OS === 'web' ? 0 : insets.bottom + 12,
-          },
-        ]}
-      >
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={onClose}
-          accessibilityRole="button"
-          accessibilityLabel="Close"
-        />
-
-        {friend && (
-          <View
-            style={[
-              sheetStyles.sheet,
-              { backgroundColor: theme.colors.surface, borderColor: hairline },
-            ]}
-          >
-            {confirm ? (
-              <View style={{ gap: 14 }}>
-                <Text
-                  style={[
-                    sheetStyles.confirmTitle,
-                    { color: theme.colors.textPrimary },
+      {friend && (
+        <View>
+          {confirm ? (
+            <View style={{ gap: 14, paddingBottom: 8 }}>
+              <Text
+                style={[
+                  sheetStyles.confirmBody,
+                  { color: theme.colors.textSecondary },
+                ]}
+              >
+                {confirm === 'block'
+                  ? 'They will no longer be able to contact you or see your activity.'
+                  : 'They will be removed from your companions. You can add them again later.'}
+              </Text>
+              <View style={sheetStyles.confirmRow}>
+                <Pressable
+                  onPress={() => setConfirm(null)}
+                  style={({ pressed }) => [
+                    sheetStyles.btn,
+                    { borderColor: hairline, borderWidth: 1 },
+                    pressed && { opacity: 0.75 },
                   ]}
+                  accessibilityRole="button"
                 >
-                  {confirm === 'block' ? `Block ${name}?` : `Remove ${name}?`}
-                </Text>
-                <Text
-                  style={[
-                    sheetStyles.confirmBody,
-                    { color: theme.colors.textSecondary },
+                  <Text
+                    style={[
+                      sheetStyles.btnText,
+                      { color: theme.colors.textPrimary },
+                    ]}
+                  >
+                    Cancel
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={confirm === 'block' ? onBlock : onRemove}
+                  style={({ pressed }) => [
+                    sheetStyles.btn,
+                    { backgroundColor: DANGER },
+                    pressed && { opacity: 0.85 },
                   ]}
+                  accessibilityRole="button"
                 >
-                  {confirm === 'block'
-                    ? 'They will no longer be able to contact you or see your activity.'
-                    : 'They will be removed from your companions. You can add them again later.'}
-                </Text>
-                <View style={sheetStyles.confirmRow}>
-                  <Pressable
-                    onPress={() => setConfirm(null)}
-                    style={({ pressed }) => [
-                      sheetStyles.btn,
-                      { borderColor: hairline, borderWidth: 1 },
-                      pressed && { opacity: 0.75 },
+                  <Text style={[sheetStyles.btnText, { color: '#FFFFFF' }]}>
+                    {confirm === 'block' ? 'Block' : 'Remove'}
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : (
+            <>
+              <View style={sheetStyles.header}>
+                <Avatar
+                  url={friend.photoURL}
+                  fallback={name.charAt(0).toUpperCase()}
+                  size="md"
+                />
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={[
+                      sheetStyles.name,
+                      { color: theme.colors.textPrimary },
                     ]}
-                    accessibilityRole="button"
+                    numberOfLines={1}
                   >
-                    <Text
-                      style={[
-                        sheetStyles.btnText,
-                        { color: theme.colors.textPrimary },
-                      ]}
-                    >
-                      Cancel
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={confirm === 'block' ? onBlock : onRemove}
-                    style={({ pressed }) => [
-                      sheetStyles.btn,
-                      { backgroundColor: DANGER },
-                      pressed && { opacity: 0.85 },
+                    {name}
+                  </Text>
+                  <Text
+                    style={[
+                      sheetStyles.sub,
+                      { color: theme.colors.textTertiary },
                     ]}
-                    accessibilityRole="button"
                   >
-                    <Text style={[sheetStyles.btnText, { color: '#FFFFFF' }]}>
-                      {confirm === 'block' ? 'Block' : 'Remove'}
-                    </Text>
-                  </Pressable>
+                    {friend.email || 'Companion'}
+                  </Text>
                 </View>
               </View>
-            ) : (
-              <>
-                <View style={sheetStyles.header}>
-                  <Avatar
-                    url={friend.photoURL}
-                    fallback={name.charAt(0).toUpperCase()}
-                    size="md"
-                  />
+
+              <View
+                style={[sheetStyles.divider, { backgroundColor: hairline }]}
+              />
+
+              {actions.map(a => (
+                <Pressable
+                  key={a.key}
+                  onPress={() => {
+                    haptics.light();
+                    a.onPress();
+                  }}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    sheetStyles.action,
+                    pressed && { opacity: 0.7 },
+                  ]}
+                >
+                  <View
+                    style={[
+                      sheetStyles.actionIcon,
+                      {
+                        backgroundColor: a.danger
+                          ? 'rgba(239,68,68,0.10)'
+                          : theme.colors.surfaceElevated,
+                      },
+                    ]}
+                  >
+                    <AppIcon
+                      name={a.icon as any}
+                      size={16}
+                      color={a.danger ? DANGER : theme.colors.textSecondary}
+                    />
+                  </View>
                   <View style={{ flex: 1 }}>
                     <Text
                       style={[
-                        sheetStyles.name,
-                        { color: theme.colors.textPrimary },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {name}
-                    </Text>
-                    <Text
-                      style={[
-                        sheetStyles.sub,
-                        { color: theme.colors.textTertiary },
-                      ]}
-                    >
-                      Manage this companion
-                    </Text>
-                  </View>
-                  <Pressable
-                    onPress={onClose}
-                    hitSlop={10}
-                    accessibilityRole="button"
-                    accessibilityLabel="Close"
-                  >
-                    <AppIcon
-                      name="x"
-                      size={18}
-                      color={theme.colors.textTertiary}
-                    />
-                  </Pressable>
-                </View>
-
-                <View
-                  style={[sheetStyles.divider, { backgroundColor: hairline }]}
-                />
-
-                {actions.map(a => (
-                  <Pressable
-                    key={a.key}
-                    onPress={() => {
-                      haptics.light();
-                      a.onPress();
-                    }}
-                    accessibilityRole="button"
-                    style={({ pressed }) => [
-                      sheetStyles.action,
-                      pressed && { opacity: 0.7 },
-                    ]}
-                  >
-                    <View
-                      style={[
-                        sheetStyles.actionIcon,
+                        sheetStyles.actionTitle,
                         {
-                          backgroundColor: a.danger
-                            ? 'rgba(239,68,68,0.10)'
-                            : theme.isDark
-                              ? 'rgba(255,255,255,0.07)'
-                              : 'rgba(15,23,42,0.05)',
+                          color: a.danger ? DANGER : theme.colors.textPrimary,
                         },
                       ]}
                     >
-                      <AppIcon
-                        name={a.icon as any}
-                        size={16}
-                        color={a.danger ? DANGER : theme.colors.textSecondary}
-                      />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text
-                        style={[
-                          sheetStyles.actionTitle,
-                          {
-                            color: a.danger ? DANGER : theme.colors.textPrimary,
-                          },
-                        ]}
-                      >
-                        {a.title}
-                      </Text>
-                      <Text
-                        style={[
-                          sheetStyles.actionSub,
-                          { color: theme.colors.textTertiary },
-                        ]}
-                      >
-                        {a.sub}
-                      </Text>
-                    </View>
-                  </Pressable>
-                ))}
-              </>
-            )}
-          </View>
-        )}
-      </View>
-    </Modal>
+                      {a.title}
+                    </Text>
+                    <Text
+                      style={[
+                        sheetStyles.actionSub,
+                        { color: theme.colors.textTertiary },
+                      ]}
+                    >
+                      {a.sub}
+                    </Text>
+                  </View>
+                </Pressable>
+              ))}
+            </>
+          )}
+        </View>
+      )}
+    </BottomSheet>
   );
 }
 
@@ -579,7 +543,7 @@ export function FriendSidebar({
 
   // ─── Friend management ───
   const notify = (title: string, message: string) => {
-    if (Platform.OS !== 'web') Alert.alert(title, message);
+    if (Platform.OS !== 'web') appAlert(title, message);
   };
 
   const runManage = (kind: 'mute' | 'block' | 'remove') => {

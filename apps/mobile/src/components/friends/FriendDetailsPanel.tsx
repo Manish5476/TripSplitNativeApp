@@ -8,7 +8,6 @@ import {
   Image,
   Pressable,
   Platform,
-  Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -17,6 +16,7 @@ import { format } from 'date-fns';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '../../providers/ThemeProvider';
+import { showActionSheetDialog } from '../../utils/dialog';
 import { haptics } from '../../utils/haptics';
 import {
   useFriendDetails,
@@ -360,23 +360,29 @@ export function FriendDetailsPanel({
       return;
     }
 
-    Alert.alert('Manage Companion', `Options for ${details.displayName}`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Mute Activity',
-        onPress: () => muteFriend(details.userId),
-      },
-      {
-        text: 'Block User',
-        style: 'destructive',
-        onPress: () => blockFriend(details.userId),
-      },
-      {
-        text: 'Remove Friend',
-        style: 'destructive',
-        onPress: () => removeFriend(details.userId),
-      },
-    ]);
+    showActionSheetDialog({
+      title: 'Manage Companion',
+      message: `Options for ${details.displayName}`,
+      options: [
+        {
+          label: 'Mute Activity',
+          icon: 'bell-off',
+          onPress: () => muteFriend(details.userId),
+        },
+        {
+          label: 'Block User',
+          icon: 'shield-off',
+          destructive: true,
+          onPress: () => blockFriend(details.userId),
+        },
+        {
+          label: 'Remove Friend',
+          icon: 'user-minus',
+          destructive: true,
+          onPress: () => removeFriend(details.userId),
+        },
+      ],
+    });
   };
 
   if (!userId) return null;

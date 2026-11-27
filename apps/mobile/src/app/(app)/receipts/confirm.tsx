@@ -7,7 +7,6 @@ import {
   Image,
   ScrollView,
   TextInput,
-  Alert,
   Pressable,
   Platform,
   useWindowDimensions,
@@ -22,6 +21,7 @@ import { GlassCard } from '../../../components/ui/GlassCard';
 import { Badge } from '../../../components/ui/Badge';
 import { useTheme } from '../../../providers/ThemeProvider';
 import { useAuthStore } from '../../../stores/auth.store';
+import { appAlert } from '../../../utils/dialog';
 import { haptics } from '../../../utils/haptics';
 import { getOcrService } from '../../../services/ocr';
 import { receiptParser } from '../../../utils/receiptParser';
@@ -249,13 +249,13 @@ export default function ReceiptConfirmScreen() {
 
   const handleConfirm = async () => {
     if (!selectedTripId) {
-      Alert.alert('Trip Required', 'Please select a trip for this expense.');
+      appAlert('Trip Required', 'Please select a trip for this expense.');
       return;
     }
 
     const numericTotal = parseFloat(totalStr);
     if (isNaN(numericTotal) || numericTotal <= 0) {
-      Alert.alert(
+      appAlert(
         'Invalid Amount',
         'Please enter a valid expense total amount greater than ₹0.',
       );
@@ -305,7 +305,7 @@ export default function ReceiptConfirmScreen() {
       haptics.success();
       router.replace(`/(app)/trips/${selectedTripId}` as any);
     } catch (err: any) {
-      Alert.alert('Save Failed', err?.message || 'Could not save expense.');
+      appAlert('Save Failed', err?.message || 'Could not save expense.');
     } finally {
       setIsSaving(false);
     }

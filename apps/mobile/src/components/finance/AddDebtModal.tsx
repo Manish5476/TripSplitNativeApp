@@ -1,27 +1,20 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   StyleSheet,
-  Modal,
   TextInput,
   ScrollView,
-  KeyboardAvoidingView,
   Platform,
-  Alert,
   Pressable,
 } from 'react-native';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-  withTiming,
-} from 'react-native-reanimated';
 import { useQuery } from '@tanstack/react-query';
 
 import { useTheme } from '../../providers/ThemeProvider';
 import { haptics } from '../../utils/haptics';
+import { appAlert } from '../../utils/dialog';
 import { useCreateDebt } from '../../hooks/useFinance';
 
+import { BottomSheet } from '../ui/BottomSheet';
 import { Typography } from '../ui/Typography';
 import { Button } from '../ui/Button';
 import { InteractiveWrapper } from '../ui/InteractiveWrapper';
@@ -32,7 +25,6 @@ import type { Theme } from '../../theme';
 
 // ─── Constants ───────────────────────────────────────────────
 const WEB = Platform.OS === 'web';
-const SLIDE_UP_DISTANCE = 300;
 const QUICK_REASONS = ['Dinner', 'Rent', 'Groceries', 'Trip', 'Loan'];
 
 type FieldKey = 'reason' | 'name' | 'search' | null;
@@ -55,28 +47,6 @@ export function AddDebtModal({ visible, onClose }: AddDebtModalProps) {
   const [selectedFriendId, setSelectedFriendId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [focused, setFocused] = useState<FieldKey>(null);
-
-  // Animation
-  const translateY = useSharedValue(SLIDE_UP_DISTANCE);
-  const backdropOpacity = useSharedValue(0);
-
-  useEffect(() => {
-    if (visible) {
-      translateY.value = withSpring(0, theme.animation.easing.spring);
-      backdropOpacity.value = withTiming(1, { duration: 250 });
-    } else {
-      translateY.value = withTiming(SLIDE_UP_DISTANCE, { duration: 200 });
-      backdropOpacity.value = withTiming(0, { duration: 200 });
-    }
-  }, [visible]);
-
-  const modalAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: translateY.value }],
-  }));
-
-  const backdropAnimatedStyle = useAnimatedStyle(() => ({
-    opacity: backdropOpacity.value,
-  }));
 
   // Data
   const { data: friendsData, isLoading: friendsLoading } = useQuery({
@@ -105,15 +75,15 @@ export function AddDebtModal({ visible, onClose }: AddDebtModalProps) {
 
   const handleSave = () => {
     if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) {
-      Alert.alert('Error', 'Please enter a valid amount');
+      appAlert('Error', 'Please enter a valid amount');
       return;
     }
     if (!selectedFriendId && !name.trim()) {
-      Alert.alert('Error', 'Please select a friend or enter a name');
+      appAlert('Error', 'Please select a friend or enter a name');
       return;
     }
     if (!reason.trim()) {
-      Alert.alert('Error', 'Please enter a reason or title for this debt');
+      appAlert('Error', 'Please enter a reason or title for this debt');
       return;
     }
 
@@ -128,12 +98,12 @@ export function AddDebtModal({ visible, onClose }: AddDebtModalProps) {
       },
       {
         onSuccess: () => {
-          Alert.alert('Success', 'Debt added successfully!');
+          appAlert('Success', 'Debt added successfully!');
           resetForm();
           onClose();
         },
         onError: (err: any) => {
-          Alert.alert('Error', err.message || 'Failed to add debt');
+          appAlert('Error', err.message || 'Failed to add debt');
         },
       },
     );
@@ -175,394 +145,309 @@ export function AddDebtModal({ visible, onClose }: AddDebtModalProps) {
   const hasFriends = friends.length > 0;
 
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      transparent
-      animationType="none"
-      onRequestClose={handleClose}
+      onClose={handleClose}
+      title="Add debt"
+      subtitle="Track money you lent or borrowed"
+      snapPoints={['82%', '94%']}
+      scrollable={false}
+      footer={
+        <View style={[styles.footer, { borderTopColor: theme.colors.border }]}>
+          <Button
+            title="Save debt"
+            variant="primary"
+            size="lg"
+            fullWidth
+            onPress={handleSave}
+            disabled={!isValid || isPending}
+            loading={isPending}
+            leftIcon={
+              <AppIcon name="check" size={18} color={theme.colors.accentOn} />
+            }
+          />
+        </View>
+      }
+      testID="add-debt-sheet"
     >
-      <View style={styles.overlay}>
-        {/* Backdrop */}
-        <Animated.View
-          style={[
-            StyleSheet.absoluteFill,
-            { backgroundColor: theme.colors.overlay },
-            backdropAnimatedStyle,
-          ]}
-        >
-          <Pressable style={StyleSheet.absoluteFill} onPress={handleClose} />
-        </Animated.View>
-
-        {/* Modal Content */}
-        <Animated.View style={[styles.container, modalAnimatedStyle]}>
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            style={{ flexShrink: 1 }}
-          >
-            {/* Handle */}
-            <View style={styles.handleContainer}>
-              <View
+      {/* Form */}
+      <ScrollView
+        style={{ flexShrink: 1 }}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.formContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        {/* Type toggle */}
+        <View style={styles.segment}>
+          {(['lent', 'borrowed'] as const).map(t => {
+            const active = type === t;
+            const color =
+              t === 'lent' ? theme.colors.positive : theme.colors.negative;
+            const activeFg = t === 'lent' ? theme.colors.accentOn : '#FFFFFF';
+            return (
+              <Pressable
+                key={t}
+                onPress={() => {
+                  haptics.light();
+                  setType(t);
+                }}
                 style={[
-                  styles.handle,
-                  { backgroundColor: theme.colors.borderStrong },
-                ]}
-              />
-            </View>
-
-            {/* Header */}
-            <View style={styles.header}>
-              <View style={{ flex: 1 }}>
-                <Typography
-                  variant="h3"
-                  weight="bold"
-                  color="textPrimary"
-                  style={styles.noSelect}
-                >
-                  Add debt
-                </Typography>
-                <Typography
-                  variant="bodySm"
-                  color="textSecondary"
-                  style={[styles.noSelect, { marginTop: 2 }]}
-                >
-                  Track money you lent or borrowed
-                </Typography>
-              </View>
-              <InteractiveWrapper onPress={handleClose} hoverElevation={false}>
-                <View style={styles.closeBtn}>
-                  <AppIcon
-                    name="x"
-                    size={18}
-                    color={theme.colors.textSecondary}
-                  />
-                </View>
-              </InteractiveWrapper>
-            </View>
-
-            {/* Form */}
-            <ScrollView
-              style={{ flexShrink: 1 }}
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.formContent}
-              keyboardShouldPersistTaps="handled"
-            >
-              {/* Type toggle */}
-              <View style={styles.segment}>
-                {(['lent', 'borrowed'] as const).map(t => {
-                  const active = type === t;
-                  const color =
-                    t === 'lent'
-                      ? theme.colors.positive
-                      : theme.colors.negative;
-                  const activeFg =
-                    t === 'lent' ? theme.colors.accentOn : '#FFFFFF';
-                  return (
-                    <Pressable
-                      key={t}
-                      onPress={() => {
-                        haptics.light();
-                        setType(t);
-                      }}
-                      style={[
-                        styles.segmentBtn,
-                        active && {
-                          backgroundColor: color,
-                          ...theme.shadows.sm,
-                        },
-                      ]}
-                    >
-                      <AppIcon
-                        name={
-                          t === 'lent' ? 'arrow-up-right' : 'arrow-down-left'
-                        }
-                        size={16}
-                        color={active ? activeFg : theme.colors.textSecondary}
-                      />
-                      <Typography
-                        variant="bodySm"
-                        weight="bold"
-                        style={[
-                          styles.noSelect,
-                          {
-                            color: active
-                              ? activeFg
-                              : theme.colors.textSecondary,
-                          },
-                        ]}
-                      >
-                        {t === 'lent' ? 'I lent' : 'I borrowed'}
-                      </Typography>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              {/* Amount */}
-              <View
-                style={[
-                  styles.amountCard,
-                  {
-                    backgroundColor: `${accent}12`,
-                    borderColor: `${accent}30`,
+                  styles.segmentBtn,
+                  active && {
+                    backgroundColor: color,
+                    ...theme.shadows.sm,
                   },
                 ]}
               >
-                <Typography
-                  variant="caption"
-                  weight="semibold"
-                  style={{ color: accent }}
-                >
-                  {isLent ? 'They owe you' : 'You owe them'}
-                </Typography>
-                <View style={styles.amountRow}>
-                  <Typography
-                    variant="h1"
-                    weight="bold"
-                    style={{ color: accent, opacity: 0.7 }}
-                  >
-                    ₹
-                  </Typography>
-                  <TextInput
-                    style={[
-                      styles.amountInput,
-                      { color: amount ? theme.colors.textPrimary : undefined },
-                    ]}
-                    value={amount}
-                    onChangeText={setAmount}
-                    keyboardType="decimal-pad"
-                    placeholder="0"
-                    placeholderTextColor={theme.colors.textTertiary}
-                    autoFocus
-                  />
-                </View>
-              </View>
-
-              {/* Reason */}
-              <View style={styles.section}>
+                <AppIcon
+                  name={t === 'lent' ? 'arrow-up-right' : 'arrow-down-left'}
+                  size={16}
+                  color={active ? activeFg : theme.colors.textSecondary}
+                />
                 <Typography
                   variant="bodySm"
-                  weight="semibold"
-                  color="textPrimary"
+                  weight="bold"
+                  style={[
+                    styles.noSelect,
+                    {
+                      color: active ? activeFg : theme.colors.textSecondary,
+                    },
+                  ]}
                 >
-                  What is this for?
+                  {t === 'lent' ? 'I lent' : 'I borrowed'}
                 </Typography>
-                <View style={fieldStyle('reason')}>
-                  <AppIcon
-                    name="file-text"
-                    size={18}
-                    color={theme.colors.textTertiary}
-                  />
-                  <TextInput
-                    style={styles.input}
-                    value={reason}
-                    onChangeText={setReason}
-                    onFocus={() => setFocused('reason')}
-                    onBlur={() => setFocused(null)}
-                    placeholder="e.g. Dinner, rent, loan"
-                    placeholderTextColor={theme.colors.textTertiary}
-                  />
-                </View>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ gap: theme.spacing[2] }}
-                  keyboardShouldPersistTaps="handled"
-                >
-                  {QUICK_REASONS.map(r => {
-                    const active =
-                      reason.trim().toLowerCase() === r.toLowerCase();
-                    return (
-                      <Pressable
-                        key={r}
-                        onPress={() => {
-                          haptics.light();
-                          setReason(r);
-                        }}
-                        style={[
-                          styles.quickChip,
-                          active && {
-                            backgroundColor: theme.colors.surfaceElevated,
-                            borderColor: theme.colors.accent,
-                          },
-                        ]}
-                      >
-                        <Typography
-                          variant="caption"
-                          weight="semibold"
-                          color={active ? 'accent' : 'textSecondary'}
-                          style={styles.noSelect}
-                        >
-                          {r}
-                        </Typography>
-                      </Pressable>
-                    );
-                  })}
-                </ScrollView>
-              </View>
+              </Pressable>
+            );
+          })}
+        </View>
 
-              {/* Who */}
-              <View style={styles.section}>
-                <View style={styles.sectionHeader}>
+        {/* Amount */}
+        <View
+          style={[
+            styles.amountCard,
+            {
+              backgroundColor: `${accent}12`,
+              borderColor: `${accent}30`,
+            },
+          ]}
+        >
+          <Typography
+            variant="caption"
+            weight="semibold"
+            style={{ color: accent }}
+          >
+            {isLent ? 'They owe you' : 'You owe them'}
+          </Typography>
+          <View style={styles.amountRow}>
+            <Typography
+              variant="h1"
+              weight="bold"
+              style={{ color: accent, opacity: 0.7 }}
+            >
+              ₹
+            </Typography>
+            <TextInput
+              style={[
+                styles.amountInput,
+                { color: amount ? theme.colors.textPrimary : undefined },
+              ]}
+              value={amount}
+              onChangeText={setAmount}
+              keyboardType="decimal-pad"
+              placeholder="0"
+              placeholderTextColor={theme.colors.textTertiary}
+              autoFocus
+            />
+          </View>
+        </View>
+
+        {/* Reason */}
+        <View style={styles.section}>
+          <Typography variant="bodySm" weight="semibold" color="textPrimary">
+            What is this for?
+          </Typography>
+          <View style={fieldStyle('reason')}>
+            <AppIcon
+              name="file-text"
+              size={18}
+              color={theme.colors.textTertiary}
+            />
+            <TextInput
+              style={styles.input}
+              value={reason}
+              onChangeText={setReason}
+              onFocus={() => setFocused('reason')}
+              onBlur={() => setFocused(null)}
+              placeholder="e.g. Dinner, rent, loan"
+              placeholderTextColor={theme.colors.textTertiary}
+            />
+          </View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: theme.spacing[2] }}
+            keyboardShouldPersistTaps="handled"
+          >
+            {QUICK_REASONS.map(r => {
+              const active = reason.trim().toLowerCase() === r.toLowerCase();
+              return (
+                <Pressable
+                  key={r}
+                  onPress={() => {
+                    haptics.light();
+                    setReason(r);
+                  }}
+                  style={[
+                    styles.quickChip,
+                    active && {
+                      backgroundColor: theme.colors.surfaceElevated,
+                      borderColor: theme.colors.accent,
+                    },
+                  ]}
+                >
                   <Typography
-                    variant="bodySm"
+                    variant="caption"
                     weight="semibold"
-                    color="textPrimary"
+                    color={active ? 'accent' : 'textSecondary'}
+                    style={styles.noSelect}
                   >
-                    {isLent ? 'Who owes you?' : 'Who do you owe?'}
+                    {r}
                   </Typography>
-                  {hasFriends && (
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+
+        {/* Who */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Typography variant="bodySm" weight="semibold" color="textPrimary">
+              {isLent ? 'Who owes you?' : 'Who do you owe?'}
+            </Typography>
+            {hasFriends && (
+              <View
+                style={[
+                  styles.searchWrapper,
+                  focused === 'search' && {
+                    borderColor: theme.colors.accent,
+                  },
+                ]}
+              >
+                <AppIcon
+                  name="search"
+                  size={14}
+                  color={theme.colors.textTertiary}
+                />
+                <TextInput
+                  style={styles.searchInput}
+                  value={searchQuery}
+                  onChangeText={setSearchQuery}
+                  onFocus={() => setFocused('search')}
+                  onBlur={() => setFocused(null)}
+                  placeholder="Search friends"
+                  placeholderTextColor={theme.colors.textTertiary}
+                />
+              </View>
+            )}
+          </View>
+
+          {friendsLoading ? (
+            <Typography variant="bodySm" color="textTertiary">
+              Loading friends…
+            </Typography>
+          ) : hasFriends ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: theme.spacing[3] }}
+              keyboardShouldPersistTaps="handled"
+            >
+              {filteredFriends.map((friend: any) => {
+                const isSelected = selectedFriendId === friend._id;
+                const friendName = friend.name || friend.username || 'Friend';
+                const avatarUrl = friend.avatar || friend.photoURL;
+
+                return (
+                  <InteractiveWrapper
+                    key={friend._id}
+                    onPress={() => {
+                      haptics.light();
+                      setSelectedFriendId(isSelected ? null : friend._id);
+                      if (!isSelected) setName('');
+                    }}
+                  >
                     <View
                       style={[
-                        styles.searchWrapper,
-                        focused === 'search' && {
+                        styles.friendChip,
+                        isSelected && {
                           borderColor: theme.colors.accent,
+                          backgroundColor: theme.colors.surfaceElevated,
                         },
                       ]}
                     >
-                      <AppIcon
-                        name="search"
-                        size={14}
-                        color={theme.colors.textTertiary}
+                      <Avatar
+                        url={avatarUrl}
+                        fallback={friendName.charAt(0).toUpperCase()}
+                        size="lg"
+                        ringColor={isSelected ? theme.colors.accent : undefined}
                       />
-                      <TextInput
-                        style={styles.searchInput}
-                        value={searchQuery}
-                        onChangeText={setSearchQuery}
-                        onFocus={() => setFocused('search')}
-                        onBlur={() => setFocused(null)}
-                        placeholder="Search friends"
-                        placeholderTextColor={theme.colors.textTertiary}
-                      />
-                    </View>
-                  )}
-                </View>
-
-                {friendsLoading ? (
-                  <Typography variant="bodySm" color="textTertiary">
-                    Loading friends…
-                  </Typography>
-                ) : hasFriends ? (
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={{ gap: theme.spacing[3] }}
-                    keyboardShouldPersistTaps="handled"
-                  >
-                    {filteredFriends.map((friend: any) => {
-                      const isSelected = selectedFriendId === friend._id;
-                      const friendName =
-                        friend.name || friend.username || 'Friend';
-                      const avatarUrl = friend.avatar || friend.photoURL;
-
-                      return (
-                        <InteractiveWrapper
-                          key={friend._id}
-                          onPress={() => {
-                            haptics.light();
-                            setSelectedFriendId(isSelected ? null : friend._id);
-                            if (!isSelected) setName('');
-                          }}
-                        >
-                          <View
-                            style={[
-                              styles.friendChip,
-                              isSelected && {
-                                borderColor: theme.colors.accent,
-                                backgroundColor: theme.colors.surfaceElevated,
-                              },
-                            ]}
-                          >
-                            <Avatar
-                              url={avatarUrl}
-                              fallback={friendName.charAt(0).toUpperCase()}
-                              size="lg"
-                              ringColor={
-                                isSelected ? theme.colors.accent : undefined
-                              }
-                            />
-                            <Typography
-                              variant="caption"
-                              weight="semibold"
-                              color={isSelected ? 'accent' : 'textPrimary'}
-                              numberOfLines={1}
-                              align="center"
-                              style={{
-                                marginTop: theme.spacing[2],
-                                maxWidth: 72,
-                              }}
-                            >
-                              {friendName}
-                            </Typography>
-                          </View>
-                        </InteractiveWrapper>
-                      );
-                    })}
-                    {filteredFriends.length === 0 && (
                       <Typography
                         variant="caption"
-                        color="textTertiary"
-                        style={{ paddingVertical: theme.spacing[3] }}
+                        weight="semibold"
+                        color={isSelected ? 'accent' : 'textPrimary'}
+                        numberOfLines={1}
+                        align="center"
+                        style={{
+                          marginTop: theme.spacing[2],
+                          maxWidth: 72,
+                        }}
                       >
-                        No friends match "{searchQuery}"
+                        {friendName}
                       </Typography>
-                    )}
-                  </ScrollView>
-                ) : null}
-
-                {/* Manual name: always visible when no friend is picked */}
-                {!selectedFriendId && (
-                  <View style={fieldStyle('name')}>
-                    <AppIcon
-                      name="user"
-                      size={18}
-                      color={theme.colors.textTertiary}
-                    />
-                    <TextInput
-                      style={styles.input}
-                      value={name}
-                      onChangeText={setName}
-                      onFocus={() => setFocused('name')}
-                      onBlur={() => setFocused(null)}
-                      placeholder={
-                        hasFriends ? 'Or type a name' : 'Type a name'
-                      }
-                      placeholderTextColor={theme.colors.textTertiary}
-                    />
-                  </View>
-                )}
-                {!friendsLoading && !hasFriends && (
-                  <Typography variant="caption" color="textTertiary">
-                    Add friends to pick them here next time.
-                  </Typography>
-                )}
-              </View>
+                    </View>
+                  </InteractiveWrapper>
+                );
+              })}
+              {filteredFriends.length === 0 && (
+                <Typography
+                  variant="caption"
+                  color="textTertiary"
+                  style={{ paddingVertical: theme.spacing[3] }}
+                >
+                  No friends match "{searchQuery}"
+                </Typography>
+              )}
             </ScrollView>
+          ) : null}
 
-            {/* Footer */}
-            <View
-              style={[styles.footer, { borderTopColor: theme.colors.border }]}
-            >
-              <Button
-                title="Save debt"
-                variant="primary"
-                size="lg"
-                fullWidth
-                onPress={handleSave}
-                disabled={!isValid || isPending}
-                loading={isPending}
-                leftIcon={
-                  <AppIcon
-                    name="check"
-                    size={18}
-                    color={theme.colors.accentOn}
-                  />
-                }
+          {/* Manual name: always visible when no friend is picked */}
+          {!selectedFriendId && (
+            <View style={fieldStyle('name')}>
+              <AppIcon
+                name="user"
+                size={18}
+                color={theme.colors.textTertiary}
+              />
+              <TextInput
+                style={styles.input}
+                value={name}
+                onChangeText={setName}
+                onFocus={() => setFocused('name')}
+                onBlur={() => setFocused(null)}
+                placeholder={hasFriends ? 'Or type a name' : 'Type a name'}
+                placeholderTextColor={theme.colors.textTertiary}
               />
             </View>
-          </KeyboardAvoidingView>
-        </Animated.View>
-      </View>
-    </Modal>
+          )}
+          {!friendsLoading && !hasFriends && (
+            <Typography variant="caption" color="textTertiary">
+              Add friends to pick them here next time.
+            </Typography>
+          )}
+        </View>
+      </ScrollView>
+    </BottomSheet>
   );
 }
 

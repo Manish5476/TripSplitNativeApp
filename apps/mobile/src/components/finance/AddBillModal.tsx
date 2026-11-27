@@ -2,15 +2,12 @@ import React, { useState, useEffect } from 'react';
 import {
   View,
   StyleSheet,
-  Modal,
   TextInput,
-  KeyboardAvoidingView,
   Platform,
   ScrollView,
   Switch,
   Pressable,
 } from 'react-native';
-import Animated, { ZoomIn } from 'react-native-reanimated';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { format } from 'date-fns';
 
@@ -18,7 +15,7 @@ import { useTheme } from '../../providers/ThemeProvider';
 import { haptics } from '../../utils/haptics';
 import { useCreateBill, useUpdateBill } from '../../hooks/useFinance';
 
-import { Card } from '../ui/Card';
+import { BottomSheet } from '../ui/BottomSheet';
 import { Typography } from '../ui/Typography';
 import AppIcon from '../common/AppIcon';
 import GlobalLoader from '../common/GlobalLoader';
@@ -148,566 +145,461 @@ export function AddBillModal({
     }
   };
 
-  if (!visible) return null;
+  const footerNode = (
+    <View style={[styles.footer, { borderTopColor: theme.colors.border }]}>
+      <Pressable
+        onPress={() => {
+          haptics.light();
+          onClose();
+        }}
+        style={[styles.cancelBtn, { borderColor: theme.colors.border }]}
+      >
+        <Typography variant="bodySm" weight="semibold" color="textSecondary">
+          Cancel
+        </Typography>
+      </Pressable>
+
+      <Pressable
+        onPress={handleSave}
+        disabled={isPending}
+        style={[styles.saveBtnWrap, isPending && { opacity: 0.7 }]}
+      >
+        <View
+          style={[styles.saveBtn, { backgroundColor: theme.colors.accent }]}
+        >
+          {isPending ? (
+            <GlobalLoader
+              variant="inline"
+              color={theme.colors.accentOn}
+              size="small"
+            />
+          ) : (
+            <>
+              <AppIcon name="check" size={16} color={theme.colors.accentOn} />
+              <Typography variant="bodySm" weight="bold" color="accentOn">
+                {initialBill ? 'Update Bill' : 'Save Bill'}
+              </Typography>
+            </>
+          )}
+        </View>
+      </Pressable>
+    </View>
+  );
 
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
+      onClose={onClose}
+      title={initialBill ? 'Edit Recurring Bill' : 'Add Recurring Bill'}
+      subtitle="Track your upcoming payment deadlines"
+      snapPoints={['82%', '94%']}
+      scrollable
+      footer={footerNode}
+      testID="add-bill-sheet"
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.overlay}
-      >
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+      <View style={styles.formContent}>
+        {/* Bill Name */}
+        <View style={styles.fieldWrap}>
+          <Typography
+            variant="caption"
+            weight="bold"
+            color="textSecondary"
+            style={{
+              textTransform: 'uppercase',
+              letterSpacing: 0.5,
+              marginBottom: theme.spacing[1],
+            }}
+          >
+            BILL NAME
+          </Typography>
+          <View
+            style={[
+              styles.inputBox,
+              {
+                backgroundColor: theme.isDark
+                  ? 'rgba(255,255,255,0.05)'
+                  : 'rgba(255,255,255,0.85)',
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            <AppIcon
+              name="file-text"
+              size={16}
+              color={theme.colors.textTertiary}
+              style={styles.inputIcon}
+            />
+            <TextInput
+              style={[styles.input, { color: theme.colors.textPrimary }]}
+              placeholder="e.g. Electricity, Netflix, Wifi"
+              placeholderTextColor={theme.colors.textTertiary}
+              value={title}
+              onChangeText={setTitle}
+            />
+          </View>
+        </View>
 
-        <Animated.View
-          entering={ZoomIn.duration(250).springify().damping(18)}
-          style={styles.dialogContainer}
-        >
-          <Card variant="outlined" padding={0} style={styles.card}>
-            {/* Header */}
-            <View
-              style={[
-                styles.header,
-                { borderBottomColor: theme.colors.border },
-              ]}
-            >
-              <View style={styles.headerLeft}>
-                <View
+        {/* Amount */}
+        <View style={styles.fieldWrap}>
+          <Typography
+            variant="caption"
+            weight="bold"
+            color="textSecondary"
+            style={{
+              textTransform: 'uppercase',
+              letterSpacing: 0.5,
+              marginBottom: theme.spacing[1],
+            }}
+          >
+            AMOUNT (₹)
+          </Typography>
+          <View
+            style={[
+              styles.inputBox,
+              {
+                backgroundColor: theme.isDark
+                  ? 'rgba(255,255,255,0.05)'
+                  : 'rgba(255,255,255,0.85)',
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            <AppIcon
+              name="banknote"
+              size={16}
+              color={theme.colors.textTertiary}
+              style={styles.inputIcon}
+            />
+            <TextInput
+              style={[styles.input, { color: theme.colors.textPrimary }]}
+              placeholder="0.00"
+              placeholderTextColor={theme.colors.textTertiary}
+              keyboardType="decimal-pad"
+              value={amount}
+              onChangeText={setAmount}
+            />
+          </View>
+        </View>
+
+        {/* Category Chips */}
+        <View style={styles.fieldWrap}>
+          <Typography
+            variant="caption"
+            weight="bold"
+            color="textSecondary"
+            style={{
+              textTransform: 'uppercase',
+              letterSpacing: 0.5,
+              marginBottom: theme.spacing[1],
+            }}
+          >
+            CATEGORY
+          </Typography>
+          <View style={styles.chipRow}>
+            {PREDEFINED_CATEGORIES.map(cat => {
+              const selected = !showCustomCategory && category === cat.name;
+              return (
+                <Pressable
+                  key={cat.name}
+                  onPress={() => {
+                    haptics.light();
+                    setShowCustomCategory(false);
+                    setCategory(cat.name);
+                  }}
                   style={[
-                    styles.headerIconBubble,
-                    {
+                    styles.categoryChip,
+                    selected
+                      ? {
+                          backgroundColor: theme.colors.accent,
+                          borderColor: theme.colors.accent,
+                        }
+                      : {
+                          backgroundColor: theme.colors.surfaceElevated,
+                          borderColor: theme.colors.border,
+                        },
+                  ]}
+                >
+                  <AppIcon
+                    name={cat.icon as any}
+                    size={12}
+                    color={
+                      selected
+                        ? theme.colors.accentOn
+                        : theme.colors.textSecondary
+                    }
+                  />
+                  <Typography
+                    variant="caption"
+                    weight={selected ? 'bold' : 'semibold'}
+                    color={selected ? 'accentOn' : 'textPrimary'}
+                  >
+                    {cat.name}
+                  </Typography>
+                </Pressable>
+              );
+            })}
+            <Pressable
+              onPress={() => {
+                haptics.light();
+                setShowCustomCategory(true);
+              }}
+              style={[
+                styles.categoryChip,
+                showCustomCategory
+                  ? {
+                      backgroundColor: theme.colors.accent,
+                      borderColor: theme.colors.accent,
+                    }
+                  : {
                       backgroundColor: theme.colors.surfaceElevated,
                       borderColor: theme.colors.border,
                     },
-                  ]}
-                >
-                  <AppIcon
-                    name="file-text"
-                    size={20}
-                    color={theme.colors.accent}
-                  />
-                </View>
-                <View>
-                  <Typography variant="h3" weight="bold" color="textPrimary">
-                    {initialBill ? 'Edit Recurring Bill' : 'Add Recurring Bill'}
-                  </Typography>
-                  <Typography variant="caption" color="textSecondary">
-                    Track your upcoming payment deadlines
-                  </Typography>
-                </View>
-              </View>
-
-              <Pressable
-                onPress={() => {
-                  haptics.light();
-                  onClose();
-                }}
-                style={[
-                  styles.closeBtn,
-                  {
-                    backgroundColor: theme.isDark
-                      ? 'rgba(255,255,255,0.08)'
-                      : 'rgba(0,0,0,0.05)',
-                  },
-                ]}
-                hitSlop={10}
-              >
-                <AppIcon
-                  name="x"
-                  size={16}
-                  color={theme.colors.textSecondary}
-                />
-              </Pressable>
-            </View>
-
-            {/* Scrollable Form Content */}
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.formContent}
-              keyboardShouldPersistTaps="handled"
+              ]}
             >
-              {/* Bill Name */}
-              <View style={styles.fieldWrap}>
-                <Typography
-                  variant="caption"
-                  weight="bold"
-                  color="textSecondary"
-                  style={{
-                    textTransform: 'uppercase',
-                    letterSpacing: 0.5,
-                    marginBottom: theme.spacing[1],
-                  }}
-                >
-                  BILL NAME
-                </Typography>
-                <View
-                  style={[
-                    styles.inputBox,
-                    {
-                      backgroundColor: theme.isDark
-                        ? 'rgba(255,255,255,0.05)'
-                        : 'rgba(255,255,255,0.85)',
-                      borderColor: theme.colors.border,
-                    },
-                  ]}
-                >
-                  <AppIcon
-                    name="file-text"
-                    size={16}
-                    color={theme.colors.textTertiary}
-                    style={styles.inputIcon}
-                  />
-                  <TextInput
-                    style={[styles.input, { color: theme.colors.textPrimary }]}
-                    placeholder="e.g. Electricity, Netflix, Wifi"
-                    placeholderTextColor={theme.colors.textTertiary}
-                    value={title}
-                    onChangeText={setTitle}
-                  />
-                </View>
-              </View>
-
-              {/* Amount */}
-              <View style={styles.fieldWrap}>
-                <Typography
-                  variant="caption"
-                  weight="bold"
-                  color="textSecondary"
-                  style={{
-                    textTransform: 'uppercase',
-                    letterSpacing: 0.5,
-                    marginBottom: theme.spacing[1],
-                  }}
-                >
-                  AMOUNT (₹)
-                </Typography>
-                <View
-                  style={[
-                    styles.inputBox,
-                    {
-                      backgroundColor: theme.isDark
-                        ? 'rgba(255,255,255,0.05)'
-                        : 'rgba(255,255,255,0.85)',
-                      borderColor: theme.colors.border,
-                    },
-                  ]}
-                >
-                  <AppIcon
-                    name="banknote"
-                    size={16}
-                    color={theme.colors.textTertiary}
-                    style={styles.inputIcon}
-                  />
-                  <TextInput
-                    style={[styles.input, { color: theme.colors.textPrimary }]}
-                    placeholder="0.00"
-                    placeholderTextColor={theme.colors.textTertiary}
-                    keyboardType="decimal-pad"
-                    value={amount}
-                    onChangeText={setAmount}
-                  />
-                </View>
-              </View>
-
-              {/* Category Chips */}
-              <View style={styles.fieldWrap}>
-                <Typography
-                  variant="caption"
-                  weight="bold"
-                  color="textSecondary"
-                  style={{
-                    textTransform: 'uppercase',
-                    letterSpacing: 0.5,
-                    marginBottom: theme.spacing[1],
-                  }}
-                >
-                  CATEGORY
-                </Typography>
-                <View style={styles.chipRow}>
-                  {PREDEFINED_CATEGORIES.map(cat => {
-                    const selected =
-                      !showCustomCategory && category === cat.name;
-                    return (
-                      <Pressable
-                        key={cat.name}
-                        onPress={() => {
-                          haptics.light();
-                          setShowCustomCategory(false);
-                          setCategory(cat.name);
-                        }}
-                        style={[
-                          styles.categoryChip,
-                          selected
-                            ? {
-                                backgroundColor: theme.colors.accent,
-                                borderColor: theme.colors.accent,
-                              }
-                            : {
-                                backgroundColor: theme.colors.surfaceElevated,
-                                borderColor: theme.colors.border,
-                              },
-                        ]}
-                      >
-                        <AppIcon
-                          name={cat.icon as any}
-                          size={12}
-                          color={
-                            selected
-                              ? theme.colors.accentOn
-                              : theme.colors.textSecondary
-                          }
-                        />
-                        <Typography
-                          variant="caption"
-                          weight={selected ? 'bold' : 'semibold'}
-                          color={selected ? 'accentOn' : 'textPrimary'}
-                        >
-                          {cat.name}
-                        </Typography>
-                      </Pressable>
-                    );
-                  })}
-                  <Pressable
-                    onPress={() => {
-                      haptics.light();
-                      setShowCustomCategory(true);
-                    }}
-                    style={[
-                      styles.categoryChip,
-                      showCustomCategory
-                        ? {
-                            backgroundColor: theme.colors.accent,
-                            borderColor: theme.colors.accent,
-                          }
-                        : {
-                            backgroundColor: theme.colors.surfaceElevated,
-                            borderColor: theme.colors.border,
-                          },
-                    ]}
-                  >
-                    <Typography
-                      variant="caption"
-                      weight={showCustomCategory ? 'bold' : 'semibold'}
-                      color={showCustomCategory ? 'accentOn' : 'textPrimary'}
-                    >
-                      + Custom
-                    </Typography>
-                  </Pressable>
-                </View>
-
-                {showCustomCategory && (
-                  <View
-                    style={[
-                      styles.inputBox,
-                      {
-                        marginTop: theme.spacing[2],
-                        backgroundColor: theme.isDark
-                          ? 'rgba(255,255,255,0.05)'
-                          : 'rgba(255,255,255,0.85)',
-                        borderColor: theme.colors.border,
-                      },
-                    ]}
-                  >
-                    <TextInput
-                      style={[
-                        styles.input,
-                        { color: theme.colors.textPrimary },
-                      ]}
-                      placeholder="Enter custom category name"
-                      placeholderTextColor={theme.colors.textTertiary}
-                      value={customCategory}
-                      onChangeText={setCustomCategory}
-                      autoFocus
-                    />
-                  </View>
-                )}
-              </View>
-
-              {/* Due Date & Reminder Grid */}
-              <View style={styles.twoColGrid}>
-                {/* Due Date */}
-                <View style={styles.col}>
-                  <Typography
-                    variant="caption"
-                    weight="bold"
-                    color="textSecondary"
-                    style={{
-                      textTransform: 'uppercase',
-                      letterSpacing: 0.5,
-                      marginBottom: theme.spacing[1],
-                    }}
-                  >
-                    NEXT DUE DATE
-                  </Typography>
-                  <View
-                    style={[
-                      styles.inputBox,
-                      {
-                        backgroundColor: theme.isDark
-                          ? 'rgba(255,255,255,0.05)'
-                          : 'rgba(255,255,255,0.85)',
-                        borderColor: theme.colors.border,
-                      },
-                    ]}
-                  >
-                    <AppIcon
-                      name="calendar"
-                      size={16}
-                      color={theme.colors.textTertiary}
-                      style={styles.inputIcon}
-                    />
-                    {Platform.OS === 'web' ? (
-                      /* @ts-ignore */
-                      <input
-                        type="date"
-                        value={format(dueDate, 'yyyy-MM-dd')}
-                        onChange={(e: any) => {
-                          if (e.target.value) {
-                            const d = new Date(e.target.value);
-                            if (!isNaN(d.getTime())) setDueDate(d);
-                          }
-                        }}
-                        style={
-                          {
-                            flex: 1,
-                            backgroundColor: 'transparent',
-                            border: 'none',
-                            color: theme.colors.textPrimary,
-                            fontSize: theme.typography.fontSize.sm,
-                            fontWeight: theme.typography.fontWeight.semibold,
-                            outline: 'none',
-                            colorScheme: theme.isDark ? 'dark' : 'light',
-                            fontFamily: theme.typography.fontFamily.sans,
-                            cursor: 'pointer',
-                          } as any
-                        }
-                      />
-                    ) : (
-                      <Pressable
-                        onPress={() => {
-                          haptics.light();
-                          setShowDatePicker(true);
-                        }}
-                        style={{ flex: 1 }}
-                      >
-                        <Typography
-                          variant="bodySm"
-                          weight="semibold"
-                          color="textPrimary"
-                        >
-                          {format(dueDate, 'MMM d, yyyy')}
-                        </Typography>
-                      </Pressable>
-                    )}
-                  </View>
-                </View>
-
-                {/* Reminder Days */}
-                <View style={styles.col}>
-                  <Typography
-                    variant="caption"
-                    weight="bold"
-                    color="textSecondary"
-                    style={{
-                      textTransform: 'uppercase',
-                      letterSpacing: 0.5,
-                      marginBottom: theme.spacing[1],
-                    }}
-                  >
-                    REMIND DAYS BEFORE
-                  </Typography>
-                  <View
-                    style={[
-                      styles.inputBox,
-                      {
-                        backgroundColor: theme.isDark
-                          ? 'rgba(255,255,255,0.05)'
-                          : 'rgba(255,255,255,0.85)',
-                        borderColor: theme.colors.border,
-                      },
-                    ]}
-                  >
-                    <AppIcon
-                      name="bell"
-                      size={16}
-                      color={theme.colors.textTertiary}
-                      style={styles.inputIcon}
-                    />
-                    <TextInput
-                      style={[
-                        styles.input,
-                        { color: theme.colors.textPrimary },
-                      ]}
-                      placeholder="3"
-                      placeholderTextColor={theme.colors.textTertiary}
-                      keyboardType="number-pad"
-                      value={reminderDays}
-                      onChangeText={setReminderDays}
-                    />
-                  </View>
-                </View>
-              </View>
-
-              {/* Frequency */}
-              <View style={styles.fieldWrap}>
-                <Typography
-                  variant="caption"
-                  weight="bold"
-                  color="textSecondary"
-                  style={{
-                    textTransform: 'uppercase',
-                    letterSpacing: 0.5,
-                    marginBottom: theme.spacing[1],
-                  }}
-                >
-                  BILL FREQUENCY
-                </Typography>
-                <View style={styles.chipRow}>
-                  {FREQUENCIES.map(f => {
-                    const selected = frequency === f.key;
-                    return (
-                      <Pressable
-                        key={f.key}
-                        onPress={() => {
-                          haptics.light();
-                          setFrequency(f.key);
-                        }}
-                        style={[
-                          styles.frequencyChip,
-                          selected
-                            ? {
-                                backgroundColor: theme.colors.accent,
-                                borderColor: theme.colors.accent,
-                              }
-                            : {
-                                backgroundColor: theme.colors.surfaceElevated,
-                                borderColor: theme.colors.border,
-                              },
-                        ]}
-                      >
-                        <Typography
-                          variant="caption"
-                          weight={selected ? 'bold' : 'semibold'}
-                          color={selected ? 'accentOn' : 'textPrimary'}
-                        >
-                          {f.label}
-                        </Typography>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
-
-              {/* Auto Pay Switch */}
-              <View
-                style={[
-                  styles.autoPayRow,
-                  { borderColor: theme.colors.border },
-                ]}
+              <Typography
+                variant="caption"
+                weight={showCustomCategory ? 'bold' : 'semibold'}
+                color={showCustomCategory ? 'accentOn' : 'textPrimary'}
               >
-                <View style={{ flex: 1, gap: theme.spacing[1] }}>
+                + Custom
+              </Typography>
+            </Pressable>
+          </View>
+
+          {showCustomCategory && (
+            <View
+              style={[
+                styles.inputBox,
+                {
+                  marginTop: theme.spacing[2],
+                  backgroundColor: theme.isDark
+                    ? 'rgba(255,255,255,0.05)'
+                    : 'rgba(255,255,255,0.85)',
+                  borderColor: theme.colors.border,
+                },
+              ]}
+            >
+              <TextInput
+                style={[styles.input, { color: theme.colors.textPrimary }]}
+                placeholder="Enter custom category name"
+                placeholderTextColor={theme.colors.textTertiary}
+                value={customCategory}
+                onChangeText={setCustomCategory}
+                autoFocus
+              />
+            </View>
+          )}
+        </View>
+
+        {/* Due Date & Reminder Grid */}
+        <View style={styles.twoColGrid}>
+          {/* Due Date */}
+          <View style={styles.col}>
+            <Typography
+              variant="caption"
+              weight="bold"
+              color="textSecondary"
+              style={{
+                textTransform: 'uppercase',
+                letterSpacing: 0.5,
+                marginBottom: theme.spacing[1],
+              }}
+            >
+              NEXT DUE DATE
+            </Typography>
+            <View
+              style={[
+                styles.inputBox,
+                {
+                  backgroundColor: theme.isDark
+                    ? 'rgba(255,255,255,0.05)'
+                    : 'rgba(255,255,255,0.85)',
+                  borderColor: theme.colors.border,
+                },
+              ]}
+            >
+              <AppIcon
+                name="calendar"
+                size={16}
+                color={theme.colors.textTertiary}
+                style={styles.inputIcon}
+              />
+              {Platform.OS === 'web' ? (
+                /* @ts-ignore */
+                <input
+                  type="date"
+                  value={format(dueDate, 'yyyy-MM-dd')}
+                  onChange={(e: any) => {
+                    if (e.target.value) {
+                      const d = new Date(e.target.value);
+                      if (!isNaN(d.getTime())) setDueDate(d);
+                    }
+                  }}
+                  style={
+                    {
+                      flex: 1,
+                      backgroundColor: 'transparent',
+                      border: 'none',
+                      color: theme.colors.textPrimary,
+                      fontSize: theme.typography.fontSize.sm,
+                      fontWeight: theme.typography.fontWeight.semibold,
+                      outline: 'none',
+                      colorScheme: theme.isDark ? 'dark' : 'light',
+                      fontFamily: theme.typography.fontFamily.sans,
+                      cursor: 'pointer',
+                    } as any
+                  }
+                />
+              ) : (
+                <Pressable
+                  onPress={() => {
+                    haptics.light();
+                    setShowDatePicker(true);
+                  }}
+                  style={{ flex: 1 }}
+                >
                   <Typography
                     variant="bodySm"
                     weight="semibold"
                     color="textPrimary"
                   >
-                    Auto-Debit Configured
+                    {format(dueDate, 'MMM d, yyyy')}
                   </Typography>
-                  <Typography variant="caption" color="textTertiary">
-                    Bill is deducted automatically from bank/card
-                  </Typography>
-                </View>
-                <Switch
-                  value={autoPay}
-                  onValueChange={val => {
-                    haptics.light();
-                    setAutoPay(val);
-                  }}
-                  trackColor={{
-                    false: theme.colors.border,
-                    true: theme.colors.accent,
-                  }}
-                  thumbColor="#FFF"
-                />
-              </View>
-            </ScrollView>
+                </Pressable>
+              )}
+            </View>
+          </View>
 
-            {/* Footer */}
-            <View
-              style={[styles.footer, { borderTopColor: theme.colors.border }]}
+          {/* Reminder Days */}
+          <View style={styles.col}>
+            <Typography
+              variant="caption"
+              weight="bold"
+              color="textSecondary"
+              style={{
+                textTransform: 'uppercase',
+                letterSpacing: 0.5,
+                marginBottom: theme.spacing[1],
+              }}
             >
-              <Pressable
-                onPress={() => {
-                  haptics.light();
-                  onClose();
-                }}
-                style={[styles.cancelBtn, { borderColor: theme.colors.border }]}
-              >
-                <Typography
-                  variant="bodySm"
-                  weight="semibold"
-                  color="textSecondary"
-                >
-                  Cancel
-                </Typography>
-              </Pressable>
+              REMIND DAYS BEFORE
+            </Typography>
+            <View
+              style={[
+                styles.inputBox,
+                {
+                  backgroundColor: theme.isDark
+                    ? 'rgba(255,255,255,0.05)'
+                    : 'rgba(255,255,255,0.85)',
+                  borderColor: theme.colors.border,
+                },
+              ]}
+            >
+              <AppIcon
+                name="bell"
+                size={16}
+                color={theme.colors.textTertiary}
+                style={styles.inputIcon}
+              />
+              <TextInput
+                style={[styles.input, { color: theme.colors.textPrimary }]}
+                placeholder="3"
+                placeholderTextColor={theme.colors.textTertiary}
+                keyboardType="number-pad"
+                value={reminderDays}
+                onChangeText={setReminderDays}
+              />
+            </View>
+          </View>
+        </View>
 
-              <Pressable
-                onPress={handleSave}
-                disabled={isPending}
-                style={[styles.saveBtnWrap, isPending && { opacity: 0.7 }]}
-              >
-                <View
+        {/* Frequency */}
+        <View style={styles.fieldWrap}>
+          <Typography
+            variant="caption"
+            weight="bold"
+            color="textSecondary"
+            style={{
+              textTransform: 'uppercase',
+              letterSpacing: 0.5,
+              marginBottom: theme.spacing[1],
+            }}
+          >
+            BILL FREQUENCY
+          </Typography>
+          <View style={styles.chipRow}>
+            {FREQUENCIES.map(f => {
+              const selected = frequency === f.key;
+              return (
+                <Pressable
+                  key={f.key}
+                  onPress={() => {
+                    haptics.light();
+                    setFrequency(f.key);
+                  }}
                   style={[
-                    styles.saveBtn,
-                    { backgroundColor: theme.colors.accent },
+                    styles.frequencyChip,
+                    selected
+                      ? {
+                          backgroundColor: theme.colors.accent,
+                          borderColor: theme.colors.accent,
+                        }
+                      : {
+                          backgroundColor: theme.colors.surfaceElevated,
+                          borderColor: theme.colors.border,
+                        },
                   ]}
                 >
-                  {isPending ? (
-                    <GlobalLoader
-                      variant="inline"
-                      color={theme.colors.accentOn}
-                      size="small"
-                    />
-                  ) : (
-                    <>
-                      <AppIcon
-                        name="check"
-                        size={16}
-                        color={theme.colors.accentOn}
-                      />
-                      <Typography
-                        variant="bodySm"
-                        weight="bold"
-                        color="accentOn"
-                      >
-                        {initialBill ? 'Update Bill' : 'Save Bill'}
-                      </Typography>
-                    </>
-                  )}
-                </View>
-              </Pressable>
-            </View>
+                  <Typography
+                    variant="caption"
+                    weight={selected ? 'bold' : 'semibold'}
+                    color={selected ? 'accentOn' : 'textPrimary'}
+                  >
+                    {f.label}
+                  </Typography>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
 
-            {Platform.OS !== 'web' && showDatePicker && (
-              <DateTimePicker
-                value={dueDate}
-                mode="date"
-                display="default"
-                onChange={(_, selectedDate) => {
-                  setShowDatePicker(false);
-                  if (selectedDate) setDueDate(selectedDate);
-                }}
-              />
-            )}
-          </Card>
-        </Animated.View>
-      </KeyboardAvoidingView>
-    </Modal>
+        {/* Auto Pay Switch */}
+        <View style={[styles.autoPayRow, { borderColor: theme.colors.border }]}>
+          <View style={{ flex: 1, gap: theme.spacing[1] }}>
+            <Typography variant="bodySm" weight="semibold" color="textPrimary">
+              Auto-Debit Configured
+            </Typography>
+            <Typography variant="caption" color="textTertiary">
+              Bill is deducted automatically from bank/card
+            </Typography>
+          </View>
+          <Switch
+            value={autoPay}
+            onValueChange={val => {
+              haptics.light();
+              setAutoPay(val);
+            }}
+            trackColor={{
+              false: theme.colors.border,
+              true: theme.colors.accent,
+            }}
+            thumbColor="#FFF"
+          />
+        </View>
+      </View>
+
+      {Platform.OS !== 'web' && showDatePicker && (
+        <DateTimePicker
+          value={dueDate}
+          mode="date"
+          display="default"
+          onChange={(_, selectedDate) => {
+            setShowDatePicker(false);
+            if (selectedDate) setDueDate(selectedDate);
+          }}
+        />
+      )}
+    </BottomSheet>
   );
 }
 

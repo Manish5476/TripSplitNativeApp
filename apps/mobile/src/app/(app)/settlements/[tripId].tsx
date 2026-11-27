@@ -5,11 +5,9 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  Alert,
   Platform,
   useWindowDimensions,
   Pressable,
-  Modal,
   TextInput,
   RefreshControl,
 } from 'react-native';
@@ -22,6 +20,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import GlobalLoader from '../../../components/common/GlobalLoader';
 import AppIcon from '../../../components/common/AppIcon';
 import { GlobalBackground } from '../../../components/ui/GlobalBackground';
+import { BottomSheet } from '../../../components/ui/BottomSheet';
+import { CenterDialog } from '../../../components/ui/CenterDialog';
 import { Card } from '../../../components/ui/Card';
 import { Avatar } from '../../../components/ui/Avatar';
 import { EmptyState } from '../../../components/ui/EmptyState';
@@ -1251,522 +1251,306 @@ export default function SettlementScreen() {
         </View>
       </ScrollView>
 
-      {/* REJECT PAYMENT MODAL */}
-      <Modal
+      {/* REJECT PAYMENT SHEET */}
+      <BottomSheet
         visible={rejectModalVisible}
-        animationType="fade"
-        transparent={true}
-        onRequestClose={() => setRejectModalVisible(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View
-            style={[
-              styles.modalCard,
-              { backgroundColor: theme.colors.surface },
-            ]}
-          >
-            <Text
-              style={[styles.modalTitle, { color: theme.colors.textPrimary }]}
-            >
-              Reject Payment Claim
-            </Text>
-            <Text
-              style={[styles.modalSub, { color: theme.colors.textSecondary }]}
-            >
-              Let the payer know why this payment wasn't confirmed so they can
-              retry.
-            </Text>
-
-            <TextInput
+        onClose={() => setRejectModalVisible(false)}
+        title="Reject Payment Claim"
+        subtitle="Let the payer know why this payment wasn't confirmed so they can retry."
+        snapPoints={['55%']}
+        scrollable={false}
+        testID="settlement-reject-sheet"
+        footer={
+          <View style={styles.modalActionRow}>
+            <Pressable
+              onPress={() => setRejectModalVisible(false)}
               style={[
-                styles.reasonInput,
-                {
-                  color: theme.colors.textPrimary,
-                  backgroundColor: theme.colors.background,
-                  borderColor: theme.isDark
-                    ? 'rgba(255,255,255,0.08)'
-                    : 'rgba(0,0,0,0.06)',
-                },
+                styles.modalCancelBtn,
+                { borderColor: theme.colors.border },
               ]}
-              placeholder="e.g. Funds not reflected in bank account yet..."
-              placeholderTextColor={theme.colors.textTertiary}
-              value={rejectReason}
-              onChangeText={setRejectReason}
-              multiline
-              numberOfLines={3}
-            />
-
-            <View style={styles.modalActionRow}>
-              <Pressable
-                onPress={() => setRejectModalVisible(false)}
+            >
+              <Text
                 style={[
-                  styles.modalCancelBtn,
-                  { borderColor: theme.colors.borderLight },
+                  styles.modalCancelText,
+                  { color: theme.colors.textPrimary },
                 ]}
               >
-                <Text
-                  style={[
-                    styles.modalCancelText,
-                    { color: theme.colors.textPrimary },
-                  ]}
-                >
-                  Cancel
-                </Text>
-              </Pressable>
+                Cancel
+              </Text>
+            </Pressable>
 
-              <Pressable
-                onPress={handleExecuteReject}
-                style={[styles.modalConfirmBtn, { backgroundColor: '#EF4444' }]}
-              >
-                <Text style={styles.modalConfirmText}>Reject Claim</Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* TIMELINE HISTORY MODAL */}
-      <Modal
-        visible={showHistory}
-        animationType="fade"
-        transparent={true}
-        onRequestClose={() => setShowHistory(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={() => setShowHistory(false)}
-          />
-          <View
-            style={[
-              styles.historyModalCard,
-              { backgroundColor: theme.colors.surface },
-            ]}
-          >
-            {/* Modal Header */}
-            <View style={styles.historyModalHeader}>
-              <View
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}
-              >
-                <View
-                  style={[
-                    styles.panelIconWrap,
-                    {
-                      backgroundColor: theme.colors.surfaceElevated,
-                      borderWidth: 1,
-                      borderColor: theme.colors.border,
-                    },
-                  ]}
-                >
-                  <AppIcon name="clock" size={16} color={theme.colors.accent} />
-                </View>
-                <View>
-                  <Text
-                    style={[
-                      styles.panelTitle,
-                      { color: theme.colors.textPrimary },
-                    ]}
-                  >
-                    Settlement Timeline
-                  </Text>
-                  <Text
-                    style={[
-                      styles.panelSub,
-                      { color: theme.colors.textTertiary },
-                    ]}
-                  >
-                    {settlementHistory.length} recorded audit events
-                  </Text>
-                </View>
-              </View>
-
-              <Pressable
-                onPress={() => setShowHistory(false)}
-                hitSlop={8}
-                style={styles.modalCloseCircle}
-              >
-                <AppIcon
-                  name="x"
-                  size={16}
-                  color={theme.colors.textSecondary}
-                />
-              </Pressable>
-            </View>
-
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.historyScroll}
+            <Pressable
+              onPress={handleExecuteReject}
+              style={[
+                styles.modalConfirmBtn,
+                { backgroundColor: theme.colors.negative },
+              ]}
             >
-              {isLoadingHistory ? (
-                <View style={styles.historyLoadingBox}>
-                  <GlobalLoader
-                    variant="inline"
-                    size="small"
-                    color={theme.colors.primary}
-                  />
-                  <Text
-                    style={{ fontSize: 13, color: theme.colors.textSecondary }}
-                  >
-                    Fetching event timeline...
-                  </Text>
-                </View>
-              ) : settlementHistory.length === 0 ? (
-                <View style={styles.historyEmptyBox}>
-                  <AppIcon
-                    name="calendar"
-                    size={28}
-                    color={theme.colors.textTertiary}
-                  />
-                  <Text
-                    style={[
-                      styles.emptyTitle,
-                      { color: theme.colors.textPrimary, marginTop: 8 },
-                    ]}
-                  >
-                    No Settlement Events
-                  </Text>
-                  <Text
-                    style={[
-                      styles.emptySub,
-                      { color: theme.colors.textTertiary },
-                    ]}
-                  >
-                    Transfers, confirmations, and re-calculations will appear
-                    here.
-                  </Text>
-                </View>
-              ) : (
-                <View style={styles.timelineList}>
-                  {settlementHistory.map((h: any, idx: number) => {
-                    const isConfirmed = h.action === 'payment_confirmed';
-                    const isInitiated =
-                      h.action === 'payment_initiated' ||
-                      h.action === 'settle_all_initiated';
-                    const isRejected = h.action === 'payment_rejected';
-                    const isDisputed = h.action === 'payment_disputed';
-                    const isCalculated = h.action === 'calculated';
-                    const isReverted = h.action === 'payment_reverted';
+              <Text style={styles.modalConfirmText}>Reject Claim</Text>
+            </Pressable>
+          </View>
+        }
+      >
+        <TextInput
+          style={[
+            styles.reasonInput,
+            {
+              color: theme.colors.textPrimary,
+              backgroundColor: theme.colors.surfaceElevated,
+              borderColor: theme.colors.border,
+            },
+          ]}
+          placeholder="e.g. Funds not reflected in bank account yet..."
+          placeholderTextColor={theme.colors.textTertiary}
+          value={rejectReason}
+          onChangeText={setRejectReason}
+          multiline
+          numberOfLines={3}
+        />
+      </BottomSheet>
 
-                    const iconName = isConfirmed
-                      ? 'check-circle'
-                      : isInitiated
-                        ? 'send'
-                        : isRejected
-                          ? 'x-circle'
-                          : isDisputed
-                            ? 'alert-triangle'
-                            : isCalculated
-                              ? 'zap'
-                              : isReverted
-                                ? 'rotate-ccw'
-                                : 'clock';
+      {/* TIMELINE HISTORY SHEET */}
+      <BottomSheet
+        visible={showHistory}
+        onClose={() => setShowHistory(false)}
+        title="Settlement Timeline"
+        subtitle={`${settlementHistory.length} recorded audit events`}
+        snapPoints={['75%', '92%']}
+        scrollable={false}
+        testID="settlement-history-sheet"
+      >
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.historyScroll}
+        >
+          {isLoadingHistory ? (
+            <View style={styles.historyLoadingBox}>
+              <GlobalLoader
+                variant="inline"
+                size="small"
+                color={theme.colors.primary}
+              />
+              <Text style={{ fontSize: 13, color: theme.colors.textSecondary }}>
+                Fetching event timeline...
+              </Text>
+            </View>
+          ) : settlementHistory.length === 0 ? (
+            <View style={styles.historyEmptyBox}>
+              <AppIcon
+                name="calendar"
+                size={28}
+                color={theme.colors.textTertiary}
+              />
+              <Text
+                style={[
+                  styles.emptyTitle,
+                  { color: theme.colors.textPrimary, marginTop: 8 },
+                ]}
+              >
+                No Settlement Events
+              </Text>
+              <Text
+                style={[styles.emptySub, { color: theme.colors.textTertiary }]}
+              >
+                Transfers, confirmations, and re-calculations will appear here.
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.timelineList}>
+              {settlementHistory.map((h: any, idx: number) => {
+                const isConfirmed = h.action === 'payment_confirmed';
+                const isInitiated =
+                  h.action === 'payment_initiated' ||
+                  h.action === 'settle_all_initiated';
+                const isRejected = h.action === 'payment_rejected';
+                const isDisputed = h.action === 'payment_disputed';
+                const isCalculated = h.action === 'calculated';
+                const isReverted = h.action === 'payment_reverted';
 
-                    const iconColor = isConfirmed
-                      ? theme.colors.positive
-                      : isInitiated
-                        ? theme.colors.accent
-                        : isRejected
-                          ? theme.colors.negative
-                          : isDisputed
-                            ? theme.colors.warning
-                            : isCalculated
-                              ? '#06B6D4'
-                              : isReverted
-                                ? '#8B5CF6'
-                                : theme.colors.textSecondary;
+                const iconName = isConfirmed
+                  ? 'check-circle'
+                  : isInitiated
+                    ? 'send'
+                    : isRejected
+                      ? 'x-circle'
+                      : isDisputed
+                        ? 'alert-triangle'
+                        : isCalculated
+                          ? 'zap'
+                          : isReverted
+                            ? 'rotate-ccw'
+                            : 'clock';
 
-                    const actionLabel =
-                      h.action === 'calculated'
-                        ? 'Balances Recalculated'
-                        : h.action === 'payment_initiated'
-                          ? 'Payment Dispatched'
-                          : h.action === 'settle_all_initiated'
-                            ? 'Bulk Payments Dispatched'
-                            : h.action === 'payment_confirmed'
-                              ? 'Payment Confirmed'
-                              : h.action === 'payment_rejected'
-                                ? 'Payment Rejected'
-                                : h.action === 'payment_disputed'
-                                  ? 'Dispute Flagged'
-                                  : h.action === 'payment_reverted'
-                                    ? 'Payment Reverted'
-                                    : h.action;
+                const iconColor = isConfirmed
+                  ? theme.colors.positive
+                  : isInitiated
+                    ? theme.colors.accent
+                    : isRejected
+                      ? theme.colors.negative
+                      : isDisputed
+                        ? theme.colors.warning
+                        : isCalculated
+                          ? '#06B6D4'
+                          : isReverted
+                            ? '#8B5CF6'
+                            : theme.colors.textSecondary;
 
-                    return (
-                      <View key={idx} style={styles.timelineItem}>
-                        <View
+                const actionLabel =
+                  h.action === 'calculated'
+                    ? 'Balances Recalculated'
+                    : h.action === 'payment_initiated'
+                      ? 'Payment Dispatched'
+                      : h.action === 'settle_all_initiated'
+                        ? 'Bulk Payments Dispatched'
+                        : h.action === 'payment_confirmed'
+                          ? 'Payment Confirmed'
+                          : h.action === 'payment_rejected'
+                            ? 'Payment Rejected'
+                            : h.action === 'payment_disputed'
+                              ? 'Dispute Flagged'
+                              : h.action === 'payment_reverted'
+                                ? 'Payment Reverted'
+                                : h.action;
+
+                return (
+                  <View key={idx} style={styles.timelineItem}>
+                    <View
+                      style={[
+                        styles.timelineIconAura,
+                        { backgroundColor: `${iconColor}15` },
+                      ]}
+                    >
+                      <AppIcon
+                        name={iconName as any}
+                        size={13}
+                        color={iconColor}
+                      />
+                    </View>
+                    <View
+                      style={[
+                        styles.timelineCard,
+                        { backgroundColor: theme.colors.background },
+                      ]}
+                    >
+                      <View style={styles.timelineCardTop}>
+                        <Text
                           style={[
-                            styles.timelineIconAura,
-                            { backgroundColor: `${iconColor}15` },
+                            styles.timelineActionTitle,
+                            { color: theme.colors.textPrimary },
                           ]}
                         >
-                          <AppIcon
-                            name={iconName as any}
-                            size={13}
-                            color={iconColor}
-                          />
-                        </View>
-                        <View
-                          style={[
-                            styles.timelineCard,
-                            { backgroundColor: theme.colors.background },
-                          ]}
-                        >
-                          <View style={styles.timelineCardTop}>
-                            <Text
-                              style={[
-                                styles.timelineActionTitle,
-                                { color: theme.colors.textPrimary },
-                              ]}
-                            >
-                              {actionLabel}
-                            </Text>
-                            {h.amount ? (
-                              <Text
-                                style={[
-                                  styles.timelineAmountText,
-                                  { color: iconColor },
-                                ]}
-                              >
-                                {formatCurrency(
-                                  Number(h.amount) || 0,
-                                  baseCurrency,
-                                )}
-                              </Text>
-                            ) : null}
-                          </View>
+                          {actionLabel}
+                        </Text>
+                        {h.amount ? (
                           <Text
                             style={[
-                              styles.timelineDateText,
-                              { color: theme.colors.textTertiary },
+                              styles.timelineAmountText,
+                              { color: iconColor },
                             ]}
                           >
-                            By {h.actorName || 'System'} ·{' '}
-                            {h.timestamp
-                              ? format(new Date(h.timestamp), 'MMM d, h:mm a')
-                              : 'Recent'}
+                            {formatCurrency(
+                              Number(h.amount) || 0,
+                              baseCurrency,
+                            )}
                           </Text>
-                          {h.metadata?.reason ? (
-                            <Text
-                              style={[
-                                styles.timelineReasonText,
-                                { color: theme.colors.danger },
-                              ]}
-                            >
-                              Reason: {h.metadata.reason}
-                            </Text>
-                          ) : null}
-                        </View>
+                        ) : null}
                       </View>
-                    );
-                  })}
-                </View>
-              )}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
+                      <Text
+                        style={[
+                          styles.timelineDateText,
+                          { color: theme.colors.textTertiary },
+                        ]}
+                      >
+                        By {h.actorName || 'System'} ·{' '}
+                        {h.timestamp
+                          ? format(new Date(h.timestamp), 'MMM d, h:mm a')
+                          : 'Recent'}
+                      </Text>
+                      {h.metadata?.reason ? (
+                        <Text
+                          style={[
+                            styles.timelineReasonText,
+                            { color: theme.colors.danger },
+                          ]}
+                        >
+                          Reason: {h.metadata.reason}
+                        </Text>
+                      ) : null}
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          )}
+        </ScrollView>
+      </BottomSheet>
 
-      {/* PREMIUM NOTICE / CONFIRMATION MODAL */}
-      <Modal
+      {/* NOTICE / CONFIRMATION DIALOG */}
+      <CenterDialog
         visible={!!noticeModal?.visible}
-        animationType="fade"
-        transparent={true}
-        onRequestClose={() => setNoticeModal(null)}
+        onClose={() => setNoticeModal(null)}
+        title={noticeModal?.title}
+        description={noticeModal?.message}
+        tone={
+          noticeModal?.type === 'dispute'
+            ? 'destructive'
+            : noticeModal?.type === 'warning'
+              ? 'warning'
+              : 'success'
+        }
+        primaryAction={
+          noticeModal
+            ? {
+                label: noticeModal.primaryActionText,
+                variant:
+                  noticeModal.type === 'dispute' ? 'destructive' : 'primary',
+                onPress: () => {
+                  haptics.selection();
+                  noticeModal.onPrimary();
+                },
+              }
+            : undefined
+        }
+        secondaryAction={
+          noticeModal?.secondaryActionText
+            ? {
+                label: noticeModal.secondaryActionText,
+                onPress: () => {
+                  haptics.light();
+                  if (noticeModal.onSecondary) {
+                    noticeModal.onSecondary();
+                  } else {
+                    setNoticeModal(null);
+                  }
+                },
+              }
+            : undefined
+        }
+        testID="settlement-notice-dialog"
       >
-        <View style={styles.modalOverlay}>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={() => setNoticeModal(null)}
-          />
+        {noticeModal?.subMessage ? (
           <View
-            style={[
-              styles.modalCard,
-              {
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.border,
-                borderWidth: 1,
-                padding: 24,
-                borderRadius: 24,
-                maxWidth: 400,
-                alignSelf: 'center',
-              },
-            ]}
+            style={{
+              backgroundColor: theme.colors.surfaceElevated,
+              padding: 12,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: theme.colors.border,
+            }}
           >
-            {/* Top Icon Badge */}
-            <View
+            <Text
               style={{
-                width: 52,
-                height: 52,
-                borderRadius: 26,
-                backgroundColor:
-                  noticeModal?.type === 'warning'
-                    ? 'rgba(245,158,11,0.15)'
-                    : noticeModal?.type === 'upi'
-                      ? 'rgba(16,185,129,0.15)'
-                      : noticeModal?.type === 'dispute'
-                        ? 'rgba(239,68,68,0.15)'
-                        : theme.colors.surfaceElevated,
-                borderWidth:
-                  noticeModal?.type === 'warning' ||
-                  noticeModal?.type === 'upi' ||
-                  noticeModal?.type === 'dispute'
-                    ? 0
-                    : 1,
-                borderColor: theme.colors.border,
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginBottom: 16,
-                alignSelf: 'center',
+                color: theme.colors.textSecondary,
+                fontSize: 12,
+                lineHeight: 18,
+                textAlign: 'center',
               }}
             >
-              <AppIcon
-                name={
-                  noticeModal?.type === 'warning'
-                    ? 'alert-circle'
-                    : noticeModal?.type === 'upi'
-                      ? 'smartphone'
-                      : noticeModal?.type === 'dispute'
-                        ? 'alert-triangle'
-                        : 'check-circle'
-                }
-                size={26}
-                color={
-                  noticeModal?.type === 'warning'
-                    ? '#F59E0B'
-                    : noticeModal?.type === 'upi'
-                      ? '#10B981'
-                      : noticeModal?.type === 'dispute'
-                        ? '#EF4444'
-                        : theme.colors.accent
-                }
-              />
-            </View>
-
-            <Text
-              style={[
-                styles.modalTitle,
-                {
-                  color: theme.colors.textPrimary,
-                  textAlign: 'center',
-                  fontSize: 18,
-                  marginBottom: 8,
-                },
-              ]}
-            >
-              {noticeModal?.title}
+              💡 {noticeModal.subMessage}
             </Text>
-
-            <Text
-              style={[
-                styles.modalSub,
-                {
-                  color: theme.colors.textSecondary,
-                  textAlign: 'center',
-                  fontSize: 14,
-                  lineHeight: 20,
-                  marginBottom: noticeModal?.subMessage ? 12 : 20,
-                },
-              ]}
-            >
-              {noticeModal?.message}
-            </Text>
-
-            {noticeModal?.subMessage ? (
-              <View
-                style={{
-                  backgroundColor: theme.isDark
-                    ? 'rgba(255,255,255,0.04)'
-                    : 'rgba(0,0,0,0.03)',
-                  padding: 12,
-                  borderRadius: 12,
-                  marginBottom: 20,
-                  borderWidth: 1,
-                  borderColor: theme.isDark
-                    ? 'rgba(255,255,255,0.06)'
-                    : 'rgba(0,0,0,0.04)',
-                }}
-              >
-                <Text
-                  style={{
-                    color: theme.colors.textSecondary,
-                    fontSize: 12,
-                    lineHeight: 18,
-                    textAlign: 'center',
-                  }}
-                >
-                  💡 {noticeModal.subMessage}
-                </Text>
-              </View>
-            ) : null}
-
-            {/* Actions */}
-            <View style={{ gap: 10, width: '100%' }}>
-              <Pressable
-                onPress={() => {
-                  haptics.selection();
-                  noticeModal?.onPrimary();
-                }}
-                style={({ pressed }) => [
-                  {
-                    backgroundColor:
-                      noticeModal?.type === 'dispute'
-                        ? '#EF4444'
-                        : theme.colors.primary,
-                    paddingVertical: 14,
-                    borderRadius: 14,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  },
-                  pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
-                ]}
-              >
-                <Text
-                  style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 14 }}
-                >
-                  {noticeModal?.primaryActionText}
-                </Text>
-              </Pressable>
-
-              {noticeModal?.secondaryActionText ? (
-                <Pressable
-                  onPress={() => {
-                    haptics.light();
-                    if (noticeModal?.onSecondary) {
-                      noticeModal.onSecondary();
-                    } else {
-                      setNoticeModal(null);
-                    }
-                  }}
-                  style={({ pressed }) => [
-                    {
-                      paddingVertical: 12,
-                      borderRadius: 14,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      borderWidth: 1,
-                      borderColor: theme.isDark
-                        ? 'rgba(255,255,255,0.12)'
-                        : 'rgba(0,0,0,0.1)',
-                    },
-                    pressed && { opacity: 0.7 },
-                  ]}
-                >
-                  <Text
-                    style={{
-                      color: theme.colors.textPrimary,
-                      fontWeight: '600',
-                      fontSize: 13,
-                    }}
-                  >
-                    {noticeModal.secondaryActionText}
-                  </Text>
-                </Pressable>
-              ) : null}
-            </View>
           </View>
-        </View>
-      </Modal>
+        ) : null}
+      </CenterDialog>
     </View>
   );
 }

@@ -9,13 +9,13 @@ import {
   TouchableOpacity,
   ScrollView,
   Dimensions,
-  Modal,
   Platform,
 } from 'react-native';
 import ViewShot from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../providers/ThemeProvider';
+import { BottomSheet } from '../ui/BottomSheet';
 import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 
@@ -300,210 +300,187 @@ export function YearInReview({
   const highestMonth = data.highestMonth;
 
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-    >
-      <View style={styles.modalOverlay}>
-        <Card variant="outlined" padding={20} style={styles.container}>
-          <View style={styles.header}>
-            <Text style={styles.headerTitle}>Year in Review</Text>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <AppIcon name="x" size={22} color={theme.colors.textSecondary} />
-            </TouchableOpacity>
-          </View>
-
-          <ScrollView
-            style={styles.scrollView}
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingBottom: 8 }}
+      onClose={onClose}
+      title="Year in Review"
+      snapPoints={['85%', '95%']}
+      scrollable={false}
+      testID="year-in-review-sheet"
+      footer={
+        <View style={styles.actions}>
+          <TouchableOpacity
+            style={styles.shareBtn}
+            onPress={handleShare}
+            disabled={isSharing}
+            activeOpacity={0.8}
           >
-            <ViewShot
-              ref={viewShotRef}
-              style={styles.captureContainer}
-              options={{
-                format: 'png',
-                quality: 1,
-                width: SCREEN_WIDTH - 40,
-              }}
-            >
-              {/* Cover */}
-              <LinearGradient
-                colors={theme.gradients.primary}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.cover}
-              >
-                <View style={styles.coverGlow} />
-                <View style={styles.coverGlow2} />
-                <Text style={styles.coverYear}>{year}</Text>
-                <Text style={styles.coverEmoji}>✈️</Text>
-                <Text style={styles.coverTitle}>Year in Review</Text>
-                <Text style={styles.coverSubtitle}>
-                  Your travel spending story
-                </Text>
-                <View style={styles.coverBadge}>
-                  <Text style={styles.coverBadgeText}>
-                    ✨ {year} Highlights
-                  </Text>
-                </View>
-              </LinearGradient>
+            {isSharing ? (
+              <GlobalLoader variant="inline" color={theme.colors.accentOn} />
+            ) : (
+              <>
+                <AppIcon
+                  name="share-2"
+                  size={18}
+                  color={theme.colors.accentOn}
+                />
+                <Text style={styles.shareBtnText}>Share {year} Review</Text>
+              </>
+            )}
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
+            <Text style={styles.cancelBtnText}>Close</Text>
+          </TouchableOpacity>
+        </View>
+      }
+    >
+      <ScrollView
+        style={{ flexShrink: 1 }}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 8 }}
+      >
+        <ViewShot
+          ref={viewShotRef}
+          style={styles.captureContainer}
+          options={{
+            format: 'png',
+            quality: 1,
+            width: SCREEN_WIDTH - 40,
+          }}
+        >
+          {/* Cover */}
+          <LinearGradient
+            colors={theme.gradients.primary}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.cover}
+          >
+            <View style={styles.coverGlow} />
+            <View style={styles.coverGlow2} />
+            <Text style={styles.coverYear}>{year}</Text>
+            <Text style={styles.coverEmoji}>✈️</Text>
+            <Text style={styles.coverTitle}>Year in Review</Text>
+            <Text style={styles.coverSubtitle}>Your travel spending story</Text>
+            <View style={styles.coverBadge}>
+              <Text style={styles.coverBadgeText}>✨ {year} Highlights</Text>
+            </View>
+          </LinearGradient>
 
-              {/* Stats */}
-              <View style={styles.statsContainer}>
-                <Card variant="outlined" padding={14} style={styles.statCard}>
-                  <Text style={styles.statEmoji}>💰</Text>
-                  <Text style={styles.statValue}>
-                    ₹{data.totalSpent?.toLocaleString()}
-                  </Text>
-                  <Text style={styles.statLabel}>Total Spent</Text>
-                </Card>
-                <Card variant="outlined" padding={14} style={styles.statCard}>
-                  <Text style={styles.statEmoji}>🧾</Text>
-                  <Text style={styles.statValue}>{data.totalExpenses}</Text>
-                  <Text style={styles.statLabel}>Expenses</Text>
-                </Card>
-                <Card variant="outlined" padding={14} style={styles.statCard}>
-                  <Text style={styles.statEmoji}>📍</Text>
-                  <Text style={styles.statValue}>{data.tripCount || 0}</Text>
-                  <Text style={styles.statLabel}>Trips</Text>
-                </Card>
-                <Card variant="outlined" padding={14} style={styles.statCard}>
-                  <Text style={styles.statEmoji}>📊</Text>
-                  <Text style={styles.statValue}>
-                    ₹{data.averagePerMonth?.toLocaleString()}
-                  </Text>
-                  <Text style={styles.statLabel}>Avg/Month</Text>
-                </Card>
-              </View>
-
-              {/* Top Category */}
-              {topCategory && (
-                <Card
-                  variant="outlined"
-                  padding={16}
-                  style={[
-                    styles.highlightCard,
-                    {
-                      borderColor: theme.colors.accent,
-                      backgroundColor: theme.colors.surfaceElevated,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.highlightLabel,
-                      { color: theme.colors.accent },
-                    ]}
-                  >
-                    🏆 Top Category
-                  </Text>
-                  <Text style={styles.highlightEmoji}>
-                    {topCategory.category === 'food'
-                      ? '🍽️'
-                      : topCategory.category === 'stay'
-                        ? '🏨'
-                        : topCategory.category === 'transport'
-                          ? '🚗'
-                          : topCategory.category === 'activity'
-                            ? '🎯'
-                            : topCategory.category === 'shopping'
-                              ? '🛍️'
-                              : '📌'}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.highlightValue,
-                      { color: theme.colors.accent },
-                    ]}
-                  >
-                    {topCategory.category}
-                  </Text>
-                  <Text style={styles.highlightSub}>
-                    {topCategory.percentage}% of your spending
-                  </Text>
-                  <View
-                    style={[
-                      styles.highlightBar,
-                      { backgroundColor: theme.colors.accent },
-                    ]}
-                  />
-                </Card>
-              )}
-
-              {/* Highest Month */}
-              {highestMonth && (
-                <Card
-                  variant="outlined"
-                  padding={16}
-                  style={styles.highlightCard}
-                >
-                  <Text
-                    style={[
-                      styles.highlightLabel,
-                      { color: theme.colors.secondary },
-                    ]}
-                  >
-                    📈 Biggest Month
-                  </Text>
-                  <Text style={styles.highlightEmoji}>📈</Text>
-                  <Text
-                    style={[
-                      styles.highlightValue,
-                      { color: theme.colors.textPrimary },
-                    ]}
-                  >
-                    {highestMonth.monthName}
-                  </Text>
-                  <Text style={styles.highlightSub}>
-                    ₹{highestMonth.totalAmount?.toLocaleString()}
-                  </Text>
-                  <View
-                    style={[
-                      styles.highlightBar,
-                      { backgroundColor: theme.colors.secondary },
-                    ]}
-                  />
-                </Card>
-              )}
-
-              {/* Footer */}
-              <View style={styles.footer}>
-                <Text style={styles.footerText}>Made with ✈️ Wakeru</Text>
-                <Text style={styles.footerYear}>{year}</Text>
-              </View>
-            </ViewShot>
-          </ScrollView>
-
-          {/* Actions */}
-          <View style={styles.actions}>
-            <TouchableOpacity
-              style={styles.shareBtn}
-              onPress={handleShare}
-              disabled={isSharing}
-              activeOpacity={0.8}
-            >
-              {isSharing ? (
-                <GlobalLoader variant="inline" color={theme.colors.accentOn} />
-              ) : (
-                <>
-                  <AppIcon
-                    name="share-2"
-                    size={18}
-                    color={theme.colors.accentOn}
-                  />
-                  <Text style={styles.shareBtnText}>Share {year} Review</Text>
-                </>
-              )}
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
-              <Text style={styles.cancelBtnText}>Close</Text>
-            </TouchableOpacity>
+          {/* Stats */}
+          <View style={styles.statsContainer}>
+            <Card variant="outlined" padding={14} style={styles.statCard}>
+              <Text style={styles.statEmoji}>💰</Text>
+              <Text style={styles.statValue}>
+                ₹{data.totalSpent?.toLocaleString()}
+              </Text>
+              <Text style={styles.statLabel}>Total Spent</Text>
+            </Card>
+            <Card variant="outlined" padding={14} style={styles.statCard}>
+              <Text style={styles.statEmoji}>🧾</Text>
+              <Text style={styles.statValue}>{data.totalExpenses}</Text>
+              <Text style={styles.statLabel}>Expenses</Text>
+            </Card>
+            <Card variant="outlined" padding={14} style={styles.statCard}>
+              <Text style={styles.statEmoji}>📍</Text>
+              <Text style={styles.statValue}>{data.tripCount || 0}</Text>
+              <Text style={styles.statLabel}>Trips</Text>
+            </Card>
+            <Card variant="outlined" padding={14} style={styles.statCard}>
+              <Text style={styles.statEmoji}>📊</Text>
+              <Text style={styles.statValue}>
+                ₹{data.averagePerMonth?.toLocaleString()}
+              </Text>
+              <Text style={styles.statLabel}>Avg/Month</Text>
+            </Card>
           </View>
-        </Card>
-      </View>
-    </Modal>
+
+          {/* Top Category */}
+          {topCategory && (
+            <Card
+              variant="outlined"
+              padding={16}
+              style={[
+                styles.highlightCard,
+                {
+                  borderColor: theme.colors.accent,
+                  backgroundColor: theme.colors.surfaceElevated,
+                },
+              ]}
+            >
+              <Text
+                style={[styles.highlightLabel, { color: theme.colors.accent }]}
+              >
+                🏆 Top Category
+              </Text>
+              <Text style={styles.highlightEmoji}>
+                {topCategory.category === 'food'
+                  ? '🍽️'
+                  : topCategory.category === 'stay'
+                    ? '🏨'
+                    : topCategory.category === 'transport'
+                      ? '🚗'
+                      : topCategory.category === 'activity'
+                        ? '🎯'
+                        : topCategory.category === 'shopping'
+                          ? '🛍️'
+                          : '📌'}
+              </Text>
+              <Text
+                style={[styles.highlightValue, { color: theme.colors.accent }]}
+              >
+                {topCategory.category}
+              </Text>
+              <Text style={styles.highlightSub}>
+                {topCategory.percentage}% of your spending
+              </Text>
+              <View
+                style={[
+                  styles.highlightBar,
+                  { backgroundColor: theme.colors.accent },
+                ]}
+              />
+            </Card>
+          )}
+
+          {/* Highest Month */}
+          {highestMonth && (
+            <Card variant="outlined" padding={16} style={styles.highlightCard}>
+              <Text
+                style={[
+                  styles.highlightLabel,
+                  { color: theme.colors.secondary },
+                ]}
+              >
+                📈 Biggest Month
+              </Text>
+              <Text style={styles.highlightEmoji}>📈</Text>
+              <Text
+                style={[
+                  styles.highlightValue,
+                  { color: theme.colors.textPrimary },
+                ]}
+              >
+                {highestMonth.monthName}
+              </Text>
+              <Text style={styles.highlightSub}>
+                ₹{highestMonth.totalAmount?.toLocaleString()}
+              </Text>
+              <View
+                style={[
+                  styles.highlightBar,
+                  { backgroundColor: theme.colors.secondary },
+                ]}
+              />
+            </Card>
+          )}
+
+          {/* Footer */}
+          <View style={styles.footer}>
+            <Text style={styles.footerText}>Made with ✈️ Wakeru</Text>
+            <Text style={styles.footerYear}>{year}</Text>
+          </View>
+        </ViewShot>
+      </ScrollView>
+    </BottomSheet>
   );
 }

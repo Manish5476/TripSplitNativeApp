@@ -567,7 +567,12 @@ export default function ReviewDetailScreen() {
       </View>
 
       {/* Fullscreen Image Preview */}
-      <Modal visible={!!selectedImage} transparent animationType="fade">
+      <Modal
+        visible={!!selectedImage}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSelectedImage(null)}
+      >
         <View style={styles.lightboxContainer}>
           <Pressable
             style={styles.lightboxClose}

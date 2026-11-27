@@ -6,7 +6,6 @@ import {
   RefreshControl,
   TouchableOpacity,
   Platform,
-  Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -24,6 +23,7 @@ import { BookingRequest } from '../../../types/local.types';
 import { networkStateService } from '../../../services/network/networkState';
 import { localNotificationService } from '../../../services/notifications/localNotificationService';
 import { useAuthStore, getUserRoles } from '../../../stores/auth.store';
+import { appAlert, showConfirmDialog } from '../../../utils/dialog';
 import { haptics } from '../../../utils/haptics';
 
 type FilterTab = 'ALL' | 'REQUESTED' | 'ACCEPTED' | 'COMPLETED' | 'CANCELLED';
@@ -113,24 +113,21 @@ export default function TravelerBookingsScreen() {
   }, [bookings]);
 
   const handleCancel = (bookingId: string) => {
-    Alert.alert(
-      'Cancel Booking Request',
-      'Are you sure you want to cancel this booking request? The reserved rate will be released.',
-      [
-        { text: 'Keep Reservation', style: 'cancel' },
-        {
-          text: 'Cancel Request',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await cancelBookingMutation.mutateAsync(bookingId);
-            } catch (err: any) {
-              Alert.alert('Error', err.message || 'Failed to cancel booking.');
-            }
-          },
-        },
-      ],
-    );
+    showConfirmDialog({
+      title: 'Cancel Booking Request',
+      message:
+        'Are you sure you want to cancel this booking request? The reserved rate will be released.',
+      cancelLabel: 'Keep Reservation',
+      confirmLabel: 'Cancel Request',
+      destructive: true,
+      onConfirm: async () => {
+        try {
+          await cancelBookingMutation.mutateAsync(bookingId);
+        } catch (err: any) {
+          appAlert('Error', err.message || 'Failed to cancel booking.');
+        }
+      },
+    });
   };
 
   const tabs: { key: FilterTab; label: string; count: number }[] = [

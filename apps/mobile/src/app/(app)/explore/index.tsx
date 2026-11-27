@@ -7,7 +7,6 @@ import {
   RefreshControl,
   TouchableOpacity,
   Platform,
-  Alert,
   Image,
   ListRenderItem,
   Linking,
@@ -29,6 +28,7 @@ import {
   useMasterDestinations,
 } from '../../../hooks/useLocal';
 import { Business } from '../../../types/local.types';
+import { appAlert } from '../../../utils/dialog';
 import { haptics } from '../../../utils/haptics';
 import { formatAmount } from '../../../utils/formatters';
 import {
@@ -161,7 +161,7 @@ export default function ExploreScreen() {
       setIsLiveGPS(true);
       setActiveMode('nearby');
     } else {
-      Alert.alert(
+      appAlert(
         'GPS Location',
         'Could not access current GPS coordinates. Showing spots in default location (Goa), or explore by popular destination cities.',
       );
@@ -653,7 +653,7 @@ export default function ExploreScreen() {
                 if (lat && lng) {
                   Linking.openURL(`https://maps.google.com/?q=${lat},${lng}`);
                 } else {
-                  Alert.alert(
+                  appAlert(
                     'Map Explorer',
                     `Viewing ${displayBusinesses.length} verified spots in ${selectedCity}.`,
                   );

@@ -15,7 +15,6 @@ import {
   ScrollView,
   RefreshControl,
   Share,
-  Alert,
   TextInput,
   Platform,
   useWindowDimensions,
@@ -24,7 +23,6 @@ import {
   Image,
   ImageBackground,
   StatusBar,
-  Modal,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
@@ -58,10 +56,16 @@ import {
 import { useAuthStore } from '../../../stores/auth.store';
 import { useSocket } from '../../../hooks/useSocket';
 import { useTheme } from '../../../providers/ThemeProvider';
+import {
+  appAlert,
+  showActionSheetDialog,
+  showConfirmDialog,
+} from '../../../utils/dialog';
 import { showToast } from '../../../utils/toast';
 import { isUserTripAdmin } from '../../../utils/tripPermissions';
 
 // UI Components
+import { BottomSheet } from '../../../components/ui/BottomSheet';
 import { InviteFriendModal } from '../../../components/trips/InviteFriendModal';
 import SettlementTab from '../../../components/trips/SettlementTab';
 import { TripLocalTab } from '../../../components/trips/TripLocalTab';
@@ -606,20 +610,19 @@ export default function TripDetailScreen() {
         });
       }
     } else {
-      Alert.alert('Complete Trip', 'Mark this trip as done and archive it?', [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Complete Trip',
-          style: 'default',
-          onPress: () =>
-            archiveTrip(id, {
-              onSuccess: () => {
-                haptics.success?.() ?? haptics.medium();
-                setShowCompletionSheet(true);
-              },
-            }),
-        },
-      ]);
+      showConfirmDialog({
+        title: 'Complete Trip',
+        message: 'Mark this trip as done and archive it?',
+        cancelLabel: 'Cancel',
+        confirmLabel: 'Complete Trip',
+        onConfirm: () =>
+          archiveTrip(id, {
+            onSuccess: () => {
+              haptics.success?.() ?? haptics.medium();
+              setShowCompletionSheet(true);
+            },
+          }),
+      });
     }
   };
 
@@ -631,16 +634,16 @@ export default function TripDetailScreen() {
         });
       }
     } else {
-      Alert.alert('Unarchive Trip', 'Restore to active list?', [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Unarchive',
-          onPress: () =>
-            unarchiveTrip(id, {
-              onSuccess: () => router.replace('/(app)/(tabs)/home'),
-            }),
-        },
-      ]);
+      showConfirmDialog({
+        title: 'Unarchive Trip',
+        message: 'Restore to active list?',
+        cancelLabel: 'Cancel',
+        confirmLabel: 'Unarchive',
+        onConfirm: () =>
+          unarchiveTrip(id, {
+            onSuccess: () => router.replace('/(app)/(tabs)/home'),
+          }),
+      });
     }
   };
 
@@ -650,21 +653,25 @@ export default function TripDetailScreen() {
         generateInvite({ tripId: id, expiresInDays: 7 });
       }
     } else {
-      Alert.alert('Generate Invite Link', 'How many days should it be valid?', [
-        {
-          text: '3 days',
-          onPress: () => generateInvite({ tripId: id, expiresInDays: 3 }),
-        },
-        {
-          text: '7 days',
-          onPress: () => generateInvite({ tripId: id, expiresInDays: 7 }),
-        },
-        {
-          text: '14 days',
-          onPress: () => generateInvite({ tripId: id, expiresInDays: 14 }),
-        },
-        { text: 'Cancel', style: 'cancel' },
-      ]);
+      showActionSheetDialog({
+        title: 'Generate Invite Link',
+        message: 'How many days should it be valid?',
+        cancelLabel: 'Cancel',
+        options: [
+          {
+            label: '3 days',
+            onPress: () => generateInvite({ tripId: id, expiresInDays: 3 }),
+          },
+          {
+            label: '7 days',
+            onPress: () => generateInvite({ tripId: id, expiresInDays: 7 }),
+          },
+          {
+            label: '14 days',
+            onPress: () => generateInvite({ tripId: id, expiresInDays: 14 }),
+          },
+        ],
+      });
     }
   };
 
@@ -683,7 +690,7 @@ export default function TripDetailScreen() {
             await navigator.share({ title: 'Trip Invite', text: message });
           else {
             await Clipboard.setStringAsync(message);
-            Alert.alert('Copied!', 'Invite details copied.');
+            appAlert('Copied!', 'Invite details copied.');
           }
           return;
         }
@@ -918,13 +925,13 @@ export default function TripDetailScreen() {
         }
       }
     } else {
-      Alert.alert(
-        'Share Report',
-        'How would you like to share this trip report?',
-        [
-          { text: 'Cancel', style: 'cancel' },
+      showActionSheetDialog({
+        title: 'Share Report',
+        message: 'How would you like to share this trip report?',
+        cancelLabel: 'Cancel',
+        options: [
           {
-            text: 'Share Text',
+            label: 'Share Text',
             onPress: async () => {
               try {
                 await Share.share({
@@ -937,7 +944,7 @@ export default function TripDetailScreen() {
             },
           },
           {
-            text: 'Share PDF Document',
+            label: 'Share PDF Document',
             onPress: async () => {
               try {
                 const { uri } = await Print.printToFileAsync({ html });
@@ -951,7 +958,7 @@ export default function TripDetailScreen() {
             },
           },
         ],
-      );
+      });
     }
   };
 
@@ -2992,7 +2999,7 @@ export default function TripDetailScreen() {
             <Pressable
               onLongPress={async () => {
                 await Clipboard.setStringAsync(trip.inviteCode);
-                Alert.alert('Copied!');
+                appAlert('Copied!');
               }}
             >
               <Text
@@ -3170,7 +3177,7 @@ export default function TripDetailScreen() {
                         {
                           onSuccess: () => {
                             setSearchQuery('');
-                            Alert.alert('Added!');
+                            appAlert('Added!');
                           },
                         },
                       )
@@ -3989,283 +3996,244 @@ export default function TripDetailScreen() {
         onViewReport={handleGenerateReport}
       />
 
-      {/* More Actions Modal */}
-      <Modal
+      {/* More Actions Sheet */}
+      <BottomSheet
         visible={showMoreActionsModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowMoreActionsModal(false)}
+        onClose={() => setShowMoreActionsModal(false)}
+        title="Trip Actions & Tools"
+        snapPoints={['55%', '78%']}
+        scrollable={true}
+        testID="trip-more-actions-sheet"
       >
-        <Pressable
-          style={styles.moreModalOverlay}
-          onPress={() => setShowMoreActionsModal(false)}
-        >
+        <View style={styles.moreModalGrid}>
           <Pressable
-            style={[
-              styles.moreModalSheet,
-              {
-                backgroundColor: theme.isDark ? '#0F172A' : '#FFFFFF',
-                borderColor: theme.isDark
-                  ? 'rgba(255,255,255,0.12)'
-                  : 'rgba(0,0,0,0.08)',
-              },
-            ]}
-            onPress={e => e.stopPropagation()}
+            style={styles.moreModalItem}
+            onPress={() => {
+              setShowMoreActionsModal(false);
+              setActiveTab(5); // Settle
+            }}
           >
-            <View style={styles.moreModalHeader}>
-              <Text
-                style={[
-                  styles.moreModalTitle,
-                  { color: theme.colors.textPrimary },
-                ]}
-              >
-                Trip Actions & Tools
-              </Text>
-              <Pressable
-                onPress={() => setShowMoreActionsModal(false)}
-                style={[
-                  styles.moreModalCloseBtn,
-                  { backgroundColor: theme.colors.surface },
-                ]}
-              >
-                <AppIcon name="x" size={16} color={theme.colors.textPrimary} />
-              </Pressable>
+            <View
+              style={[
+                styles.moreModalIconWrap,
+                { backgroundColor: `${theme.colors.secondary}15` },
+              ]}
+            >
+              <AppIcon
+                name="credit-card"
+                size={20}
+                color={theme.colors.secondary}
+              />
             </View>
-
-            <View style={styles.moreModalGrid}>
-              <Pressable
-                style={styles.moreModalItem}
-                onPress={() => {
-                  setShowMoreActionsModal(false);
-                  setActiveTab(5); // Settle
-                }}
-              >
-                <View
-                  style={[
-                    styles.moreModalIconWrap,
-                    { backgroundColor: `${theme.colors.secondary}15` },
-                  ]}
-                >
-                  <AppIcon
-                    name="credit-card"
-                    size={20}
-                    color={theme.colors.secondary}
-                  />
-                </View>
-                <Text
-                  style={[
-                    styles.moreModalLabel,
-                    { color: theme.colors.textPrimary },
-                  ]}
-                >
-                  Settle Up
-                </Text>
-              </Pressable>
-
-              <Pressable
-                style={styles.moreModalItem}
-                onPress={() => {
-                  setShowMoreActionsModal(false);
-                  setActiveSubView('analytics');
-                }}
-              >
-                <View
-                  style={[
-                    styles.moreModalIconWrap,
-                    { backgroundColor: 'rgba(59, 130, 246, 0.15)' },
-                  ]}
-                >
-                  <AppIcon name="bar-chart-2" size={20} color="#3B82F6" />
-                </View>
-                <Text
-                  style={[
-                    styles.moreModalLabel,
-                    { color: theme.colors.textPrimary },
-                  ]}
-                >
-                  Analytics
-                </Text>
-              </Pressable>
-
-              <Pressable
-                style={styles.moreModalItem}
-                onPress={() => {
-                  setShowMoreActionsModal(false);
-                  setActiveSubView('rankings');
-                }}
-              >
-                <View
-                  style={[
-                    styles.moreModalIconWrap,
-                    { backgroundColor: 'rgba(245, 158, 11, 0.15)' },
-                  ]}
-                >
-                  <AppIcon name="award" size={20} color="#F59E0B" />
-                </View>
-                <Text
-                  style={[
-                    styles.moreModalLabel,
-                    { color: theme.colors.textPrimary },
-                  ]}
-                >
-                  Rankings
-                </Text>
-              </Pressable>
-
-              <Pressable
-                style={styles.moreModalItem}
-                onPress={() => {
-                  setShowMoreActionsModal(false);
-                  setActiveSubView('story');
-                }}
-              >
-                <View
-                  style={[
-                    styles.moreModalIconWrap,
-                    { backgroundColor: 'rgba(168, 85, 247, 0.15)' },
-                  ]}
-                >
-                  <AppIcon name="play-circle" size={20} color="#A855F7" />
-                </View>
-                <Text
-                  style={[
-                    styles.moreModalLabel,
-                    { color: theme.colors.textPrimary },
-                  ]}
-                >
-                  Trip Story
-                </Text>
-              </Pressable>
-
-              <Pressable
-                style={styles.moreModalItem}
-                onPress={() => {
-                  setShowMoreActionsModal(false);
-                  router.push(`/(app)/trips/${id}/map`);
-                }}
-              >
-                <View
-                  style={[
-                    styles.moreModalIconWrap,
-                    { backgroundColor: 'rgba(16, 185, 129, 0.15)' },
-                  ]}
-                >
-                  <AppIcon name="map-pin" size={20} color="#10B981" />
-                </View>
-                <Text
-                  style={[
-                    styles.moreModalLabel,
-                    { color: theme.colors.textPrimary },
-                  ]}
-                >
-                  Map View
-                </Text>
-              </Pressable>
-
-              <Pressable
-                style={styles.moreModalItem}
-                onPress={() => {
-                  setShowMoreActionsModal(false);
-                  handleGenerateReport();
-                }}
-              >
-                <View
-                  style={[
-                    styles.moreModalIconWrap,
-                    { backgroundColor: 'rgba(6, 182, 212, 0.15)' },
-                  ]}
-                >
-                  <AppIcon name="file-text" size={20} color="#06B6D4" />
-                </View>
-                <Text
-                  style={[
-                    styles.moreModalLabel,
-                    { color: theme.colors.textPrimary },
-                  ]}
-                >
-                  PDF Report
-                </Text>
-              </Pressable>
-
-              <Pressable
-                style={styles.moreModalItem}
-                onPress={() => {
-                  setShowMoreActionsModal(false);
-                  if (trip.isArchived) handleUnarchive();
-                  else handleArchive();
-                }}
-              >
-                <View
-                  style={[
-                    styles.moreModalIconWrap,
-                    { backgroundColor: 'rgba(239, 68, 68, 0.15)' },
-                  ]}
-                >
-                  <AppIcon
-                    name={trip.isArchived ? 'refresh-cw' : 'archive'}
-                    size={20}
-                    color="#EF4444"
-                  />
-                </View>
-                <Text
-                  style={[
-                    styles.moreModalLabel,
-                    { color: theme.colors.textPrimary },
-                  ]}
-                >
-                  {trip.isArchived ? 'Unarchive' : 'Archive'}
-                </Text>
-              </Pressable>
-
-              <Pressable
-                style={[
-                  styles.moreModalItem,
-                  !isTripAdmin && { opacity: 0.45 },
-                ]}
-                onPress={() => {
-                  setShowMoreActionsModal(false);
-                  if (!isTripAdmin) {
-                    showToast.info(
-                      'Admin Only',
-                      'Only trip admins can access trip settings.',
-                    );
-                    return;
-                  }
-                  router.push(`/(app)/trips/${id}/settings`);
-                }}
-              >
-                <View
-                  style={[
-                    styles.moreModalIconWrap,
-                    { backgroundColor: 'rgba(148, 163, 184, 0.15)' },
-                  ]}
-                >
-                  <AppIcon name="settings" size={20} color="#94A3B8" />
-                </View>
-                <Text
-                  style={[
-                    styles.moreModalLabel,
-                    { color: theme.colors.textPrimary },
-                  ]}
-                >
-                  Settings
-                </Text>
-                {!isTripAdmin && (
-                  <Text
-                    style={{
-                      fontSize: 11,
-                      color: theme.colors.textTertiary,
-                      marginLeft: 'auto',
-                    }}
-                  >
-                    Admin only
-                  </Text>
-                )}
-              </Pressable>
-            </View>
+            <Text
+              style={[
+                styles.moreModalLabel,
+                { color: theme.colors.textPrimary },
+              ]}
+            >
+              Settle Up
+            </Text>
           </Pressable>
-        </Pressable>
-      </Modal>
+
+          <Pressable
+            style={styles.moreModalItem}
+            onPress={() => {
+              setShowMoreActionsModal(false);
+              setActiveSubView('analytics');
+            }}
+          >
+            <View
+              style={[
+                styles.moreModalIconWrap,
+                { backgroundColor: 'rgba(59, 130, 246, 0.15)' },
+              ]}
+            >
+              <AppIcon name="bar-chart-2" size={20} color="#3B82F6" />
+            </View>
+            <Text
+              style={[
+                styles.moreModalLabel,
+                { color: theme.colors.textPrimary },
+              ]}
+            >
+              Analytics
+            </Text>
+          </Pressable>
+
+          <Pressable
+            style={styles.moreModalItem}
+            onPress={() => {
+              setShowMoreActionsModal(false);
+              setActiveSubView('rankings');
+            }}
+          >
+            <View
+              style={[
+                styles.moreModalIconWrap,
+                { backgroundColor: 'rgba(245, 158, 11, 0.15)' },
+              ]}
+            >
+              <AppIcon name="award" size={20} color="#F59E0B" />
+            </View>
+            <Text
+              style={[
+                styles.moreModalLabel,
+                { color: theme.colors.textPrimary },
+              ]}
+            >
+              Rankings
+            </Text>
+          </Pressable>
+
+          <Pressable
+            style={styles.moreModalItem}
+            onPress={() => {
+              setShowMoreActionsModal(false);
+              setActiveSubView('story');
+            }}
+          >
+            <View
+              style={[
+                styles.moreModalIconWrap,
+                { backgroundColor: 'rgba(168, 85, 247, 0.15)' },
+              ]}
+            >
+              <AppIcon name="play-circle" size={20} color="#A855F7" />
+            </View>
+            <Text
+              style={[
+                styles.moreModalLabel,
+                { color: theme.colors.textPrimary },
+              ]}
+            >
+              Trip Story
+            </Text>
+          </Pressable>
+
+          <Pressable
+            style={styles.moreModalItem}
+            onPress={() => {
+              setShowMoreActionsModal(false);
+              router.push(`/(app)/trips/${id}/map`);
+            }}
+          >
+            <View
+              style={[
+                styles.moreModalIconWrap,
+                { backgroundColor: 'rgba(16, 185, 129, 0.15)' },
+              ]}
+            >
+              <AppIcon name="map-pin" size={20} color="#10B981" />
+            </View>
+            <Text
+              style={[
+                styles.moreModalLabel,
+                { color: theme.colors.textPrimary },
+              ]}
+            >
+              Map View
+            </Text>
+          </Pressable>
+
+          <Pressable
+            style={styles.moreModalItem}
+            onPress={() => {
+              setShowMoreActionsModal(false);
+              handleGenerateReport();
+            }}
+          >
+            <View
+              style={[
+                styles.moreModalIconWrap,
+                { backgroundColor: 'rgba(6, 182, 212, 0.15)' },
+              ]}
+            >
+              <AppIcon name="file-text" size={20} color="#06B6D4" />
+            </View>
+            <Text
+              style={[
+                styles.moreModalLabel,
+                { color: theme.colors.textPrimary },
+              ]}
+            >
+              PDF Report
+            </Text>
+          </Pressable>
+
+          <Pressable
+            style={styles.moreModalItem}
+            onPress={() => {
+              setShowMoreActionsModal(false);
+              if (trip.isArchived) handleUnarchive();
+              else handleArchive();
+            }}
+          >
+            <View
+              style={[
+                styles.moreModalIconWrap,
+                { backgroundColor: 'rgba(239, 68, 68, 0.15)' },
+              ]}
+            >
+              <AppIcon
+                name={trip.isArchived ? 'refresh-cw' : 'archive'}
+                size={20}
+                color="#EF4444"
+              />
+            </View>
+            <Text
+              style={[
+                styles.moreModalLabel,
+                { color: theme.colors.textPrimary },
+              ]}
+            >
+              {trip.isArchived ? 'Unarchive' : 'Archive'}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            style={[styles.moreModalItem, !isTripAdmin && { opacity: 0.45 }]}
+            onPress={() => {
+              setShowMoreActionsModal(false);
+              if (!isTripAdmin) {
+                showToast.info(
+                  'Admin Only',
+                  'Only trip admins can access trip settings.',
+                );
+                return;
+              }
+              router.push(`/(app)/trips/${id}/settings`);
+            }}
+          >
+            <View
+              style={[
+                styles.moreModalIconWrap,
+                { backgroundColor: 'rgba(148, 163, 184, 0.15)' },
+              ]}
+            >
+              <AppIcon name="settings" size={20} color="#94A3B8" />
+            </View>
+            <Text
+              style={[
+                styles.moreModalLabel,
+                { color: theme.colors.textPrimary },
+              ]}
+            >
+              Settings
+            </Text>
+            {!isTripAdmin && (
+              <Text
+                style={{
+                  fontSize: 11,
+                  color: theme.colors.textTertiary,
+                  marginLeft: 'auto',
+                }}
+              >
+                Admin only
+              </Text>
+            )}
+          </Pressable>
+        </View>
+      </BottomSheet>
     </View>
   );
 }

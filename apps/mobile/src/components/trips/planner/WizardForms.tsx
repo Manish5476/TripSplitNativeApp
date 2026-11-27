@@ -4,15 +4,13 @@ import {
   View,
   Text,
   StyleSheet,
-  Modal,
   Pressable,
   TextInput,
-  KeyboardAvoidingView,
   Platform,
   ScrollView,
   useWindowDimensions,
 } from 'react-native';
-import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
+import { BottomSheet } from '../../ui/BottomSheet';
 import { useTheme } from '../../../providers/ThemeProvider';
 import DateTimePicker, {
   DateTimePickerEvent,
@@ -164,252 +162,207 @@ export function PremiumWizardForm({
     [theme, isDesktop],
   );
 
-  if (!visible) return null;
-
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      animationType="fade"
-      transparent
-      onRequestClose={onClose}
-    >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.modalOverlay}
-      >
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-
-        <Animated.View
-          entering={isDesktop ? ZoomIn.duration(160) : FadeIn.duration(160)}
-          style={styles.modalContainer}
-        >
-          {/* Header */}
-          <View style={styles.modalHeader}>
-            <View style={styles.headerLeft}>
-              <View
-                style={[styles.iconAura, { backgroundColor: `${iconColor}14` }]}
-              >
-                <AppIcon name={icon as any} size={15} color={iconColor} />
-              </View>
-              <Text style={styles.modalTitle} numberOfLines={1}>
-                {title}
-              </Text>
-            </View>
-
-            <Pressable
-              onPress={onClose}
-              style={({ pressed }) => [
-                styles.closeBtn,
-                pressed && styles.pressedState,
-              ]}
-              hitSlop={10}
-            >
-              <AppIcon name="x" size={14} color={theme.colors.textSecondary} />
-            </Pressable>
-          </View>
-
-          {/* Fields List */}
-          <ScrollView
-            style={styles.modalBody}
-            contentContainerStyle={styles.modalBodyContent}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
+      onClose={onClose}
+      title={title}
+      snapPoints={['78%', '92%']}
+      scrollable={false}
+      footer={
+        <View style={styles.modalFooter}>
+          <Pressable
+            onPress={onClose}
+            disabled={isLoading}
+            style={({ pressed }) => [
+              styles.footerCancelBtn,
+              pressed && styles.pressedState,
+            ]}
           >
-            <View style={styles.fieldsGrid}>
-              {fields.map(field => {
-                const val = values[field.key] || '';
-                const error = errors[field.key];
-                const isFocused = focusedField === field.key;
+            <Text style={styles.footerCancelText}>Cancel</Text>
+          </Pressable>
 
-                if (field.type === 'select') {
-                  return (
-                    <View
-                      key={field.key}
-                      style={[
-                        styles.fieldWrapper,
-                        field.halfWidth && styles.fieldHalf,
-                      ]}
-                    >
-                      <Text style={styles.fieldLabel}>{field.label}</Text>
-                      <View style={styles.selectOptionsRow}>
-                        {field.options?.map(opt => {
-                          const isSelected = val === opt;
-                          return (
-                            <Pressable
-                              key={opt}
-                              onPress={() => setFieldValue(field.key, opt)}
-                              style={[
-                                styles.selectPill,
-                                isSelected && styles.selectPillActive,
-                              ]}
-                            >
-                              <Text
-                                style={[
-                                  styles.selectPillText,
-                                  isSelected && styles.selectPillTextActive,
-                                ]}
-                              >
-                                {opt}
-                              </Text>
-                            </Pressable>
-                          );
-                        })}
-                      </View>
-                    </View>
-                  );
-                }
+          <Pressable
+            onPress={handleSave}
+            disabled={isLoading}
+            style={({ pressed }) => [
+              styles.footerSaveBtn,
+              isLoading && { opacity: 0.7 },
+              pressed && styles.pressedState,
+            ]}
+          >
+            {isLoading ? (
+              <GlobalLoader variant="inline" size="small" color="#FFFFFF" />
+            ) : (
+              <Text style={styles.footerSaveText}>Save</Text>
+            )}
+          </Pressable>
+        </View>
+      }
+      testID="wizard-form-sheet"
+    >
+      {/* Fields List */}
+      <ScrollView
+        style={styles.modalBody}
+        contentContainerStyle={styles.modalBodyContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.fieldsGrid}>
+          {fields.map(field => {
+            const val = values[field.key] || '';
+            const error = errors[field.key];
+            const isFocused = focusedField === field.key;
 
-                if (field.type === 'date' || field.type === 'time') {
-                  let displayVal = val;
-                  if (field.type === 'date' && val) {
-                    const d = new Date(val);
-                    if (isValid(d)) displayVal = format(d, 'EEE, MMM d, yyyy');
-                  }
-
-                  return (
-                    <View
-                      key={field.key}
-                      style={[
-                        styles.fieldWrapper,
-                        field.halfWidth && styles.fieldHalf,
-                      ]}
-                    >
-                      <Text style={styles.fieldLabel}>{field.label}</Text>
-                      <Pressable
-                        onPress={() =>
-                          setShowPicker({
-                            key: field.key,
-                            mode: field.type as 'date' | 'time',
-                          })
-                        }
-                        style={[
-                          styles.inputContainer,
-                          error && styles.inputError,
-                        ]}
-                      >
-                        <AppIcon
-                          name={field.icon as any}
-                          size={13}
-                          color={theme.colors.textTertiary}
-                        />
-                        <Text
+            if (field.type === 'select') {
+              return (
+                <View
+                  key={field.key}
+                  style={[
+                    styles.fieldWrapper,
+                    field.halfWidth && styles.fieldHalf,
+                  ]}
+                >
+                  <Text style={styles.fieldLabel}>{field.label}</Text>
+                  <View style={styles.selectOptionsRow}>
+                    {field.options?.map(opt => {
+                      const isSelected = val === opt;
+                      return (
+                        <Pressable
+                          key={opt}
+                          onPress={() => setFieldValue(field.key, opt)}
                           style={[
-                            styles.inputText,
-                            !displayVal && { color: theme.colors.textTertiary },
+                            styles.selectPill,
+                            isSelected && styles.selectPillActive,
                           ]}
                         >
-                          {displayVal || field.placeholder}
-                        </Text>
-                      </Pressable>
-                      {error ? (
-                        <Text style={styles.errorText}>{error}</Text>
-                      ) : null}
-                    </View>
-                  );
-                }
+                          <Text
+                            style={[
+                              styles.selectPillText,
+                              isSelected && styles.selectPillTextActive,
+                            ]}
+                          >
+                            {opt}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              );
+            }
 
-                return (
-                  <View
-                    key={field.key}
-                    style={[
-                      styles.fieldWrapper,
-                      field.halfWidth && styles.fieldHalf,
-                    ]}
+            if (field.type === 'date' || field.type === 'time') {
+              let displayVal = val;
+              if (field.type === 'date' && val) {
+                const d = new Date(val);
+                if (isValid(d)) displayVal = format(d, 'EEE, MMM d, yyyy');
+              }
+
+              return (
+                <View
+                  key={field.key}
+                  style={[
+                    styles.fieldWrapper,
+                    field.halfWidth && styles.fieldHalf,
+                  ]}
+                >
+                  <Text style={styles.fieldLabel}>{field.label}</Text>
+                  <Pressable
+                    onPress={() =>
+                      setShowPicker({
+                        key: field.key,
+                        mode: field.type as 'date' | 'time',
+                      })
+                    }
+                    style={[styles.inputContainer, error && styles.inputError]}
                   >
-                    <Text style={styles.fieldLabel}>{field.label}</Text>
-                    <View
+                    <AppIcon
+                      name={field.icon as any}
+                      size={13}
+                      color={theme.colors.textTertiary}
+                    />
+                    <Text
                       style={[
-                        styles.inputContainer,
-                        isFocused && styles.inputFocused,
-                        error && styles.inputError,
-                        field.multiline && styles.inputMultiline,
+                        styles.inputText,
+                        !displayVal && { color: theme.colors.textTertiary },
                       ]}
                     >
-                      <AppIcon
-                        name={field.icon as any}
-                        size={13}
-                        color={
-                          isFocused
-                            ? theme.colors.accent
-                            : theme.colors.textTertiary
-                        }
-                      />
-                      <TextInput
-                        style={[
-                          styles.textInputField,
-                          field.multiline && {
-                            height: 60,
-                            textAlignVertical: 'top',
-                          },
-                        ]}
-                        placeholder={field.placeholder}
-                        placeholderTextColor={theme.colors.textTertiary}
-                        value={val}
-                        onChangeText={t => setFieldValue(field.key, t)}
-                        onFocus={() => setFocusedField(field.key)}
-                        onBlur={() => setFocusedField(null)}
-                        keyboardType={
-                          field.type === 'number' ? 'numeric' : 'default'
-                        }
-                        multiline={field.multiline}
-                      />
-                    </View>
-                    {error ? (
-                      <Text style={styles.errorText}>{error}</Text>
-                    ) : null}
-                  </View>
-                );
-              })}
-            </View>
-          </ScrollView>
+                      {displayVal || field.placeholder}
+                    </Text>
+                  </Pressable>
+                  {error ? <Text style={styles.errorText}>{error}</Text> : null}
+                </View>
+              );
+            }
 
-          {/* Footer Actions */}
-          <View style={styles.modalFooter}>
-            <Pressable
-              onPress={onClose}
-              disabled={isLoading}
-              style={({ pressed }) => [
-                styles.footerCancelBtn,
-                pressed && styles.pressedState,
-              ]}
-            >
-              <Text style={styles.footerCancelText}>Cancel</Text>
-            </Pressable>
+            return (
+              <View
+                key={field.key}
+                style={[
+                  styles.fieldWrapper,
+                  field.halfWidth && styles.fieldHalf,
+                ]}
+              >
+                <Text style={styles.fieldLabel}>{field.label}</Text>
+                <View
+                  style={[
+                    styles.inputContainer,
+                    isFocused && styles.inputFocused,
+                    error && styles.inputError,
+                    field.multiline && styles.inputMultiline,
+                  ]}
+                >
+                  <AppIcon
+                    name={field.icon as any}
+                    size={13}
+                    color={
+                      isFocused
+                        ? theme.colors.accent
+                        : theme.colors.textTertiary
+                    }
+                  />
+                  <TextInput
+                    style={[
+                      styles.textInputField,
+                      field.multiline && {
+                        height: 60,
+                        textAlignVertical: 'top',
+                      },
+                    ]}
+                    placeholder={field.placeholder}
+                    placeholderTextColor={theme.colors.textTertiary}
+                    value={val}
+                    onChangeText={t => setFieldValue(field.key, t)}
+                    onFocus={() => setFocusedField(field.key)}
+                    onBlur={() => setFocusedField(null)}
+                    keyboardType={
+                      field.type === 'number' ? 'numeric' : 'default'
+                    }
+                    multiline={field.multiline}
+                  />
+                </View>
+                {error ? <Text style={styles.errorText}>{error}</Text> : null}
+              </View>
+            );
+          })}
+        </View>
+      </ScrollView>
 
-            <Pressable
-              onPress={handleSave}
-              disabled={isLoading}
-              style={({ pressed }) => [
-                styles.footerSaveBtn,
-                isLoading && { opacity: 0.7 },
-                pressed && styles.pressedState,
-              ]}
-            >
-              {isLoading ? (
-                <GlobalLoader variant="inline" size="small" color="#FFFFFF" />
-              ) : (
-                <Text style={styles.footerSaveText}>Save</Text>
-              )}
-            </Pressable>
-          </View>
-
-          {/* Native Date Picker */}
-          {showPicker && (
-            <DateTimePicker
-              value={
-                values[showPicker.key] &&
-                isValid(new Date(values[showPicker.key]))
-                  ? new Date(values[showPicker.key])
-                  : new Date()
-              }
-              mode={showPicker.mode}
-              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-              onChange={onPickerChange}
-            />
-          )}
-        </Animated.View>
-      </KeyboardAvoidingView>
-    </Modal>
+      {/* Native Date Picker */}
+      {showPicker && (
+        <DateTimePicker
+          value={
+            values[showPicker.key] && isValid(new Date(values[showPicker.key]))
+              ? new Date(values[showPicker.key])
+              : new Date()
+          }
+          mode={showPicker.mode}
+          display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+          onChange={onPickerChange}
+        />
+      )}
+    </BottomSheet>
   );
 }
 

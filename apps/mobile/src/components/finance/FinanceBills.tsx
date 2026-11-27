@@ -4,13 +4,13 @@ import {
   StyleSheet,
   ScrollView,
   Platform,
-  Alert,
   Pressable,
 } from 'react-native';
 import Animated, { FadeInDown, Layout } from 'react-native-reanimated';
 import { useTheme } from '../../providers/ThemeProvider';
 import { useResponsive } from '../../hooks/useResponsive';
 import { haptics } from '../../utils/haptics';
+import { appAlert, showConfirmDialog } from '../../utils/dialog';
 import {
   useInfiniteBills,
   usePayBill,
@@ -225,30 +225,28 @@ export function FinanceBills() {
               onSuccess: () => {
                 refetch();
               },
-              onError: () => alert('Failed to mark bill as paid'),
+              onError: () => appAlert('Error', 'Failed to mark bill as paid'),
             },
           );
         }
         return;
       }
-      Alert.alert('Mark as paid', `Did you pay "${title}"?`, [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Confirm',
-          onPress: () => {
-            payBill(
-              { id },
-              {
-                onSuccess: () => {
-                  refetch();
-                },
-                onError: () =>
-                  Alert.alert('Error', 'Failed to mark bill as paid'),
+      showConfirmDialog({
+        title: 'Mark as paid',
+        message: `Did you pay "${title}"?`,
+        confirmLabel: 'Confirm',
+        onConfirm: () => {
+          payBill(
+            { id },
+            {
+              onSuccess: () => {
+                refetch();
               },
-            );
-          },
+              onError: () => appAlert('Error', 'Failed to mark bill as paid'),
+            },
+          );
         },
-      ]);
+      });
     },
     [payBill, refetch],
   );
@@ -261,21 +259,20 @@ export function FinanceBills() {
         }
         return;
       }
-      Alert.alert('Delete bill', `Delete "${title}"?`, [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => {
-            deleteBill(id, {
-              onSuccess: () => {
-                refetch();
-              },
-              onError: () => Alert.alert('Error', 'Failed to delete bill'),
-            });
-          },
+      showConfirmDialog({
+        title: 'Delete bill',
+        message: `Delete "${title}"?`,
+        confirmLabel: 'Delete',
+        destructive: true,
+        onConfirm: () => {
+          deleteBill(id, {
+            onSuccess: () => {
+              refetch();
+            },
+            onError: () => appAlert('Error', 'Failed to delete bill'),
+          });
         },
-      ]);
+      });
     },
     [deleteBill, refetch],
   );

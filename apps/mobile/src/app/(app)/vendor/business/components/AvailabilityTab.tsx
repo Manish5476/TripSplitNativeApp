@@ -6,7 +6,6 @@ import {
   ScrollView,
   TextInput,
   ActivityIndicator,
-  Alert,
   StyleSheet,
 } from 'react-native';
 import { useTheme } from '../../../../../providers/ThemeProvider';
@@ -25,6 +24,7 @@ import {
 } from '../../../../../components/ui';
 import AppIcon from '../../../../../components/common/AppIcon';
 import { formatAmount, formatDate } from '../../../../../utils/formatters';
+import { appAlert, showConfirmDialog } from '../../../../../utils/dialog';
 import { normalizeApiError } from '../../../../../utils/error';
 import { haptics } from '../../../../../utils/haptics';
 import { showToast } from '../../../../../utils/toast';
@@ -177,7 +177,7 @@ export function AvailabilityTab({
 
   const handleApplyRule = async () => {
     if (!rangeStart) {
-      Alert.alert(
+      appAlert(
         'Select Dates',
         'Tap a start date (and optional end date) on the calendar first.',
       );
@@ -190,7 +190,7 @@ export function AvailabilityTab({
     if (ruleMode === 'price') {
       const parsedPrice = parseFloat(customPrice);
       if (customPrice.trim() && (isNaN(parsedPrice) || parsedPrice < 0)) {
-        Alert.alert('Invalid Price', 'Enter a valid custom rate.');
+        appAlert('Invalid Price', 'Enter a valid custom rate.');
         return;
       }
       if (customPrice.trim()) {
@@ -200,17 +200,14 @@ export function AvailabilityTab({
       if (customUnits.trim()) {
         const parsedUnits = parseInt(customUnits, 10);
         if (isNaN(parsedUnits) || parsedUnits < 0) {
-          Alert.alert(
-            'Invalid Units',
-            'Enter a valid non-negative unit limit.',
-          );
+          appAlert('Invalid Units', 'Enter a valid non-negative unit limit.');
           return;
         }
         unitsAvailableOverride = parsedUnits;
       }
 
       if (priceOverrideMinor == null && unitsAvailableOverride == null) {
-        Alert.alert(
+        appAlert(
           'Missing Override Value',
           'Enter a custom price or unit inventory limit, or switch to Block Dates.',
         );
@@ -245,29 +242,29 @@ export function AvailabilityTab({
       setCustomUnits('');
       setNote('');
     } catch (err: any) {
-      Alert.alert('Update Failed', normalizeApiError(err).message);
+      appAlert('Update Failed', normalizeApiError(err).message);
     }
   };
 
   const handleDeleteRule = (ov: ServiceAvailabilityOverride) => {
-    Alert.alert('Remove Date Rule', 'Remove this availability override?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteMutation.mutateAsync({
-              overrideId: ov.id,
-              businessId,
-            });
-            showToast.info('Availability override removed');
-          } catch (err: any) {
-            Alert.alert('Error', normalizeApiError(err).message);
-          }
-        },
+    showConfirmDialog({
+      title: 'Remove Date Rule',
+      message: 'Remove this availability override?',
+      cancelLabel: 'Cancel',
+      confirmLabel: 'Remove',
+      destructive: true,
+      onConfirm: async () => {
+        try {
+          await deleteMutation.mutateAsync({
+            overrideId: ov.id,
+            businessId,
+          });
+          showToast.info('Availability override removed');
+        } catch (err: any) {
+          appAlert('Error', normalizeApiError(err).message);
+        }
       },
-    ]);
+    });
   };
 
   const inputStyle = [

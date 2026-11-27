@@ -4,16 +4,15 @@ import {
   View,
   Text,
   StyleSheet,
-  Modal,
   TextInput,
-  Platform,
   Pressable,
+  Platform,
 } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { useTheme } from '../../providers/ThemeProvider';
 import { haptics } from '../../utils/haptics';
 import { Avatar } from '../ui/Avatar';
+import { BottomSheet } from '../ui/BottomSheet';
 import AppIcon from '../common/AppIcon';
 import GlobalLoader from '../common/GlobalLoader';
 import type { Theme } from '../../theme';
@@ -48,198 +47,121 @@ export function SendRequestModal({
   if (!user) return null;
 
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
+      onClose={onClose}
+      title="Send Invitation"
+      subtitle="Connect with your travel buddy"
+      snapPoints={['65%', '82%']}
+      scrollable
+      testID="send-request-sheet"
     >
-      <View style={styles.overlay}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-
-        <Animated.View
-          entering={FadeInDown.duration(260).springify().damping(18)}
-          style={styles.animatedWrap}
-        >
-          <View
-            style={[styles.content, { backgroundColor: theme.colors.surface }]}
+      {/* Recipient Preview Card */}
+      <View
+        style={[
+          styles.recipientCard,
+          {
+            backgroundColor: theme.colors.surfaceElevated,
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+          },
+        ]}
+      >
+        <Avatar
+          url={user?.photoURL}
+          fallback={user?.displayName?.charAt(0)?.toUpperCase() || '?'}
+          size="lg"
+        />
+        <View style={styles.recipientInfo}>
+          <Text
+            style={[styles.recipientName, { color: theme.colors.textPrimary }]}
+            numberOfLines={1}
           >
-            {/* Header */}
-            <View style={styles.header}>
-              <View style={styles.headerTitleGroup}>
-                <View
-                  style={[
-                    styles.headerIconAura,
-                    {
-                      backgroundColor: theme.colors.surfaceElevated,
-                      borderWidth: 1,
-                      borderColor: theme.colors.border,
-                    },
-                  ]}
-                >
-                  <AppIcon
-                    name="user-plus"
-                    size={18}
-                    color={theme.colors.accent}
-                  />
-                </View>
-                <View>
-                  <Text
-                    style={[
-                      styles.modalTitle,
-                      { color: theme.colors.textPrimary },
-                    ]}
-                  >
-                    Send Invitation
-                  </Text>
-                  <Text
-                    style={[
-                      styles.modalSub,
-                      { color: theme.colors.textSecondary },
-                    ]}
-                  >
-                    Connect with your travel buddy
-                  </Text>
-                </View>
-              </View>
-
-              <Pressable onPress={onClose} style={styles.closeBtn} hitSlop={8}>
-                <AppIcon
-                  name="x"
-                  size={16}
-                  color={theme.colors.textSecondary}
-                />
-              </Pressable>
-            </View>
-
-            {/* Recipient Preview Card */}
-            <View
-              style={[
-                styles.recipientCard,
-                { backgroundColor: theme.colors.background },
-              ]}
-            >
-              <Avatar
-                url={user?.photoURL}
-                fallback={user?.displayName?.charAt(0)?.toUpperCase() || '?'}
-                size="lg"
-              />
-              <View style={styles.recipientInfo}>
-                <Text
-                  style={[
-                    styles.recipientName,
-                    { color: theme.colors.textPrimary },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {user?.displayName || 'Traveler'}
-                </Text>
-                <Text
-                  style={[
-                    styles.recipientEmail,
-                    { color: theme.colors.textTertiary },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {user?.email || 'Wakeru explorer'}
-                </Text>
-              </View>
-            </View>
-
-            {/* Custom Invitation Message */}
-            <View style={styles.inputSection}>
-              <Text
-                style={[
-                  styles.inputLabel,
-                  { color: theme.colors.textTertiary },
-                ]}
-              >
-                OPTIONAL MESSAGE
-              </Text>
-              <View
-                style={[
-                  styles.inputWrap,
-                  {
-                    backgroundColor: theme.colors.background,
-                    borderColor: theme.isDark
-                      ? 'rgba(255,255,255,0.08)'
-                      : 'rgba(0,0,0,0.06)',
-                  },
-                ]}
-              >
-                <TextInput
-                  style={[styles.input, { color: theme.colors.textPrimary }]}
-                  placeholder="Write a greeting note..."
-                  placeholderTextColor={theme.colors.textTertiary}
-                  value={message}
-                  onChangeText={setMessage}
-                  multiline
-                  numberOfLines={3}
-                  maxLength={180}
-                />
-              </View>
-            </View>
-
-            {/* Actions */}
-            <View style={styles.actionRow}>
-              <Pressable
-                onPress={onClose}
-                disabled={isPending}
-                style={[
-                  styles.cancelBtn,
-                  { borderColor: theme.colors.borderLight },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.cancelBtnText,
-                    { color: theme.colors.textSecondary },
-                  ]}
-                >
-                  Cancel
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => {
-                  haptics.medium();
-                  onSend(message);
-                }}
-                disabled={isPending}
-                style={[
-                  styles.sendBtn,
-                  { backgroundColor: theme.colors.accent },
-                ]}
-              >
-                {isPending ? (
-                  <GlobalLoader
-                    variant="inline"
-                    size="small"
-                    color={theme.colors.accentOn}
-                  />
-                ) : (
-                  <>
-                    <Text
-                      style={[
-                        styles.sendBtnText,
-                        { color: theme.colors.accentOn },
-                      ]}
-                    >
-                      Send Request
-                    </Text>
-                    <AppIcon
-                      name="send"
-                      size={14}
-                      color={theme.colors.accentOn}
-                    />
-                  </>
-                )}
-              </Pressable>
-            </View>
-          </View>
-        </Animated.View>
+            {user?.displayName || 'Traveler'}
+          </Text>
+          <Text
+            style={[
+              styles.recipientEmail,
+              { color: theme.colors.textTertiary },
+            ]}
+            numberOfLines={1}
+          >
+            {user?.email || 'Wakeru explorer'}
+          </Text>
+        </View>
       </View>
-    </Modal>
+
+      {/* Custom Invitation Message */}
+      <View style={styles.inputSection}>
+        <Text style={[styles.inputLabel, { color: theme.colors.textTertiary }]}>
+          OPTIONAL MESSAGE
+        </Text>
+        <View
+          style={[
+            styles.inputWrap,
+            {
+              backgroundColor: theme.colors.surfaceElevated,
+              borderColor: theme.colors.border,
+            },
+          ]}
+        >
+          <TextInput
+            style={[styles.input, { color: theme.colors.textPrimary }]}
+            placeholder="Write a greeting note..."
+            placeholderTextColor={theme.colors.textTertiary}
+            value={message}
+            onChangeText={setMessage}
+            multiline
+            numberOfLines={3}
+            maxLength={180}
+          />
+        </View>
+      </View>
+
+      {/* Actions */}
+      <View style={styles.actionRow}>
+        <Pressable
+          onPress={onClose}
+          disabled={isPending}
+          style={[styles.cancelBtn, { borderColor: theme.colors.border }]}
+        >
+          <Text
+            style={[
+              styles.cancelBtnText,
+              { color: theme.colors.textSecondary },
+            ]}
+          >
+            Cancel
+          </Text>
+        </Pressable>
+
+        <Pressable
+          onPress={() => {
+            haptics.medium();
+            onSend(message);
+          }}
+          disabled={isPending}
+          style={[styles.sendBtn, { backgroundColor: theme.colors.accent }]}
+        >
+          {isPending ? (
+            <GlobalLoader
+              variant="inline"
+              size="small"
+              color={theme.colors.accentOn}
+            />
+          ) : (
+            <>
+              <Text
+                style={[styles.sendBtnText, { color: theme.colors.accentOn }]}
+              >
+                Send Request
+              </Text>
+              <AppIcon name="send" size={14} color={theme.colors.accentOn} />
+            </>
+          )}
+        </Pressable>
+      </View>
+    </BottomSheet>
   );
 }
 

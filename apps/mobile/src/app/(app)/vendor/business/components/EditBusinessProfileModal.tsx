@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   View,
   StyleSheet,
-  Modal,
   ScrollView,
   TouchableOpacity,
   Text,
@@ -10,6 +9,7 @@ import {
   Platform,
 } from 'react-native';
 import { useTheme } from '../../../../../providers/ThemeProvider';
+import { BottomSheet } from '../../../../../components/ui/BottomSheet';
 import AppIcon from '../../../../../components/common/AppIcon';
 import { Button } from '../../../../../components/ui/Button';
 import { Business } from '../../../../../types/local.types';
@@ -118,405 +118,354 @@ export function EditBusinessProfileModal({
   };
 
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      animationType="slide"
-      transparent
-      onRequestClose={onClose}
+      onClose={onClose}
+      title="Edit Business Details"
+      subtitle="Update business name, category, contact channels and location"
+      snapPoints={['82%', '94%']}
+      scrollable={false}
+      testID="edit-business-profile-sheet"
     >
-      <View style={styles.overlay}>
+      {validationError ? (
         <View
-          style={[styles.modalCard, { backgroundColor: theme.colors.card }]}
+          style={{
+            backgroundColor: theme.colors.dangerBg,
+            borderColor: theme.colors.danger,
+            borderWidth: 1,
+            borderRadius: 10,
+            paddingHorizontal: 12,
+            paddingVertical: 8,
+            marginBottom: 10,
+          }}
         >
-          {/* Header */}
-          <View style={styles.header}>
-            <View style={{ flex: 1 }}>
-              <Text
-                style={[styles.modalTitle, { color: theme.colors.textPrimary }]}
-              >
-                Edit Business Details
-              </Text>
-              <Text
-                style={[
-                  styles.modalSubtitle,
-                  { color: theme.colors.textSecondary },
-                ]}
-              >
-                Update business name, category, contact channels and location
-              </Text>
-            </View>
-
-            <TouchableOpacity
-              onPress={onClose}
-              style={[
-                styles.closeBtn,
-                { backgroundColor: theme.colors.primaryBg },
-              ]}
-            >
-              <AppIcon name="x" size={18} color={theme.colors.textPrimary} />
-            </TouchableOpacity>
-          </View>
-
-          {validationError ? (
-            <View
-              style={{
-                backgroundColor: theme.colors.dangerBg,
-                borderColor: theme.colors.danger,
-                borderWidth: 1,
-                borderRadius: 10,
-                paddingHorizontal: 12,
-                paddingVertical: 8,
-                marginBottom: 10,
-              }}
-            >
-              <Text
-                style={{
-                  color: theme.colors.danger,
-                  fontSize: 12,
-                  fontWeight: '600',
-                }}
-              >
-                {validationError}
-              </Text>
-            </View>
-          ) : null}
-
-          {/* Form Scroll Body */}
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={styles.formContent}
+          <Text
+            style={{
+              color: theme.colors.danger,
+              fontSize: 12,
+              fontWeight: '600',
+            }}
           >
-            {/* Business Name */}
-            <View>
-              <Text
-                style={[styles.label, { color: theme.colors.textSecondary }]}
-              >
-                BUSINESS NAME *
-              </Text>
-              <TextInput
-                style={[
-                  styles.input,
-                  {
-                    color: theme.colors.textPrimary,
-                    borderColor: theme.colors.borderLight,
-                    backgroundColor: theme.colors.surface,
-                  },
-                ]}
-                value={businessName}
-                onChangeText={setBusinessName}
-                placeholder="e.g. Royal Heritage Villa"
-                placeholderTextColor={theme.colors.textTertiary}
-              />
-            </View>
+            {validationError}
+          </Text>
+        </View>
+      ) : null}
 
-            {/* Category Selector */}
-            <View>
-              <Text
-                style={[styles.label, { color: theme.colors.textSecondary }]}
-              >
-                CATEGORY
-              </Text>
-              <View style={styles.categoryWrap}>
-                {CATEGORIES.map(cat => {
-                  const isSel =
-                    category.toLowerCase() === cat.key.toLowerCase();
-                  return (
-                    <TouchableOpacity
-                      key={cat.key}
-                      onPress={() => setCategory(cat.key)}
-                      style={[
-                        styles.catChip,
-                        {
-                          backgroundColor: isSel
-                            ? theme.colors.primary
-                            : theme.colors.surface,
-                          borderColor: isSel
-                            ? theme.colors.primary
-                            : theme.colors.borderLight,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.catChipText,
-                          {
-                            color: isSel
-                              ? theme.colors.textInverse
-                              : theme.colors.textPrimary,
-                            fontWeight: isSel ? '700' : '500',
-                          },
-                        ]}
-                      >
-                        {cat.label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
+      {/* Form Scroll Body */}
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.formContent}
+      >
+        {/* Business Name */}
+        <View>
+          <Text style={[styles.label, { color: theme.colors.textSecondary }]}>
+            BUSINESS NAME *
+          </Text>
+          <TextInput
+            style={[
+              styles.input,
+              {
+                color: theme.colors.textPrimary,
+                borderColor: theme.colors.borderLight,
+                backgroundColor: theme.colors.surface,
+              },
+            ]}
+            value={businessName}
+            onChangeText={setBusinessName}
+            placeholder="e.g. Royal Heritage Villa"
+            placeholderTextColor={theme.colors.textTertiary}
+          />
+        </View>
 
-            {/* Description */}
-            <View>
-              <Text
-                style={[styles.label, { color: theme.colors.textSecondary }]}
-              >
-                ABOUT & OVERVIEW
-              </Text>
-              <TextInput
-                style={[
-                  styles.input,
-                  {
-                    color: theme.colors.textPrimary,
-                    borderColor: theme.colors.borderLight,
-                    backgroundColor: theme.colors.surface,
-                    height: 80,
-                    textAlignVertical: 'top',
-                  },
-                ]}
-                value={description}
-                onChangeText={setDescription}
-                placeholder="Describe your hospitality experience..."
-                placeholderTextColor={theme.colors.textTertiary}
-                multiline
-              />
-            </View>
-
-            {/* Contact Channels: Phone & WhatsApp */}
-            <View style={styles.twoCol}>
-              <View style={{ flex: 1 }}>
-                <Text
-                  style={[styles.label, { color: theme.colors.textSecondary }]}
-                >
-                  PHONE NUMBER
-                </Text>
-                <TextInput
+        {/* Category Selector */}
+        <View>
+          <Text style={[styles.label, { color: theme.colors.textSecondary }]}>
+            CATEGORY
+          </Text>
+          <View style={styles.categoryWrap}>
+            {CATEGORIES.map(cat => {
+              const isSel = category.toLowerCase() === cat.key.toLowerCase();
+              return (
+                <TouchableOpacity
+                  key={cat.key}
+                  onPress={() => setCategory(cat.key)}
                   style={[
-                    styles.input,
+                    styles.catChip,
                     {
-                      color: theme.colors.textPrimary,
-                      borderColor: theme.colors.borderLight,
-                      backgroundColor: theme.colors.surface,
+                      backgroundColor: isSel
+                        ? theme.colors.primary
+                        : theme.colors.surface,
+                      borderColor: isSel
+                        ? theme.colors.primary
+                        : theme.colors.borderLight,
                     },
                   ]}
-                  value={phone}
-                  onChangeText={setPhone}
-                  placeholder="+91 98765 43210"
-                  placeholderTextColor={theme.colors.textTertiary}
-                  keyboardType="phone-pad"
-                />
-              </View>
-
-              <View style={{ flex: 1 }}>
-                <Text
-                  style={[styles.label, { color: theme.colors.textSecondary }]}
                 >
-                  WHATSAPP NUMBER
-                </Text>
-                <TextInput
-                  style={[
-                    styles.input,
-                    {
-                      color: theme.colors.textPrimary,
-                      borderColor: theme.colors.borderLight,
-                      backgroundColor: theme.colors.surface,
-                    },
-                  ]}
-                  value={whatsapp}
-                  onChangeText={setWhatsapp}
-                  placeholder="+91 98765 43210"
-                  placeholderTextColor={theme.colors.textTertiary}
-                  keyboardType="phone-pad"
-                />
-              </View>
-            </View>
-
-            {/* Location: Address, City, State, Postal */}
-            <View>
-              <Text
-                style={[styles.label, { color: theme.colors.textSecondary }]}
-              >
-                STREET ADDRESS
-              </Text>
-              <TextInput
-                style={[
-                  styles.input,
-                  {
-                    color: theme.colors.textPrimary,
-                    borderColor: theme.colors.borderLight,
-                    backgroundColor: theme.colors.surface,
-                  },
-                ]}
-                value={address}
-                onChangeText={setAddress}
-                placeholder="Plot 12, Lake Palace Road"
-                placeholderTextColor={theme.colors.textTertiary}
-              />
-            </View>
-
-            <View style={styles.twoCol}>
-              <View style={{ flex: 1 }}>
-                <Text
-                  style={[styles.label, { color: theme.colors.textSecondary }]}
-                >
-                  CITY *
-                </Text>
-                <TextInput
-                  style={[
-                    styles.input,
-                    {
-                      color: theme.colors.textPrimary,
-                      borderColor: theme.colors.borderLight,
-                      backgroundColor: theme.colors.surface,
-                    },
-                  ]}
-                  value={city}
-                  onChangeText={setCity}
-                  placeholder="Surat"
-                  placeholderTextColor={theme.colors.textTertiary}
-                />
-              </View>
-
-              <View style={{ flex: 1 }}>
-                <Text
-                  style={[styles.label, { color: theme.colors.textSecondary }]}
-                >
-                  STATE
-                </Text>
-                <TextInput
-                  style={[
-                    styles.input,
-                    {
-                      color: theme.colors.textPrimary,
-                      borderColor: theme.colors.borderLight,
-                      backgroundColor: theme.colors.surface,
-                    },
-                  ]}
-                  value={state}
-                  onChangeText={setState}
-                  placeholder="Gujarat"
-                  placeholderTextColor={theme.colors.textTertiary}
-                />
-              </View>
-            </View>
-
-            {/* Google Maps Link & GPS Pin */}
-            <View>
-              <View style={styles.rowBetween}>
-                <Text
-                  style={[styles.label, { color: theme.colors.textSecondary }]}
-                >
-                  GOOGLE MAPS URL
-                </Text>
-                {googleMapsUrl.length > 0 && (
-                  <TouchableOpacity
-                    onPress={handleAutoExtractGPS}
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 4,
-                    }}
-                  >
-                    <AppIcon
-                      name="map-pin"
-                      size={11}
-                      color={theme.colors.primary}
-                    />
-                    <Text
-                      style={[
-                        styles.autoExtractText,
-                        { color: theme.colors.primary },
-                      ]}
-                    >
-                      Extract GPS
-                    </Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-              <TextInput
-                style={[
-                  styles.input,
-                  {
-                    color: theme.colors.textPrimary,
-                    borderColor: theme.colors.borderLight,
-                    backgroundColor: theme.colors.surface,
-                  },
-                ]}
-                value={googleMapsUrl}
-                onChangeText={setGoogleMapsUrl}
-                placeholder="https://maps.google.com/?q=..."
-                placeholderTextColor={theme.colors.textTertiary}
-                autoCapitalize="none"
-              />
-            </View>
-
-            {/* YouTube Video Showcase Link */}
-            <View>
-              <View style={styles.rowBetween}>
-                <View
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
-                >
-                  <AppIcon name="video" size={13} color="#EF4444" />
                   <Text
                     style={[
-                      styles.label,
-                      { color: theme.colors.textSecondary, marginBottom: 0 },
+                      styles.catChipText,
+                      {
+                        color: isSel
+                          ? theme.colors.textInverse
+                          : theme.colors.textPrimary,
+                        fontWeight: isSel ? '700' : '500',
+                      },
                     ]}
                   >
-                    SHOWCASE VIDEO / VIRTUAL TOUR (YOUTUBE URL)
+                    {cat.label}
                   </Text>
-                </View>
-              </View>
-              <TextInput
-                style={[
-                  styles.input,
-                  {
-                    color: theme.colors.textPrimary,
-                    borderColor: theme.colors.borderLight,
-                    backgroundColor: theme.colors.surface,
-                    marginTop: 6,
-                  },
-                ]}
-                value={videoUrl}
-                onChangeText={setVideoUrl}
-                placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
-                placeholderTextColor={theme.colors.textTertiary}
-                autoCapitalize="none"
-              />
-              <Text
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Description */}
+        <View>
+          <Text style={[styles.label, { color: theme.colors.textSecondary }]}>
+            ABOUT & OVERVIEW
+          </Text>
+          <TextInput
+            style={[
+              styles.input,
+              {
+                color: theme.colors.textPrimary,
+                borderColor: theme.colors.borderLight,
+                backgroundColor: theme.colors.surface,
+                height: 80,
+                textAlignVertical: 'top',
+              },
+            ]}
+            value={description}
+            onChangeText={setDescription}
+            placeholder="Describe your hospitality experience..."
+            placeholderTextColor={theme.colors.textTertiary}
+            multiline
+          />
+        </View>
+
+        {/* Contact Channels: Phone & WhatsApp */}
+        <View style={styles.twoCol}>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.label, { color: theme.colors.textSecondary }]}>
+              PHONE NUMBER
+            </Text>
+            <TextInput
+              style={[
+                styles.input,
+                {
+                  color: theme.colors.textPrimary,
+                  borderColor: theme.colors.borderLight,
+                  backgroundColor: theme.colors.surface,
+                },
+              ]}
+              value={phone}
+              onChangeText={setPhone}
+              placeholder="+91 98765 43210"
+              placeholderTextColor={theme.colors.textTertiary}
+              keyboardType="phone-pad"
+            />
+          </View>
+
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.label, { color: theme.colors.textSecondary }]}>
+              WHATSAPP NUMBER
+            </Text>
+            <TextInput
+              style={[
+                styles.input,
+                {
+                  color: theme.colors.textPrimary,
+                  borderColor: theme.colors.borderLight,
+                  backgroundColor: theme.colors.surface,
+                },
+              ]}
+              value={whatsapp}
+              onChangeText={setWhatsapp}
+              placeholder="+91 98765 43210"
+              placeholderTextColor={theme.colors.textTertiary}
+              keyboardType="phone-pad"
+            />
+          </View>
+        </View>
+
+        {/* Location: Address, City, State, Postal */}
+        <View>
+          <Text style={[styles.label, { color: theme.colors.textSecondary }]}>
+            STREET ADDRESS
+          </Text>
+          <TextInput
+            style={[
+              styles.input,
+              {
+                color: theme.colors.textPrimary,
+                borderColor: theme.colors.borderLight,
+                backgroundColor: theme.colors.surface,
+              },
+            ]}
+            value={address}
+            onChangeText={setAddress}
+            placeholder="Plot 12, Lake Palace Road"
+            placeholderTextColor={theme.colors.textTertiary}
+          />
+        </View>
+
+        <View style={styles.twoCol}>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.label, { color: theme.colors.textSecondary }]}>
+              CITY *
+            </Text>
+            <TextInput
+              style={[
+                styles.input,
+                {
+                  color: theme.colors.textPrimary,
+                  borderColor: theme.colors.borderLight,
+                  backgroundColor: theme.colors.surface,
+                },
+              ]}
+              value={city}
+              onChangeText={setCity}
+              placeholder="Surat"
+              placeholderTextColor={theme.colors.textTertiary}
+            />
+          </View>
+
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.label, { color: theme.colors.textSecondary }]}>
+              STATE
+            </Text>
+            <TextInput
+              style={[
+                styles.input,
+                {
+                  color: theme.colors.textPrimary,
+                  borderColor: theme.colors.borderLight,
+                  backgroundColor: theme.colors.surface,
+                },
+              ]}
+              value={state}
+              onChangeText={setState}
+              placeholder="Gujarat"
+              placeholderTextColor={theme.colors.textTertiary}
+            />
+          </View>
+        </View>
+
+        {/* Google Maps Link & GPS Pin */}
+        <View>
+          <View style={styles.rowBetween}>
+            <Text style={[styles.label, { color: theme.colors.textSecondary }]}>
+              GOOGLE MAPS URL
+            </Text>
+            {googleMapsUrl.length > 0 && (
+              <TouchableOpacity
+                onPress={handleAutoExtractGPS}
                 style={{
-                  fontSize: 10,
-                  color: theme.colors.textTertiary,
-                  marginTop: 4,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
                 }}
               >
-                Showcases an interactive HD video walk-through on your public
-                business profile.
+                <AppIcon
+                  name="map-pin"
+                  size={11}
+                  color={theme.colors.primary}
+                />
+                <Text
+                  style={[
+                    styles.autoExtractText,
+                    { color: theme.colors.primary },
+                  ]}
+                >
+                  Extract GPS
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+          <TextInput
+            style={[
+              styles.input,
+              {
+                color: theme.colors.textPrimary,
+                borderColor: theme.colors.borderLight,
+                backgroundColor: theme.colors.surface,
+              },
+            ]}
+            value={googleMapsUrl}
+            onChangeText={setGoogleMapsUrl}
+            placeholder="https://maps.google.com/?q=..."
+            placeholderTextColor={theme.colors.textTertiary}
+            autoCapitalize="none"
+          />
+        </View>
+
+        {/* YouTube Video Showcase Link */}
+        <View>
+          <View style={styles.rowBetween}>
+            <View
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+            >
+              <AppIcon name="video" size={13} color="#EF4444" />
+              <Text
+                style={[
+                  styles.label,
+                  { color: theme.colors.textSecondary, marginBottom: 0 },
+                ]}
+              >
+                SHOWCASE VIDEO / VIRTUAL TOUR (YOUTUBE URL)
               </Text>
             </View>
-
-            {/* Modal Actions */}
-            <View style={styles.buttonRow}>
-              <Button
-                title="Cancel"
-                variant="secondary"
-                size="md"
-                onPress={onClose}
-                style={{ flex: 1 }}
-              />
-              <Button
-                title={isSaving ? 'Saving...' : 'Save Profile'}
-                variant="primary"
-                size="md"
-                onPress={handleSave}
-                loading={isSaving}
-                style={{ flex: 1 }}
-              />
-            </View>
-          </ScrollView>
+          </View>
+          <TextInput
+            style={[
+              styles.input,
+              {
+                color: theme.colors.textPrimary,
+                borderColor: theme.colors.borderLight,
+                backgroundColor: theme.colors.surface,
+                marginTop: 6,
+              },
+            ]}
+            value={videoUrl}
+            onChangeText={setVideoUrl}
+            placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
+            placeholderTextColor={theme.colors.textTertiary}
+            autoCapitalize="none"
+          />
+          <Text
+            style={{
+              fontSize: 10,
+              color: theme.colors.textTertiary,
+              marginTop: 4,
+            }}
+          >
+            Showcases an interactive HD video walk-through on your public
+            business profile.
+          </Text>
         </View>
-      </View>
-    </Modal>
+
+        {/* Modal Actions */}
+        <View style={styles.buttonRow}>
+          <Button
+            title="Cancel"
+            variant="secondary"
+            size="md"
+            onPress={onClose}
+            style={{ flex: 1 }}
+          />
+          <Button
+            title={isSaving ? 'Saving...' : 'Save Profile'}
+            variant="primary"
+            size="md"
+            onPress={handleSave}
+            loading={isSaving}
+            style={{ flex: 1 }}
+          />
+        </View>
+      </ScrollView>
+    </BottomSheet>
   );
 }
 

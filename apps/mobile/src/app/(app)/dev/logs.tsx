@@ -7,12 +7,12 @@ import {
   TouchableOpacity,
   TextInput,
   RefreshControl,
-  Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { useTheme } from '../../../providers/ThemeProvider';
+import { appAlert } from '../../../utils/dialog';
 import { GlobalBackground } from '../../../components/ui/GlobalBackground';
 import { GlassCard } from '../../../components/ui/GlassCard';
 import { Typography } from '../../../components/ui/Typography';
@@ -194,10 +194,7 @@ export default function DevLogsScreen() {
       setBackendLogs([]);
       showToast.info('Backend log buffer cleared');
     } catch (err: any) {
-      Alert.alert(
-        'Clear Failed',
-        err?.message || 'Could not clear backend logs',
-      );
+      appAlert('Clear Failed', err?.message || 'Could not clear backend logs');
     }
   };
 

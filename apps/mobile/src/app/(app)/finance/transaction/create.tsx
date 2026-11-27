@@ -6,7 +6,6 @@ import {
   TextInput,
   ScrollView,
   Pressable,
-  Alert,
   PressableStateCallbackType,
 } from 'react-native';
 import { Stack, router } from 'expo-router';
@@ -17,6 +16,7 @@ import { GlobalBackground } from '../../../../components/ui/GlobalBackground';
 import { GlassCard } from '../../../../components/ui/GlassCard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AppIcon from '../../../../components/common/AppIcon';
+import { appAlert } from '../../../../utils/dialog';
 import { haptics } from '../../../../utils/haptics';
 
 const CATEGORIES = [
@@ -140,23 +140,23 @@ export default function CreateTransactionScreen() {
       router.back();
     },
     onError: (error: any) => {
-      Alert.alert('Error', error.message || 'Failed to create transaction.');
+      appAlert('Error', error.message || 'Failed to create transaction.');
     },
   });
 
   const handleSave = () => {
     haptics.heavy();
     if (!amount || !title) {
-      return Alert.alert('Missing Info', 'Please enter an amount and title.');
+      appAlert('Missing Info', 'Please enter an amount and title.');
+      return;
     }
     if (type === 'expense' && !category) {
-      return Alert.alert(
-        'Missing Info',
-        'Please select a category for the expense.',
-      );
+      appAlert('Missing Info', 'Please select a category for the expense.');
+      return;
     }
     if (type === 'expense' && !paymentMethod) {
-      return Alert.alert('Missing Info', 'Please select a payment method.');
+      appAlert('Missing Info', 'Please select a payment method.');
+      return;
     }
     mutation.mutate({
       title,

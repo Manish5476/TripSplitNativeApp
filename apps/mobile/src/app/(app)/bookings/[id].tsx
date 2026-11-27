@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { View, StyleSheet, ScrollView, Alert, Platform } from 'react-native';
+import { View, StyleSheet, ScrollView, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useTheme } from '../../../providers/ThemeProvider';
@@ -21,6 +21,7 @@ import { localNotificationService } from '../../../services/notifications/localN
 import { RejectBookingModal } from '../../../components/local';
 import { BookingStatusTimeline } from '../../../components/local/BookingStatusTimeline';
 import { normalizeApiError } from '../../../utils/error';
+import { appAlert, showConfirmDialog } from '../../../utils/dialog';
 import { haptics } from '../../../utils/haptics';
 import {
   BookingHeroHeader,
@@ -84,12 +85,12 @@ export default function BookingDetailScreen() {
         reference: booking.bookingReference,
         totalAmountMinor: booking.priceSnapshotMinor,
       });
-      Alert.alert(
+      appAlert(
         'Reservation Accepted',
         `Booking #${booking.bookingReference} has been successfully approved. The guest voucher is now active.`,
       );
     } catch (err: any) {
-      Alert.alert(
+      appAlert(
         'Cannot Accept Booking',
         normalizeApiError(err).message || 'Failed to accept booking request.',
       );
@@ -117,13 +118,13 @@ export default function BookingDetailScreen() {
         reference: booking.bookingReference,
         reason,
       });
-      Alert.alert(
+      appAlert(
         'Reservation Declined',
         `Booking #${booking.bookingReference} has been declined.`,
       );
       setShowRejectModal(false);
     } catch (err: any) {
-      Alert.alert(
+      appAlert(
         'Cannot Decline Booking',
         normalizeApiError(err).message || 'Failed to decline booking.',
       );
@@ -135,34 +136,31 @@ export default function BookingDetailScreen() {
     if (!booking?.id) return;
     const targetId =
       booking.reservation?.id || (booking as any).reservationId || booking.id;
-    Alert.alert(
-      'Complete Reservation',
-      'Confirm guest check-out and mark this reservation as successfully fulfilled?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Complete Stay',
-          onPress: async () => {
-            try {
-              haptics.success();
-              await updateStatusMutation.mutateAsync({
-                requestId: targetId,
-                status: 'COMPLETED',
-              });
-              Alert.alert(
-                'Reservation Fulfilled',
-                `Booking #${booking.bookingReference} has been marked as completed!`,
-              );
-            } catch (err: any) {
-              Alert.alert(
-                'Cannot Complete Booking',
-                normalizeApiError(err).message || 'Failed to complete booking.',
-              );
-            }
-          },
-        },
-      ],
-    );
+    showConfirmDialog({
+      title: 'Complete Reservation',
+      message:
+        'Confirm guest check-out and mark this reservation as successfully fulfilled?',
+      cancelLabel: 'Cancel',
+      confirmLabel: 'Complete Stay',
+      onConfirm: async () => {
+        try {
+          haptics.success();
+          await updateStatusMutation.mutateAsync({
+            requestId: targetId,
+            status: 'COMPLETED',
+          });
+          appAlert(
+            'Reservation Fulfilled',
+            `Booking #${booking.bookingReference} has been marked as completed!`,
+          );
+        } catch (err: any) {
+          appAlert(
+            'Cannot Complete Booking',
+            normalizeApiError(err).message || 'Failed to complete booking.',
+          );
+        }
+      },
+    });
   };
 
   // Offline / Loading Empty States
@@ -225,45 +223,36 @@ export default function BookingDetailScreen() {
 
   // Cancel Handler
   const handleCancel = () => {
-    Alert.alert(
-      'Cancel Booking Request',
-      'Are you sure you want to cancel this booking inquiry? The reserved rate will be released.',
-      [
-        { text: 'Keep Reservation', style: 'cancel' },
-        {
-          text: 'Cancel Request',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await cancelMutation.mutateAsync(booking.id);
-              router.back();
-            } catch (err: any) {
-              Alert.alert(
-                'Error',
-                err.message || 'Failed to cancel reservation.',
-              );
-            }
-          },
-        },
-      ],
-    );
+    showConfirmDialog({
+      title: 'Cancel Booking Request',
+      message:
+        'Are you sure you want to cancel this booking inquiry? The reserved rate will be released.',
+      cancelLabel: 'Keep Reservation',
+      confirmLabel: 'Cancel Request',
+      destructive: true,
+      onConfirm: async () => {
+        try {
+          await cancelMutation.mutateAsync(booking.id);
+          router.back();
+        } catch (err: any) {
+          appAlert('Error', err.message || 'Failed to cancel reservation.');
+        }
+      },
+    });
   };
 
   // Group Expense Split Handler
   const handleSplitWithGroup = () => {
     haptics.light();
     if (!trips || trips.length === 0) {
-      Alert.alert(
-        'No Travel Groups Found',
-        'Create a trip first to split this booking expense with your travel companions.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Create New Trip',
-            onPress: () => router.push('/(app)/create-trip' as any),
-          },
-        ],
-      );
+      showConfirmDialog({
+        title: 'No Travel Groups Found',
+        message:
+          'Create a trip first to split this booking expense with your travel companions.',
+        cancelLabel: 'Cancel',
+        confirmLabel: 'Create New Trip',
+        onConfirm: () => router.push('/(app)/create-trip' as any),
+      });
       return;
     }
 

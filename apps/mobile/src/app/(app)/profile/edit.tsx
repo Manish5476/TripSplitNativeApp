@@ -6,7 +6,6 @@ import {
   StyleSheet,
   TextInput,
   ScrollView,
-  Alert,
   Platform,
   useWindowDimensions,
   Pressable,
@@ -19,6 +18,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../../providers/ThemeProvider';
 import { useAuthStore } from '../../../stores/auth.store';
 import { useUpdateProfile } from '../../../hooks';
+import { appAlert } from '../../../utils/dialog';
 import { haptics } from '../../../utils/haptics';
 import { GlobalBackground } from '../../../components/ui/GlobalBackground';
 import { GlassCard } from '../../../components/ui/GlassCard';
@@ -70,7 +70,7 @@ export default function EditProfileScreen() {
         }
       }
     } catch (error: any) {
-      Alert.alert(
+      appAlert(
         'Upload Failed',
         error.message || 'Could not upload avatar image.',
       );
@@ -85,21 +85,21 @@ export default function EditProfileScreen() {
     const normalizedBio = bio.trim();
 
     if (normalizedName.length < 2 || normalizedName.length > 80) {
-      Alert.alert(
+      appAlert(
         'Invalid Name',
         'Your display name must be between 2 and 80 characters.',
       );
       return;
     }
     if (normalizedPhone && !/^\+?[0-9][0-9\s-]{6,19}$/.test(normalizedPhone)) {
-      Alert.alert(
+      appAlert(
         'Invalid Phone Number',
         'Please enter a valid phone number including country code.',
       );
       return;
     }
     if (normalizedBio.length > 500) {
-      Alert.alert('Bio Too Long', 'Your bio can contain up to 500 characters.');
+      appAlert('Bio Too Long', 'Your bio can contain up to 500 characters.');
       return;
     }
 
@@ -119,14 +119,14 @@ export default function EditProfileScreen() {
     updateProfile(updates, {
       onSuccess: () => {
         haptics.success();
-        Alert.alert(
+        appAlert(
           'Profile Updated',
           'Your changes have been saved successfully.',
           [{ text: 'OK', onPress: () => router.back() }],
         );
       },
       onError: (error: any) =>
-        Alert.alert('Notice', error.message || 'Failed to update profile.'),
+        appAlert('Notice', error.message || 'Failed to update profile.'),
     });
   }, [displayName, phoneNumber, bio, avatar, user, updateProfile]);
 

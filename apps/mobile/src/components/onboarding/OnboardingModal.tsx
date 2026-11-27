@@ -4,11 +4,11 @@ import {
   View,
   Text,
   StyleSheet,
-  Modal,
   Pressable,
   Platform,
   useWindowDimensions,
 } from 'react-native';
+import { BottomSheet } from '../ui/BottomSheet';
 import Animated, {
   FadeIn,
   FadeOut,
@@ -248,259 +248,242 @@ export function OnboardingModal() {
   const isLast = currentStep === ONBOARDING_STEPS.length - 1;
 
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={handleSkip}
+      onClose={handleSkip}
+      snapPoints={['72%', '88%']}
+      scrollable
+      testID="onboarding-sheet"
     >
-      <View style={styles.backdrop}>
-        <Animated.View
-          entering={FadeIn.duration(300)}
-          exiting={FadeOut.duration(200)}
-          style={[
-            styles.card,
-            {
-              backgroundColor: theme.colors.surface,
-              borderColor: theme.isDark
-                ? 'rgba(255,255,255,0.1)'
-                : 'rgba(0,0,0,0.08)',
-              width: isDesktop ? 540 : '92%',
-              maxWidth: 540,
-            },
-          ]}
-        >
-          {/* Top Bar: Step count & Skip */}
-          <View style={styles.topBar}>
-            <View style={styles.stepCounterPill}>
-              <Text
-                style={[
-                  styles.stepCounterText,
-                  { color: theme.colors.textSecondary },
-                ]}
-              >
-                {currentStep + 1} of {ONBOARDING_STEPS.length}
-              </Text>
-            </View>
-
-            <Pressable
-              onPress={handleSkip}
-              hitSlop={12}
-              style={({ pressed }) => [
-                styles.skipBtn,
-                pressed && { opacity: 0.6 },
+      <View
+        style={{
+          paddingBottom: 16,
+          width: '100%',
+        }}
+      >
+        {/* Top Bar: Step count & Skip */}
+        <View style={styles.topBar}>
+          <View style={styles.stepCounterPill}>
+            <Text
+              style={[
+                styles.stepCounterText,
+                { color: theme.colors.textSecondary },
               ]}
             >
-              <Text
-                style={[styles.skipText, { color: theme.colors.textTertiary }]}
-              >
-                Skip
-              </Text>
-            </Pressable>
+              {currentStep + 1} of {ONBOARDING_STEPS.length}
+            </Text>
           </View>
 
-          {/* Progress Indicator */}
-          <View style={styles.progressTrack}>
-            {ONBOARDING_STEPS.map((_, i) => (
-              <View
-                key={i}
-                style={[
-                  styles.progressSegment,
-                  {
-                    backgroundColor:
-                      i <= currentStep
-                        ? theme.colors.accent
-                        : theme.colors.border,
-                  },
-                ]}
-              />
-            ))}
-          </View>
-
-          {/* Step Content */}
-          <Animated.View
-            key={currentStep}
-            entering={SlideInRight.duration(260)}
-            exiting={SlideOutLeft.duration(200)}
-            style={styles.contentWrap}
+          <Pressable
+            onPress={handleSkip}
+            hitSlop={12}
+            style={({ pressed }) => [
+              styles.skipBtn,
+              pressed && { opacity: 0.6 },
+            ]}
           >
-            {/* Visual Icon Badge */}
+            <Text
+              style={[styles.skipText, { color: theme.colors.textTertiary }]}
+            >
+              Skip
+            </Text>
+          </Pressable>
+        </View>
+
+        {/* Progress Indicator */}
+        <View style={styles.progressTrack}>
+          {ONBOARDING_STEPS.map((_, i) => (
+            <View
+              key={i}
+              style={[
+                styles.progressSegment,
+                {
+                  backgroundColor:
+                    i <= currentStep
+                      ? theme.colors.accent
+                      : theme.colors.border,
+                },
+              ]}
+            />
+          ))}
+        </View>
+
+        {/* Step Content */}
+        <Animated.View
+          key={currentStep}
+          entering={SlideInRight.duration(260)}
+          exiting={SlideOutLeft.duration(200)}
+          style={styles.contentWrap}
+        >
+          {/* Visual Icon Badge */}
+          <View
+            style={[
+              styles.iconAura,
+              {
+                backgroundColor: theme.colors.surfaceElevated,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            <AppIcon
+              name={step.icon as any}
+              size={36}
+              color={theme.colors.accent}
+            />
+          </View>
+
+          <Text style={[styles.title, { color: theme.colors.textPrimary }]}>
+            {step.title}
+          </Text>
+          <Text style={[styles.subtitle, { color: theme.colors.accent }]}>
+            {step.subtitle}
+          </Text>
+          <Text
+            style={[styles.description, { color: theme.colors.textSecondary }]}
+          >
+            {step.description}
+          </Text>
+
+          {/* Optional Flow Badge */}
+          {step.flowSteps && (
             <View
               style={[
-                styles.iconAura,
+                styles.flowContainer,
                 {
                   backgroundColor: theme.colors.surfaceElevated,
-                  borderWidth: 1,
                   borderColor: theme.colors.border,
                 },
               ]}
             >
-              <AppIcon
-                name={step.icon as any}
-                size={36}
-                color={theme.colors.accent}
-              />
-            </View>
-
-            <Text style={[styles.title, { color: theme.colors.textPrimary }]}>
-              {step.title}
-            </Text>
-            <Text style={[styles.subtitle, { color: theme.colors.accent }]}>
-              {step.subtitle}
-            </Text>
-            <Text
-              style={[
-                styles.description,
-                { color: theme.colors.textSecondary },
-              ]}
-            >
-              {step.description}
-            </Text>
-
-            {/* Optional Flow Badge */}
-            {step.flowSteps && (
-              <View
-                style={[
-                  styles.flowContainer,
-                  {
-                    backgroundColor: theme.isDark
-                      ? 'rgba(255,255,255,0.04)'
-                      : 'rgba(0,0,0,0.02)',
-                    borderColor: theme.isDark
-                      ? 'rgba(255,255,255,0.06)'
-                      : 'rgba(0,0,0,0.04)',
-                  },
-                ]}
-              >
-                {step.flowSteps.map((item, idx) => (
-                  <React.Fragment key={idx}>
-                    <View style={styles.flowPill}>
-                      <Text
-                        style={[
-                          styles.flowPillText,
-                          { color: theme.colors.textPrimary },
-                        ]}
-                      >
-                        {item}
-                      </Text>
-                    </View>
-                    {idx < step.flowSteps!.length - 1 && (
-                      <AppIcon
-                        name="arrow-right"
-                        size={12}
-                        color={theme.colors.textTertiary}
-                      />
-                    )}
-                  </React.Fragment>
-                ))}
-              </View>
-            )}
-          </Animated.View>
-
-          {/* Action Footer */}
-          <View style={[styles.footerRow, isLast && styles.footerRowLast]}>
-            {!isLast && (
-              <>
-                {currentStep > 0 ? (
-                  <Pressable
-                    onPress={handleBack}
-                    style={({ pressed }) => [
-                      styles.backBtn,
-                      { borderColor: theme.colors.borderLight },
-                      pressed && { opacity: 0.7, transform: [{ scale: 0.98 }] },
-                    ]}
-                  >
-                    <AppIcon
-                      name="arrow-left"
-                      size={16}
-                      color={theme.colors.textPrimary}
-                    />
+              {step.flowSteps.map((item, idx) => (
+                <React.Fragment key={idx}>
+                  <View style={styles.flowPill}>
                     <Text
                       style={[
-                        styles.backBtnText,
+                        styles.flowPillText,
                         { color: theme.colors.textPrimary },
                       ]}
                     >
-                      Back
+                      {item}
                     </Text>
-                  </Pressable>
-                ) : (
-                  <View style={{ width: 80 }} />
-                )}
-                <Pressable
-                  onPress={handleNext}
-                  style={({ pressed }) => [
-                    styles.primaryBtn,
-                    { backgroundColor: theme.colors.accent },
-                    pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.primaryBtnText,
-                      { color: theme.colors.accentOn },
-                    ]}
-                  >
-                    Next
-                  </Text>
-                  <AppIcon
-                    name="arrow-right"
-                    size={16}
-                    color={theme.colors.accentOn}
-                  />
-                </Pressable>
-              </>
-            )}
+                  </View>
+                  {idx < step.flowSteps!.length - 1 && (
+                    <AppIcon
+                      name="arrow-right"
+                      size={12}
+                      color={theme.colors.textTertiary}
+                    />
+                  )}
+                </React.Fragment>
+              ))}
+            </View>
+          )}
+        </Animated.View>
 
-            {isLast && (
-              <View style={styles.lastActionCluster}>
+        {/* Action Footer */}
+        <View style={[styles.footerRow, isLast && styles.footerRowLast]}>
+          {!isLast && (
+            <>
+              {currentStep > 0 ? (
                 <Pressable
-                  onPress={() => handleFinish('/(app)/trips')}
+                  onPress={handleBack}
                   style={({ pressed }) => [
-                    styles.primaryBtn,
-                    styles.primaryBtnFull,
-                    { backgroundColor: theme.colors.accent },
-                    pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.primaryBtnText,
-                      { color: theme.colors.accentOn },
-                    ]}
-                  >
-                    Get Started
-                  </Text>
-                  <AppIcon
-                    name="arrow-right"
-                    size={16}
-                    color={theme.colors.accentOn}
-                  />
-                </Pressable>
-                <Pressable
-                  onPress={() => handleFinish('/(app)/trips')}
-                  style={({ pressed }) => [
-                    styles.exploreBtn,
-                    styles.exploreBtnFull,
+                    styles.backBtn,
                     { borderColor: theme.colors.borderLight },
                     pressed && { opacity: 0.7, transform: [{ scale: 0.98 }] },
                   ]}
                 >
+                  <AppIcon
+                    name="arrow-left"
+                    size={16}
+                    color={theme.colors.textPrimary}
+                  />
                   <Text
                     style={[
-                      styles.exploreBtnText,
-                      { color: theme.colors.textSecondary },
+                      styles.backBtnText,
+                      { color: theme.colors.textPrimary },
                     ]}
                   >
-                    Explore Wakeru
+                    Back
                   </Text>
                 </Pressable>
-              </View>
-            )}
-          </View>
-        </Animated.View>
+              ) : (
+                <View style={{ width: 80 }} />
+              )}
+              <Pressable
+                onPress={handleNext}
+                style={({ pressed }) => [
+                  styles.primaryBtn,
+                  { backgroundColor: theme.colors.accent },
+                  pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.primaryBtnText,
+                    { color: theme.colors.accentOn },
+                  ]}
+                >
+                  Next
+                </Text>
+                <AppIcon
+                  name="arrow-right"
+                  size={16}
+                  color={theme.colors.accentOn}
+                />
+              </Pressable>
+            </>
+          )}
+
+          {isLast && (
+            <View style={styles.lastActionCluster}>
+              <Pressable
+                onPress={() => handleFinish('/(app)/trips')}
+                style={({ pressed }) => [
+                  styles.primaryBtn,
+                  styles.primaryBtnFull,
+                  { backgroundColor: theme.colors.accent },
+                  pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.primaryBtnText,
+                    { color: theme.colors.accentOn },
+                  ]}
+                >
+                  Get Started
+                </Text>
+                <AppIcon
+                  name="arrow-right"
+                  size={16}
+                  color={theme.colors.accentOn}
+                />
+              </Pressable>
+              <Pressable
+                onPress={() => handleFinish('/(app)/trips')}
+                style={({ pressed }) => [
+                  styles.exploreBtn,
+                  styles.exploreBtnFull,
+                  { borderColor: theme.colors.borderLight },
+                  pressed && { opacity: 0.7, transform: [{ scale: 0.98 }] },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.exploreBtnText,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  Explore Wakeru
+                </Text>
+              </Pressable>
+            </View>
+          )}
+        </View>
       </View>
-    </Modal>
+    </BottomSheet>
   );
 }
 

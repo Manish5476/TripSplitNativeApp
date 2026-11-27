@@ -1,38 +1,26 @@
-import React, { useEffect, useCallback } from 'react';
+import React, { useCallback } from 'react';
 import {
   View,
   StyleSheet,
-  Modal,
   Pressable,
   ScrollView,
   Platform,
   useWindowDimensions,
   TouchableOpacity,
   Image,
-  Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import Animated, {
-  useSharedValue,
-  withSpring,
-  withTiming,
-  useAnimatedStyle,
-  runOnJS,
-} from 'react-native-reanimated';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Typography } from '../../ui/Typography';
 import { Avatar } from '../../ui/Avatar';
+import { BottomSheet } from '../../ui/BottomSheet';
+import { showConfirmDialog } from '../../../utils/dialog';
 import { useTheme } from '../../../providers/ThemeProvider';
 import { useAuthStore } from '../../../stores/auth.store';
 import { useDeleteExpensePermanent } from '../../../hooks';
 import { showToast } from '../../../utils/toast';
 import AppIcon from '../../common/AppIcon';
 import { haptics } from '../../../utils/haptics';
-
-const SHEET_HEIGHT_RATIO = 0.88;
-const SHEET_DRAG_THRESHOLD = 150;
-const DRAWER_WIDTH = 420;
 
 function getIsMobile(w: number): boolean {
   if (Platform.OS !== 'web') return true;
@@ -162,53 +150,14 @@ export function ExpenseDetailsModal({
     useDeleteExpensePermanent();
 
   // Reactive dimensions
-  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const SHEET_HEIGHT = windowHeight * SHEET_HEIGHT_RATIO;
+  const { width: windowWidth } = useWindowDimensions();
 
   const isMobile = getIsMobile(windowWidth);
   const isNativeMobile = Platform.OS !== 'web';
 
-  // Shared values
-  const translateY = useSharedValue(windowHeight);
-  const translateX = useSharedValue(DRAWER_WIDTH);
-  const backdropOpacity = useSharedValue(0);
-  const isClosing = useSharedValue(false);
-
-  useEffect(() => {
-    if (expense) {
-      if (isMobile) {
-        translateY.value = withSpring(0, { stiffness: 300, damping: 30 });
-      } else {
-        translateX.value = withSpring(0, { stiffness: 300, damping: 30 });
-      }
-      backdropOpacity.value = withTiming(1, { duration: 250 });
-    }
-  }, [expense, isMobile]);
-
   const closeSheet = useCallback(() => {
-    if (isClosing.value) return;
-    isClosing.value = true;
-    backdropOpacity.value = withTiming(0, { duration: 200 });
-    if (isMobile) {
-      translateY.value = withSpring(
-        SHEET_HEIGHT,
-        { stiffness: 300, damping: 30 },
-        () => {
-          runOnJS(onClose)();
-          isClosing.value = false;
-        },
-      );
-    } else {
-      translateX.value = withSpring(
-        DRAWER_WIDTH,
-        { stiffness: 300, damping: 30 },
-        () => {
-          runOnJS(onClose)();
-          isClosing.value = false;
-        },
-      );
-    }
-  }, [onClose, isMobile, SHEET_HEIGHT]);
+    onClose();
+  }, [onClose]);
 
   const handleDelete = useCallback(() => {
     haptics.medium();
@@ -236,55 +185,16 @@ export function ExpenseDetailsModal({
         executeDelete();
       }
     } else {
-      Alert.alert(
-        'Delete Expense',
-        'Are you sure you want to permanently delete this expense? This action cannot be undone and will recalculate balances.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Delete', style: 'destructive', onPress: executeDelete },
-        ],
-      );
+      showConfirmDialog({
+        title: 'Delete Expense',
+        message:
+          'Are you sure you want to permanently delete this expense? This action cannot be undone and will recalculate balances.',
+        confirmLabel: 'Delete',
+        destructive: true,
+        onConfirm: executeDelete,
+      });
     }
   }, [expense, deleteExpense, closeSheet]);
-
-  const panGesture = Gesture.Pan()
-    .activeOffsetY([-6, 6])
-    .onUpdate(e => {
-      if (isMobile) {
-        if (e.translationY > 0) {
-          translateY.value = e.translationY;
-        } else {
-          translateY.value = e.translationY * 0.15;
-        }
-      } else {
-        if (e.translationX > 0) translateX.value = e.translationX;
-      }
-    })
-    .onEnd(e => {
-      if (isMobile) {
-        if (e.translationY > 90 || e.velocityY > 400) {
-          runOnJS(closeSheet)();
-        } else {
-          translateY.value = withSpring(0, { stiffness: 320, damping: 28 });
-        }
-      } else {
-        if (e.translationX > SHEET_DRAG_THRESHOLD || e.velocityX > 500) {
-          runOnJS(closeSheet)();
-        } else {
-          translateX.value = withSpring(0, { stiffness: 300, damping: 30 });
-        }
-      }
-    });
-
-  const sheetAnimatedStyle = useAnimatedStyle(() => ({
-    transform: isMobile
-      ? [{ translateY: translateY.value }]
-      : [{ translateX: translateX.value }],
-  }));
-
-  const backdropAnimatedStyle = useAnimatedStyle(() => ({
-    opacity: backdropOpacity.value,
-  }));
 
   if (!expense) return null;
 
@@ -351,85 +261,481 @@ export function ExpenseDetailsModal({
   const borderColor = theme.colors.border;
 
   return (
-    <Modal
+    <BottomSheet
       visible={!!expense}
-      transparent
-      animationType="none"
-      onRequestClose={closeSheet}
+      onClose={closeSheet}
+      title={expense.description || catConfig.label}
+      subtitle={`${tripTitle} · ${formattedDate}`}
+      snapPoints={['88%', '95%']}
+      scrollable={false}
+      testID="expense-details-sheet"
     >
-      {/* Animated backdrop */}
-      <Animated.View style={[sheetStyles.backdrop, backdropAnimatedStyle]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={closeSheet} />
-      </Animated.View>
-
-      {/* Sheet Canvas */}
-      <Animated.View
+      <View
         style={[
-          isMobile
-            ? {
-                ...sheetStyles.sheetMobile,
-                height: SHEET_HEIGHT,
-                bottom: Math.max(insets.bottom, 12),
-              }
-            : sheetStyles.sheetWeb,
-          sheetAnimatedStyle,
+          sheetStyles.topControlBar,
+          { paddingHorizontal: 0, paddingBottom: 12 },
         ]}
       >
         <View
           style={[
-            isMobile ? sheetStyles.sheetSolidMobile : sheetStyles.sheetSolidWeb,
+            sheetStyles.categoryBadge,
             {
-              backgroundColor: modalBg,
-              borderColor: borderColor,
+              backgroundColor: catConfig.bg,
+              borderColor: `${catConfig.color}30`,
             },
-            theme.shadows.xl,
           ]}
         >
-          {/* Top Drag & Control Zone */}
-          {isMobile && isNativeMobile ? (
-            <GestureDetector gesture={panGesture}>
-              <View collapsable={false}>
-                <View style={sheetStyles.dragHandleContainer}>
-                  <View
-                    style={[
-                      sheetStyles.dragHandle,
-                      {
-                        backgroundColor: theme.isDark
-                          ? 'rgba(255,255,255,0.25)'
-                          : 'rgba(0,0,0,0.2)',
-                      },
-                    ]}
-                  />
-                </View>
-                <View style={sheetStyles.topControlBar}>
-                  <View
-                    style={[
-                      sheetStyles.categoryBadge,
-                      {
-                        backgroundColor: catConfig.bg,
-                        borderColor: `${catConfig.color}30`,
-                      },
-                    ]}
+          <Typography variant="bodySm" style={{ marginRight: 6 }}>
+            {catConfig.emoji}
+          </Typography>
+          <Typography
+            variant="caption"
+            weight="bold"
+            style={{
+              color: catConfig.color,
+              textTransform: 'capitalize',
+            }}
+          >
+            {catConfig.label}
+          </Typography>
+        </View>
+
+        <View style={sheetStyles.topControlRight}>
+          <View
+            style={[
+              sheetStyles.statusPill,
+              {
+                backgroundColor: theme.colors.surfaceElevated,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            <View
+              style={[
+                sheetStyles.statusDot,
+                {
+                  backgroundColor:
+                    expense.isSettled || isMySharePaid
+                      ? theme.colors.positive
+                      : theme.colors.warning,
+                },
+              ]}
+            />
+            <Typography
+              variant="caption"
+              weight="bold"
+              style={{
+                color:
+                  expense.isSettled || isMySharePaid
+                    ? theme.colors.positive
+                    : theme.colors.warning,
+                fontSize: 11,
+              }}
+            >
+              {expense.isSettled
+                ? 'SETTLED'
+                : isMySharePaid
+                  ? 'PAID'
+                  : 'PENDING'}
+            </Typography>
+          </View>
+
+          <TouchableOpacity
+            onPress={handleDelete}
+            disabled={isDeleting}
+            style={[
+              sheetStyles.closeCircleBtn,
+              {
+                backgroundColor: theme.colors.surfaceElevated,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+              },
+              isDeleting && { opacity: 0.5 },
+            ]}
+            accessibilityLabel="Delete expense"
+          >
+            <AppIcon name="trash-2" size={15} color={theme.colors.negative} />
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      <ScrollView
+        style={{ flexShrink: 1 }}
+        showsVerticalScrollIndicator={false}
+        bounces={isNativeMobile}
+        scrollEventThrottle={16}
+        contentContainerStyle={[
+          sheetStyles.sheetContent,
+          {
+            paddingHorizontal: 0,
+            paddingBottom: Math.max(insets.bottom, 16) + 24,
+          },
+        ]}
+      >
+        {/* ── 1. HERO AMOUNT CARD ── */}
+        <View
+          style={[
+            sheetStyles.heroCard,
+            { backgroundColor: cardBg, borderColor },
+          ]}
+        >
+          <Typography
+            variant="h2"
+            weight="black"
+            color="textPrimary"
+            style={sheetStyles.heroTitle}
+          >
+            {expense.title || 'Expense Details'}
+          </Typography>
+
+          <View style={sheetStyles.heroSubtitleRow}>
+            <AppIcon
+              name="map-pin"
+              size={13}
+              color={theme.colors.textTertiary}
+            />
+            <Typography
+              variant="caption"
+              weight="medium"
+              color="textTertiary"
+              style={{ marginLeft: 4 }}
+            >
+              {tripTitle} · {formattedDate}
+            </Typography>
+          </View>
+
+          <View style={sheetStyles.amountContainer}>
+            <Typography
+              variant="h1"
+              weight="black"
+              color="textPrimary"
+              style={sheetStyles.mainAmountText}
+            >
+              {formattedTotal}
+            </Typography>
+            {Boolean(
+              expense.localCurrency &&
+              expense.baseCurrency &&
+              expense.localCurrency !== expense.baseCurrency &&
+              expense.amountBase,
+            ) && (
+              <Typography
+                variant="caption"
+                color="textTertiary"
+                align="center"
+                style={{ marginTop: 2 }}
+              >
+                {`≈ ${expense.baseCurrency} ${Number(expense.amountBase).toFixed(2)}`}
+              </Typography>
+            )}
+          </View>
+
+          {/* Split Summary Micro-Pill */}
+          <View
+            style={[
+              sheetStyles.splitSummaryPill,
+              {
+                backgroundColor: theme.colors.surfaceElevated,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            <AppIcon name="users" size={13} color={theme.colors.accent} />
+            <Typography
+              variant="caption"
+              weight="semibold"
+              color="textSecondary"
+              style={{ marginLeft: 6 }}
+            >
+              {splitsList.length > 0
+                ? `Split between ${splitsList.length} member${splitsList.length > 1 ? 's' : ''} (approx. ${formatCurrency((expense.amountLocal || 0) / splitsList.length)} each)`
+                : 'Single payer expense'}
+            </Typography>
+          </View>
+        </View>
+
+        {/* ── 2. PAYMENT SUMMARY SECTION ── */}
+        <View style={sheetStyles.sectionBlock}>
+          <View style={sheetStyles.sectionHeaderRow}>
+            <AppIcon name="credit-card" size={14} color={theme.colors.accent} />
+            <Typography
+              variant="overline"
+              color="textTertiary"
+              weight="bold"
+              style={sheetStyles.sectionHeaderTitle}
+            >
+              PAYMENT SUMMARY
+            </Typography>
+          </View>
+
+          <View
+            style={[
+              sheetStyles.cardContainer,
+              { backgroundColor: cardBg, borderColor },
+            ]}
+          >
+            {/* Payer Row */}
+            <View style={sheetStyles.payerRow}>
+              <View style={sheetStyles.payerLeft}>
+                <Avatar
+                  url={payerAvatar}
+                  fallback={payerName.charAt(0).toUpperCase()}
+                  size="sm"
+                />
+                <View style={{ marginLeft: 10 }}>
+                  <Typography
+                    variant="caption"
+                    color="textTertiary"
+                    weight="medium"
                   >
-                    <Typography variant="bodySm" style={{ marginRight: 6 }}>
-                      {catConfig.emoji}
-                    </Typography>
-                    <Typography
-                      variant="caption"
-                      weight="bold"
-                      style={{
-                        color: catConfig.color,
-                        textTransform: 'capitalize',
-                      }}
-                    >
-                      {catConfig.label}
-                    </Typography>
+                    Paid in full by
+                  </Typography>
+                  <Typography variant="body" weight="bold" color="textPrimary">
+                    {isYouPayer ? 'You' : payerName}
+                  </Typography>
+                </View>
+              </View>
+
+              <View style={sheetStyles.payerAmountBadge}>
+                <Typography variant="body" weight="black" color="textPrimary">
+                  {formattedTotal}
+                </Typography>
+              </View>
+            </View>
+
+            {/* Your Share Highlight Box */}
+            <View
+              style={[
+                sheetStyles.yourShareBox,
+                {
+                  backgroundColor: isMySharePaid
+                    ? theme.isDark
+                      ? 'rgba(16, 185, 129, 0.1)'
+                      : '#F0FDF4'
+                    : theme.isDark
+                      ? 'rgba(239, 68, 68, 0.1)'
+                      : '#FEF2F2',
+                  borderColor: isMySharePaid
+                    ? theme.isDark
+                      ? 'rgba(16, 185, 129, 0.25)'
+                      : '#BBF7D0'
+                    : theme.isDark
+                      ? 'rgba(239, 68, 68, 0.25)'
+                      : '#FECACA',
+                },
+              ]}
+            >
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 8,
+                }}
+              >
+                <AppIcon
+                  name={isMySharePaid ? 'check-circle' : 'alert-circle'}
+                  size={16}
+                  color={isMySharePaid ? '#10B981' : '#EF4444'}
+                />
+                <View>
+                  <Typography
+                    variant="caption"
+                    weight="bold"
+                    style={{ color: isMySharePaid ? '#10B981' : '#EF4444' }}
+                  >
+                    {isYouPayer
+                      ? 'YOUR PORTION'
+                      : isMySharePaid
+                        ? 'YOUR SHARE (PAID)'
+                        : 'YOUR SHARE (DUE)'}
+                  </Typography>
+                  <Typography variant="caption" color="textTertiary">
+                    {isYouPayer
+                      ? 'You covered this entire expense'
+                      : isMySharePaid
+                        ? 'Settled with payer'
+                        : `Owed to ${payerName}`}
+                  </Typography>
+                </View>
+              </View>
+
+              <Typography
+                variant="body"
+                weight="black"
+                style={{
+                  color: isMySharePaid ? '#10B981' : '#EF4444',
+                  fontSize: 16,
+                }}
+              >
+                {formattedYourShare}
+              </Typography>
+            </View>
+          </View>
+        </View>
+
+        {/* ── 3. SPLIT BREAKDOWN SECTION ── */}
+        <View style={sheetStyles.sectionBlock}>
+          <View style={sheetStyles.sectionHeaderRow}>
+            <AppIcon name="users" size={14} color={theme.colors.accent} />
+            <Typography
+              variant="overline"
+              color="textTertiary"
+              weight="bold"
+              style={sheetStyles.sectionHeaderTitle}
+            >
+              SPLIT BREAKDOWN
+            </Typography>
+            <View
+              style={[
+                sheetStyles.countChip,
+                {
+                  backgroundColor: theme.isDark
+                    ? 'rgba(255,255,255,0.08)'
+                    : '#E2E8F0',
+                },
+              ]}
+            >
+              <Typography
+                variant="caption"
+                weight="bold"
+                color="textSecondary"
+                style={{ fontSize: 11 }}
+              >
+                {splitsList.length}
+              </Typography>
+            </View>
+          </View>
+
+          <View
+            style={[
+              sheetStyles.cardContainer,
+              { backgroundColor: cardBg, borderColor },
+            ]}
+          >
+            {splitsList.map((split: any, idx: number) => {
+              const sUserId =
+                split.userId?._id ||
+                split.userId?.id ||
+                split.userId ||
+                split.user?._id ||
+                split.user?.id;
+              const isMe = sUserId === currentUserId;
+              const memberName = isMe
+                ? 'You'
+                : split.displayName ||
+                  split.user?.displayName ||
+                  split.userName ||
+                  `Member ${idx + 1}`;
+              const memberAvatar = split.user?.photoURL || split.photoURL;
+              const splitAmount = split.amountLocal ?? split.amount ?? 0;
+              const isMemberPaid = split.isPaid ?? sUserId === payerId;
+              const isLastItem = idx === splitsList.length - 1;
+
+              return (
+                <View
+                  key={sUserId ?? idx}
+                  style={[
+                    sheetStyles.memberRow,
+                    !isLastItem && {
+                      borderBottomWidth: 1,
+                      borderBottomColor: borderColor,
+                    },
+                    isMe && {
+                      backgroundColor: theme.isDark
+                        ? 'rgba(59, 130, 246, 0.04)'
+                        : 'rgba(59, 130, 246, 0.02)',
+                    },
+                  ]}
+                >
+                  <View style={sheetStyles.memberLeft}>
+                    <Avatar
+                      url={memberAvatar}
+                      fallback={memberName.charAt(0).toUpperCase()}
+                      size="sm"
+                    />
+                    <View style={{ marginLeft: 12 }}>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 6,
+                        }}
+                      >
+                        <Typography
+                          variant="bodySm"
+                          weight="bold"
+                          color="textPrimary"
+                        >
+                          {memberName}
+                        </Typography>
+                        {isMe && (
+                          <View
+                            style={[
+                              sheetStyles.youTag,
+                              {
+                                backgroundColor: theme.colors.surfaceElevated,
+                                borderWidth: 1,
+                                borderColor: theme.colors.border,
+                              },
+                            ]}
+                          >
+                            <Typography
+                              variant="caption"
+                              weight="bold"
+                              style={{
+                                color: theme.colors.accent,
+                                fontSize: 10,
+                              }}
+                            >
+                              YOU
+                            </Typography>
+                          </View>
+                        )}
+                        {sUserId === payerId && (
+                          <View
+                            style={[
+                              sheetStyles.payerTag,
+                              {
+                                backgroundColor: theme.colors.surfaceElevated,
+                                borderWidth: 1,
+                                borderColor: theme.colors.border,
+                              },
+                            ]}
+                          >
+                            <Typography
+                              variant="caption"
+                              weight="bold"
+                              style={{
+                                color: theme.colors.warning,
+                                fontSize: 10,
+                              }}
+                            >
+                              PAYER
+                            </Typography>
+                          </View>
+                        )}
+                      </View>
+                      <Typography variant="caption" color="textTertiary">
+                        {split.pct ? `${split.pct}% share` : 'Equal share'}
+                      </Typography>
+                    </View>
                   </View>
 
-                  <View style={sheetStyles.topControlRight}>
+                  <View style={sheetStyles.memberRight}>
+                    <Typography
+                      variant="bodySm"
+                      weight="black"
+                      color="textPrimary"
+                      style={{ fontVariant: ['tabular-nums'] }}
+                    >
+                      {formatCurrency(splitAmount)}
+                    </Typography>
+
                     <View
                       style={[
-                        sheetStyles.statusPill,
+                        sheetStyles.memberStatusPill,
                         {
                           backgroundColor: theme.colors.surfaceElevated,
                           borderWidth: 1,
@@ -437,283 +743,51 @@ export function ExpenseDetailsModal({
                         },
                       ]}
                     >
-                      <View
-                        style={[
-                          sheetStyles.statusDot,
-                          {
-                            backgroundColor:
-                              expense.isSettled || isMySharePaid
-                                ? theme.colors.positive
-                                : theme.colors.warning,
-                          },
-                        ]}
-                      />
                       <Typography
                         variant="caption"
                         weight="bold"
                         style={{
-                          color:
-                            expense.isSettled || isMySharePaid
-                              ? theme.colors.positive
-                              : theme.colors.warning,
-                          fontSize: 11,
-                        }}
-                      >
-                        {expense.isSettled
-                          ? 'SETTLED'
-                          : isMySharePaid
-                            ? 'PAID'
-                            : 'PENDING'}
-                      </Typography>
-                    </View>
-
-                    {/* Quick Delete Header Button */}
-                    <TouchableOpacity
-                      onPress={handleDelete}
-                      disabled={isDeleting}
-                      style={[
-                        sheetStyles.closeCircleBtn,
-                        {
-                          backgroundColor: theme.colors.surfaceElevated,
-                          borderWidth: 1,
-                          borderColor: theme.colors.border,
-                        },
-                        isDeleting && { opacity: 0.5 },
-                      ]}
-                      accessibilityLabel="Delete expense"
-                    >
-                      <AppIcon
-                        name="trash-2"
-                        size={15}
-                        color={theme.colors.negative}
-                      />
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      onPress={() => {
-                        haptics.light();
-                        closeSheet();
-                      }}
-                      style={[
-                        sheetStyles.closeCircleBtn,
-                        {
-                          backgroundColor: theme.isDark
-                            ? 'rgba(255,255,255,0.1)'
-                            : 'rgba(0,0,0,0.06)',
-                        },
-                      ]}
-                      accessibilityLabel="Close modal"
-                    >
-                      <AppIcon
-                        name="x"
-                        size={18}
-                        color={theme.colors.textSecondary}
-                      />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </View>
-            </GestureDetector>
-          ) : (
-            <>
-              {isMobile && (
-                <Pressable
-                  onPress={closeSheet}
-                  style={sheetStyles.dragHandleContainer}
-                >
-                  <View
-                    style={[
-                      sheetStyles.dragHandle,
-                      {
-                        backgroundColor: theme.isDark
-                          ? 'rgba(255,255,255,0.2)'
-                          : 'rgba(0,0,0,0.18)',
-                      },
-                    ]}
-                  />
-                </Pressable>
-              )}
-              <View style={sheetStyles.topControlBar}>
-                <View
-                  style={[
-                    sheetStyles.categoryBadge,
-                    {
-                      backgroundColor: catConfig.bg,
-                      borderColor: `${catConfig.color}30`,
-                    },
-                  ]}
-                >
-                  <Typography variant="bodySm" style={{ marginRight: 6 }}>
-                    {catConfig.emoji}
-                  </Typography>
-                  <Typography
-                    variant="caption"
-                    weight="bold"
-                    style={{
-                      color: catConfig.color,
-                      textTransform: 'capitalize',
-                    }}
-                  >
-                    {catConfig.label}
-                  </Typography>
-                </View>
-
-                <View style={sheetStyles.topControlRight}>
-                  <View
-                    style={[
-                      sheetStyles.statusPill,
-                      {
-                        backgroundColor: theme.colors.surfaceElevated,
-                        borderWidth: 1,
-                        borderColor: theme.colors.border,
-                      },
-                    ]}
-                  >
-                    <View
-                      style={[
-                        sheetStyles.statusDot,
-                        {
-                          backgroundColor:
-                            expense.isSettled || isMySharePaid
-                              ? theme.colors.positive
-                              : theme.colors.warning,
-                        },
-                      ]}
-                    />
-                    <Typography
-                      variant="caption"
-                      weight="bold"
-                      style={{
-                        color:
-                          expense.isSettled || isMySharePaid
+                          color: isMemberPaid
                             ? theme.colors.positive
                             : theme.colors.warning,
-                        fontSize: 11,
-                      }}
-                    >
-                      {expense.isSettled
-                        ? 'SETTLED'
-                        : isMySharePaid
-                          ? 'PAID'
-                          : 'PENDING'}
-                    </Typography>
+                          fontSize: 10,
+                        }}
+                      >
+                        {isMemberPaid ? 'PAID' : 'PENDING'}
+                      </Typography>
+                    </View>
                   </View>
-
-                  <TouchableOpacity
-                    onPress={handleDelete}
-                    disabled={isDeleting}
-                    style={[
-                      sheetStyles.closeCircleBtn,
-                      {
-                        backgroundColor: theme.colors.surfaceElevated,
-                        borderWidth: 1,
-                        borderColor: theme.colors.border,
-                      },
-                      isDeleting && { opacity: 0.5 },
-                    ]}
-                    accessibilityLabel="Delete expense"
-                  >
-                    <AppIcon name="trash-2" size={15} color="#EF4444" />
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    onPress={() => {
-                      haptics.light();
-                      closeSheet();
-                    }}
-                    style={[
-                      sheetStyles.closeCircleBtn,
-                      {
-                        backgroundColor: theme.isDark
-                          ? 'rgba(255,255,255,0.1)'
-                          : 'rgba(0,0,0,0.06)',
-                      },
-                    ]}
-                    accessibilityLabel="Close modal"
-                  >
-                    <AppIcon
-                      name="x"
-                      size={18}
-                      color={theme.colors.textSecondary}
-                    />
-                  </TouchableOpacity>
                 </View>
-              </View>
-            </>
-          )}
+              );
+            })}
+          </View>
+        </View>
 
-          <ScrollView
-            style={{ flex: 1, minHeight: 0 }}
-            showsVerticalScrollIndicator={false}
-            bounces={isNativeMobile}
-            scrollEventThrottle={16}
-            contentContainerStyle={[
-              sheetStyles.sheetContent,
-              { paddingBottom: Math.max(insets.bottom, 16) + 32 },
-            ]}
-          >
-            {/* ── 1. HERO AMOUNT CARD ── */}
+        {/* ── 4. DETAILS & METADATA SECTION (2x2 KPI Grid) ── */}
+        <View style={sheetStyles.sectionBlock}>
+          <View style={sheetStyles.sectionHeaderRow}>
+            <AppIcon name="info" size={14} color={theme.colors.accent} />
+            <Typography
+              variant="overline"
+              color="textTertiary"
+              weight="bold"
+              style={sheetStyles.sectionHeaderTitle}
+            >
+              ADDITIONAL INFO
+            </Typography>
+          </View>
+
+          <View style={sheetStyles.kpiGrid}>
+            {/* KPI 1: Date */}
             <View
               style={[
-                sheetStyles.heroCard,
+                sheetStyles.kpiCard,
                 { backgroundColor: cardBg, borderColor },
               ]}
             >
-              <Typography
-                variant="h2"
-                weight="black"
-                color="textPrimary"
-                style={sheetStyles.heroTitle}
-              >
-                {expense.title || 'Expense Details'}
-              </Typography>
-
-              <View style={sheetStyles.heroSubtitleRow}>
-                <AppIcon
-                  name="map-pin"
-                  size={13}
-                  color={theme.colors.textTertiary}
-                />
-                <Typography
-                  variant="caption"
-                  weight="medium"
-                  color="textTertiary"
-                  style={{ marginLeft: 4 }}
-                >
-                  {tripTitle} · {formattedDate}
-                </Typography>
-              </View>
-
-              <View style={sheetStyles.amountContainer}>
-                <Typography
-                  variant="h1"
-                  weight="black"
-                  color="textPrimary"
-                  style={sheetStyles.mainAmountText}
-                >
-                  {formattedTotal}
-                </Typography>
-                {Boolean(
-                  expense.localCurrency &&
-                  expense.baseCurrency &&
-                  expense.localCurrency !== expense.baseCurrency &&
-                  expense.amountBase,
-                ) && (
-                  <Typography
-                    variant="caption"
-                    color="textTertiary"
-                    align="center"
-                    style={{ marginTop: 2 }}
-                  >
-                    {`≈ ${expense.baseCurrency} ${Number(expense.amountBase).toFixed(2)}`}
-                  </Typography>
-                )}
-              </View>
-
-              {/* Split Summary Micro-Pill */}
               <View
                 style={[
-                  sheetStyles.splitSummaryPill,
+                  sheetStyles.kpiIconWrap,
                   {
                     backgroundColor: theme.colors.surfaceElevated,
                     borderWidth: 1,
@@ -721,725 +795,348 @@ export function ExpenseDetailsModal({
                   },
                 ]}
               >
-                <AppIcon name="users" size={13} color={theme.colors.accent} />
-                <Typography
-                  variant="caption"
-                  weight="semibold"
-                  color="textSecondary"
-                  style={{ marginLeft: 6 }}
-                >
-                  {splitsList.length > 0
-                    ? `Split between ${splitsList.length} member${splitsList.length > 1 ? 's' : ''} (approx. ${formatCurrency((expense.amountLocal || 0) / splitsList.length)} each)`
-                    : 'Single payer expense'}
-                </Typography>
-              </View>
-            </View>
-
-            {/* ── 2. PAYMENT SUMMARY SECTION ── */}
-            <View style={sheetStyles.sectionBlock}>
-              <View style={sheetStyles.sectionHeaderRow}>
                 <AppIcon
-                  name="credit-card"
-                  size={14}
+                  name="calendar"
+                  size={16}
                   color={theme.colors.accent}
                 />
+              </View>
+              <View style={sheetStyles.kpiTextWrap}>
                 <Typography
-                  variant="overline"
+                  variant="caption"
                   color="textTertiary"
                   weight="bold"
-                  style={sheetStyles.sectionHeaderTitle}
+                  style={sheetStyles.kpiLabel}
                 >
-                  PAYMENT SUMMARY
+                  DATE
+                </Typography>
+                <Typography
+                  variant="bodySm"
+                  weight="bold"
+                  color="textPrimary"
+                  numberOfLines={1}
+                >
+                  {formattedDate}
                 </Typography>
               </View>
+            </View>
 
+            {/* KPI 2: Split Method */}
+            <View
+              style={[
+                sheetStyles.kpiCard,
+                { backgroundColor: cardBg, borderColor },
+              ]}
+            >
               <View
                 style={[
-                  sheetStyles.cardContainer,
-                  { backgroundColor: cardBg, borderColor },
+                  sheetStyles.kpiIconWrap,
+                  {
+                    backgroundColor: theme.isDark
+                      ? 'rgba(139, 92, 246, 0.15)'
+                      : '#F5F3FF',
+                  },
                 ]}
               >
-                {/* Payer Row */}
-                <View style={sheetStyles.payerRow}>
-                  <View style={sheetStyles.payerLeft}>
-                    <Avatar
-                      url={payerAvatar}
-                      fallback={payerName.charAt(0).toUpperCase()}
-                      size="sm"
-                    />
-                    <View style={{ marginLeft: 10 }}>
-                      <Typography
-                        variant="caption"
-                        color="textTertiary"
-                        weight="medium"
-                      >
-                        Paid in full by
-                      </Typography>
-                      <Typography
-                        variant="body"
-                        weight="bold"
-                        color="textPrimary"
-                      >
-                        {isYouPayer ? 'You' : payerName}
-                      </Typography>
-                    </View>
-                  </View>
-
-                  <View style={sheetStyles.payerAmountBadge}>
-                    <Typography
-                      variant="body"
-                      weight="black"
-                      color="textPrimary"
-                    >
-                      {formattedTotal}
-                    </Typography>
-                  </View>
-                </View>
-
-                {/* Your Share Highlight Box */}
-                <View
-                  style={[
-                    sheetStyles.yourShareBox,
-                    {
-                      backgroundColor: isMySharePaid
-                        ? theme.isDark
-                          ? 'rgba(16, 185, 129, 0.1)'
-                          : '#F0FDF4'
-                        : theme.isDark
-                          ? 'rgba(239, 68, 68, 0.1)'
-                          : '#FEF2F2',
-                      borderColor: isMySharePaid
-                        ? theme.isDark
-                          ? 'rgba(16, 185, 129, 0.25)'
-                          : '#BBF7D0'
-                        : theme.isDark
-                          ? 'rgba(239, 68, 68, 0.25)'
-                          : '#FECACA',
-                    },
-                  ]}
+                <AppIcon name="pie-chart" size={16} color="#8B5CF6" />
+              </View>
+              <View style={sheetStyles.kpiTextWrap}>
+                <Typography
+                  variant="caption"
+                  color="textTertiary"
+                  weight="bold"
+                  style={sheetStyles.kpiLabel}
                 >
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 8,
-                    }}
-                  >
-                    <AppIcon
-                      name={isMySharePaid ? 'check-circle' : 'alert-circle'}
-                      size={16}
-                      color={isMySharePaid ? '#10B981' : '#EF4444'}
-                    />
-                    <View>
-                      <Typography
-                        variant="caption"
-                        weight="bold"
-                        style={{ color: isMySharePaid ? '#10B981' : '#EF4444' }}
-                      >
-                        {isYouPayer
-                          ? 'YOUR PORTION'
-                          : isMySharePaid
-                            ? 'YOUR SHARE (PAID)'
-                            : 'YOUR SHARE (DUE)'}
-                      </Typography>
-                      <Typography variant="caption" color="textTertiary">
-                        {isYouPayer
-                          ? 'You covered this entire expense'
-                          : isMySharePaid
-                            ? 'Settled with payer'
-                            : `Owed to ${payerName}`}
-                      </Typography>
-                    </View>
-                  </View>
-
-                  <Typography
-                    variant="body"
-                    weight="black"
-                    style={{
-                      color: isMySharePaid ? '#10B981' : '#EF4444',
-                      fontSize: 16,
-                    }}
-                  >
-                    {formattedYourShare}
-                  </Typography>
-                </View>
+                  SPLIT TYPE
+                </Typography>
+                <Typography
+                  variant="bodySm"
+                  weight="bold"
+                  color="textPrimary"
+                  numberOfLines={1}
+                >
+                  {getSplitTypeLabel(expense.splitType)}
+                </Typography>
               </View>
             </View>
 
-            {/* ── 3. SPLIT BREAKDOWN SECTION ── */}
-            <View style={sheetStyles.sectionBlock}>
-              <View style={sheetStyles.sectionHeaderRow}>
-                <AppIcon name="users" size={14} color={theme.colors.accent} />
-                <Typography
-                  variant="overline"
-                  color="textTertiary"
-                  weight="bold"
-                  style={sheetStyles.sectionHeaderTitle}
-                >
-                  SPLIT BREAKDOWN
-                </Typography>
-                <View
-                  style={[
-                    sheetStyles.countChip,
-                    {
-                      backgroundColor: theme.isDark
-                        ? 'rgba(255,255,255,0.08)'
-                        : '#E2E8F0',
-                    },
-                  ]}
-                >
-                  <Typography
-                    variant="caption"
-                    weight="bold"
-                    color="textSecondary"
-                    style={{ fontSize: 11 }}
-                  >
-                    {splitsList.length}
-                  </Typography>
-                </View>
-              </View>
-
+            {/* KPI 3: Category */}
+            <View
+              style={[
+                sheetStyles.kpiCard,
+                { backgroundColor: cardBg, borderColor },
+              ]}
+            >
               <View
                 style={[
-                  sheetStyles.cardContainer,
-                  { backgroundColor: cardBg, borderColor },
+                  sheetStyles.kpiIconWrap,
+                  { backgroundColor: catConfig.bg },
                 ]}
               >
-                {splitsList.map((split: any, idx: number) => {
-                  const sUserId =
-                    split.userId?._id ||
-                    split.userId?.id ||
-                    split.userId ||
-                    split.user?._id ||
-                    split.user?.id;
-                  const isMe = sUserId === currentUserId;
-                  const memberName = isMe
-                    ? 'You'
-                    : split.displayName ||
-                      split.user?.displayName ||
-                      split.userName ||
-                      `Member ${idx + 1}`;
-                  const memberAvatar = split.user?.photoURL || split.photoURL;
-                  const splitAmount = split.amountLocal ?? split.amount ?? 0;
-                  const isMemberPaid = split.isPaid ?? sUserId === payerId;
-                  const isLastItem = idx === splitsList.length - 1;
-
-                  return (
-                    <View
-                      key={sUserId ?? idx}
-                      style={[
-                        sheetStyles.memberRow,
-                        !isLastItem && {
-                          borderBottomWidth: 1,
-                          borderBottomColor: borderColor,
-                        },
-                        isMe && {
-                          backgroundColor: theme.isDark
-                            ? 'rgba(59, 130, 246, 0.04)'
-                            : 'rgba(59, 130, 246, 0.02)',
-                        },
-                      ]}
-                    >
-                      <View style={sheetStyles.memberLeft}>
-                        <Avatar
-                          url={memberAvatar}
-                          fallback={memberName.charAt(0).toUpperCase()}
-                          size="sm"
-                        />
-                        <View style={{ marginLeft: 12 }}>
-                          <View
-                            style={{
-                              flexDirection: 'row',
-                              alignItems: 'center',
-                              gap: 6,
-                            }}
-                          >
-                            <Typography
-                              variant="bodySm"
-                              weight="bold"
-                              color="textPrimary"
-                            >
-                              {memberName}
-                            </Typography>
-                            {isMe && (
-                              <View
-                                style={[
-                                  sheetStyles.youTag,
-                                  {
-                                    backgroundColor:
-                                      theme.colors.surfaceElevated,
-                                    borderWidth: 1,
-                                    borderColor: theme.colors.border,
-                                  },
-                                ]}
-                              >
-                                <Typography
-                                  variant="caption"
-                                  weight="bold"
-                                  style={{
-                                    color: theme.colors.accent,
-                                    fontSize: 10,
-                                  }}
-                                >
-                                  YOU
-                                </Typography>
-                              </View>
-                            )}
-                            {sUserId === payerId && (
-                              <View
-                                style={[
-                                  sheetStyles.payerTag,
-                                  {
-                                    backgroundColor:
-                                      theme.colors.surfaceElevated,
-                                    borderWidth: 1,
-                                    borderColor: theme.colors.border,
-                                  },
-                                ]}
-                              >
-                                <Typography
-                                  variant="caption"
-                                  weight="bold"
-                                  style={{
-                                    color: theme.colors.warning,
-                                    fontSize: 10,
-                                  }}
-                                >
-                                  PAYER
-                                </Typography>
-                              </View>
-                            )}
-                          </View>
-                          <Typography variant="caption" color="textTertiary">
-                            {split.pct ? `${split.pct}% share` : 'Equal share'}
-                          </Typography>
-                        </View>
-                      </View>
-
-                      <View style={sheetStyles.memberRight}>
-                        <Typography
-                          variant="bodySm"
-                          weight="black"
-                          color="textPrimary"
-                          style={{ fontVariant: ['tabular-nums'] }}
-                        >
-                          {formatCurrency(splitAmount)}
-                        </Typography>
-
-                        <View
-                          style={[
-                            sheetStyles.memberStatusPill,
-                            {
-                              backgroundColor: theme.colors.surfaceElevated,
-                              borderWidth: 1,
-                              borderColor: theme.colors.border,
-                            },
-                          ]}
-                        >
-                          <Typography
-                            variant="caption"
-                            weight="bold"
-                            style={{
-                              color: isMemberPaid
-                                ? theme.colors.positive
-                                : theme.colors.warning,
-                              fontSize: 10,
-                            }}
-                          >
-                            {isMemberPaid ? 'PAID' : 'PENDING'}
-                          </Typography>
-                        </View>
-                      </View>
-                    </View>
-                  );
-                })}
+                <AppIcon
+                  name={catConfig.icon || 'layers'}
+                  size={16}
+                  color={catConfig.color}
+                />
+              </View>
+              <View style={sheetStyles.kpiTextWrap}>
+                <Typography
+                  variant="caption"
+                  color="textTertiary"
+                  weight="bold"
+                  style={sheetStyles.kpiLabel}
+                >
+                  CATEGORY
+                </Typography>
+                <Typography
+                  variant="bodySm"
+                  weight="bold"
+                  color="textPrimary"
+                  numberOfLines={1}
+                >
+                  {catConfig.label}
+                </Typography>
               </View>
             </View>
 
-            {/* ── 4. DETAILS & METADATA SECTION (2x2 KPI Grid) ── */}
-            <View style={sheetStyles.sectionBlock}>
-              <View style={sheetStyles.sectionHeaderRow}>
-                <AppIcon name="info" size={14} color={theme.colors.accent} />
+            {/* KPI 4: Scope / Currency */}
+            <View
+              style={[
+                sheetStyles.kpiCard,
+                { backgroundColor: cardBg, borderColor },
+              ]}
+            >
+              <View
+                style={[
+                  sheetStyles.kpiIconWrap,
+                  {
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderWidth: 1,
+                    borderColor: theme.colors.border,
+                  },
+                ]}
+              >
+                <AppIcon
+                  name="credit-card"
+                  size={16}
+                  color={theme.colors.positive}
+                />
+              </View>
+              <View style={sheetStyles.kpiTextWrap}>
                 <Typography
-                  variant="overline"
+                  variant="caption"
                   color="textTertiary"
                   weight="bold"
-                  style={sheetStyles.sectionHeaderTitle}
+                  style={sheetStyles.kpiLabel}
                 >
-                  ADDITIONAL INFO
+                  CURRENCY
                 </Typography>
-              </View>
-
-              <View style={sheetStyles.kpiGrid}>
-                {/* KPI 1: Date */}
-                <View
-                  style={[
-                    sheetStyles.kpiCard,
-                    { backgroundColor: cardBg, borderColor },
-                  ]}
+                <Typography
+                  variant="bodySm"
+                  weight="bold"
+                  color="textPrimary"
+                  numberOfLines={1}
                 >
-                  <View
-                    style={[
-                      sheetStyles.kpiIconWrap,
-                      {
-                        backgroundColor: theme.colors.surfaceElevated,
-                        borderWidth: 1,
-                        borderColor: theme.colors.border,
-                      },
-                    ]}
-                  >
-                    <AppIcon
-                      name="calendar"
-                      size={16}
-                      color={theme.colors.accent}
-                    />
-                  </View>
-                  <View style={sheetStyles.kpiTextWrap}>
-                    <Typography
-                      variant="caption"
-                      color="textTertiary"
-                      weight="bold"
-                      style={sheetStyles.kpiLabel}
-                    >
-                      DATE
-                    </Typography>
-                    <Typography
-                      variant="bodySm"
-                      weight="bold"
-                      color="textPrimary"
-                      numberOfLines={1}
-                    >
-                      {formattedDate}
-                    </Typography>
-                  </View>
-                </View>
-
-                {/* KPI 2: Split Method */}
-                <View
-                  style={[
-                    sheetStyles.kpiCard,
-                    { backgroundColor: cardBg, borderColor },
-                  ]}
-                >
-                  <View
-                    style={[
-                      sheetStyles.kpiIconWrap,
-                      {
-                        backgroundColor: theme.isDark
-                          ? 'rgba(139, 92, 246, 0.15)'
-                          : '#F5F3FF',
-                      },
-                    ]}
-                  >
-                    <AppIcon name="pie-chart" size={16} color="#8B5CF6" />
-                  </View>
-                  <View style={sheetStyles.kpiTextWrap}>
-                    <Typography
-                      variant="caption"
-                      color="textTertiary"
-                      weight="bold"
-                      style={sheetStyles.kpiLabel}
-                    >
-                      SPLIT TYPE
-                    </Typography>
-                    <Typography
-                      variant="bodySm"
-                      weight="bold"
-                      color="textPrimary"
-                      numberOfLines={1}
-                    >
-                      {getSplitTypeLabel(expense.splitType)}
-                    </Typography>
-                  </View>
-                </View>
-
-                {/* KPI 3: Category */}
-                <View
-                  style={[
-                    sheetStyles.kpiCard,
-                    { backgroundColor: cardBg, borderColor },
-                  ]}
-                >
-                  <View
-                    style={[
-                      sheetStyles.kpiIconWrap,
-                      { backgroundColor: catConfig.bg },
-                    ]}
-                  >
-                    <AppIcon
-                      name={catConfig.icon || 'layers'}
-                      size={16}
-                      color={catConfig.color}
-                    />
-                  </View>
-                  <View style={sheetStyles.kpiTextWrap}>
-                    <Typography
-                      variant="caption"
-                      color="textTertiary"
-                      weight="bold"
-                      style={sheetStyles.kpiLabel}
-                    >
-                      CATEGORY
-                    </Typography>
-                    <Typography
-                      variant="bodySm"
-                      weight="bold"
-                      color="textPrimary"
-                      numberOfLines={1}
-                    >
-                      {catConfig.label}
-                    </Typography>
-                  </View>
-                </View>
-
-                {/* KPI 4: Scope / Currency */}
-                <View
-                  style={[
-                    sheetStyles.kpiCard,
-                    { backgroundColor: cardBg, borderColor },
-                  ]}
-                >
-                  <View
-                    style={[
-                      sheetStyles.kpiIconWrap,
-                      {
-                        backgroundColor: theme.colors.surfaceElevated,
-                        borderWidth: 1,
-                        borderColor: theme.colors.border,
-                      },
-                    ]}
-                  >
-                    <AppIcon
-                      name="credit-card"
-                      size={16}
-                      color={theme.colors.positive}
-                    />
-                  </View>
-                  <View style={sheetStyles.kpiTextWrap}>
-                    <Typography
-                      variant="caption"
-                      color="textTertiary"
-                      weight="bold"
-                      style={sheetStyles.kpiLabel}
-                    >
-                      CURRENCY
-                    </Typography>
-                    <Typography
-                      variant="bodySm"
-                      weight="bold"
-                      color="textPrimary"
-                      numberOfLines={1}
-                    >
-                      {expense.localCurrency || 'INR'} ({splitsList.length}{' '}
-                      {splitsList.length === 1 ? 'share' : 'shares'})
-                    </Typography>
-                  </View>
-                </View>
+                  {expense.localCurrency || 'INR'} ({splitsList.length}{' '}
+                  {splitsList.length === 1 ? 'share' : 'shares'})
+                </Typography>
               </View>
             </View>
+          </View>
+        </View>
 
-            {/* ── 5. NOTES SECTION ── */}
-            {Boolean(expense.notes) && (
-              <View style={sheetStyles.sectionBlock}>
-                <View style={sheetStyles.sectionHeaderRow}>
-                  <AppIcon
-                    name="align-left"
-                    size={14}
-                    color={theme.colors.accent}
-                  />
-                  <Typography
-                    variant="overline"
-                    color="textTertiary"
-                    weight="bold"
-                    style={sheetStyles.sectionHeaderTitle}
-                  >
-                    NOTES
-                  </Typography>
-                </View>
-                <View
-                  style={[
-                    sheetStyles.notesContainer,
-                    { backgroundColor: cardBg, borderColor },
-                  ]}
-                >
-                  <Typography
-                    variant="bodySm"
-                    color="textSecondary"
-                    style={{ lineHeight: 22, fontStyle: 'italic' }}
-                  >
-                    {`"${expense.notes}"`}
-                  </Typography>
-                </View>
-              </View>
-            )}
+        {/* ── 5. NOTES SECTION ── */}
+        {Boolean(expense.notes) && (
+          <View style={sheetStyles.sectionBlock}>
+            <View style={sheetStyles.sectionHeaderRow}>
+              <AppIcon
+                name="align-left"
+                size={14}
+                color={theme.colors.accent}
+              />
+              <Typography
+                variant="overline"
+                color="textTertiary"
+                weight="bold"
+                style={sheetStyles.sectionHeaderTitle}
+              >
+                NOTES
+              </Typography>
+            </View>
+            <View
+              style={[
+                sheetStyles.notesContainer,
+                { backgroundColor: cardBg, borderColor },
+              ]}
+            >
+              <Typography
+                variant="bodySm"
+                color="textSecondary"
+                style={{ lineHeight: 22, fontStyle: 'italic' }}
+              >
+                {`"${expense.notes}"`}
+              </Typography>
+            </View>
+          </View>
+        )}
 
-            {/* ── 6. RECEIPTS & ATTACHMENTS ── */}
-            {Boolean(
-              (expense.receiptImages && expense.receiptImages.length > 0) ||
-              expense.receiptUrl,
-            ) && (
-              <View style={sheetStyles.sectionBlock}>
-                <View style={sheetStyles.sectionHeaderRow}>
-                  <AppIcon
-                    name="receipt"
-                    size={14}
-                    color={theme.colors.accent}
-                  />
-                  <Typography
-                    variant="overline"
-                    color="textTertiary"
-                    weight="bold"
-                    style={sheetStyles.sectionHeaderTitle}
-                  >
-                    RECEIPTS & ATTACHMENTS
-                  </Typography>
-                </View>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  style={{ marginHorizontal: -4 }}
-                >
-                  {(expense.receiptImages || [expense.receiptUrl]).map(
-                    (imgUri: string, i: number) => (
-                      <View
-                        key={i}
-                        style={[
-                          sheetStyles.receiptCard,
-                          { backgroundColor: cardBg, borderColor },
-                        ]}
-                      >
-                        <Image
-                          source={{ uri: imgUri }}
-                          style={sheetStyles.receiptThumb}
-                          resizeMode="cover"
-                        />
-                      </View>
-                    ),
-                  )}
-                </ScrollView>
-              </View>
-            )}
-
-            {/* ── 7. QUICK ACTIONS SECTION ── */}
-            <View style={sheetStyles.sectionBlock}>
-              <View style={sheetStyles.sectionHeaderRow}>
-                <AppIcon name="zap" size={14} color={theme.colors.accent} />
-                <Typography
-                  variant="overline"
-                  color="textTertiary"
-                  weight="bold"
-                  style={sheetStyles.sectionHeaderTitle}
-                >
-                  ACTIONS
-                </Typography>
-              </View>
-
-              <View style={sheetStyles.actionsContainer}>
-                <View style={sheetStyles.actionsMainRow}>
-                  {/* Edit Expense Button */}
-                  <TouchableOpacity
-                    activeOpacity={0.8}
+        {/* ── 6. RECEIPTS & ATTACHMENTS ── */}
+        {Boolean(
+          (expense.receiptImages && expense.receiptImages.length > 0) ||
+          expense.receiptUrl,
+        ) && (
+          <View style={sheetStyles.sectionBlock}>
+            <View style={sheetStyles.sectionHeaderRow}>
+              <AppIcon name="receipt" size={14} color={theme.colors.accent} />
+              <Typography
+                variant="overline"
+                color="textTertiary"
+                weight="bold"
+                style={sheetStyles.sectionHeaderTitle}
+              >
+                RECEIPTS & ATTACHMENTS
+              </Typography>
+            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ marginHorizontal: -4 }}
+            >
+              {(expense.receiptImages || [expense.receiptUrl]).map(
+                (imgUri: string, i: number) => (
+                  <View
+                    key={i}
                     style={[
-                      sheetStyles.actionBtnPrimary,
-                      { backgroundColor: theme.colors.accent },
-                    ]}
-                    onPress={() => {
-                      haptics.light();
-                      const tId =
-                        typeof expense.tripId === 'object'
-                          ? expense.tripId?._id
-                          : expense.tripId;
-                      if (tId)
-                        router.push(
-                          `/(app)/trips/${tId}/edit-expense?expenseId=${expense._id || expense.id}`,
-                        );
-                      closeSheet();
-                    }}
-                  >
-                    <AppIcon
-                      name="edit-3"
-                      size={18}
-                      color={theme.colors.accentOn}
-                    />
-                    <Typography
-                      variant="bodySm"
-                      weight="bold"
-                      style={{ color: theme.colors.accentOn, marginLeft: 8 }}
-                    >
-                      Edit Expense
-                    </Typography>
-                  </TouchableOpacity>
-
-                  {/* Delete Expense Button */}
-                  <TouchableOpacity
-                    activeOpacity={0.8}
-                    disabled={isDeleting}
-                    style={[
-                      sheetStyles.actionBtnDanger,
-                      {
-                        backgroundColor: theme.colors.surfaceElevated,
-                        borderColor: theme.colors.negative,
-                      },
-                      isDeleting && { opacity: 0.6 },
-                    ]}
-                    onPress={handleDelete}
-                  >
-                    <AppIcon
-                      name="trash-2"
-                      size={18}
-                      color={theme.colors.negative}
-                    />
-                    <Typography
-                      variant="bodySm"
-                      weight="bold"
-                      style={{ color: '#EF4444', marginLeft: 8 }}
-                    >
-                      {isDeleting ? 'Deleting…' : 'Delete'}
-                    </Typography>
-                  </TouchableOpacity>
-                </View>
-
-                {/* Optional View on Map */}
-                {Boolean(expense.tripId) && (
-                  <TouchableOpacity
-                    activeOpacity={0.8}
-                    style={[
-                      sheetStyles.actionBtnSecondary,
+                      sheetStyles.receiptCard,
                       { backgroundColor: cardBg, borderColor },
                     ]}
-                    onPress={() => {
-                      haptics.light();
-                      const tId =
-                        typeof expense.tripId === 'object'
-                          ? expense.tripId?._id
-                          : expense.tripId;
-                      if (tId) router.push(`/(app)/trips/${tId}/map`);
-                      closeSheet();
-                    }}
                   >
-                    <AppIcon
-                      name="map-pin"
-                      size={16}
-                      color={theme.colors.accent}
+                    <Image
+                      source={{ uri: imgUri }}
+                      style={sheetStyles.receiptThumb}
+                      resizeMode="cover"
                     />
-                    <Typography
-                      variant="bodySm"
-                      weight="semibold"
-                      color="textPrimary"
-                      style={{ marginLeft: 6 }}
-                    >
-                      View Expense on Map
-                    </Typography>
-                  </TouchableOpacity>
-                )}
-              </View>
+                  </View>
+                ),
+              )}
+            </ScrollView>
+          </View>
+        )}
+
+        {/* ── 7. QUICK ACTIONS SECTION ── */}
+        <View style={sheetStyles.sectionBlock}>
+          <View style={sheetStyles.sectionHeaderRow}>
+            <AppIcon name="zap" size={14} color={theme.colors.accent} />
+            <Typography
+              variant="overline"
+              color="textTertiary"
+              weight="bold"
+              style={sheetStyles.sectionHeaderTitle}
+            >
+              ACTIONS
+            </Typography>
+          </View>
+
+          <View style={sheetStyles.actionsContainer}>
+            <View style={sheetStyles.actionsMainRow}>
+              {/* Edit Expense Button */}
+              <TouchableOpacity
+                activeOpacity={0.8}
+                style={[
+                  sheetStyles.actionBtnPrimary,
+                  { backgroundColor: theme.colors.accent },
+                ]}
+                onPress={() => {
+                  haptics.light();
+                  const tId =
+                    typeof expense.tripId === 'object'
+                      ? expense.tripId?._id
+                      : expense.tripId;
+                  if (tId)
+                    router.push(
+                      `/(app)/trips/${tId}/edit-expense?expenseId=${expense._id || expense.id}`,
+                    );
+                  closeSheet();
+                }}
+              >
+                <AppIcon
+                  name="edit-3"
+                  size={18}
+                  color={theme.colors.accentOn}
+                />
+                <Typography
+                  variant="bodySm"
+                  weight="bold"
+                  style={{ color: theme.colors.accentOn, marginLeft: 8 }}
+                >
+                  Edit Expense
+                </Typography>
+              </TouchableOpacity>
+
+              {/* Delete Expense Button */}
+              <TouchableOpacity
+                activeOpacity={0.8}
+                disabled={isDeleting}
+                style={[
+                  sheetStyles.actionBtnDanger,
+                  {
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderColor: theme.colors.negative,
+                  },
+                  isDeleting && { opacity: 0.6 },
+                ]}
+                onPress={handleDelete}
+              >
+                <AppIcon
+                  name="trash-2"
+                  size={18}
+                  color={theme.colors.negative}
+                />
+                <Typography
+                  variant="bodySm"
+                  weight="bold"
+                  style={{ color: '#EF4444', marginLeft: 8 }}
+                >
+                  {isDeleting ? 'Deleting…' : 'Delete'}
+                </Typography>
+              </TouchableOpacity>
             </View>
 
-            <View style={{ height: 32 }} />
-          </ScrollView>
+            {/* Optional View on Map */}
+            {Boolean(expense.tripId) && (
+              <TouchableOpacity
+                activeOpacity={0.8}
+                style={[
+                  sheetStyles.actionBtnSecondary,
+                  { backgroundColor: cardBg, borderColor },
+                ]}
+                onPress={() => {
+                  haptics.light();
+                  const tId =
+                    typeof expense.tripId === 'object'
+                      ? expense.tripId?._id
+                      : expense.tripId;
+                  if (tId) router.push(`/(app)/trips/${tId}/map`);
+                  closeSheet();
+                }}
+              >
+                <AppIcon name="map-pin" size={16} color={theme.colors.accent} />
+                <Typography
+                  variant="bodySm"
+                  weight="semibold"
+                  color="textPrimary"
+                  style={{ marginLeft: 6 }}
+                >
+                  View Expense on Map
+                </Typography>
+              </TouchableOpacity>
+            )}
+          </View>
         </View>
-      </Animated.View>
-    </Modal>
+
+        <View style={{ height: 32 }} />
+      </ScrollView>
+    </BottomSheet>
   );
 }
 

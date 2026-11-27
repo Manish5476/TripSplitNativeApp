@@ -1,17 +1,12 @@
 import React, { useState } from 'react';
-import {
-  View,
-  StyleSheet,
-  Modal,
-  TouchableOpacity,
-  TextInput,
-  Alert,
-} from 'react-native';
+import { View, StyleSheet, TouchableOpacity, TextInput } from 'react-native';
 import { useTheme } from '../../providers/ThemeProvider';
+import { BottomSheet } from '../ui/BottomSheet';
 import { Typography } from '../ui/Typography';
 import { Button } from '../ui/Button';
 import AppIcon from '../common/AppIcon';
 import { useReportBusiness } from '../../hooks/useLocal';
+import { appAlert } from '../../utils/dialog';
 import { showToast } from '../../utils/toast';
 
 interface ReportBusinessModalProps {
@@ -52,116 +47,86 @@ export function ReportBusinessModal({
       );
       onClose();
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to submit report.');
+      appAlert('Error', err.message || 'Failed to submit report.');
     }
   };
 
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      animationType="fade"
-      transparent
-      onRequestClose={onClose}
+      onClose={onClose}
+      title="Report Business"
+      subtitle="Help keep the Wakeru Local marketplace honest, verified, and safe for all travelers."
+      snapPoints={['70%', '88%']}
+      scrollable
+      testID="report-business-sheet"
     >
-      <View style={styles.overlay}>
-        <View
+      <View style={{ paddingBottom: 16 }}>
+        <View style={styles.reasonList}>
+          {REASONS.map(r => {
+            const isSelected = selectedReason === r;
+            return (
+              <TouchableOpacity
+                key={r}
+                onPress={() => setSelectedReason(r)}
+                style={[
+                  styles.reasonItem,
+                  {
+                    borderColor: isSelected
+                      ? theme.colors.danger
+                      : theme.colors.border,
+                    backgroundColor: isSelected
+                      ? `${theme.colors.danger}10`
+                      : theme.colors.borderLight,
+                  },
+                ]}
+              >
+                <AppIcon
+                  name={isSelected ? 'check-circle' : 'circle'}
+                  size={16}
+                  color={
+                    isSelected ? theme.colors.danger : theme.colors.textTertiary
+                  }
+                />
+                <Typography
+                  variant="body"
+                  weight={isSelected ? 'bold' : 'normal'}
+                  style={{ color: theme.colors.textPrimary, marginLeft: 8 }}
+                >
+                  {r}
+                </Typography>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        <TextInput
+          value={details}
+          onChangeText={setDetails}
+          multiline
+          numberOfLines={3}
+          placeholder="Additional context or evidence..."
+          placeholderTextColor={theme.colors.textTertiary}
           style={[
-            styles.container,
+            styles.textArea,
             {
-              backgroundColor: theme.colors.surface,
+              color: theme.colors.textPrimary,
               borderColor: theme.colors.border,
+              backgroundColor: theme.colors.borderLight,
             },
           ]}
-        >
-          <View style={styles.header}>
-            <Typography
-              variant="h3"
-              weight="bold"
-              style={{ color: theme.colors.textPrimary }}
-            >
-              Report Business
-            </Typography>
-            <TouchableOpacity onPress={onClose}>
-              <AppIcon name="x" size={20} color={theme.colors.textSecondary} />
-            </TouchableOpacity>
-          </View>
+        />
 
-          <Typography
-            variant="caption"
-            style={{ color: theme.colors.textSecondary, marginBottom: 14 }}
-          >
-            Help keep the Wakeru Local marketplace honest, verified, and safe
-            for all travelers.
-          </Typography>
-
-          <View style={styles.reasonList}>
-            {REASONS.map(r => {
-              const isSelected = selectedReason === r;
-              return (
-                <TouchableOpacity
-                  key={r}
-                  onPress={() => setSelectedReason(r)}
-                  style={[
-                    styles.reasonItem,
-                    {
-                      borderColor: isSelected
-                        ? theme.colors.danger
-                        : theme.colors.border,
-                      backgroundColor: isSelected
-                        ? `${theme.colors.danger}10`
-                        : theme.colors.borderLight,
-                    },
-                  ]}
-                >
-                  <AppIcon
-                    name={isSelected ? 'check-circle' : 'circle'}
-                    size={16}
-                    color={
-                      isSelected
-                        ? theme.colors.danger
-                        : theme.colors.textTertiary
-                    }
-                  />
-                  <Typography
-                    variant="body"
-                    weight={isSelected ? 'bold' : 'normal'}
-                    style={{ color: theme.colors.textPrimary, marginLeft: 8 }}
-                  >
-                    {r}
-                  </Typography>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          <TextInput
-            value={details}
-            onChangeText={setDetails}
-            multiline
-            numberOfLines={3}
-            placeholder="Additional context or evidence..."
-            placeholderTextColor={theme.colors.textTertiary}
-            style={[
-              styles.textArea,
-              {
-                color: theme.colors.textPrimary,
-                borderColor: theme.colors.border,
-                backgroundColor: theme.colors.borderLight,
-              },
-            ]}
-          />
-
-          <Button
-            title="Submit Report"
-            variant="danger"
-            size="lg"
-            loading={reportMutation.isPending}
-            onPress={handleSubmit}
-            style={{ marginTop: 16 }}
-          />
-        </View>
+        <Button
+          title="Submit Report"
+          variant="danger"
+          size="lg"
+          loading={reportMutation.isPending}
+          onPress={handleSubmit}
+          style={{ marginTop: 16 }}
+        />
       </View>
-    </Modal>
+    </BottomSheet>
   );
 }
 

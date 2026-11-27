@@ -9,19 +9,16 @@ import {
   ScrollView,
   Image,
   Linking,
-  Alert,
   useWindowDimensions,
   Pressable,
-  Modal,
   TextInput,
   Share,
 } from 'react-native';
-import Animated, {
-  FadeInDown,
-  FadeIn,
-  FadeInRight,
-} from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInRight } from 'react-native-reanimated';
 import { Badge } from '../../../../components/ui/Badge';
+import { BottomSheet } from '../../../../components/ui/BottomSheet';
+import { Card } from '../../../../components/ui/Card';
+import { StatusChip } from '../../../../components/ui/StatusChip';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import {
   useTransaction,
@@ -32,8 +29,8 @@ import {
 import { useTheme } from '../../../../providers/ThemeProvider';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GlobalBackground } from '../../../../components/ui/GlobalBackground';
-import { GlassCard } from '../../../../components/ui/GlassCard';
 import { Typography } from '../../../../components/ui/Typography';
+import { appAlert, showConfirmDialog } from '../../../../utils/dialog';
 import { safeFormatCurrency } from '../../../../utils/formatters';
 import { formatDate, formatTime } from '../../../../utils/formatters';
 import * as Clipboard from 'expo-clipboard';
@@ -155,23 +152,19 @@ export default function TransactionDetailScreen() {
       : null;
 
   const handleDelete = () => {
-    Alert.alert(
-      'Delete Transaction',
-      'Are you sure you want to delete this transaction?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => {
-            deleteTx(
-              { id: id as string, permanent: true },
-              { onSuccess: () => router.back() },
-            );
-          },
-        },
-      ],
-    );
+    showConfirmDialog({
+      title: 'Delete Transaction',
+      message:
+        'Are you sure you want to delete this transaction? This cannot be undone.',
+      confirmLabel: 'Delete',
+      destructive: true,
+      onConfirm: () => {
+        deleteTx(
+          { id: id as string, permanent: true },
+          { onSuccess: () => router.back() },
+        );
+      },
+    });
   };
 
   const handleEdit = () => {
@@ -187,6 +180,17 @@ export default function TransactionDetailScreen() {
       showToast.success('Copied', 'Transaction details copied to clipboard');
     } catch {
       showToast.error('Copy Failed', 'Could not copy to clipboard');
+    }
+  };
+
+  const handleShareDetails = async () => {
+    haptics.light();
+    const prefix = isExpense || isBorrowed ? '-' : '+';
+    const message = `${tx?.title || 'Transaction'} — ${prefix}${safeFormatCurrency(shareAmount)} on ${formatDate(tx?.date)} via ${APP_NAME}`;
+    try {
+      await Share.share({ message, title: 'Transaction Details' });
+    } catch {
+      /* cancelled */
     }
   };
 
@@ -214,13 +218,13 @@ export default function TransactionDetailScreen() {
 
     if (!repayAmount || isNaN(num) || num <= 0) {
       haptics.warning();
-      Alert.alert('Invalid Amount', 'Please enter a valid positive amount.');
+      appAlert('Invalid Amount', 'Please enter a valid positive amount.');
       return;
     }
 
     if (num > maxAllowed) {
       haptics.warning();
-      Alert.alert(
+      appAlert(
         'Amount Exceeds Balance',
         `Maximum outstanding balance is ₹${maxAllowed.toLocaleString('en-IN')}. Please enter an amount up to this limit.`,
       );
@@ -229,7 +233,7 @@ export default function TransactionDetailScreen() {
 
     const targetDebtId = debt?._id || relationshipId;
     if (!targetDebtId) {
-      Alert.alert('Error', 'No associated lending record found.');
+      appAlert('Error', 'No associated lending record found.');
       return;
     }
 
@@ -253,7 +257,7 @@ export default function TransactionDetailScreen() {
           refetchDebt();
         },
         onError: (error: any) => {
-          Alert.alert(
+          appAlert(
             'Repayment Failed',
             error?.message || 'Could not record repayment.',
           );
@@ -287,11 +291,16 @@ export default function TransactionDetailScreen() {
 
   if (isLoading) {
     return (
-      <View style={styles.loadingContainer}>
+      <View
+        style={[
+          styles.loadingContainer,
+          { backgroundColor: theme.colors.background },
+        ]}
+      >
         <GlobalLoader
           variant="inline"
           size="large"
-          color={theme.colors.primary}
+          color={theme.colors.accent}
         />
       </View>
     );
@@ -299,13 +308,22 @@ export default function TransactionDetailScreen() {
 
   if (!tx) {
     return (
-      <View style={styles.loadingContainer}>
+      <View
+        style={[
+          styles.loadingContainer,
+          { backgroundColor: theme.colors.background },
+        ]}
+      >
         <Typography variant="body" color="textSecondary">
           Transaction not found.
         </Typography>
         <TouchableOpacity
           onPress={() => router.back()}
-          style={{ marginTop: theme.spacing[5] }}
+          style={{
+            marginTop: theme.spacing[5],
+            minHeight: 44,
+            justifyContent: 'center',
+          }}
         >
           <Typography variant="body" weight="semibold" color="primary">
             Go Back
@@ -370,9 +388,39 @@ export default function TransactionDetailScreen() {
           : 'success';
   const heroAmountSign = isExpense || isBorrowed ? '−' : '+';
 
+  const dividerStyle = [
+    styles.divider,
+    { backgroundColor: theme.colors.border },
+  ];
+  const txStatusLabel = isLendingTx
+    ? debt?.status === 'settled'
+      ? 'Settled'
+      : debt?.status === 'partially_paid'
+        ? 'Partial'
+        : 'Pending'
+    : tx.status === 'failed'
+      ? 'Failed'
+      : tx.status === 'pending'
+        ? 'Pending'
+        : 'Settled';
+  const txStatusVariant =
+    txStatusLabel === 'Settled'
+      ? 'verified'
+      : txStatusLabel === 'Failed'
+        ? 'suspended'
+        : 'under_review';
+  const paidByLabel = tx.paidByName || (isBorrowed ? counterpartyName : 'You');
+  const splitMethodLabel =
+    tx.splitMethod || (splitNames.length > 0 ? 'Equal' : 'Personal');
+  const linkedTripId =
+    typeof tx.tripId === 'string' ? tx.tripId : tx.tripId?._id || tx.tripId?.id;
+  const linkedTripName = tx.tripName || tx.tripId?.title;
+
   const renderMobile = () => (
-    <View style={styles.container}>
-      <View style={StyleSheet.absoluteFill}>
+    <View
+      style={[styles.container, { backgroundColor: theme.colors.background }]}
+    >
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
         <GlobalBackground />
       </View>
 
@@ -381,18 +429,17 @@ export default function TransactionDetailScreen() {
         style={[
           styles.header,
           {
-            paddingTop: Platform.OS === 'web' ? 20 : insets.top + 16,
-            borderBottomColor: theme.colors.borderLight,
-            backgroundColor: theme.isDark
-              ? 'rgba(255,255,255,0.02)'
-              : theme.colors.surface,
+            paddingTop: Platform.OS === 'web' ? 20 : insets.top + 12,
+            borderBottomColor: theme.colors.border,
+            backgroundColor: theme.colors.surface,
           },
         ]}
       >
         <TouchableOpacity
           onPress={() => router.back()}
           style={styles.backBtn}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
         >
           <AppIcon
             name="arrow-left"
@@ -407,9 +454,16 @@ export default function TransactionDetailScreen() {
               ? 'Borrowed Details'
               : isRepayment
                 ? 'Repayment Details'
-                : 'Details'}
+                : 'Transaction Details'}
         </Typography>
-        <View style={styles.backBtn} />
+        <TouchableOpacity
+          onPress={handleShareDetails}
+          style={[styles.backBtn, { alignItems: 'flex-end' }]}
+          accessibilityRole="button"
+          accessibilityLabel="Share transaction"
+        >
+          <AppIcon name="share-2" size={20} color={theme.colors.textPrimary} />
+        </TouchableOpacity>
       </View>
 
       <ScrollView
@@ -420,90 +474,85 @@ export default function TransactionDetailScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* 1. Transaction Summary Hero */}
-        <View style={styles.heroSection}>
-          <View
-            style={[
-              styles.heroIconWrapper,
-              { backgroundColor: `${meta.color}15` },
-            ]}
-          >
-            <AppIcon name={meta.icon} size={32} color={meta.color} />
-          </View>
-          <Typography
-            variant="h3"
-            weight="bold"
-            color="textPrimary"
-            align="center"
-            style={{ marginTop: theme.spacing[4] }}
-          >
-            {tx.title || 'Untitled'}
-          </Typography>
-          <Typography
-            variant="display"
-            weight="black"
-            color={heroAmountColor as any}
-            align="center"
-            style={{ marginVertical: theme.spacing[2] }}
-          >
-            {heroAmountSign}
-            {safeFormatCurrency(shareAmount)}
-          </Typography>
-
-          {/* Status & Category Chips */}
-          <View style={styles.heroPills}>
+        <Card
+          variant="outlined"
+          padding={20}
+          style={[
+            styles.heroCardMobile,
+            { backgroundColor: theme.colors.surface },
+          ]}
+        >
+          <View style={styles.heroSection}>
             <View
               style={[
-                styles.heroPill,
-                { backgroundColor: theme.colors.surface },
+                styles.heroIconWrapper,
+                {
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderColor: theme.colors.border,
+                  borderWidth: 1,
+                },
               ]}
             >
-              <View
-                style={[
-                  styles.statusDot,
-                  {
-                    backgroundColor: isLendingTx
-                      ? debt?.status === 'settled'
-                        ? '#10B981'
-                        : debt?.status === 'partially_paid'
-                          ? '#F59E0B'
-                          : '#EF4444'
-                      : theme.colors.success,
-                  },
-                ]}
+              <AppIcon
+                name={meta.icon}
+                size={28}
+                color={theme.colors.textPrimary}
               />
-              <Typography variant="caption" weight="medium">
-                {isLendingTx
-                  ? debt?.status === 'settled'
-                    ? 'Fully Settled'
-                    : debt?.status === 'partially_paid'
-                      ? 'Partially Paid'
-                      : 'Pending'
-                  : 'Completed'}
-              </Typography>
             </View>
-            <View
-              style={[
-                styles.heroPill,
-                { backgroundColor: theme.colors.surface },
-              ]}
+            <Typography
+              variant="h3"
+              weight="bold"
+              color="textPrimary"
+              align="center"
+              style={{ marginTop: theme.spacing[4] }}
             >
-              <AppIcon name={meta.icon} size={12} color={meta.color} />
-              <Typography
-                variant="caption"
-                weight="medium"
-                style={{ textTransform: 'capitalize' }}
-              >
-                {isLent
-                  ? 'I Lent'
-                  : isBorrowed
-                    ? 'I Borrowed'
-                    : isRepayment
-                      ? 'Repayment'
-                      : tx.category}
-              </Typography>
+              {tx.title || 'Untitled'}
+            </Typography>
+            <Typography
+              variant="display"
+              weight="black"
+              color={heroAmountColor as any}
+              align="center"
+              style={{
+                marginVertical: theme.spacing[2],
+                fontVariant: ['tabular-nums'],
+              }}
+            >
+              {heroAmountSign}
+              {safeFormatCurrency(shareAmount)}
+            </Typography>
+
+            <View style={styles.heroPills}>
+              <StatusChip
+                label={txStatusLabel}
+                variant={txStatusVariant}
+                size="md"
+              />
+              <StatusChip
+                label={
+                  isLent
+                    ? 'I Lent'
+                    : isBorrowed
+                      ? 'I Borrowed'
+                      : isRepayment
+                        ? 'Repayment'
+                        : tx.category || 'Expense'
+                }
+                variant="neutral"
+                icon={meta.icon}
+                size="md"
+              />
             </View>
+
+            <Typography
+              variant="caption"
+              color="textSecondary"
+              style={{ marginTop: 10 }}
+            >
+              {formatDate(tx.date)} · {formatTime(tx.date)}
+            </Typography>
           </View>
-        </View>
+        </Card>
 
         {/* 2. PERSONAL LENDING / BORROWING CARD */}
         {Boolean(counterpartyName) && (
@@ -517,10 +566,7 @@ export default function TransactionDetailScreen() {
                     : 'Counterparty'
               }
             />
-            <GlassCard
-              style={styles.infoCard}
-              intensity={theme.isDark ? 15 : 30}
-            >
+            <Card variant="outlined" padding={16} style={styles.infoCard}>
               <View style={styles.counterpartyHeader}>
                 <View
                   style={[
@@ -550,10 +596,14 @@ export default function TransactionDetailScreen() {
                   )}
                   {hasFriendLink && (
                     <View style={styles.friendTag}>
-                      <AppIcon name="users" size={10} color="#3B82F6" />
+                      <AppIcon
+                        name="users"
+                        size={10}
+                        color={theme.colors.accent}
+                      />
                       <Typography
                         variant="caption"
-                        color="primary"
+                        color="accent"
                         weight="medium"
                       >
                         {APP_NAME} User
@@ -565,7 +615,7 @@ export default function TransactionDetailScreen() {
 
               {Boolean(debt) && (
                 <>
-                  <View style={styles.divider} />
+                  <View style={dividerStyle} />
                   <InfoRow
                     label="Outstanding Balance"
                     value={safeFormatCurrency(debt.outstandingAmount)}
@@ -577,14 +627,14 @@ export default function TransactionDetailScreen() {
                         : 'success'
                     }
                   />
-                  <View style={styles.divider} />
+                  <View style={dividerStyle} />
                   <InfoRow
                     label="Repaid So Far"
                     value={`${safeFormatCurrency(debt.repaidAmount)} of ${safeFormatCurrency(debt.amount)}`}
                   />
                   {Boolean(debt.dueDate) && (
                     <>
-                      <View style={styles.divider} />
+                      <View style={dividerStyle} />
                       <InfoRow
                         label="Due Date"
                         value={formatDate(debt.dueDate)}
@@ -596,28 +646,43 @@ export default function TransactionDetailScreen() {
 
               {/* Lending Action Buttons */}
               {Boolean(debt && debt.outstandingAmount > 0) && (
-                <View style={styles.lendingActionButtonsRow}>
+                <View
+                  style={[
+                    styles.lendingActionButtonsRow,
+                    { borderTopColor: theme.colors.border },
+                  ]}
+                >
                   <TouchableOpacity
                     style={[
                       styles.lendingPrimaryBtn,
-                      { backgroundColor: isLent ? '#F59E0B' : '#10B981' },
+                      {
+                        backgroundColor: isLent
+                          ? theme.colors.warning
+                          : theme.colors.positive,
+                      },
                     ]}
                     onPress={handleOpenRepayModal}
                     activeOpacity={0.8}
                   >
-                    <AppIcon name="check-circle" size={15} color="#FFFFFF" />
-                    <Typography
-                      variant="bodySm"
-                      weight="bold"
-                      color="textInverse"
-                    >
+                    <AppIcon
+                      name="check-circle"
+                      size={15}
+                      color={theme.colors.accentOn}
+                    />
+                    <Typography variant="bodySm" weight="bold" color="accentOn">
                       Record Repayment
                     </Typography>
                   </TouchableOpacity>
 
                   {isLent && (
                     <TouchableOpacity
-                      style={styles.remindBtn}
+                      style={[
+                        styles.remindBtn,
+                        {
+                          borderColor: theme.colors.border,
+                          backgroundColor: theme.colors.surfaceElevated,
+                        },
+                      ]}
                       onPress={handleRemindContact}
                       activeOpacity={0.8}
                     >
@@ -633,7 +698,7 @@ export default function TransactionDetailScreen() {
                   )}
                 </View>
               )}
-            </GlassCard>
+            </Card>
           </>
         )}
 
@@ -641,20 +706,25 @@ export default function TransactionDetailScreen() {
         {repayments.length > 0 && (
           <>
             <SectionHeader title="Repayment History" />
-            <GlassCard
-              style={styles.infoCard}
-              intensity={theme.isDark ? 15 : 30}
-            >
+            <Card variant="outlined" padding={16} style={styles.infoCard}>
               <View style={{ gap: 12 }}>
                 {repayments.map((rep: any, idx: number) => (
                   <View key={rep._id || idx} style={styles.repaymentRow}>
                     <View
                       style={[
                         styles.miniIconBg,
-                        { backgroundColor: 'rgba(16, 185, 129, 0.15)' },
+                        {
+                          backgroundColor: theme.colors.surfaceElevated,
+                          borderColor: theme.colors.border,
+                          borderWidth: 1,
+                        },
                       ]}
                     >
-                      <AppIcon name="check" size={14} color="#10B981" />
+                      <AppIcon
+                        name="check"
+                        size={14}
+                        color={theme.colors.positive}
+                      />
                     </View>
                     <View style={{ flex: 1, marginLeft: 10 }}>
                       <Typography variant="bodySm" weight="semibold">
@@ -667,15 +737,49 @@ export default function TransactionDetailScreen() {
                   </View>
                 ))}
               </View>
-            </GlassCard>
+            </Card>
           </>
         )}
 
-        {/* 4. General Information */}
-        <SectionHeader title="General Information" />
-        <GlassCard style={styles.infoCard} intensity={theme.isDark ? 15 : 30}>
+        {/* 4. Summary Card */}
+        <SectionHeader title="Summary" />
+        <Card variant="outlined" padding={16} style={styles.infoCard}>
+          <InfoRow label="Description" value={tx.title || 'Untitled'} />
+          <View style={dividerStyle} />
+          <View style={styles.infoRow}>
+            <Typography variant="bodySm" color="textSecondary">
+              Paid by
+            </Typography>
+            <View
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
+            >
+              <View
+                style={[
+                  styles.avatar,
+                  {
+                    width: 24,
+                    height: 24,
+                    borderRadius: 12,
+                    backgroundColor: colorForName(paidByLabel || 'U'),
+                  },
+                ]}
+              >
+                <Typography variant="caption" weight="bold" color="textInverse">
+                  {initials(paidByLabel || 'U')}
+                </Typography>
+              </View>
+              <Typography variant="body" weight="medium">
+                {paidByLabel}
+              </Typography>
+            </View>
+          </View>
+          <View style={dividerStyle} />
+          <InfoRow label="Category" value={tx.category || 'Other'} />
+          <View style={dividerStyle} />
+          <InfoRow label="Split Method" value={splitMethodLabel} />
+          <View style={dividerStyle} />
           <InfoRow label="Type" value={tx.type.replace('_', ' ')} />
-          <View style={styles.divider} />
+          <View style={dividerStyle} />
           <InfoRow
             label="Amount"
             value={`${heroAmountSign}${safeFormatCurrency(shareAmount)}`}
@@ -683,33 +787,30 @@ export default function TransactionDetailScreen() {
           />
           {Boolean(tx.paymentMethod) && (
             <>
-              <View style={styles.divider} />
+              <View style={dividerStyle} />
               <InfoRow label="Payment Method" value={tx.paymentMethod} />
             </>
           )}
-        </GlassCard>
+        </Card>
 
         {/* 5. Date & Time */}
         <SectionHeader title="Date & Time" />
-        <GlassCard style={styles.infoCard} intensity={theme.isDark ? 15 : 30}>
+        <Card variant="outlined" padding={16} style={styles.infoCard}>
           <InfoRow label="Date" value={formatDate(tx.date)} />
-          <View style={styles.divider} />
+          <View style={dividerStyle} />
           <InfoRow label="Time" value={formatTime(tx.date)} />
-        </GlassCard>
+        </Card>
 
         {/* 6. Split Details (if Trip Split) */}
         {(splitNames.length > 0 || hasDifferentTotal) && (
           <>
             <SectionHeader title="Split Breakdown" />
-            <GlassCard
-              style={styles.infoCard}
-              intensity={theme.isDark ? 15 : 30}
-            >
+            <Card variant="outlined" padding={16} style={styles.infoCard}>
               <InfoRow
                 label="Total Bill"
                 value={safeFormatCurrency(tx.totalExpenseAmount ?? tx.amount)}
               />
-              <View style={styles.divider} />
+              <View style={dividerStyle} />
               <InfoRow
                 label="Your Share"
                 value={safeFormatCurrency(shareAmount)}
@@ -734,7 +835,7 @@ export default function TransactionDetailScreen() {
                         <Typography
                           variant="caption"
                           weight="bold"
-                          color="textSecondary"
+                          color="textInverse"
                         >
                           {initials(name)}
                         </Typography>
@@ -747,7 +848,12 @@ export default function TransactionDetailScreen() {
                         {name}
                       </Typography>
                       {perPersonShare != null && (
-                        <Typography variant="bodySm" color="textSecondary">
+                        <Typography
+                          variant="bodySm"
+                          weight="semibold"
+                          color="textPrimary"
+                          style={{ fontVariant: ['tabular-nums'] }}
+                        >
                           {safeFormatCurrency(perPersonShare)}
                         </Typography>
                       )}
@@ -755,25 +861,27 @@ export default function TransactionDetailScreen() {
                   ))}
                 </View>
               )}
-            </GlassCard>
+            </Card>
           </>
         )}
 
         {/* 7. Related Trip */}
-        {Boolean(isTripExpense && (tx.tripName || tx.tripId)) && (
+        {Boolean(linkedTripName || linkedTripId) && (
           <>
-            <SectionHeader title="Related Entity" />
+            <SectionHeader title="Trip" />
             <TouchableOpacity
               activeOpacity={0.8}
+              disabled={!linkedTripId}
               onPress={() => {
-                if (tx.tripId?._id || tx.tripId?.id) {
-                  router.push(`/(app)/trips/${tx.tripId._id || tx.tripId.id}`);
+                if (linkedTripId) {
+                  router.push(`/(app)/trips/${linkedTripId}`);
                 }
               }}
             >
-              <GlassCard
-                style={[styles.infoCard, { padding: 0, overflow: 'hidden' }]}
-                intensity={theme.isDark ? 15 : 30}
+              <Card
+                variant="outlined"
+                padding={0}
+                style={[styles.infoCard, { overflow: 'hidden' }]}
               >
                 {Boolean(coverImage) && (
                   <Image
@@ -799,13 +907,17 @@ export default function TransactionDetailScreen() {
                     <View
                       style={[
                         styles.miniIconBg,
-                        { backgroundColor: `${theme.colors.primary}20` },
+                        {
+                          backgroundColor: theme.colors.surfaceElevated,
+                          borderColor: theme.colors.border,
+                          borderWidth: 1,
+                        },
                       ]}
                     >
                       <AppIcon
                         name="map"
                         size={16}
-                        color={theme.colors.primary}
+                        color={theme.colors.accent}
                       />
                     </View>
                     <View>
@@ -813,17 +925,19 @@ export default function TransactionDetailScreen() {
                         Trip
                       </Typography>
                       <Typography variant="body" weight="semibold">
-                        {tx.tripName || tx.tripId?.title || 'Trip'}
+                        {linkedTripName || 'Trip'}
                       </Typography>
                     </View>
                   </View>
-                  <AppIcon
-                    name="chevron-right"
-                    size={20}
-                    color={theme.colors.textTertiary}
-                  />
+                  {Boolean(linkedTripId) && (
+                    <AppIcon
+                      name="chevron-right"
+                      size={20}
+                      color={theme.colors.textTertiary}
+                    />
+                  )}
                 </View>
-              </GlassCard>
+              </Card>
             </TouchableOpacity>
           </>
         )}
@@ -838,7 +952,9 @@ export default function TransactionDetailScreen() {
                 openInMaps(tx.location.latitude, tx.location.longitude)
               }
             >
-              <GlassCard
+              <Card
+                variant="outlined"
+                padding={16}
                 style={[
                   styles.infoCard,
                   {
@@ -847,7 +963,6 @@ export default function TransactionDetailScreen() {
                     justifyContent: 'space-between',
                   },
                 ]}
-                intensity={theme.isDark ? 15 : 30}
               >
                 <View
                   style={{
@@ -859,7 +974,11 @@ export default function TransactionDetailScreen() {
                   <View
                     style={[
                       styles.miniIconBg,
-                      { backgroundColor: `${meta.color}20` },
+                      {
+                        backgroundColor: theme.colors.surfaceElevated,
+                        borderColor: theme.colors.border,
+                        borderWidth: 1,
+                      },
                     ]}
                   >
                     <AppIcon name="map-pin" size={16} color={meta.color} />
@@ -879,7 +998,7 @@ export default function TransactionDetailScreen() {
                   size={18}
                   color={theme.colors.textTertiary}
                 />
-              </GlassCard>
+              </Card>
             </TouchableOpacity>
           </>
         )}
@@ -888,10 +1007,7 @@ export default function TransactionDetailScreen() {
         {Boolean(tx.notes) && (
           <>
             <SectionHeader title="Notes" />
-            <GlassCard
-              style={styles.infoCard}
-              intensity={theme.isDark ? 15 : 30}
-            >
+            <Card variant="outlined" padding={16} style={styles.infoCard}>
               <View style={{ flexDirection: 'row', gap: theme.spacing[3] }}>
                 <AppIcon
                   name="align-left"
@@ -907,59 +1023,89 @@ export default function TransactionDetailScreen() {
                   {`"${tx.notes}"`}
                 </Typography>
               </View>
-            </GlassCard>
+            </Card>
           </>
         )}
 
         {/* 10. Quick Actions */}
-        <View style={{ marginTop: theme.spacing[8], gap: theme.spacing[3] }}>
+        <View style={{ marginTop: theme.spacing[6], gap: theme.spacing[3] }}>
+          <Card
+            variant="outlined"
+            padding={14}
+            onPress={handleCopyDetails}
+            style={styles.actionBtn}
+          >
+            <AppIcon name="copy" size={18} color={theme.colors.textPrimary} />
+            <Typography variant="body" weight="semibold">
+              Copy Summary
+            </Typography>
+          </Card>
+
           {!isLendingTx && (
-            <TouchableOpacity onPress={handleEdit} activeOpacity={0.8}>
-              <GlassCard
-                style={styles.actionBtn}
-                intensity={theme.isDark ? 20 : 40}
-              >
-                <AppIcon
-                  name="edit-2"
-                  size={18}
-                  color={theme.colors.textPrimary}
-                />
-                <Typography variant="body" weight="semibold">
-                  Edit Transaction
-                </Typography>
-              </GlassCard>
-            </TouchableOpacity>
+            <Card
+              variant="outlined"
+              padding={14}
+              onPress={handleEdit}
+              style={styles.actionBtn}
+            >
+              <AppIcon
+                name="edit-2"
+                size={18}
+                color={theme.colors.textPrimary}
+              />
+              <Typography variant="body" weight="semibold">
+                Edit Transaction
+              </Typography>
+            </Card>
           )}
 
-          <TouchableOpacity
+          <Card
+            variant="outlined"
+            padding={14}
             onPress={handleDelete}
-            disabled={isDeleting}
-            activeOpacity={0.8}
+            style={[
+              styles.actionBtn,
+              { borderColor: `${theme.colors.negative}45` },
+            ]}
           >
-            <GlassCard
-              style={styles.actionBtn}
-              intensity={theme.isDark ? 20 : 40}
-            >
-              <AppIcon name="trash-2" size={18} color={theme.colors.danger} />
-              <Typography variant="body" weight="semibold" color="danger">
-                Delete Transaction
-              </Typography>
-            </GlassCard>
-          </TouchableOpacity>
+            <AppIcon name="trash-2" size={18} color={theme.colors.danger} />
+            <Typography variant="body" weight="semibold" color="danger">
+              Delete Transaction
+            </Typography>
+          </Card>
         </View>
       </ScrollView>
     </View>
   );
 
   const renderDesktop = () => (
-    <View style={styles.desktopContainer}>
-      <View style={StyleSheet.absoluteFill}>
+    <View
+      style={[
+        styles.desktopContainer,
+        { backgroundColor: theme.colors.background },
+      ]}
+    >
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
         <GlobalBackground />
       </View>
 
       {/* Top App Bar */}
-      <View style={[styles.header, { paddingTop: 20, borderBottomWidth: 0 }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+      <View
+        style={[
+          styles.header,
+          {
+            paddingTop: 18,
+            backgroundColor: theme.colors.surface,
+            borderBottomColor: theme.colors.border,
+          },
+        ]}
+      >
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.backBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
           <AppIcon
             name="arrow-left"
             size={22}
@@ -969,7 +1115,14 @@ export default function TransactionDetailScreen() {
         <Typography variant="title" weight="bold">
           Transaction Details
         </Typography>
-        <View style={styles.backBtn} />
+        <TouchableOpacity
+          onPress={handleShareDetails}
+          style={[styles.backBtn, { alignItems: 'flex-end' }]}
+          accessibilityRole="button"
+          accessibilityLabel="Share transaction"
+        >
+          <AppIcon name="share-2" size={20} color={theme.colors.textPrimary} />
+        </TouchableOpacity>
       </View>
 
       <ScrollView
@@ -978,19 +1131,28 @@ export default function TransactionDetailScreen() {
       >
         <View style={styles.desktopMaxWidth}>
           {/* Hero Card */}
-          <Animated.View entering={FadeInDown.duration(400).springify()}>
-            <GlassCard
+          <Animated.View entering={FadeInDown.duration(300)}>
+            <Card
+              variant="outlined"
+              padding={24}
               style={styles.desktopHeroCard}
-              intensity={theme.isDark ? 20 : 40}
             >
               <View style={styles.heroHeaderRow}>
                 <View
                   style={[
                     styles.desktopHeroIcon,
-                    { backgroundColor: `${meta.color}15` },
+                    {
+                      backgroundColor: theme.colors.surfaceElevated,
+                      borderColor: theme.colors.border,
+                      borderWidth: 1,
+                    },
                   ]}
                 >
-                  <AppIcon name={meta.icon} size={36} color={meta.color} />
+                  <AppIcon
+                    name={meta.icon}
+                    size={30}
+                    color={theme.colors.textPrimary}
+                  />
                 </View>
                 <View style={styles.heroTitleCol}>
                   <Typography variant="h3" weight="bold" color="textPrimary">
@@ -1000,27 +1162,17 @@ export default function TransactionDetailScreen() {
                     style={{
                       flexDirection: 'row',
                       alignItems: 'center',
-                      gap: 12,
-                      marginTop: 4,
+                      flexWrap: 'wrap',
+                      gap: 8,
+                      marginTop: 6,
                     }}
                   >
-                    <Badge
-                      label={
-                        isLendingTx
-                          ? debt?.status === 'settled'
-                            ? 'Settled'
-                            : debt?.status === 'partially_paid'
-                              ? 'Partial'
-                              : 'Pending'
-                          : 'Completed'
-                      }
-                      variant={
-                        debt?.status === 'settled' || !isLendingTx
-                          ? 'success'
-                          : 'warning'
-                      }
+                    <StatusChip
+                      label={txStatusLabel}
+                      variant={txStatusVariant}
+                      size="md"
                     />
-                    <Badge
+                    <StatusChip
                       label={
                         isLent
                           ? 'I Lent'
@@ -1028,9 +1180,11 @@ export default function TransactionDetailScreen() {
                             ? 'I Borrowed'
                             : isRepayment
                               ? 'Repayment'
-                              : tx.category
+                              : tx.category || 'Expense'
                       }
-                      style={{ backgroundColor: `${meta.color}20` }}
+                      variant="neutral"
+                      icon={meta.icon}
+                      size="md"
                     />
                     {Boolean(counterpartyName) && (
                       <Typography
@@ -1042,9 +1196,9 @@ export default function TransactionDetailScreen() {
                   <Typography
                     variant="caption"
                     color="textTertiary"
-                    style={{ marginTop: 4 }}
+                    style={{ marginTop: 6 }}
                   >
-                    {formatDate(tx.date)} at {formatTime(tx.date)}
+                    {formatDate(tx.date)} · {formatTime(tx.date)}
                   </Typography>
                 </View>
 
@@ -1053,6 +1207,7 @@ export default function TransactionDetailScreen() {
                     variant="display"
                     weight="black"
                     color={heroAmountColor as any}
+                    style={{ fontVariant: ['tabular-nums'] }}
                   >
                     {heroAmountSign}
                     {safeFormatCurrency(shareAmount)}
@@ -1060,31 +1215,41 @@ export default function TransactionDetailScreen() {
                 </View>
               </View>
 
-              <View style={styles.heroQuickActions}>
+              <View
+                style={[
+                  styles.heroQuickActions,
+                  { borderTopColor: theme.colors.border },
+                ]}
+              >
                 {Boolean(debt && debt.outstandingAmount > 0) && (
                   <Pressable
                     style={[
                       styles.heroActionBtn,
                       {
-                        backgroundColor: isLent ? '#F59E0B' : '#10B981',
+                        backgroundColor: isLent
+                          ? theme.colors.warning
+                          : theme.colors.positive,
                         borderColor: 'transparent',
                       },
                     ]}
                     onPress={handleOpenRepayModal}
                   >
-                    <AppIcon name="check-circle" size={16} color="#FFFFFF" />
-                    <Typography
-                      variant="bodySm"
-                      weight="bold"
-                      color="textInverse"
-                    >
+                    <AppIcon
+                      name="check-circle"
+                      size={16}
+                      color={theme.colors.accentOn}
+                    />
+                    <Typography variant="bodySm" weight="bold" color="accentOn">
                       Record Repayment
                     </Typography>
                   </Pressable>
                 )}
                 {isLent && Boolean(debt && debt.outstandingAmount > 0) && (
                   <Pressable
-                    style={styles.heroActionBtn}
+                    style={[
+                      styles.heroActionBtn,
+                      { borderColor: theme.colors.border },
+                    ]}
                     onPress={handleRemindContact}
                   >
                     <AppIcon
@@ -1098,7 +1263,13 @@ export default function TransactionDetailScreen() {
                   </Pressable>
                 )}
                 {!isLendingTx && (
-                  <Pressable style={styles.heroActionBtn} onPress={handleEdit}>
+                  <Pressable
+                    style={[
+                      styles.heroActionBtn,
+                      { borderColor: theme.colors.border },
+                    ]}
+                    onPress={handleEdit}
+                  >
                     <AppIcon
                       name="edit-2"
                       size={16}
@@ -1110,7 +1281,10 @@ export default function TransactionDetailScreen() {
                   </Pressable>
                 )}
                 <Pressable
-                  style={styles.heroActionBtn}
+                  style={[
+                    styles.heroActionBtn,
+                    { borderColor: theme.colors.border },
+                  ]}
                   onPress={handleCopyDetails}
                 >
                   <AppIcon
@@ -1125,7 +1299,7 @@ export default function TransactionDetailScreen() {
                 <Pressable
                   style={[
                     styles.heroActionBtn,
-                    { borderColor: `${theme.colors.danger}30` },
+                    { borderColor: `${theme.colors.negative}45` },
                   ]}
                   onPress={handleDelete}
                 >
@@ -1139,7 +1313,7 @@ export default function TransactionDetailScreen() {
                   </Typography>
                 </Pressable>
               </View>
-            </GlassCard>
+            </Card>
           </Animated.View>
 
           {/* 2 Column Layout */}
@@ -1148,9 +1322,7 @@ export default function TransactionDetailScreen() {
             <View style={styles.desktopLeftCol}>
               {/* Counterparty & Debt Status */}
               {Boolean(counterpartyName) && (
-                <Animated.View
-                  entering={FadeInDown.delay(50).duration(400).springify()}
-                >
+                <Animated.View entering={FadeInDown.delay(50).duration(300)}>
                   <Typography
                     variant="h3"
                     weight="bold"
@@ -1158,9 +1330,10 @@ export default function TransactionDetailScreen() {
                   >
                     Counterparty Details
                   </Typography>
-                  <GlassCard
+                  <Card
+                    variant="outlined"
+                    padding={20}
                     style={styles.desktopInfoCard}
-                    intensity={theme.isDark ? 15 : 30}
                   >
                     <View style={styles.infoGrid}>
                       <View style={styles.infoGridItem}>
@@ -1244,15 +1417,13 @@ export default function TransactionDetailScreen() {
                         </>
                       )}
                     </View>
-                  </GlassCard>
+                  </Card>
                 </Animated.View>
               )}
 
               {/* Repayments History */}
               {repayments.length > 0 && (
-                <Animated.View
-                  entering={FadeInDown.delay(100).duration(400).springify()}
-                >
+                <Animated.View entering={FadeInDown.delay(100).duration(300)}>
                   <Typography
                     variant="h3"
                     weight="bold"
@@ -1260,9 +1431,10 @@ export default function TransactionDetailScreen() {
                   >
                     Repayment History
                   </Typography>
-                  <GlassCard
+                  <Card
+                    variant="outlined"
+                    padding={20}
                     style={styles.desktopInfoCard}
-                    intensity={theme.isDark ? 15 : 30}
                   >
                     <View style={{ gap: 12 }}>
                       {repayments.map((rep: any, idx: number) => (
@@ -1270,10 +1442,18 @@ export default function TransactionDetailScreen() {
                           <View
                             style={[
                               styles.miniIconBg,
-                              { backgroundColor: 'rgba(16, 185, 129, 0.15)' },
+                              {
+                                backgroundColor: theme.colors.surfaceElevated,
+                                borderColor: theme.colors.border,
+                                borderWidth: 1,
+                              },
                             ]}
                           >
-                            <AppIcon name="check" size={14} color="#10B981" />
+                            <AppIcon
+                              name="check"
+                              size={14}
+                              color={theme.colors.positive}
+                            />
                           </View>
                           <View style={{ flex: 1, marginLeft: 10 }}>
                             <Typography variant="bodySm" weight="semibold">
@@ -1287,24 +1467,98 @@ export default function TransactionDetailScreen() {
                         </View>
                       ))}
                     </View>
-                  </GlassCard>
+                  </Card>
+                </Animated.View>
+              )}
+
+              {/* Split Breakdown (Desktop) */}
+              {(splitNames.length > 0 || hasDifferentTotal) && (
+                <Animated.View entering={FadeInDown.delay(130).duration(300)}>
+                  <Typography
+                    variant="h3"
+                    weight="bold"
+                    style={styles.sectionTitle}
+                  >
+                    Split Breakdown
+                  </Typography>
+                  <Card
+                    variant="outlined"
+                    padding={20}
+                    style={styles.desktopInfoCard}
+                  >
+                    <InfoRow
+                      label="Total Bill"
+                      value={safeFormatCurrency(
+                        tx.totalExpenseAmount ?? tx.amount,
+                      )}
+                    />
+                    <View style={dividerStyle} />
+                    <InfoRow
+                      label="Your Share"
+                      value={safeFormatCurrency(shareAmount)}
+                      color="primary"
+                    />
+                    {splitNames.length > 0 && (
+                      <View style={{ marginTop: 14, gap: 10 }}>
+                        {splitNames.map((name, idx) => (
+                          <View
+                            key={`${name}-${idx}`}
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                            }}
+                          >
+                            <View
+                              style={[
+                                styles.avatar,
+                                { backgroundColor: colorForName(name) },
+                              ]}
+                            >
+                              <Typography
+                                variant="caption"
+                                weight="bold"
+                                color="textInverse"
+                              >
+                                {initials(name)}
+                              </Typography>
+                            </View>
+                            <Typography
+                              variant="bodySm"
+                              weight="medium"
+                              style={{ flex: 1, marginLeft: 10 }}
+                            >
+                              {name}
+                            </Typography>
+                            {perPersonShare != null && (
+                              <Typography
+                                variant="bodySm"
+                                weight="semibold"
+                                style={{ fontVariant: ['tabular-nums'] }}
+                              >
+                                {safeFormatCurrency(perPersonShare)}
+                              </Typography>
+                            )}
+                          </View>
+                        ))}
+                      </View>
+                    )}
+                  </Card>
                 </Animated.View>
               )}
 
               {/* General Information */}
-              <Animated.View
-                entering={FadeInDown.delay(150).duration(400).springify()}
-              >
+              <Animated.View entering={FadeInDown.delay(150).duration(300)}>
                 <Typography
                   variant="h3"
                   weight="bold"
                   style={styles.sectionTitle}
                 >
-                  General Information
+                  Summary
                 </Typography>
-                <GlassCard
+                <Card
+                  variant="outlined"
+                  padding={20}
                   style={styles.desktopInfoCard}
-                  intensity={theme.isDark ? 15 : 30}
                 >
                   <View style={styles.infoGrid}>
                     <View style={styles.infoGridItem}>
@@ -1315,14 +1569,14 @@ export default function TransactionDetailScreen() {
                       />
                       <View style={{ marginLeft: 12 }}>
                         <Typography variant="caption" color="textSecondary">
-                          Type
+                          Split Method
                         </Typography>
                         <Typography
                           variant="body"
                           weight="semibold"
                           style={{ textTransform: 'capitalize' }}
                         >
-                          {tx.type.replace('_', ' ')}
+                          {splitMethodLabel}
                         </Typography>
                       </View>
                     </View>
@@ -1349,10 +1603,14 @@ export default function TransactionDetailScreen() {
                       />
                       <View style={{ marginLeft: 12 }}>
                         <Typography variant="caption" color="textSecondary">
-                          Currency
+                          Type
                         </Typography>
-                        <Typography variant="body" weight="semibold">
-                          INR
+                        <Typography
+                          variant="body"
+                          weight="semibold"
+                          style={{ textTransform: 'capitalize' }}
+                        >
+                          {tx.type.replace('_', ' ')}
                         </Typography>
                       </View>
                     </View>
@@ -1364,22 +1622,20 @@ export default function TransactionDetailScreen() {
                       />
                       <View style={{ marginLeft: 12 }}>
                         <Typography variant="caption" color="textSecondary">
-                          Added By
+                          Paid By
                         </Typography>
                         <Typography variant="body" weight="semibold">
-                          {tx.paidByName || 'Me'}
+                          {paidByLabel}
                         </Typography>
                       </View>
                     </View>
                   </View>
-                </GlassCard>
+                </Card>
               </Animated.View>
 
               {/* Notes */}
               {Boolean(tx.notes) && (
-                <Animated.View
-                  entering={FadeInDown.delay(200).duration(400).springify()}
-                >
+                <Animated.View entering={FadeInDown.delay(200).duration(300)}>
                   <Typography
                     variant="h3"
                     weight="bold"
@@ -1387,9 +1643,10 @@ export default function TransactionDetailScreen() {
                   >
                     Notes
                   </Typography>
-                  <GlassCard
+                  <Card
+                    variant="outlined"
+                    padding={20}
                     style={styles.desktopInfoCard}
-                    intensity={theme.isDark ? 15 : 30}
                   >
                     <View style={{ flexDirection: 'row', gap: 16 }}>
                       <AppIcon
@@ -1406,19 +1663,18 @@ export default function TransactionDetailScreen() {
                         {tx.notes}
                       </Typography>
                     </View>
-                  </GlassCard>
+                  </Card>
                 </Animated.View>
               )}
             </View>
 
             {/* RIGHT COLUMN */}
             <View style={styles.desktopRightCol}>
-              <Animated.View
-                entering={FadeInRight.delay(200).duration(400).springify()}
-              >
-                <GlassCard
+              <Animated.View entering={FadeInRight.delay(200).duration(300)}>
+                <Card
+                  variant="outlined"
+                  padding={20}
                   style={styles.sidebarCard}
-                  intensity={theme.isDark ? 15 : 30}
                 >
                   <Typography
                     variant="body"
@@ -1432,27 +1688,66 @@ export default function TransactionDetailScreen() {
                     value={safeFormatCurrency(shareAmount)}
                     color={heroAmountColor as any}
                   />
-                  <View style={styles.sidebarDivider} />
+                  <View
+                    style={[
+                      styles.sidebarDivider,
+                      { backgroundColor: theme.colors.border },
+                    ]}
+                  />
                   <InfoRow
                     label="Status"
-                    value={
-                      isLendingTx
-                        ? debt?.status === 'settled'
-                          ? 'Settled'
-                          : 'Active'
-                        : 'Completed'
+                    value={txStatusLabel}
+                    color={
+                      txStatusLabel === 'Settled'
+                        ? 'success'
+                        : txStatusLabel === 'Failed'
+                          ? 'danger'
+                          : 'warning'
                     }
-                    color="success"
                   />
-                  <View style={styles.sidebarDivider} />
-                  <InfoRow label="Category" value={tx.category} />
+                  <View
+                    style={[
+                      styles.sidebarDivider,
+                      { backgroundColor: theme.colors.border },
+                    ]}
+                  />
+                  <InfoRow label="Category" value={tx.category || 'Other'} />
+                  {Boolean(linkedTripName || linkedTripId) && (
+                    <>
+                      <View
+                        style={[
+                          styles.sidebarDivider,
+                          { backgroundColor: theme.colors.border },
+                        ]}
+                      />
+                      <TouchableOpacity
+                        disabled={!linkedTripId}
+                        onPress={() => {
+                          if (linkedTripId) {
+                            router.push(`/(app)/trips/${linkedTripId}`);
+                          }
+                        }}
+                      >
+                        <InfoRow
+                          label="Trip"
+                          value={linkedTripName || 'View Trip'}
+                          color={linkedTripId ? 'primary' : 'textPrimary'}
+                        />
+                      </TouchableOpacity>
+                    </>
+                  )}
                   {Boolean(counterpartyName) && (
                     <>
-                      <View style={styles.sidebarDivider} />
+                      <View
+                        style={[
+                          styles.sidebarDivider,
+                          { backgroundColor: theme.colors.border },
+                        ]}
+                      />
                       <InfoRow label="Counterparty" value={counterpartyName} />
                     </>
                   )}
-                </GlassCard>
+                </Card>
               </Animated.View>
             </View>
           </View>
@@ -1465,213 +1760,193 @@ export default function TransactionDetailScreen() {
     <>
       {isDesktop ? renderDesktop() : renderMobile()}
 
-      {/* Repayment Modal */}
-      <Modal
+      {/* Repayment BottomSheet */}
+      <BottomSheet
         visible={repayModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setRepayModalVisible(false)}
+        onClose={() => setRepayModalVisible(false)}
+        title="Record Repayment"
+        snapPoints={['70%', '92%']}
+        scrollable
+        testID="repayment-sheet"
       >
-        <View style={styles.modalOverlay}>
-          <GlassCard
-            style={styles.modalContent}
-            intensity={theme.isDark ? 30 : 60}
+        {Boolean(debt) && (
+          <View
+            style={[
+              styles.outstandingNoteCard,
+              {
+                backgroundColor: theme.colors.warningBg,
+                borderColor: theme.colors.warning,
+              },
+            ]}
           >
-            <View style={styles.modalHeader}>
-              <Typography variant="title" weight="bold">
-                Record Repayment
-              </Typography>
-              <TouchableOpacity
-                onPress={() => setRepayModalVisible(false)}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <AppIcon
-                  name="x"
-                  size={20}
-                  color={theme.colors.textSecondary}
-                />
-              </TouchableOpacity>
-            </View>
+            <Typography variant="caption" color="warning" weight="bold">
+              Remaining Outstanding: ₹
+              {debt.outstandingAmount.toLocaleString('en-IN')}
+            </Typography>
+          </View>
+        )}
 
-            {Boolean(debt) && (
-              <View
+        <View style={{ marginTop: 12 }}>
+          <Typography
+            variant="caption"
+            color="textSecondary"
+            weight="bold"
+            style={{ marginBottom: 6 }}
+          >
+            REPAYMENT AMOUNT (₹) *
+          </Typography>
+          <View
+            style={[
+              styles.modalInputBox,
+              {
+                backgroundColor: theme.colors.surfaceElevated,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            <Typography variant="h3" weight="bold" style={{ marginRight: 6 }}>
+              ₹
+            </Typography>
+            <TextInput
+              style={[styles.modalInput, { color: theme.colors.textPrimary }]}
+              placeholder="0"
+              placeholderTextColor={theme.colors.textTertiary}
+              keyboardType="numeric"
+              value={repayAmount}
+              onChangeText={setRepayAmount}
+              autoFocus
+            />
+          </View>
+
+          {Boolean(debt && debt.outstandingAmount > 0) && (
+            <View style={styles.modalQuickRow}>
+              <TouchableOpacity
                 style={[
-                  styles.outstandingNoteCard,
+                  styles.modalQuickBtn,
                   {
-                    backgroundColor: theme.isDark
-                      ? 'rgba(245, 158, 11, 0.1)'
-                      : '#FFFBEB',
-                    borderColor: 'rgba(245, 158, 11, 0.2)',
+                    borderColor: theme.colors.border,
+                    backgroundColor: theme.colors.surfaceElevated,
                   },
                 ]}
+                onPress={() => setRepayAmount(String(debt.outstandingAmount))}
               >
-                <Typography variant="caption" color="warning" weight="bold">
-                  Remaining Outstanding: ₹
-                  {debt.outstandingAmount.toLocaleString('en-IN')}
+                <Typography variant="caption" weight="bold">
+                  Full (₹{debt.outstandingAmount})
                 </Typography>
-              </View>
-            )}
+              </TouchableOpacity>
+              {debt.outstandingAmount > 1 && (
+                <TouchableOpacity
+                  style={[
+                    styles.modalQuickBtn,
+                    {
+                      borderColor: theme.colors.border,
+                      backgroundColor: theme.colors.surfaceElevated,
+                    },
+                  ]}
+                  onPress={() =>
+                    setRepayAmount(
+                      String(Math.round(debt.outstandingAmount / 2)),
+                    )
+                  }
+                >
+                  <Typography variant="caption" weight="bold">
+                    Half (₹{Math.round(debt.outstandingAmount / 2)})
+                  </Typography>
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
 
-            <View style={{ marginTop: 16 }}>
-              <Typography
-                variant="caption"
-                color="textSecondary"
-                weight="bold"
-                style={{ marginBottom: 6 }}
-              >
-                REPAYMENT AMOUNT (₹) *
-              </Typography>
-              <View
+          <Typography
+            variant="caption"
+            color="textSecondary"
+            weight="bold"
+            style={{ marginTop: 14, marginBottom: 6 }}
+          >
+            PAYMENT METHOD
+          </Typography>
+          <View style={styles.repayMethodRow}>
+            {REPAYMENT_METHODS.map(m => (
+              <TouchableOpacity
+                key={m}
+                onPress={() => setRepayMethod(m)}
                 style={[
-                  styles.modalInputBox,
+                  styles.repayMethodChip,
                   {
-                    backgroundColor: theme.isDark
-                      ? 'rgba(15, 23, 42, 0.6)'
-                      : '#F8FAFC',
-                    borderColor: theme.colors.borderLight,
+                    backgroundColor:
+                      repayMethod === m
+                        ? theme.colors.accent
+                        : theme.colors.surfaceElevated,
+                    borderColor:
+                      repayMethod === m
+                        ? theme.colors.accent
+                        : theme.colors.border,
                   },
                 ]}
               >
                 <Typography
-                  variant="h3"
+                  variant="caption"
                   weight="bold"
-                  style={{ marginRight: 6 }}
+                  color={repayMethod === m ? 'accentOn' : 'textPrimary'}
                 >
-                  ₹
+                  {m}
                 </Typography>
-                <TextInput
-                  style={[
-                    styles.modalInput,
-                    { color: theme.colors.textPrimary },
-                  ]}
-                  placeholder="0"
-                  placeholderTextColor={theme.colors.textTertiary}
-                  keyboardType="numeric"
-                  value={repayAmount}
-                  onChangeText={setRepayAmount}
-                  autoFocus
-                />
-              </View>
-
-              {/* Quick fill buttons */}
-              {Boolean(debt && debt.outstandingAmount > 0) && (
-                <View style={styles.modalQuickRow}>
-                  <TouchableOpacity
-                    style={styles.modalQuickBtn}
-                    onPress={() =>
-                      setRepayAmount(String(debt.outstandingAmount))
-                    }
-                  >
-                    <Typography variant="caption" weight="bold">
-                      Full (₹{debt.outstandingAmount})
-                    </Typography>
-                  </TouchableOpacity>
-                  {debt.outstandingAmount > 1 && (
-                    <TouchableOpacity
-                      style={styles.modalQuickBtn}
-                      onPress={() =>
-                        setRepayAmount(
-                          String(Math.round(debt.outstandingAmount / 2)),
-                        )
-                      }
-                    >
-                      <Typography variant="caption" weight="bold">
-                        Half (₹{Math.round(debt.outstandingAmount / 2)})
-                      </Typography>
-                    </TouchableOpacity>
-                  )}
-                </View>
-              )}
-
-              <Typography
-                variant="caption"
-                color="textSecondary"
-                weight="bold"
-                style={{ marginTop: 14, marginBottom: 6 }}
-              >
-                PAYMENT METHOD
-              </Typography>
-              <View style={styles.repayMethodRow}>
-                {REPAYMENT_METHODS.map(m => (
-                  <TouchableOpacity
-                    key={m}
-                    onPress={() => setRepayMethod(m)}
-                    style={[
-                      styles.repayMethodChip,
-                      {
-                        backgroundColor:
-                          repayMethod === m
-                            ? '#10B981'
-                            : theme.isDark
-                              ? 'rgba(255,255,255,0.06)'
-                              : '#F1F5F9',
-                        borderColor:
-                          repayMethod === m
-                            ? '#10B981'
-                            : theme.colors.borderLight,
-                      },
-                    ]}
-                  >
-                    <Typography
-                      variant="caption"
-                      weight="bold"
-                      color={repayMethod === m ? 'textInverse' : 'textPrimary'}
-                    >
-                      {m}
-                    </Typography>
-                  </TouchableOpacity>
-                ))}
-              </View>
-
-              <Typography
-                variant="caption"
-                color="textSecondary"
-                weight="bold"
-                style={{ marginTop: 14, marginBottom: 6 }}
-              >
-                NOTES (OPTIONAL)
-              </Typography>
-              <View
-                style={[
-                  styles.modalInputBox,
-                  {
-                    backgroundColor: theme.isDark
-                      ? 'rgba(15, 23, 42, 0.6)'
-                      : '#F8FAFC',
-                    borderColor: theme.colors.borderLight,
-                  },
-                ]}
-              >
-                <TextInput
-                  style={[
-                    styles.modalNotesInput,
-                    { color: theme.colors.textPrimary },
-                  ]}
-                  placeholder="e.g. Paid via GPay, Cash received..."
-                  placeholderTextColor={theme.colors.textTertiary}
-                  value={repayNotes}
-                  onChangeText={setRepayNotes}
-                />
-              </View>
-
-              <TouchableOpacity
-                style={[styles.confirmRepayBtn, { backgroundColor: '#10B981' }]}
-                onPress={handleSubmitRepayment}
-                disabled={recordRepaymentMutation.isPending}
-              >
-                {recordRepaymentMutation.isPending ? (
-                  <GlobalLoader variant="inline" size="small" color="#FFFFFF" />
-                ) : (
-                  <Typography variant="body" weight="bold" color="textInverse">
-                    Confirm Repayment • ₹
-                    {Number(repayAmount || 0).toLocaleString('en-IN')}
-                  </Typography>
-                )}
               </TouchableOpacity>
-            </View>
-          </GlassCard>
+            ))}
+          </View>
+
+          <Typography
+            variant="caption"
+            color="textSecondary"
+            weight="bold"
+            style={{ marginTop: 14, marginBottom: 6 }}
+          >
+            NOTES (OPTIONAL)
+          </Typography>
+          <View
+            style={[
+              styles.modalInputBox,
+              {
+                backgroundColor: theme.colors.surfaceElevated,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            <TextInput
+              style={[
+                styles.modalNotesInput,
+                { color: theme.colors.textPrimary },
+              ]}
+              placeholder="e.g. Paid via GPay, Cash received..."
+              placeholderTextColor={theme.colors.textTertiary}
+              value={repayNotes}
+              onChangeText={setRepayNotes}
+            />
+          </View>
+
+          <TouchableOpacity
+            style={[
+              styles.confirmRepayBtn,
+              { backgroundColor: theme.colors.accent },
+            ]}
+            onPress={handleSubmitRepayment}
+            disabled={recordRepaymentMutation.isPending}
+          >
+            {recordRepaymentMutation.isPending ? (
+              <GlobalLoader
+                variant="inline"
+                size="small"
+                color={theme.colors.accentOn}
+              />
+            ) : (
+              <Typography variant="body" weight="bold" color="accentOn">
+                Confirm Repayment • ₹
+                {Number(repayAmount || 0).toLocaleString('en-IN')}
+              </Typography>
+            )}
+          </TouchableOpacity>
         </View>
-      </Modal>
+      </BottomSheet>
     </>
   );
 }
@@ -1684,50 +1959,46 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingBottom: 16,
+    paddingHorizontal: 16,
+    paddingBottom: 14,
     borderBottomWidth: 1,
   },
-  backBtn: { width: 40, alignItems: 'flex-start', justifyContent: 'center' },
+  backBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+  },
 
   content: { padding: 20 },
 
   // Hero Section
+  heroCardMobile: {
+    borderRadius: 22,
+    marginBottom: 4,
+  },
   heroSection: {
     alignItems: 'center',
-    paddingVertical: 24,
+    paddingVertical: 12,
   },
   heroIconWrapper: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 56,
+    height: 56,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
   heroPills: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
     marginTop: 12,
     justifyContent: 'center',
-  },
-  heroPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-  },
-  statusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
   },
 
   // Standard Cards
   infoCard: {
     borderRadius: 20,
-    padding: 16,
   },
   infoRow: {
     flexDirection: 'row',
@@ -1742,7 +2013,6 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: 1,
-    backgroundColor: 'rgba(150,150,150,0.15)',
     marginVertical: 10,
   },
 
@@ -1763,7 +2033,6 @@ const styles = StyleSheet.create({
     marginTop: 14,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(150,150,150,0.12)',
   },
   lendingPrimaryBtn: {
     flex: 1,
@@ -1771,15 +2040,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
+    minHeight: 44,
     paddingVertical: 11,
     borderRadius: 12,
   },
   remindBtn: {
     paddingHorizontal: 16,
+    minHeight: 44,
     paddingVertical: 11,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(150,150,150,0.2)',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -1813,7 +2083,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    padding: 16,
+    minHeight: 48,
     borderRadius: 16,
   },
 
@@ -1821,12 +2091,12 @@ const styles = StyleSheet.create({
   desktopContainer: { flex: 1 },
   desktopScrollContent: { paddingVertical: 24, paddingHorizontal: 32 },
   desktopMaxWidth: { maxWidth: 1080, width: '100%', alignSelf: 'center' },
-  desktopHeroCard: { padding: 24, borderRadius: 24, marginBottom: 24 },
+  desktopHeroCard: { borderRadius: 24, marginBottom: 24 },
   heroHeaderRow: { flexDirection: 'row', alignItems: 'center' },
   desktopHeroIcon: {
-    width: 64,
-    height: 64,
-    borderRadius: 20,
+    width: 60,
+    height: 60,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1834,59 +2104,39 @@ const styles = StyleSheet.create({
   heroAmountCol: { alignItems: 'flex-end' },
   heroQuickActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
     marginTop: 20,
     paddingTop: 16,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(150,150,150,0.1)',
   },
   heroActionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    minHeight: 44,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: 'rgba(150,150,150,0.2)',
   },
   desktopTwoColumn: { flexDirection: 'row', gap: 24 },
   desktopLeftCol: { flex: 0.68, gap: 20 },
   desktopRightCol: { flex: 0.32 },
   sectionTitle: { fontSize: 16, marginBottom: 10 },
-  desktopInfoCard: { padding: 20, borderRadius: 20 },
+  desktopInfoCard: { borderRadius: 20 },
   infoGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 16 },
   infoGridItem: { width: '50%', flexDirection: 'row', alignItems: 'center' },
-  sidebarCard: { padding: 20, borderRadius: 20 },
+  sidebarCard: { borderRadius: 20 },
   sidebarDivider: {
     height: 1,
-    backgroundColor: 'rgba(150,150,150,0.1)',
     marginVertical: 10,
   },
 
-  // Modal
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  modalContent: {
-    width: '100%',
-    maxWidth: 440,
-    borderRadius: 24,
-    padding: 24,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
+  // BottomSheet form inputs
   outstandingNoteCard: {
-    padding: 10,
-    borderRadius: 10,
+    padding: 12,
+    borderRadius: 12,
     borderWidth: 1,
     marginBottom: 8,
   },
@@ -1894,6 +2144,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 14,
+    minHeight: 48,
     paddingVertical: 10,
     borderRadius: 14,
     borderWidth: 1,
@@ -1915,11 +2166,12 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   modalQuickBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(150,150,150,0.2)',
   },
   repayMethodRow: {
     flexDirection: 'row',
@@ -1927,13 +2179,16 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   repayMethodChip: {
+    minHeight: 40,
+    justifyContent: 'center',
     paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingVertical: 8,
     borderRadius: 10,
     borderWidth: 1,
   },
   confirmRepayBtn: {
     marginTop: 20,
+    minHeight: 48,
     paddingVertical: 14,
     borderRadius: 14,
     alignItems: 'center',

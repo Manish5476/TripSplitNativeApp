@@ -411,15 +411,18 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
     storage.delete('backgroundBlur');
     storage.delete('backgroundImagePosition');
 
-    const defaultMode: ThemeMode = 'dark';
-    const defaultPreset: ThemePreset = 'obsidian';
+    const defaultMode: ThemeMode = 'system';
+    const defaultPreset: ThemePreset = resolveIsDark(defaultMode)
+      ? 'dark'
+      : 'light';
     const defaultFont: FontPreset = 'system';
-    const defaultCard: CardStyle = 'glass';
+    const defaultCard: CardStyle = 'solid';
 
     storage.setString('themeMode', defaultMode);
     storage.setString('themePreset', defaultPreset);
     storage.setString('fontPreset', defaultFont);
     storage.setString('cardStyle', defaultCard);
+    storage.setString('backgroundType', 'color');
 
     set({
       mode: defaultMode,
@@ -431,25 +434,27 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
       backgroundImage: 'cover_1',
       backgroundVideo: null,
       backgroundBlur: 50,
-      backgroundType: 'image',
+      backgroundType: 'color',
       backgroundImagePosition: { x: 0, y: 0, scale: 1 },
-      isDark: true,
+      isDark: resolveIsDark(defaultMode),
       theme: resolveTheme(defaultMode, defaultPreset, null, defaultFont),
     });
     syncWithBackend(get());
   },
 
   rehydrateFromStorage: () => {
-    const storedMode = (storage.getString('themeMode') as ThemeMode) || 'dark';
+    const storedMode =
+      (storage.getString('themeMode') as ThemeMode) || 'system';
     const storedPreset =
-      (storage.getString('themePreset') as ThemePreset) || 'obsidian';
+      (storage.getString('themePreset') as ThemePreset) ||
+      (resolveIsDark(storedMode) ? 'dark' : 'light');
     const storedFontPreset =
       (storage.getString('fontPreset') as FontPreset) || 'system';
     const storedCardStyle =
       ((storage.getString('cardSurfaceStyle') ||
-        storage.getString('cardStyle')) as CardStyle) || 'glass';
+        storage.getString('cardStyle')) as CardStyle) || 'solid';
     const storedBackgroundType =
-      (storage.getString('backgroundType') as BackgroundType) || 'image';
+      (storage.getString('backgroundType') as BackgroundType) || 'color';
     const storedBackgroundColor = storage.getString('backgroundColor') || null;
     let storedFontColor = storage.getString('fontColor') || null;
     const isDark = resolveIsDark(storedMode);

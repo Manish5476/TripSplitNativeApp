@@ -5,7 +5,6 @@ import {
   StyleSheet,
   TextInput,
   ScrollView,
-  Alert,
   Switch,
   Platform,
   useWindowDimensions,
@@ -23,6 +22,7 @@ import * as ImagePicker from 'expo-image-picker';
 
 import { useTheme } from '../../../providers/ThemeProvider';
 import { useAuthStore } from '../../../stores/auth.store';
+import { appAlert } from '../../../utils/dialog';
 import { haptics } from '../../../utils/haptics';
 import { feedbackApi } from '../../../services/api/feedback.api';
 
@@ -82,7 +82,7 @@ export default function GiveFeedbackScreen() {
 
   const handlePickScreenshot = async () => {
     if (attachments.length >= 3) {
-      Alert.alert('Limit Reached', 'You can only attach up to 3 screenshots.');
+      appAlert('Limit Reached', 'You can only attach up to 3 screenshots.');
       return;
     }
 
@@ -90,7 +90,7 @@ export default function GiveFeedbackScreen() {
       const { status } =
         await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert(
+        appAlert(
           'Permission required',
           'Please grant permission to access your photo library.',
         );
@@ -117,11 +117,11 @@ export default function GiveFeedbackScreen() {
 
   const handleSubmit = async () => {
     if (!category) {
-      Alert.alert('Category Required', 'Please select a feedback category.');
+      appAlert('Category Required', 'Please select a feedback category.');
       return;
     }
     if (!feedback.trim()) {
-      Alert.alert(
+      appAlert(
         'Feedback Required',
         'Please provide a message so we can address your feedback.',
       );
@@ -173,7 +173,7 @@ export default function GiveFeedbackScreen() {
       }
     } catch (error: any) {
       haptics.error();
-      Alert.alert(
+      appAlert(
         'Submission Failed',
         error.message || 'Could not submit feedback. Please try again.',
       );

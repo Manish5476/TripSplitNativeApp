@@ -8,7 +8,6 @@ import {
   StyleSheet,
   Platform,
   Pressable,
-  Alert,
   useWindowDimensions,
 } from 'react-native';
 import { router, Stack } from 'expo-router';
@@ -32,6 +31,7 @@ import {
   useApproveJoinRequest,
   useRejectJoinRequest,
 } from '../../hooks/useJoinRequests';
+import { showConfirmDialog } from '../../utils/dialog';
 import { haptics } from '../../utils/haptics';
 
 import { GlobalBackground } from '../../components/ui/GlobalBackground';
@@ -639,14 +639,13 @@ export default function RequestsScreen() {
       if (WEB) {
         if (window.confirm('Decline this invitation?')) declineInv(id);
       } else {
-        Alert.alert('Decline Invitation', 'Are you sure you want to decline?', [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Decline',
-            style: 'destructive',
-            onPress: () => declineInv(id),
-          },
-        ]);
+        showConfirmDialog({
+          title: 'Decline Invitation',
+          message: 'Are you sure you want to decline?',
+          confirmLabel: 'Decline',
+          destructive: true,
+          onConfirm: () => declineInv(id),
+        });
       }
     },
     [declineInv],
@@ -665,14 +664,14 @@ export default function RequestsScreen() {
         if (window.confirm('Revoke and cancel this sent invitation?'))
           execute();
       } else {
-        Alert.alert(
-          'Revoke Invitation',
-          'Are you sure you want to cancel this pending invitation?',
-          [
-            { text: 'Keep', style: 'cancel' },
-            { text: 'Revoke', style: 'destructive', onPress: execute },
-          ],
-        );
+        showConfirmDialog({
+          title: 'Revoke Invitation',
+          message: 'Are you sure you want to cancel this pending invitation?',
+          confirmLabel: 'Revoke',
+          cancelLabel: 'Keep',
+          destructive: true,
+          onConfirm: execute,
+        });
       }
     },
     [cancelInv],
@@ -1166,18 +1165,13 @@ function JoinRequestItemContainer({
         )
           rejectReq(id);
       } else {
-        Alert.alert(
-          'Reject Request',
-          `Reject ${request.userName || request.fromName || 'traveler'}?`,
-          [
-            { text: 'Cancel', style: 'cancel' },
-            {
-              text: 'Reject',
-              style: 'destructive',
-              onPress: () => rejectReq(id),
-            },
-          ],
-        );
+        showConfirmDialog({
+          title: 'Reject Request',
+          message: `Reject ${request.userName || request.fromName || 'traveler'}?`,
+          confirmLabel: 'Reject',
+          destructive: true,
+          onConfirm: () => rejectReq(id),
+        });
       }
     },
     [rejectReq, request],

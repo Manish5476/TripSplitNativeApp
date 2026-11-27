@@ -15,17 +15,16 @@ import React, { useEffect, useRef } from 'react';
 import {
   View,
   Text,
-  Modal,
   StyleSheet,
   Pressable,
-  Animated,
   Platform,
   Share,
+  Animated,
 } from 'react-native';
 import { useTheme } from '../../providers/ThemeProvider';
 import { haptics } from '../../utils/haptics';
 import AppIcon from '../common/AppIcon';
-import { Card } from '../ui/Card';
+import { BottomSheet } from '../ui/BottomSheet';
 
 export interface TripCompletionData {
   tripTitle: string;
@@ -184,201 +183,134 @@ export function TripCompletionSheet({
   };
 
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      transparent
-      animationType="fade"
-      statusBarTranslucent
-      onRequestClose={onClose}
+      onClose={onClose}
+      snapPoints={['65%', '82%']}
+      scrollable
+      testID="trip-completion-sheet"
     >
-      {/* Backdrop */}
-      <Pressable
-        style={styles.backdrop}
-        onPress={onClose}
-        accessibilityRole="button"
-        accessibilityLabel="Dismiss trip completion celebration"
-      />
-
-      {/* Floating emojis */}
-      <View style={styles.emojiContainer} pointerEvents="none">
-        {EMOJIS.map((emoji, i) => (
-          <Animated.Text
-            key={i}
+      <View style={{ alignItems: 'center', width: '100%' }}>
+        {/* Celebration icon */}
+        <View style={styles.iconArea}>
+          <View
             style={[
-              styles.floatingEmoji,
+              styles.celebIcon,
               {
-                transform: [
-                  { translateY: emojiAnims[i].y },
-                  { translateX: emojiAnims[i].x },
-                ],
-                opacity: emojiAnims[i].opacity,
+                backgroundColor: theme.colors.surfaceElevated,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
               },
             ]}
           >
-            {emoji}
-          </Animated.Text>
-        ))}
-      </View>
+            <Text style={styles.celebEmoji}>🎉</Text>
+          </View>
+        </View>
 
-      {/* Card */}
-      <View style={styles.centeredView} pointerEvents="box-none">
-        <Animated.View
-          style={[
-            styles.cardWrapper,
-            {
-              transform: [{ scale: scaleAnim }],
-              opacity: opacityAnim,
-            },
-          ]}
-        >
-          <Card variant="outlined" padding={24} style={styles.card}>
-            {/* Close button */}
-            <Pressable
+        {/* Title */}
+        <Text style={[styles.title, { color: theme.colors.textPrimary }]}>
+          Trip Complete!
+        </Text>
+        <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
+          {data.tripTitle}
+        </Text>
+
+        {/* Stats grid */}
+        <View style={[styles.statsGrid, { borderColor: theme.colors.border }]}>
+          <StatCell
+            label="Total Spent"
+            value={`${cs}${data.totalSpent.toLocaleString()}`}
+            icon="credit-card"
+            color={theme.colors.accent}
+            theme={theme}
+          />
+          <StatCell
+            label="Travelers"
+            value={`${data.memberCount}`}
+            icon="users"
+            color={theme.colors.accent}
+            theme={theme}
+          />
+          <StatCell
+            label="Days"
+            value={`${data.durationDays}`}
+            icon="calendar"
+            color={theme.colors.info}
+            theme={theme}
+          />
+          <StatCell
+            label="Stops"
+            value={`${data.stopCount}`}
+            icon="map-pin"
+            color={theme.colors.success}
+            theme={theme}
+          />
+        </View>
+
+        {/* CTAs */}
+        <View style={styles.actions}>
+          <Pressable
+            style={[
+              styles.btnSecondary,
+              {
+                borderColor: theme.colors.border,
+                backgroundColor: theme.colors.surfaceElevated,
+              },
+            ]}
+            onPress={handleShare}
+            accessibilityRole="button"
+            accessibilityLabel="Share trip summary"
+          >
+            <AppIcon
+              name="share-2"
+              size={16}
+              color={theme.colors.textSecondary}
+            />
+            <Text
               style={[
-                styles.closeBtn,
-                {
-                  backgroundColor: theme.colors.surfaceElevated,
-                  borderWidth: 1,
-                  borderColor: theme.colors.border,
-                },
+                styles.btnSecondaryText,
+                { color: theme.colors.textSecondary },
               ]}
-              onPress={onClose}
-              accessibilityRole="button"
-              accessibilityLabel="Close celebration"
             >
-              <AppIcon name="x" size={16} color={theme.colors.textTertiary} />
-            </Pressable>
-
-            {/* Celebration icon */}
-            <View style={styles.iconArea}>
-              <Animated.View style={{ transform: [{ scale: pulseAnim }] }}>
-                <View
-                  style={[
-                    styles.celebIcon,
-                    {
-                      backgroundColor: theme.colors.surfaceElevated,
-                      borderWidth: 1,
-                      borderColor: theme.colors.border,
-                    },
-                  ]}
-                >
-                  <Text style={styles.celebEmoji}>🎉</Text>
-                </View>
-              </Animated.View>
-            </View>
-
-            {/* Title */}
-            <Text style={[styles.title, { color: theme.colors.textPrimary }]}>
-              Trip Complete!
+              Share
             </Text>
-            <Text
-              style={[styles.subtitle, { color: theme.colors.textSecondary }]}
-            >
-              {data.tripTitle}
-            </Text>
+          </Pressable>
 
-            {/* Stats grid */}
+          <Pressable
+            style={styles.btnPrimary}
+            onPress={handleReport}
+            accessibilityRole="button"
+            accessibilityLabel="View full trip report"
+          >
             <View
-              style={[styles.statsGrid, { borderColor: theme.colors.border }]}
+              style={[
+                styles.btnPrimaryInner,
+                { backgroundColor: theme.colors.accent },
+              ]}
             >
-              <StatCell
-                label="Total Spent"
-                value={`${cs}${data.totalSpent.toLocaleString()}`}
-                icon="credit-card"
-                color={theme.colors.accent}
-                theme={theme}
+              <AppIcon
+                name="bar-chart-2"
+                size={16}
+                color={theme.colors.accentOn}
               />
-              <StatCell
-                label="Travelers"
-                value={`${data.memberCount}`}
-                icon="users"
-                color={theme.colors.accent}
-                theme={theme}
-              />
-              <StatCell
-                label="Days"
-                value={`${data.durationDays}`}
-                icon="calendar"
-                color={theme.colors.info}
-                theme={theme}
-              />
-              <StatCell
-                label="Stops"
-                value={`${data.stopCount}`}
-                icon="map-pin"
-                color={theme.colors.success}
-                theme={theme}
-              />
-            </View>
-
-            {/* CTAs */}
-            <View style={styles.actions}>
-              <Pressable
+              <Text
                 style={[
-                  styles.btnSecondary,
-                  {
-                    borderColor: theme.colors.border,
-                    backgroundColor: theme.colors.surfaceElevated,
-                  },
+                  styles.btnPrimaryText,
+                  { color: theme.colors.accentOn },
                 ]}
-                onPress={handleShare}
-                accessibilityRole="button"
-                accessibilityLabel="Share trip summary"
               >
-                <AppIcon
-                  name="share-2"
-                  size={16}
-                  color={theme.colors.textSecondary}
-                />
-                <Text
-                  style={[
-                    styles.btnSecondaryText,
-                    { color: theme.colors.textSecondary },
-                  ]}
-                >
-                  Share
-                </Text>
-              </Pressable>
-
-              <Pressable
-                style={styles.btnPrimary}
-                onPress={handleReport}
-                accessibilityRole="button"
-                accessibilityLabel="View full trip report"
-              >
-                <View
-                  style={[
-                    styles.btnPrimaryInner,
-                    { backgroundColor: theme.colors.accent },
-                  ]}
-                >
-                  <AppIcon
-                    name="bar-chart-2"
-                    size={16}
-                    color={theme.colors.accentOn}
-                  />
-                  <Text
-                    style={[
-                      styles.btnPrimaryText,
-                      { color: theme.colors.accentOn },
-                    ]}
-                  >
-                    View Report
-                  </Text>
-                </View>
-              </Pressable>
+                View Report
+              </Text>
             </View>
+          </Pressable>
+        </View>
 
-            {/* Footer nudge */}
-            <Text
-              style={[styles.footerNote, { color: theme.colors.textTertiary }]}
-            >
-              Settle remaining balances to close the trip ✓
-            </Text>
-          </Card>
-        </Animated.View>
+        {/* Footer nudge */}
+        <Text style={[styles.footerNote, { color: theme.colors.textTertiary }]}>
+          Settle remaining balances to close the trip ✓
+        </Text>
       </View>
-    </Modal>
+    </BottomSheet>
   );
 }
 

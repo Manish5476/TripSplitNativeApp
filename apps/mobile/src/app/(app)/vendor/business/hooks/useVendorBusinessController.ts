@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Alert } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import { appAlert, showConfirmDialog } from '../../../../../utils/dialog';
 import { usersApi } from '../../../../../services/api/users.api';
 import {
   useVendorBusinessDetail,
@@ -202,9 +202,9 @@ export function useVendorBusinessController(id?: string) {
       await updateBusinessMutation.mutateAsync({ id, data });
       setIsEditProfileModalOpen(false);
       refetchBusiness();
-      Alert.alert('Profile Updated', 'Your business profile has been saved.');
+      appAlert('Profile Updated', 'Your business profile has been saved.');
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to update business profile.');
+      appAlert('Error', err.message || 'Failed to update business profile.');
     } finally {
       setIsSavingProfile(false);
     }
@@ -239,7 +239,7 @@ export function useVendorBusinessController(id?: string) {
       refetchBusiness();
     } catch (err: any) {
       setOptimisticIsOpen(null);
-      Alert.alert('Error', err?.message || 'Could not update open status.');
+      appAlert('Error', err?.message || 'Could not update open status.');
     } finally {
       setIsTogglingOpen(false);
     }
@@ -255,14 +255,14 @@ export function useVendorBusinessController(id?: string) {
         data: { status: nextStatus } as any,
       });
       refetchBusiness();
-      Alert.alert(
+      appAlert(
         nextStatus === 'inactive' ? 'Business Paused' : 'Business Reactivated',
         nextStatus === 'inactive'
           ? 'Your business is paused and hidden from traveler search.'
           : 'Your business is active again.',
       );
     } catch (err: any) {
-      Alert.alert(
+      appAlert(
         'Error',
         err?.message || 'Failed to update business visibility.',
       );
@@ -307,7 +307,7 @@ export function useVendorBusinessController(id?: string) {
         });
         refetchMedia();
         refetchBusiness();
-        Alert.alert('Cover Photo Updated', 'Your new cover photo is now live.');
+        appAlert('Cover Photo Updated', 'Your new cover photo is now live.');
       }
     } catch (err: any) {
       const msg = err?.message || 'Failed to update cover photo.';
@@ -383,7 +383,7 @@ export function useVendorBusinessController(id?: string) {
     });
     if (!parsed.success) {
       const firstErr = Object.values(extractZodFieldErrors(parsed))[0];
-      Alert.alert(
+      appAlert(
         'Check Service Details',
         firstErr || 'Please check service name and price.',
       );
@@ -424,9 +424,9 @@ export function useVendorBusinessController(id?: string) {
       setServiceUnit('per night');
       setServiceStatus('published');
       refetchServices();
-      Alert.alert('Success', 'Service created successfully!');
+      appAlert('Success', 'Service created successfully!');
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to create service.');
+      appAlert('Error', err.message || 'Failed to create service.');
     } finally {
       setIsSubmittingService(false);
     }
@@ -447,7 +447,7 @@ export function useVendorBusinessController(id?: string) {
     });
     if (!parsed.success) {
       const firstErr = Object.values(extractZodFieldErrors(parsed))[0];
-      Alert.alert(
+      appAlert(
         'Check Service Details',
         firstErr || 'Please check service name and price.',
       );
@@ -484,9 +484,9 @@ export function useVendorBusinessController(id?: string) {
       setIsEditServiceModalOpen(false);
       setEditingServiceId(null);
       refetchServices();
-      Alert.alert('Success', 'Service updated successfully!');
+      appAlert('Success', 'Service updated successfully!');
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to update service.');
+      appAlert('Error', err.message || 'Failed to update service.');
     } finally {
       setIsSubmittingEditService(false);
     }
@@ -505,7 +505,7 @@ export function useVendorBusinessController(id?: string) {
       });
       refetchServices();
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Failed to change service status.');
+      appAlert('Error', err?.message || 'Failed to change service status.');
     }
   };
 
@@ -514,69 +514,58 @@ export function useVendorBusinessController(id?: string) {
     try {
       await duplicateServiceMutation.mutateAsync({ businessId: id, serviceId });
       refetchServices();
-      Alert.alert(
+      appAlert(
         'Service Duplicated',
         'A draft copy was created. Publish it when ready.',
       );
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Failed to duplicate service.');
+      appAlert('Error', err?.message || 'Failed to duplicate service.');
     }
   };
 
   const handleArchiveService = (serviceId: string, sName: string) => {
-    Alert.alert(
-      'Archive Service',
-      `Archive "${sName}"? Travelers will no longer see or book it.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Archive',
-          style: 'destructive',
-          onPress: async () => {
-            if (!id) return;
-            try {
-              await updateServiceMutation.mutateAsync({
-                businessId: id,
-                serviceId,
-                data: { status: 'archived', isAvailable: false },
-              });
-              refetchServices();
-            } catch (err: any) {
-              Alert.alert(
-                'Error',
-                err?.message || 'Failed to archive service.',
-              );
-            }
-          },
-        },
-      ],
-    );
+    showConfirmDialog({
+      title: 'Archive Service',
+      message: `Archive "${sName}"? Travelers will no longer see or book it.`,
+      cancelLabel: 'Cancel',
+      confirmLabel: 'Archive',
+      destructive: true,
+      onConfirm: async () => {
+        if (!id) return;
+        try {
+          await updateServiceMutation.mutateAsync({
+            businessId: id,
+            serviceId,
+            data: { status: 'archived', isAvailable: false },
+          });
+          refetchServices();
+        } catch (err: any) {
+          appAlert('Error', err?.message || 'Failed to archive service.');
+        }
+      },
+    });
   };
 
   const handleDeleteService = (serviceId: string, sName: string) => {
-    Alert.alert(
-      'Delete Service',
-      `Are you sure you want to delete "${sName}"?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            if (!id) return;
-            try {
-              await deleteServiceMutation.mutateAsync({
-                serviceId,
-                businessId: id,
-              });
-              refetchServices();
-            } catch (err: any) {
-              Alert.alert('Error', err.message || 'Failed to delete service.');
-            }
-          },
-        },
-      ],
-    );
+    showConfirmDialog({
+      title: 'Delete Service',
+      message: `Are you sure you want to delete "${sName}"?`,
+      cancelLabel: 'Cancel',
+      confirmLabel: 'Delete',
+      destructive: true,
+      onConfirm: async () => {
+        if (!id) return;
+        try {
+          await deleteServiceMutation.mutateAsync({
+            serviceId,
+            businessId: id,
+          });
+          refetchServices();
+        } catch (err: any) {
+          appAlert('Error', err.message || 'Failed to delete service.');
+        }
+      },
+    });
   };
 
   // ── Offers State & Handlers ──
@@ -592,12 +581,12 @@ export function useVendorBusinessController(id?: string) {
 
   const handleCreateOffer = async () => {
     if (!offerTitle.trim()) {
-      Alert.alert('Validation Error', 'Offer title is required.');
+      appAlert('Validation Error', 'Offer title is required.');
       return;
     }
     const valNum = parseFloat(offerDiscountValue);
     if (offerDiscountType !== 'SPECIAL' && (isNaN(valNum) || valNum <= 0)) {
-      Alert.alert('Validation Error', 'Please enter a valid discount value.');
+      appAlert('Validation Error', 'Please enter a valid discount value.');
       return;
     }
     if (!id) return;
@@ -630,12 +619,12 @@ export function useVendorBusinessController(id?: string) {
       setOfferTerms('');
       setOfferValidityDays(30);
       refetchOffers();
-      Alert.alert(
+      appAlert(
         'Offer Published',
         'Your promotional deal is now active and visible to travelers!',
       );
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to create offer.');
+      appAlert('Error', err.message || 'Failed to create offer.');
     } finally {
       setIsSubmittingOffer(false);
     }
@@ -655,34 +644,30 @@ export function useVendorBusinessController(id?: string) {
       });
       refetchOffers();
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to update offer status.');
+      appAlert('Error', err.message || 'Failed to update offer status.');
     }
   };
 
   const handleDeleteOffer = (offerId: string) => {
-    Alert.alert(
-      'Delete Offer',
-      'Are you sure you want to remove this offer deal?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            if (!id) return;
-            try {
-              await deleteOfferMutation.mutateAsync({
-                offerId,
-                businessId: id,
-              });
-              refetchOffers();
-            } catch (err: any) {
-              Alert.alert('Error', err.message || 'Failed to delete offer.');
-            }
-          },
-        },
-      ],
-    );
+    showConfirmDialog({
+      title: 'Delete Offer',
+      message: 'Are you sure you want to remove this offer deal?',
+      cancelLabel: 'Cancel',
+      confirmLabel: 'Delete',
+      destructive: true,
+      onConfirm: async () => {
+        if (!id) return;
+        try {
+          await deleteOfferMutation.mutateAsync({
+            offerId,
+            businessId: id,
+          });
+          refetchOffers();
+        } catch (err: any) {
+          appAlert('Error', err.message || 'Failed to delete offer.');
+        }
+      },
+    });
   };
 
   // ── Media & Photos State & Handlers ──
@@ -717,7 +702,7 @@ export function useVendorBusinessController(id?: string) {
     } catch (err: any) {
       const msg = err?.message || 'Could not process selected image.';
       setPhotoUploadError(msg);
-      Alert.alert('Upload Error', msg);
+      appAlert('Upload Error', msg);
     } finally {
       setIsUploadingMediaFile(false);
     }
@@ -725,7 +710,7 @@ export function useVendorBusinessController(id?: string) {
 
   const handleAddMedia = async () => {
     if (!mediaUrl.trim()) {
-      Alert.alert(
+      appAlert(
         'Validation Error',
         'Please enter an image URL or choose a photo from your gallery.',
       );
@@ -748,14 +733,14 @@ export function useVendorBusinessController(id?: string) {
       setMediaUrl('');
       setMediaType('image');
       refetchMedia();
-      Alert.alert(
+      appAlert(
         'Photo Added',
         'Your photo has been uploaded and queued for verified display.',
       );
     } catch (err: any) {
       const msg = err?.message || 'Failed to upload photo.';
       setPhotoUploadError(msg);
-      Alert.alert('Error', msg);
+      appAlert('Error', msg);
     } finally {
       setIsSubmittingMedia(false);
     }
@@ -771,33 +756,30 @@ export function useVendorBusinessController(id?: string) {
       await reorderMediaMutation.mutateAsync({ businessId: id, updates });
       refetchMedia();
     } catch (err: any) {
-      Alert.alert(
-        'Reorder Error',
-        err?.message || 'Could not save photo order.',
-      );
+      appAlert('Reorder Error', err?.message || 'Could not save photo order.');
     }
   };
 
   const handleDeleteMedia = (mediaId: string) => {
-    Alert.alert('Delete Photo', 'Remove this photo from your business?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          if (!id) return;
-          try {
-            await deleteMediaMutation.mutateAsync({
-              mediaId,
-              businessId: id,
-            });
-            refetchMedia();
-          } catch (err: any) {
-            Alert.alert('Error', err.message || 'Failed to delete photo.');
-          }
-        },
+    showConfirmDialog({
+      title: 'Delete Photo',
+      message: 'Remove this photo from your business?',
+      cancelLabel: 'Cancel',
+      confirmLabel: 'Delete',
+      destructive: true,
+      onConfirm: async () => {
+        if (!id) return;
+        try {
+          await deleteMediaMutation.mutateAsync({
+            mediaId,
+            businessId: id,
+          });
+          refetchMedia();
+        } catch (err: any) {
+          appAlert('Error', err.message || 'Failed to delete photo.');
+        }
       },
-    ]);
+    });
   };
 
   const handleSetCover = async (mediaId: string) => {
@@ -805,9 +787,9 @@ export function useVendorBusinessController(id?: string) {
     try {
       await setCoverMediaMutation.mutateAsync({ businessId: id, mediaId });
       refetchMedia();
-      Alert.alert('Success', 'Cover photo updated!');
+      appAlert('Success', 'Cover photo updated!');
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to set cover photo.');
+      appAlert('Error', err.message || 'Failed to set cover photo.');
     }
   };
 
@@ -832,7 +814,7 @@ export function useVendorBusinessController(id?: string) {
   const handleSubmitReply = async () => {
     if (!selectedReview) return;
     if (replyText.trim().length < 5) {
-      Alert.alert(
+      appAlert(
         'Validation Error',
         'Please write a response of at least 5 characters.',
       );
@@ -848,9 +830,9 @@ export function useVendorBusinessController(id?: string) {
       setSelectedReview(null);
       setReplyText('');
       refetchReviews();
-      Alert.alert('Reply Published', 'Your official response has been posted.');
+      appAlert('Reply Published', 'Your official response has been posted.');
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to post reply.');
+      appAlert('Error', err.message || 'Failed to post reply.');
     } finally {
       setIsSubmittingReply(false);
     }
@@ -877,7 +859,7 @@ export function useVendorBusinessController(id?: string) {
       refetchBookings();
       refetchReservations();
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Action failed.');
+      appAlert('Error', err.message || 'Action failed.');
     }
   };
 
@@ -886,7 +868,7 @@ export function useVendorBusinessController(id?: string) {
       await completeReservationMutation.mutateAsync(reservationId);
       refetchReservations();
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to complete.');
+      appAlert('Error', err.message || 'Failed to complete.');
     }
   };
 
@@ -896,12 +878,12 @@ export function useVendorBusinessController(id?: string) {
     try {
       await requestVerificationMutation.mutateAsync({ businessId: id });
       refetchBusiness();
-      Alert.alert(
+      appAlert(
         'Verification Submitted',
         'Your business verification request has been submitted for admin review.',
       );
     } catch (err: any) {
-      Alert.alert(
+      appAlert(
         'Error',
         err.message || 'Failed to submit verification request.',
       );

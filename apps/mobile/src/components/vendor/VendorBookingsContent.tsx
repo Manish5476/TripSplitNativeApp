@@ -4,7 +4,6 @@ import {
   StyleSheet,
   RefreshControl,
   TouchableOpacity,
-  Alert,
   FlatList,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,6 +23,7 @@ import {
   classifyVendorInboxBookings,
   VendorInboxFilterGroup,
 } from '../../utils/bookingHelpers';
+import { appAlert } from '../../utils/dialog';
 import {
   useAllVendorBookingRequests,
   useUpdateBookingRequestStatus,
@@ -157,7 +157,7 @@ export function VendorBookingsContent({
           normalized.code === 'BOOKING_EXPIRED' ||
           normalized.code === 'SELF_BOOKING_NOT_ALLOWED'
         ) {
-          Alert.alert('Unable to Update', normalized.message);
+          appAlert('Unable to Update', normalized.message);
         } else {
           showToast.error(
             normalized.message || 'Could not update booking status',

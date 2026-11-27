@@ -6,7 +6,6 @@ import {
   RefreshControl,
   Platform,
   Switch,
-  Alert,
   Share,
   Pressable,
 } from 'react-native';
@@ -23,6 +22,11 @@ import { useTheme } from '../../providers/ThemeProvider';
 import { useResponsive } from '../../hooks/useResponsive';
 import { haptics } from '../../utils/haptics';
 import {
+  appAlert,
+  showActionSheetDialog,
+  showConfirmDialog,
+} from '../../utils/dialog';
+import {
   useDebtSummary,
   useDebtDetails,
   useSettleDebt,
@@ -31,6 +35,7 @@ import { safeFormatCurrency } from '../../utils/formatters';
 import { APP_NAME } from '../../config/branding';
 
 import { Card } from '../ui/Card';
+import { SegmentedTabs } from '../ui/SegmentedTabs';
 import { Typography } from '../ui/Typography';
 import { AmountDisplay } from '../ui/AmountDisplay';
 import { Badge } from '../ui/Badge';
@@ -71,51 +76,13 @@ function FilterTabBar({
   activeKey: string;
   onChange: (key: string) => void;
 }) {
-  const theme = useTheme();
-
   return (
-    <Card variant="outlined" padding={6}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: theme.spacing[1],
-          paddingHorizontal: theme.spacing[1],
-        }}
-      >
-        {options.map(opt => {
-          const isActive = activeKey === opt.key;
-          return (
-            <InteractiveWrapper
-              key={opt.key}
-              onPress={() => {
-                haptics.light();
-                onChange(opt.key);
-              }}
-              style={{ minWidth: 70 }}
-            >
-              <View
-                style={[
-                  tabBarStyles(theme).tabItem,
-                  isActive && tabBarStyles(theme).tabItemActive,
-                ]}
-              >
-                <Typography
-                  variant="caption"
-                  weight="semibold"
-                  color={isActive ? 'accentOn' : 'textSecondary'}
-                  numberOfLines={1}
-                >
-                  {opt.label}
-                </Typography>
-              </View>
-            </InteractiveWrapper>
-          );
-        })}
-      </ScrollView>
-    </Card>
+    <SegmentedTabs
+      tabs={options}
+      activeKey={activeKey}
+      onChange={onChange}
+      size="sm"
+    />
   );
 }
 
@@ -469,7 +436,7 @@ function PersonCard({ user }: { user: any }) {
                 if (isOwed) {
                   const msg = `Hey ${user.name || 'Friend'}, gentle reminder about the ${safeFormatCurrency(absNet)} outstanding balance on ${APP_NAME}. Let me know when you can settle!`;
                   Clipboard.setStringAsync(msg);
-                  Alert.alert(
+                  appAlert(
                     'Reminder Copied',
                     'Reminder message copied to clipboard! You can paste it in WhatsApp or SMS.',
                   );
@@ -720,36 +687,27 @@ export function FinanceDebts() {
   const handleSettle = useCallback(
     (debtId: string, name: string, amount: number) => {
       haptics.medium();
-      Alert.alert(
-        'Settle Debt',
-        `Mark debt of ₹${amount.toLocaleString('en-IN')} with ${name} as fully settled?`,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Mark Settled',
-            style: 'default',
-            onPress: () => {
-              settleDebt(debtId, {
-                onSuccess: () => {
-                  haptics.success();
-                  Alert.alert(
-                    'Settled!',
-                    `Debt with ${name} has been marked as settled.`,
-                  );
-                  refetchSummary();
-                  refetchDetails();
-                },
-                onError: (err: any) => {
-                  Alert.alert(
-                    'Error',
-                    err?.message || 'Failed to settle debt.',
-                  );
-                },
-              });
+      showConfirmDialog({
+        title: 'Settle Debt',
+        message: `Mark debt of ₹${amount.toLocaleString('en-IN')} with ${name} as fully settled?`,
+        confirmLabel: 'Mark Settled',
+        onConfirm: () => {
+          settleDebt(debtId, {
+            onSuccess: () => {
+              haptics.success();
+              appAlert(
+                'Settled!',
+                `Debt with ${name} has been marked as settled.`,
+              );
+              refetchSummary();
+              refetchDetails();
             },
-          },
-        ],
-      );
+            onError: (err: any) => {
+              appAlert('Error', err?.message || 'Failed to settle debt.');
+            },
+          });
+        },
+      });
     },
     [settleDebt, refetchSummary, refetchDetails],
   );
@@ -767,24 +725,26 @@ export function FinanceDebts() {
     const reason = debt.reason || debt.tripName || 'our shared expense';
     const message = `Hey ${otherPersonName}! Friendly reminder regarding the ₹${amount.toLocaleString('en-IN')} for "${reason}" via ${APP_NAME}. Let me know once you're able to settle!`;
 
-    Alert.alert(
-      'Send Reminder',
-      `Remind ${otherPersonName} about ₹${amount.toLocaleString('en-IN')}?`,
-      [
+    showActionSheetDialog({
+      title: 'Send Reminder',
+      message: `Remind ${otherPersonName} about ₹${amount.toLocaleString('en-IN')}?`,
+      options: [
         {
-          text: 'Copy Message',
+          label: 'Copy Message',
+          icon: 'copy',
           onPress: async () => {
             try {
               await Clipboard.setStringAsync(message);
               haptics.success();
-              Alert.alert('Copied!', 'Reminder message copied to clipboard.');
-            } catch (e) {
+              appAlert('Copied!', 'Reminder message copied to clipboard.');
+            } catch {
               // fallback
             }
           },
         },
         {
-          text: 'Share / WhatsApp',
+          label: 'Share / WhatsApp',
+          icon: 'share-2',
           onPress: async () => {
             try {
               if (Platform.OS === 'web') {
@@ -795,15 +755,14 @@ export function FinanceDebts() {
               } else {
                 await Share.share({ message });
               }
-            } catch (e) {
+            } catch {
               await Clipboard.setStringAsync(message);
-              Alert.alert('Copied!', 'Reminder message copied to clipboard.');
+              appAlert('Copied!', 'Reminder message copied to clipboard.');
             }
           },
         },
-        { text: 'Cancel', style: 'cancel' },
       ],
-    );
+    });
   }, []);
 
   const summary = summaryData || {};
@@ -1157,21 +1116,3 @@ const debtsActionStyles = StyleSheet.create({
     borderWidth: 1,
   },
 });
-
-// ─── Tab Bar Styles ──────────────────────────────────────────
-function tabBarStyles(theme: Theme) {
-  return StyleSheet.create({
-    tabItem: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: theme.spacing[2],
-      paddingVertical: theme.spacing[2],
-      paddingHorizontal: theme.spacing[4],
-      borderRadius: theme.borderRadius.lg,
-    },
-    tabItemActive: {
-      backgroundColor: theme.colors.accent,
-    },
-  });
-}

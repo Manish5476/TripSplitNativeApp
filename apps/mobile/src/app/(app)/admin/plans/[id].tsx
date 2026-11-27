@@ -8,7 +8,6 @@ import {
   Pressable,
   Switch,
   Platform,
-  Alert,
   ActivityIndicator,
 } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
@@ -20,6 +19,7 @@ import { GlassCard } from '../../../../components/ui/GlassCard';
 import { GlobalBackground } from '../../../../components/ui/GlobalBackground';
 import { subscriptionApi } from '../../../../services/api/subscription.api';
 import { IPlanInput, ILimitConfig } from '../../../../types/subscription.types';
+import { appAlert, showConfirmDialog } from '../../../../utils/dialog';
 import { haptics } from '../../../../utils/haptics';
 
 export default function AdminPlanEditorScreen() {
@@ -117,7 +117,7 @@ export default function AdminPlanEditorScreen() {
       queryClient.invalidateQueries({ queryKey: ['admin', 'plans'] });
       queryClient.invalidateQueries({ queryKey: ['subscription', 'plans'] });
       haptics.success();
-      Alert.alert(
+      appAlert(
         'Plan Saved!',
         `Subscription plan "${name}" has been ${isNew ? 'created' : 'updated'}. Changes apply immediately to active and new subscribers.`,
         [{ text: 'OK', onPress: () => router.back() }],
@@ -125,13 +125,13 @@ export default function AdminPlanEditorScreen() {
     },
     onError: (err: any) => {
       haptics.error();
-      Alert.alert('Save Failed', err?.message || 'Could not save plan.');
+      appAlert('Save Failed', err?.message || 'Could not save plan.');
     },
   });
 
   const handleSave = () => {
     if (!key.trim() || !name.trim()) {
-      Alert.alert('Validation Error', 'Plan key and name are required.');
+      appAlert('Validation Error', 'Plan key and name are required.');
       return;
     }
 
@@ -155,14 +155,13 @@ export default function AdminPlanEditorScreen() {
 
     // Warn if reducing limits on existing plan with subscribers
     if (!isNew && plan?.activeSubscribers && plan.activeSubscribers > 0) {
-      Alert.alert(
-        'Confirm Limit Changes',
-        `This plan has ${plan.activeSubscribers} active subscribers. Modifying limits or features will update effective entitlements. Do you wish to continue?`,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Save & Apply', onPress: () => saveMutation.mutate(payload) },
-        ],
-      );
+      showConfirmDialog({
+        title: 'Confirm Limit Changes',
+        message: `This plan has ${plan.activeSubscribers} active subscribers. Modifying limits or features will update effective entitlements. Do you wish to continue?`,
+        cancelLabel: 'Cancel',
+        confirmLabel: 'Save & Apply',
+        onConfirm: () => saveMutation.mutate(payload),
+      });
     } else {
       saveMutation.mutate(payload);
     }

@@ -8,7 +8,6 @@ import {
   Platform,
   useWindowDimensions,
   Pressable,
-  Alert,
   RefreshControl,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -30,6 +29,7 @@ import {
 import { useTheme } from '../../providers/ThemeProvider';
 import { useResponsive } from '../../hooks/useResponsive';
 import { showToast } from '../../utils/toast';
+import { showConfirmDialog } from '../../utils/dialog';
 import { haptics } from '../../utils/haptics';
 import { format } from 'date-fns';
 import type { Theme } from '../../theme';
@@ -140,14 +140,13 @@ export default function InvitationsScreen() {
             confirmAction();
           }
         } else {
-          Alert.alert(
-            'Decline Invitation',
-            'Are you sure you want to decline this invitation?',
-            [
-              { text: 'Cancel', style: 'cancel' },
-              { text: 'Decline', style: 'destructive', onPress: confirmAction },
-            ],
-          );
+          showConfirmDialog({
+            title: 'Decline Invitation',
+            message: 'Are you sure you want to decline this invitation?',
+            confirmLabel: 'Decline',
+            destructive: true,
+            onConfirm: confirmAction,
+          });
         }
       } else {
         confirmAction();

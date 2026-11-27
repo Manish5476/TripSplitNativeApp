@@ -1,24 +1,23 @@
 // src/components/ui/TabBar.tsx
-import React, { useEffect } from 'react';
+import React, { useMemo } from 'react';
 import {
-  View,
-  StyleSheet,
-  Pressable,
   Platform,
+  Pressable,
   ScrollView,
+  StyleProp,
+  StyleSheet,
+  View,
   ViewStyle,
 } from 'react-native';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-} from 'react-native-reanimated';
+
 import { useTheme } from '../../providers/ThemeProvider';
-import { Typography } from './Typography';
-import { Badge } from './Badge';
+import type { Theme } from '../../theme';
 import { haptics } from '../../utils/haptics';
 import AppIcon from '../common/AppIcon';
-import type { Theme } from '../../theme';
+import { Badge } from './Badge';
+import { ScrollableTabs, type ScrollableTabItem } from './ScrollableTabs';
+import { SegmentedTabs, type SegmentedTabItem } from './SegmentedTabs';
+import { Typography } from './Typography';
 
 export interface TabItem {
   key: string;
@@ -36,12 +35,23 @@ export interface TabBarProps {
   onTabChange: (key: string) => void;
   variant?: TabVariant;
   scrollable?: boolean;
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
+  contentContainerStyle?: StyleProp<ViewStyle>;
   hapticFeedback?: boolean;
   size?: 'sm' | 'md' | 'lg';
   orientation?: 'horizontal' | 'vertical';
+  accentColor?: string;
+  testID?: string;
 }
 
+const isLucideIconName = (icon?: string): boolean =>
+  typeof icon === 'string' && icon.length > 2 && !icon.includes(' ');
+
+/**
+ * Shared TabBar delegating horizontal tabs to SegmentedTabs (<=4 items)
+ * or ScrollableTabs (5+ items or scrollable strips), while supporting vertical
+ * sidebar rails consistently on desktop layouts.
+ */
 export function TabBar({
   tabs,
   activeKey,
@@ -49,259 +59,174 @@ export function TabBar({
   variant = 'pills',
   scrollable = false,
   style,
+  contentContainerStyle,
   hapticFeedback = true,
   size = 'md',
   orientation = 'horizontal',
+  accentColor,
+  testID = 'tab-bar',
 }: TabBarProps) {
   const theme = useTheme();
-  const styles = getStyles(theme, variant, size, orientation);
-
-  // Reanimated shared values for smooth 60fps indicator
-  const indicatorPosition = useSharedValue(0);
-  const indicatorWidth = useSharedValue(0);
-  const tabLayouts = React.useRef<Record<string, { x: number; width: number }>>(
-    {},
+  const mappedTabs = useMemo<
+    Array<SegmentedTabItem<string> & ScrollableTabItem<string>>
+  >(
+    () =>
+      tabs.map(tab => ({
+        key: tab.key,
+        label: tab.label,
+        icon: tab.icon,
+        count: tab.badge,
+      })),
+    [tabs],
   );
 
-  useEffect(() => {
-    const layout = tabLayouts.current[activeKey];
-    if (layout) {
-      indicatorPosition.value = withSpring(layout.x, {
-        damping: 20,
-        stiffness: 200,
-      });
-      indicatorWidth.value = withSpring(layout.width, {
-        damping: 20,
-        stiffness: 200,
-      });
+  if (orientation !== 'vertical') {
+    const sharedVariant = variant === 'underline' ? 'underline' : 'pill';
+    if (scrollable || mappedTabs.length > 4) {
+      return (
+        <ScrollableTabs<string>
+          tabs={mappedTabs}
+          activeKey={activeKey}
+          onChange={onTabChange}
+          variant={sharedVariant}
+          size={size}
+          accentColor={accentColor}
+          hapticFeedback={hapticFeedback}
+          style={style}
+          contentContainerStyle={contentContainerStyle}
+          testID={testID}
+        />
+      );
     }
-  }, [activeKey, tabs]);
-
-  const indicatorAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: indicatorPosition.value }],
-    width: indicatorWidth.value,
-  }));
-
-  const handleTabPress = (key: string) => {
-    if (hapticFeedback) haptics.light();
-    onTabChange(key);
-  };
-
-  const isScrollableSegmented = scrollable && variant === 'segmented';
-  const containerStyles = [
-    styles.container,
-    variant === 'segmented' && !scrollable && styles.containerSegmented,
-    (variant === 'pills' || isScrollableSegmented) && styles.containerPills,
-    variant === 'underline' && styles.containerUnderline,
-    style,
-  ];
-
-  const ContainerComponent: any = View;
-  const containerProps = {};
-
-  const renderTab = (tab: TabItem) => {
-    const isActive = activeKey === tab.key;
-    const pillStyle = variant === 'pills' || isScrollableSegmented;
-
-    const tabStyles = [
-      styles.tab,
-      variant === 'segmented' && !scrollable && styles.tabSegmented,
-      pillStyle && styles.tabPill,
-      variant === 'underline' && styles.tabUnderline,
-      isActive &&
-        variant === 'segmented' &&
-        !scrollable &&
-        styles.tabSegmentedActive,
-      isActive && pillStyle && styles.tabPillActive,
-    ];
-
-    // Resolved icon & text color based on theme tokens and active state
-    const activeTextColor =
-      variant === 'underline' ? theme.colors.accent : theme.colors.accentOn;
-    const iconColor = isActive ? activeTextColor : theme.colors.textSecondary;
 
     return (
-      <Pressable
-        key={tab.key}
-        onPress={() => handleTabPress(tab.key)}
-        onLayout={e => {
-          const { x, width } = e.nativeEvent.layout;
-          tabLayouts.current[tab.key] = { x, width };
-        }}
-        style={({ pressed, hovered }: any) => [
-          tabStyles,
-          pressed && styles.tabPressed,
-          Platform.OS === 'web' && hovered && !isActive && styles.tabHovered,
-        ]}
-      >
-        {tab.icon &&
-          (typeof tab.icon === 'string' &&
-          tab.icon.length > 2 &&
-          !tab.icon.includes(' ') ? (
-            <AppIcon
-              name={tab.icon as any}
-              size={size === 'sm' ? 14 : size === 'lg' ? 18 : 16}
-              color={iconColor}
-            />
-          ) : (
-            <Typography
-              variant={size === 'sm' ? 'caption' : 'bodySm'}
-              style={{ opacity: isActive ? 1 : 0.6 }}
-            >
-              {tab.icon}
-            </Typography>
-          ))}
-        <Typography
-          variant={
-            size === 'sm' ? 'caption' : size === 'lg' ? 'body' : 'bodySm'
-          }
-          weight={isActive ? 'bold' : 'medium'}
-          style={[
-            styles.tabText,
-            size === 'sm' && styles.tabTextSm,
-            size === 'lg' && styles.tabTextLg,
-            {
-              color: isActive ? activeTextColor : theme.colors.textSecondary,
-            },
-          ]}
-        >
-          {tab.label}
-        </Typography>
-        {tab.badge !== undefined && tab.badge !== null && (
-          <Badge
-            label={String(tab.badge)}
-            variant={tab.badgeVariant || (isActive ? 'accent' : 'neutral')}
-          />
-        )}
-      </Pressable>
-    );
-  };
-
-  const renderIndicator = () => {
-    if (variant !== 'underline') return null;
-    return <Animated.View style={[styles.indicator, indicatorAnimatedStyle]} />;
-  };
-
-  const content = (
-    <View style={styles.tabsWrapper}>
-      {tabs.map(renderTab)}
-      {renderIndicator()}
-    </View>
-  );
-
-  if (scrollable) {
-    return (
-      <ContainerComponent {...containerProps} style={containerStyles}>
-        <ScrollView
-          horizontal={orientation === 'horizontal'}
-          showsHorizontalScrollIndicator={false}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}
-        >
-          {content}
-        </ScrollView>
-      </ContainerComponent>
+      <SegmentedTabs<string>
+        tabs={mappedTabs}
+        activeKey={activeKey}
+        onChange={onTabChange}
+        variant={sharedVariant}
+        size={size}
+        accentColor={accentColor}
+        hapticFeedback={hapticFeedback}
+        style={style}
+        contentContainerStyle={contentContainerStyle}
+        testID={testID}
+      />
     );
   }
 
+  const styles = getVerticalStyles(theme, size);
+
   return (
-    <ContainerComponent {...containerProps} style={containerStyles}>
-      {content}
-    </ContainerComponent>
+    <View
+      style={[styles.container, style]}
+      accessibilityRole="tablist"
+      testID={testID}
+    >
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.scrollContent, contentContainerStyle]}
+      >
+        {tabs.map(tab => {
+          const isActive = activeKey === tab.key;
+          const activeColor =
+            variant === 'underline'
+              ? (accentColor ?? theme.colors.accent)
+              : theme.colors.accentOn;
+          const inactiveColor = theme.colors.textSecondary;
+
+          return (
+            <Pressable
+              key={tab.key}
+              onPress={() => {
+                if (hapticFeedback) haptics.light();
+                onTabChange(tab.key);
+              }}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: isActive }}
+              accessibilityLabel={tab.label}
+              style={({ pressed, hovered }: any) => [
+                styles.tab,
+                isActive && {
+                  backgroundColor:
+                    variant === 'underline'
+                      ? theme.colors.surfaceElevated
+                      : (accentColor ?? theme.colors.accent),
+                  borderColor: accentColor ?? theme.colors.accent,
+                },
+                pressed && { opacity: 0.78 },
+                Platform.OS === 'web' &&
+                  hovered &&
+                  !isActive && {
+                    backgroundColor: theme.colors.surfaceElevated,
+                  },
+              ]}
+            >
+              {tab.icon ? (
+                isLucideIconName(tab.icon) ? (
+                  <AppIcon
+                    name={tab.icon as any}
+                    size={size === 'sm' ? 14 : size === 'lg' ? 18 : 16}
+                    color={isActive ? activeColor : inactiveColor}
+                  />
+                ) : (
+                  <Typography variant={size === 'sm' ? 'caption' : 'bodySm'}>
+                    {tab.icon}
+                  </Typography>
+                )
+              ) : null}
+
+              <Typography
+                variant={
+                  size === 'sm' ? 'caption' : size === 'lg' ? 'body' : 'bodySm'
+                }
+                weight={isActive ? 'bold' : 'medium'}
+                style={{
+                  color: isActive ? activeColor : inactiveColor,
+                  flex: 1,
+                }}
+              >
+                {tab.label}
+              </Typography>
+
+              {tab.badge !== undefined &&
+              tab.badge !== null &&
+              tab.badge !== 0 ? (
+                <Badge
+                  label={String(tab.badge)}
+                  variant={
+                    tab.badgeVariant || (isActive ? 'accent' : 'neutral')
+                  }
+                />
+              ) : null}
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
   );
 }
 
-function getStyles(
-  theme: Theme,
-  variant: TabVariant,
-  size: 'sm' | 'md' | 'lg',
-  orientation: 'horizontal' | 'vertical',
-) {
-  const sizeConfig = {
-    sm: { paddingY: 6, paddingX: 12, gap: 6, fontSize: 12 },
-    md: { paddingY: 8, paddingX: 16, gap: 8, fontSize: 13.5 },
-    lg: { paddingY: 12, paddingX: 20, gap: 10, fontSize: 15 },
-  };
-  const s = sizeConfig[size];
-  const isVertical = orientation === 'vertical';
-
+function getVerticalStyles(theme: Theme, size: 'sm' | 'md' | 'lg') {
+  const fontSize = size === 'sm' ? 12 : size === 'lg' ? 15 : 13.5;
   return StyleSheet.create({
     container: { width: '100%' },
-    containerPills: { paddingVertical: 2 },
-    containerSegmented: {
-      borderRadius: isVertical ? 14 : 14,
-      padding: isVertical ? 6 : 4,
-      overflow: 'hidden',
-      backgroundColor: theme.isDark
-        ? theme.colors.surfaceElevated
-        : theme.colors.surfaceMuted,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-    },
-    containerUnderline: {
-      borderBottomWidth: 1,
-      borderBottomColor: theme.colors.border,
-    },
-    scrollContent: isVertical
-      ? { paddingBottom: 16, gap: 6 }
-      : { paddingHorizontal: 2, gap: 8 },
-    tabsWrapper: {
-      flexDirection: isVertical ? 'column' : 'row',
-      alignItems: isVertical ? 'stretch' : 'center',
-      position: 'relative',
-      gap: isVertical ? 6 : 6,
-    },
+    scrollContent: { paddingBottom: 16, gap: 6 },
     tab: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: isVertical ? 'flex-start' : 'center',
-      paddingVertical: isVertical ? 10 : s.paddingY,
-      paddingHorizontal: isVertical ? 14 : s.paddingX,
-      gap: s.gap,
-      borderRadius: isVertical ? 12 : 999,
-      position: 'relative',
-      minHeight: 38,
-      width: isVertical ? '100%' : 'auto',
-    },
-    tabPressed: { transform: [{ scale: 0.98 }] },
-    tabHovered: { backgroundColor: theme.colors.overlayLight },
-    tabSegmented: isVertical
-      ? { width: '100%', borderRadius: 10 }
-      : { flex: 1, borderRadius: 10 },
-    tabSegmentedActive: {
-      backgroundColor: theme.colors.accent,
-    },
-    tabPill: {
-      borderRadius: isVertical ? 12 : 999,
+      justifyContent: 'flex-start',
+      paddingVertical: 10,
+      paddingHorizontal: 14,
+      gap: 8,
+      borderRadius: 12,
+      minHeight: 44,
+      width: '100%',
       backgroundColor: theme.colors.surface,
       borderWidth: 1,
       borderColor: theme.colors.border,
     },
-    tabPillActive: {
-      backgroundColor: theme.colors.accent,
-      borderWidth: 1,
-      borderColor: theme.colors.accent,
-    },
-    tabUnderline: { borderRadius: 0, paddingBottom: s.paddingY + 6 },
-    tabText: { letterSpacing: -0.2 },
-    tabTextSm: { fontSize: 12 },
-    tabTextLg: { fontSize: 15 },
-    indicator: {
-      position: 'absolute',
-      ...(isVertical
-        ? {
-            left: 0,
-            width: 3,
-            borderRadius: 2,
-            backgroundColor: theme.colors.accent,
-          }
-        : {
-            bottom: 0,
-            height: 3,
-            backgroundColor: theme.colors.accent,
-            borderRadius: 2,
-          }),
-    },
+    tabText: { fontSize },
   });
 }
 

@@ -7,8 +7,6 @@ import {
   Platform,
   Linking,
   Share,
-  Alert,
-  Modal,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
@@ -28,6 +26,8 @@ import { useMyTrips } from '../../../hooks';
 import { tripsApi } from '../../../services/api/trips.api';
 import { offlineVoucherVault } from '../../../services/local/offlineVoucherVault';
 import { networkStateService } from '../../../services/network/networkState';
+import { BottomSheet } from '../../../components/ui/BottomSheet';
+import { appAlert, showConfirmDialog } from '../../../utils/dialog';
 import { formatAmount } from '../../../utils/formatters';
 import { haptics } from '../../../utils/haptics';
 import { showToast } from '../../../utils/toast';
@@ -218,17 +218,14 @@ export default function ReservationDetailScreen() {
   const handleSplitPress = () => {
     haptics.light();
     if (!trips || trips.length === 0) {
-      Alert.alert(
-        'No Trips Available',
-        'Create a trip first to split this reservation cost with your travel group.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Create Trip',
-            onPress: () => router.push('/(app)/create-trip' as any),
-          },
-        ],
-      );
+      showConfirmDialog({
+        title: 'No Trips Available',
+        message:
+          'Create a trip first to split this reservation cost with your travel group.',
+        cancelLabel: 'Cancel',
+        confirmLabel: 'Create Trip',
+        onConfirm: () => router.push('/(app)/create-trip' as any),
+      });
       return;
     }
 
@@ -319,7 +316,7 @@ export default function ReservationDetailScreen() {
         );
       });
     } else {
-      Alert.alert(
+      appAlert(
         'Location Unavailable',
         'No exact coordinates or address found for this venue.',
       );
@@ -349,17 +346,14 @@ export default function ReservationDetailScreen() {
   const handlePinPress = () => {
     haptics.light();
     if (!trips || trips.length === 0) {
-      Alert.alert(
-        'No Trips Available',
-        'Create a trip first to sync this reservation to your itinerary or accommodations.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Create Trip',
-            onPress: () => router.push('/(app)/create-trip' as any),
-          },
-        ],
-      );
+      showConfirmDialog({
+        title: 'No Trips Available',
+        message:
+          'Create a trip first to sync this reservation to your itinerary or accommodations.',
+        cancelLabel: 'Cancel',
+        confirmLabel: 'Create Trip',
+        onConfirm: () => router.push('/(app)/create-trip' as any),
+      });
       return;
     }
 
@@ -492,7 +486,7 @@ export default function ReservationDetailScreen() {
 
       setShowPinModal(false);
     } catch (err: any) {
-      Alert.alert(
+      appAlert(
         'Sync Error',
         err?.message || 'Could not pin reservation to trip planner.',
       );
@@ -1208,110 +1202,80 @@ export default function ReservationDetailScreen() {
         onSelectTrip={executeSplit}
       />
 
-      {/* Pin to Trip Modal */}
-      <Modal
+      {/* Pin to Trip Sheet */}
+      <BottomSheet
         visible={showPinModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowPinModal(false)}
+        onClose={() => setShowPinModal(false)}
+        title="Pin to Trip Planner"
+        snapPoints={['60%', '85%']}
+        scrollable={false}
+        testID="reservation-pin-trip-sheet"
       >
-        <View style={styles.modalOverlay}>
-          <View
-            style={[
-              styles.modalCard,
-              {
-                backgroundColor: theme.colors.card,
-                borderColor: theme.colors.border,
-              },
-            ]}
-          >
-            <View style={styles.modalHeader}>
-              <Typography
-                variant="h3"
-                weight="bold"
-                style={{ color: theme.colors.textPrimary }}
-              >
-                Pin to Trip Planner
-              </Typography>
+        <Typography
+          variant="caption"
+          style={{
+            color: theme.colors.textSecondary,
+            marginBottom: 16,
+          }}
+        >
+          Select which trip to sync this booking to. Stays will be added to
+          Accommodations and activities will be pinned to Itinerary.
+        </Typography>
+
+        <ScrollView style={{ maxHeight: 300 }}>
+          {trips.map((t: any) => {
+            const tripId = t._id || t.id;
+            return (
               <TouchableOpacity
-                onPress={() => setShowPinModal(false)}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                key={tripId}
+                style={[
+                  styles.tripItem,
+                  { borderBottomColor: theme.colors.borderLight },
+                ]}
+                onPress={() => executePin(tripId)}
+                disabled={isPinning}
               >
+                <View
+                  style={[
+                    styles.tripIcon,
+                    { backgroundColor: theme.colors.primary + '15' },
+                  ]}
+                >
+                  <AppIcon
+                    name="compass"
+                    size={18}
+                    color={theme.colors.primary}
+                  />
+                </View>
+                <View style={{ flex: 1, marginLeft: 12 }}>
+                  <Typography
+                    variant="body"
+                    weight="semibold"
+                    style={{ color: theme.colors.textPrimary }}
+                    numberOfLines={1}
+                  >
+                    {t.title || t.name}
+                  </Typography>
+                  {t.destination && (
+                    <Typography
+                      variant="caption"
+                      style={{ color: theme.colors.textSecondary }}
+                      numberOfLines={1}
+                    >
+                      {t.destination}
+                    </Typography>
+                  )}
+                </View>
                 <AppIcon
-                  name="x"
-                  size={20}
-                  color={theme.colors.textSecondary}
+                  name="chevron-right"
+                  size={18}
+                  color={theme.colors.textTertiary}
                 />
               </TouchableOpacity>
-            </View>
-
-            <Typography
-              variant="caption"
-              style={{
-                color: theme.colors.textSecondary,
-                marginBottom: 16,
-              }}
-            >
-              Select which trip to sync this booking to. Stays will be added to
-              Accommodations and activities will be pinned to Itinerary.
-            </Typography>
-
-            <ScrollView style={{ maxHeight: 300 }}>
-              {trips.map((t: any) => {
-                const tripId = t._id || t.id;
-                return (
-                  <TouchableOpacity
-                    key={tripId}
-                    style={[
-                      styles.tripItem,
-                      { borderBottomColor: theme.colors.borderLight },
-                    ]}
-                    onPress={() => executePin(tripId)}
-                    disabled={isPinning}
-                  >
-                    <View
-                      style={[
-                        styles.tripIcon,
-                        { backgroundColor: theme.colors.primary + '15' },
-                      ]}
-                    >
-                      <AppIcon
-                        name="compass"
-                        size={18}
-                        color={theme.colors.primary}
-                      />
-                    </View>
-                    <View style={{ flex: 1, marginLeft: 12 }}>
-                      <Typography
-                        variant="body"
-                        weight="semibold"
-                        style={{ color: theme.colors.textPrimary }}
-                        numberOfLines={1}
-                      >
-                        {t.title || t.name}
-                      </Typography>
-                      {t.destination && (
-                        <Typography
-                          variant="caption"
-                          style={{ color: theme.colors.textSecondary }}
-                          numberOfLines={1}
-                        >
-                          {t.destination}
-                        </Typography>
-                      )}
-                    </View>
-                    <AppIcon
-                      name="chevron-right"
-                      size={18}
-                      color={theme.colors.textTertiary}
-                    />
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
+            );
+          })}
+        </ScrollView>
+      </BottomSheet>
     </GlobalBackground>
   );
 }

@@ -1,14 +1,7 @@
 import React from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Modal,
-  Pressable,
-  ScrollView,
-} from 'react-native';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { radius, shadow } from '../theme/tokens';
-import AppIcon from '../../common/AppIcon';
+import { BottomSheet } from '../../ui/BottomSheet';
 import { APP_NAME } from '../../../config/branding';
 import { InteractiveSplitter } from '../screens/InteractiveSplitter';
 import { TripPlannerSection } from '../screens/TripPlannerSection';
@@ -66,38 +59,23 @@ export function FeatureDetailModal({
   };
 
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      animationType="slide"
-      transparent
-      onRequestClose={onClose}
+      onClose={onClose}
+      title={`${APP_NAME} Live Preview`}
+      subtitle="INTERACTIVE DEMO"
+      snapPoints={['88%', '95%']}
+      scrollable={false}
+      testID="feature-detail-sheet"
     >
-      <View style={styles.modalOverlay}>
-        <View style={styles.modalContent}>
-          {/* Header */}
-          <View style={styles.modalHeader}>
-            <View style={styles.headerLeft}>
-              <View style={styles.badgePill}>
-                <Text style={styles.badgePillText}>INTERACTIVE DEMO</Text>
-              </View>
-              <Text style={styles.modalTitle}>{APP_NAME} Live Preview</Text>
-            </View>
-            <Pressable onPress={onClose} style={styles.closeBtn}>
-              <AppIcon name="x" size={20} color="#0F172A" />
-            </Pressable>
-          </View>
-
-          {/* Scrollable Body */}
-          <ScrollView
-            style={styles.modalScroll}
-            contentContainerStyle={styles.modalScrollContent}
-            showsVerticalScrollIndicator={false}
-          >
-            {renderFeatureComponent()}
-          </ScrollView>
-        </View>
-      </View>
-    </Modal>
+      <ScrollView
+        style={{ flexShrink: 1 }}
+        contentContainerStyle={styles.modalScrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {renderFeatureComponent()}
+      </ScrollView>
+    </BottomSheet>
   );
 }
 

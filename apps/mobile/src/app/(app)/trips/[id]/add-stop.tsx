@@ -1420,7 +1420,12 @@ export default function AddStopScreen() {
       </View>
 
       {/* Map Picker Modal */}
-      <Modal visible={showMapPicker} animationType="slide" transparent={false}>
+      <Modal
+        visible={showMapPicker}
+        animationType="slide"
+        transparent={false}
+        onRequestClose={() => setShowMapPicker(false)}
+      >
         <View
           style={[styles.mapModalContainer, { backgroundColor: 'transparent' }]}
         >

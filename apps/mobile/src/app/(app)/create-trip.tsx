@@ -6,7 +6,6 @@ import {
   StyleSheet,
   ScrollView,
   TextInput,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   useWindowDimensions,
@@ -33,7 +32,9 @@ import { useAds } from '../../hooks/useAds';
 import { PlanLimitModal } from '../../components/subscription/PlanLimitModal';
 import { useTheme } from '../../providers/ThemeProvider';
 import { GlobalBackground } from '../../components/ui/GlobalBackground';
+import { BottomSheet } from '../../components/ui/BottomSheet';
 import { Avatar } from '../../components/ui/Avatar';
+import { appAlert } from '../../utils/dialog';
 import { haptics } from '../../utils/haptics';
 import { showToast } from '../../utils/toast';
 import { locationApi } from '../../services/api/location.api';
@@ -386,104 +387,70 @@ function WebDateModal({
   const [tempDate, setTempDate] = useState(currentDate);
 
   return (
-    <Modal
-      transparent
-      animationType="fade"
+    <BottomSheet
       visible={true}
-      onRequestClose={onClose}
+      onClose={onClose}
+      title="Select Date"
+      snapPoints={['45%']}
+      scrollable={false}
+      testID="create-trip-web-date-sheet"
     >
-      <TouchableWithoutFeedback onPress={onClose}>
-        <View style={modalStyles.overlay}>
-          <TouchableWithoutFeedback>
-            <View
-              style={[
-                modalStyles.content,
-                {
-                  backgroundColor: theme.colors.surface,
-                  borderColor: theme.isDark
-                    ? 'rgba(255,255,255,0.08)'
-                    : 'rgba(15,23,42,0.08)',
-                },
-              ]}
-            >
-              <View style={modalStyles.headerRow}>
-                <Text
-                  style={[
-                    modalStyles.title,
-                    { color: theme.colors.textPrimary },
-                  ]}
-                >
-                  Select Date
-                </Text>
-                <Pressable onPress={onClose} hitSlop={8}>
-                  <AppIcon
-                    name="x"
-                    size={18}
-                    color={theme.colors.textTertiary}
-                  />
-                </Pressable>
-              </View>
+      {/* @ts-ignore */}
+      <input
+        type="date"
+        value={format(tempDate, 'yyyy-MM-dd')}
+        onChange={(e: any) => {
+          const newDate = new Date(e.target.value);
+          if (!isNaN(newDate.getTime())) {
+            setTempDate(newDate);
+          }
+        }}
+        style={{
+          width: '100%',
+          padding: '12px',
+          fontSize: '14px',
+          borderRadius: '12px',
+          border: `1px solid ${theme.isDark ? 'rgba(255,255,255,0.1)' : '#E2E8F0'}`,
+          color: theme.colors.textPrimary,
+          backgroundColor: theme.colors.background,
+          marginTop: '10px',
+          marginBottom: '16px',
+          outline: 'none',
+          boxSizing: 'border-box',
+        }}
+      />
 
-              {/* @ts-ignore */}
-              <input
-                type="date"
-                value={format(tempDate, 'yyyy-MM-dd')}
-                onChange={(e: any) => {
-                  const newDate = new Date(e.target.value);
-                  if (!isNaN(newDate.getTime())) {
-                    setTempDate(newDate);
-                  }
-                }}
-                style={{
-                  width: '100%',
-                  padding: '12px',
-                  fontSize: '14px',
-                  borderRadius: '12px',
-                  border: `1px solid ${theme.isDark ? 'rgba(255,255,255,0.1)' : '#E2E8F0'}`,
-                  color: theme.colors.textPrimary,
-                  backgroundColor: theme.colors.background,
-                  marginTop: '10px',
-                  marginBottom: '16px',
-                  outline: 'none',
-                  boxSizing: 'border-box',
-                }}
-              />
-
-              <View style={modalStyles.actionRow}>
-                <Pressable
-                  onPress={onClose}
-                  style={[
-                    modalStyles.cancelBtn,
-                    { backgroundColor: theme.colors.background },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      modalStyles.cancelBtnText,
-                      { color: theme.colors.textSecondary },
-                    ]}
-                  >
-                    Cancel
-                  </Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => {
-                    onSave(tempDate);
-                    onClose();
-                  }}
-                  style={[
-                    modalStyles.saveBtn,
-                    { backgroundColor: theme.colors.primary },
-                  ]}
-                >
-                  <Text style={modalStyles.saveBtnText}>Done</Text>
-                </Pressable>
-              </View>
-            </View>
-          </TouchableWithoutFeedback>
-        </View>
-      </TouchableWithoutFeedback>
-    </Modal>
+      <View style={modalStyles.actionRow}>
+        <Pressable
+          onPress={onClose}
+          style={[
+            modalStyles.cancelBtn,
+            { backgroundColor: theme.colors.background },
+          ]}
+        >
+          <Text
+            style={[
+              modalStyles.cancelBtnText,
+              { color: theme.colors.textSecondary },
+            ]}
+          >
+            Cancel
+          </Text>
+        </Pressable>
+        <Pressable
+          onPress={() => {
+            onSave(tempDate);
+            onClose();
+          }}
+          style={[
+            modalStyles.saveBtn,
+            { backgroundColor: theme.colors.primary },
+          ]}
+        >
+          <Text style={modalStyles.saveBtnText}>Done</Text>
+        </Pressable>
+      </View>
+    </BottomSheet>
   );
 }
 
@@ -523,253 +490,184 @@ function CurrencyPickerModal({
   if (!visible) return null;
 
   return (
-    <Modal
-      transparent
-      animationType="fade"
+    <BottomSheet
       visible={visible}
-      onRequestClose={onClose}
+      onClose={onClose}
+      title="Select Currency"
+      subtitle="Choose the baseline currency for expenses and settlements."
+      snapPoints={['75%', '92%']}
+      scrollable={false}
+      testID="create-trip-currency-sheet"
     >
-      <TouchableWithoutFeedback onPress={onClose}>
-        <View style={modalStyles.overlay}>
-          <TouchableWithoutFeedback>
-            <View
-              style={[
-                modalStyles.currencyModalContent,
-                {
-                  backgroundColor: theme.colors.surface,
-                  borderColor: theme.isDark
-                    ? 'rgba(255,255,255,0.1)'
-                    : 'rgba(15,23,42,0.08)',
-                },
-              ]}
-            >
-              {/* Header */}
-              <View style={modalStyles.currencyHeader}>
-                <View style={{ flex: 1, paddingRight: 12 }}>
-                  <Text
-                    style={[
-                      modalStyles.currencyModalTitle,
-                      { color: theme.colors.textPrimary },
-                    ]}
-                  >
-                    Select Currency
-                  </Text>
-                  <Text
-                    style={[
-                      modalStyles.currencyModalSub,
-                      { color: theme.colors.textSecondary },
-                    ]}
-                  >
-                    Choose the baseline currency for expenses and settlements.
-                  </Text>
-                </View>
+      {/* Search Bar */}
+      <View
+        style={[
+          modalStyles.searchBox,
+          {
+            backgroundColor: theme.colors.background,
+            borderColor: theme.isDark
+              ? 'rgba(255,255,255,0.08)'
+              : 'rgba(15,23,42,0.06)',
+          },
+        ]}
+      >
+        <AppIcon name="search" size={15} color={theme.colors.textTertiary} />
+        <TextInput
+          style={[modalStyles.searchInput, { color: theme.colors.textPrimary }]}
+          placeholder="Search by name, symbol, or ISO code..."
+          placeholderTextColor={theme.colors.textTertiary}
+          value={search}
+          onChangeText={setSearch}
+          autoCapitalize="none"
+        />
+        {search.length > 0 && (
+          <Pressable onPress={() => setSearch('')} hitSlop={8}>
+            <AppIcon name="x" size={14} color={theme.colors.textTertiary} />
+          </Pressable>
+        )}
+      </View>
+
+      {/* Popular Currencies Quick Bar */}
+      {!search.trim() && (
+        <View style={modalStyles.popularSection}>
+          <Text
+            style={[
+              modalStyles.popularTitle,
+              { color: theme.colors.textTertiary },
+            ]}
+          >
+            FREQUENTLY USED
+          </Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={modalStyles.popularScroll}
+          >
+            {POPULAR_CURRENCY_CODES.map(code => {
+              const c = currencies.find(item => item.code === code);
+              if (!c) return null;
+              const isSelected = selectedCurrency === code;
+              return (
                 <Pressable
-                  onPress={onClose}
-                  hitSlop={8}
+                  key={code}
+                  onPress={() => {
+                    haptics.light();
+                    onSelect(code);
+                    onClose();
+                  }}
                   style={[
-                    modalStyles.modalCloseBtn,
+                    modalStyles.popularChip,
                     {
-                      backgroundColor: theme.colors.background,
-                      borderColor: theme.isDark
-                        ? 'rgba(255,255,255,0.08)'
-                        : 'rgba(15,23,42,0.06)',
+                      backgroundColor: isSelected
+                        ? theme.colors.primary
+                        : theme.colors.background,
+                      borderColor: isSelected
+                        ? theme.colors.primary
+                        : theme.isDark
+                          ? 'rgba(255,255,255,0.08)'
+                          : 'rgba(15,23,42,0.08)',
                     },
                   ]}
                 >
-                  <AppIcon
-                    name="x"
-                    size={16}
-                    color={theme.colors.textPrimary}
-                  />
-                </Pressable>
-              </View>
-
-              {/* Search Bar */}
-              <View
-                style={[
-                  modalStyles.searchBox,
-                  {
-                    backgroundColor: theme.colors.background,
-                    borderColor: theme.isDark
-                      ? 'rgba(255,255,255,0.08)'
-                      : 'rgba(15,23,42,0.06)',
-                  },
-                ]}
-              >
-                <AppIcon
-                  name="search"
-                  size={15}
-                  color={theme.colors.textTertiary}
-                />
-                <TextInput
-                  style={[
-                    modalStyles.searchInput,
-                    { color: theme.colors.textPrimary },
-                  ]}
-                  placeholder="Search by name, symbol, or ISO code..."
-                  placeholderTextColor={theme.colors.textTertiary}
-                  value={search}
-                  onChangeText={setSearch}
-                  autoCapitalize="none"
-                />
-                {search.length > 0 && (
-                  <Pressable onPress={() => setSearch('')} hitSlop={8}>
-                    <AppIcon
-                      name="x"
-                      size={14}
-                      color={theme.colors.textTertiary}
-                    />
-                  </Pressable>
-                )}
-              </View>
-
-              {/* Popular Currencies Quick Bar */}
-              {!search.trim() && (
-                <View style={modalStyles.popularSection}>
+                  <Text style={{ fontSize: 13 }}>{c.flag}</Text>
                   <Text
                     style={[
-                      modalStyles.popularTitle,
-                      { color: theme.colors.textTertiary },
+                      modalStyles.popularChipText,
+                      {
+                        color: isSelected
+                          ? theme.colors.textInverse
+                          : theme.colors.textPrimary,
+                      },
                     ]}
                   >
-                    FREQUENTLY USED
+                    {code}
                   </Text>
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={modalStyles.popularScroll}
-                  >
-                    {POPULAR_CURRENCY_CODES.map(code => {
-                      const c = currencies.find(item => item.code === code);
-                      if (!c) return null;
-                      const isSelected = selectedCurrency === code;
-                      return (
-                        <Pressable
-                          key={code}
-                          onPress={() => {
-                            haptics.light();
-                            onSelect(code);
-                            onClose();
-                          }}
-                          style={[
-                            modalStyles.popularChip,
-                            {
-                              backgroundColor: isSelected
-                                ? theme.colors.primary
-                                : theme.colors.background,
-                              borderColor: isSelected
-                                ? theme.colors.primary
-                                : theme.isDark
-                                  ? 'rgba(255,255,255,0.08)'
-                                  : 'rgba(15,23,42,0.08)',
-                            },
-                          ]}
-                        >
-                          <Text style={{ fontSize: 13 }}>{c.flag}</Text>
-                          <Text
-                            style={[
-                              modalStyles.popularChipText,
-                              {
-                                color: isSelected
-                                  ? theme.colors.textInverse
-                                  : theme.colors.textPrimary,
-                              },
-                            ]}
-                          >
-                            {code}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </ScrollView>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+      )}
+
+      {/* Currency List */}
+      <ScrollView
+        style={modalStyles.currencyList}
+        showsVerticalScrollIndicator={true}
+        keyboardShouldPersistTaps="handled"
+      >
+        {filtered.map(c => {
+          const isSelected = selectedCurrency === c.code;
+          return (
+            <Pressable
+              key={c.code}
+              onPress={() => {
+                haptics.light();
+                onSelect(c.code);
+                onClose();
+              }}
+              style={({ pressed }) => [
+                modalStyles.currencyItem,
+                isSelected && {
+                  backgroundColor: `${theme.colors.primary}12`,
+                },
+                pressed && { opacity: 0.7 },
+              ]}
+            >
+              <View
+                style={[
+                  modalStyles.currencyFlagBadge,
+                  { backgroundColor: theme.colors.background },
+                ]}
+              >
+                <Text style={{ fontSize: 18 }}>{c.flag || '🌐'}</Text>
+              </View>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Text
+                  style={[
+                    modalStyles.currencyItemName,
+                    {
+                      color: theme.colors.textPrimary,
+                      fontWeight: isSelected ? '800' : '600',
+                    },
+                  ]}
+                >
+                  {c.name}
+                </Text>
+                <Text
+                  style={[
+                    modalStyles.currencyItemCode,
+                    { color: theme.colors.textTertiary },
+                  ]}
+                >
+                  {c.code} &bull; {c.symbol}
+                </Text>
+              </View>
+              {isSelected && (
+                <View
+                  style={[
+                    modalStyles.checkBadge,
+                    { backgroundColor: theme.colors.primary },
+                  ]}
+                >
+                  <AppIcon
+                    name="check"
+                    size={12}
+                    color={theme.colors.textInverse}
+                  />
                 </View>
               )}
-
-              {/* Currency List */}
-              <ScrollView
-                style={modalStyles.currencyList}
-                showsVerticalScrollIndicator={true}
-                keyboardShouldPersistTaps="handled"
-              >
-                {filtered.map(c => {
-                  const isSelected = selectedCurrency === c.code;
-                  return (
-                    <Pressable
-                      key={c.code}
-                      onPress={() => {
-                        haptics.light();
-                        onSelect(c.code);
-                        onClose();
-                      }}
-                      style={({ pressed }) => [
-                        modalStyles.currencyItem,
-                        isSelected && {
-                          backgroundColor: `${theme.colors.primary}12`,
-                        },
-                        pressed && { opacity: 0.7 },
-                      ]}
-                    >
-                      <View
-                        style={[
-                          modalStyles.currencyFlagBadge,
-                          { backgroundColor: theme.colors.background },
-                        ]}
-                      >
-                        <Text style={{ fontSize: 18 }}>{c.flag || '🌐'}</Text>
-                      </View>
-                      <View style={{ flex: 1, marginLeft: 12 }}>
-                        <Text
-                          style={[
-                            modalStyles.currencyItemName,
-                            {
-                              color: theme.colors.textPrimary,
-                              fontWeight: isSelected ? '800' : '600',
-                            },
-                          ]}
-                        >
-                          {c.name}
-                        </Text>
-                        <Text
-                          style={[
-                            modalStyles.currencyItemCode,
-                            { color: theme.colors.textTertiary },
-                          ]}
-                        >
-                          {c.code} &bull; {c.symbol}
-                        </Text>
-                      </View>
-                      {isSelected && (
-                        <View
-                          style={[
-                            modalStyles.checkBadge,
-                            { backgroundColor: theme.colors.primary },
-                          ]}
-                        >
-                          <AppIcon
-                            name="check"
-                            size={12}
-                            color={theme.colors.textInverse}
-                          />
-                        </View>
-                      )}
-                    </Pressable>
-                  );
-                })}
-                {filtered.length === 0 && (
-                  <View style={modalStyles.emptySearch}>
-                    <Text
-                      style={{ color: theme.colors.textTertiary, fontSize: 13 }}
-                    >
-                      No matching currencies found
-                    </Text>
-                  </View>
-                )}
-              </ScrollView>
-            </View>
-          </TouchableWithoutFeedback>
-        </View>
-      </TouchableWithoutFeedback>
-    </Modal>
+            </Pressable>
+          );
+        })}
+        {filtered.length === 0 && (
+          <View style={modalStyles.emptySearch}>
+            <Text style={{ color: theme.colors.textTertiary, fontSize: 13 }}>
+              No matching currencies found
+            </Text>
+          </View>
+        )}
+      </ScrollView>
+    </BottomSheet>
   );
 }
 
@@ -1003,7 +901,7 @@ export default function CreateTripScreen() {
       case 1:
         if (!formData.title.trim()) {
           haptics.warning();
-          Alert.alert(
+          appAlert(
             'Trip Name Required',
             'Please enter a name for your journey to proceed.',
           );
@@ -1011,7 +909,7 @@ export default function CreateTripScreen() {
         }
         if (formData.endDate < formData.startDate) {
           haptics.warning();
-          Alert.alert(
+          appAlert(
             'Invalid Timeline',
             'Return date must be on or after your departure date.',
           );
@@ -3235,6 +3133,7 @@ export default function CreateTripScreen() {
         visible={showDestinationMapPicker}
         animationType="slide"
         transparent={false}
+        onRequestClose={() => setShowDestinationMapPicker(false)}
       >
         <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
           <View

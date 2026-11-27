@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  Alert,
   RefreshControl,
   Platform,
   useWindowDimensions,
@@ -37,6 +36,11 @@ import { useQuickStats } from '../../../hooks/useAnalytics';
 import { achievements } from '../../../utils/achievements';
 import { useTheme } from '../../../providers/ThemeProvider';
 import { storage } from '../../../utils/storage';
+import {
+  appAlert,
+  showActionSheetDialog,
+  showConfirmDialog,
+} from '../../../utils/dialog';
 import { useEntitlements } from '../../../hooks/useEntitlements';
 import { AdminBroadcastModal } from '../../../components/admin/AdminBroadcastModal';
 import { AppAboutModal } from '../../../components/common/AppAboutModal';
@@ -161,15 +165,18 @@ export default function ProfileScreen() {
 
   const handleVerifyUpi = () => {
     if (!user?.bankingDetails?.upiId) {
-      Alert.alert('No UPI ID', 'Please set your UPI ID first', [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Set UPI', onPress: () => router.push('/(app)/profile/edit') },
-      ]);
+      showConfirmDialog({
+        title: 'No UPI ID',
+        message: 'Please set your UPI ID first',
+        cancelLabel: 'Cancel',
+        confirmLabel: 'Set UPI',
+        onConfirm: () => router.push('/(app)/profile/edit'),
+      });
       return;
     }
     verifyUpi(undefined, {
       onSuccess: verified => {
-        Alert.alert(
+        appAlert(
           verified ? 'Verified! ✅' : 'Failed',
           verified
             ? 'Your UPI ID is verified'
@@ -815,34 +822,34 @@ export default function ProfileScreen() {
                 }
                 onPress={() => {
                   if (isAdmin) {
-                    Alert.alert(
-                      'App Version & Updates',
-                      `${APP_NAME} v1.0.0 (Production)`,
-                      [
+                    showActionSheetDialog({
+                      title: 'App Version & Updates',
+                      message: `${APP_NAME} v1.0.0 (Production)`,
+                      cancelLabel: 'Cancel',
+                      options: [
                         {
-                          text: 'Broadcast Update',
+                          label: 'Broadcast Update',
                           onPress: () => setShowBroadcastModal(true),
                         },
                         {
-                          text: appUpdateLink
+                          label: appUpdateLink
                             ? 'Open Update Link'
                             : 'Check Status',
                           onPress: () => {
                             if (appUpdateLink) Linking.openURL(appUpdateLink);
                             else
-                              Alert.alert(
+                              appAlert(
                                 'Up to Date',
                                 `You are running the latest version of ${APP_NAME}.`,
                               );
                           },
                         },
-                        { text: 'Cancel', style: 'cancel' },
                       ],
-                    );
+                    });
                   } else if (appUpdateLink) {
                     Linking.openURL(appUpdateLink);
                   } else {
-                    Alert.alert(
+                    appAlert(
                       'Up to Date',
                       `You are running the latest version of ${APP_NAME}.`,
                     );

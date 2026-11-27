@@ -8,7 +8,6 @@ import {
   TextInput,
   ScrollView,
   Pressable,
-  Alert,
   Platform,
   useWindowDimensions,
 } from 'react-native';
@@ -31,6 +30,7 @@ import {
 import { GlobalBackground } from '../../../components/ui/GlobalBackground';
 import GlobalLoader from '../../../components/common/GlobalLoader';
 import AppIcon from '../../../components/common/AppIcon';
+import { appAlert } from '../../../utils/dialog';
 import { haptics } from '../../../utils/haptics';
 import { APP_NAME } from '../../../config/branding';
 
@@ -300,7 +300,7 @@ export default function AddTransactionScreen() {
   const handleSubmit = async () => {
     if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) {
       haptics.warning();
-      Alert.alert(
+      appAlert(
         'Amount Required',
         'Please enter a valid amount greater than 0.',
       );
@@ -310,7 +310,7 @@ export default function AddTransactionScreen() {
     if (isLending) {
       if (!selectedContact || !selectedContact.name?.trim()) {
         haptics.warning();
-        Alert.alert(
+        appAlert(
           'Contact Required',
           `Please select the person you ${type === 'lent' ? 'lent money to' : 'borrowed money from'}.`,
         );
@@ -342,7 +342,7 @@ export default function AddTransactionScreen() {
             router.back();
           },
           onError: (error: any) => {
-            Alert.alert(
+            appAlert(
               'Error',
               error?.message || 'Failed to record lending transaction',
             );
@@ -355,7 +355,7 @@ export default function AddTransactionScreen() {
     // Standard Expense / Income
     if (!title.trim()) {
       haptics.warning();
-      Alert.alert(
+      appAlert(
         'Title Required',
         'Please provide a short description for this transaction.',
       );
@@ -380,7 +380,7 @@ export default function AddTransactionScreen() {
         router.back();
       },
       onError: (error: any) => {
-        Alert.alert('Error', error?.message || 'Failed to add transaction');
+        appAlert('Error', error?.message || 'Failed to add transaction');
       },
     });
   };

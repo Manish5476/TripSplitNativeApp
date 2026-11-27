@@ -1,6 +1,6 @@
 // components/common/CustomDatePickerModal.tsx
 import React, { useState, useEffect } from 'react';
-import { Modal, View, StyleSheet, Platform, Pressable } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import {
   format,
   addMonths,
@@ -13,19 +13,16 @@ import {
   isSameMonth,
   isSameDay,
 } from 'date-fns';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
 import { useTheme } from '../../providers/ThemeProvider';
 import { haptics } from '../../utils/haptics';
 
+import { BottomSheet } from '../ui/BottomSheet';
 import { Typography } from '../ui/Typography';
 import { InteractiveWrapper } from '../ui/InteractiveWrapper';
 import AppIcon from './AppIcon';
 
 import type { Theme } from '../../theme';
-
-// ─── Constants ───────────────────────────────────────────────
-const WEB = Platform.OS === 'web';
 
 interface CustomDatePickerModalProps {
   visible: boolean;
@@ -84,142 +81,97 @@ export function CustomDatePickerModal({
     weeks.push(days.slice(i, i + 7));
   }
 
-  if (!visible) return null;
-
   return (
-    <Modal
-      animationType="none"
-      transparent
+    <BottomSheet
       visible={visible}
-      onRequestClose={onClose}
+      onClose={onClose}
+      title={title}
+      snapPoints={['58%', '72%']}
+      scrollable={false}
+      testID="custom-date-picker-sheet"
     >
-      <Animated.View
-        entering={FadeIn.duration(200)}
-        exiting={FadeOut.duration(200)}
-        style={overlayStyles(theme).overlay}
-      >
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={[containerStyles(theme).container, theme.shadows.xl]}>
-          {/* Title */}
-          <Typography
-            variant="h3"
-            weight="bold"
-            color="textPrimary"
-            align="center"
-            style={{ marginBottom: theme.spacing.xl }}
-          >
-            {title}
+      <View style={{ paddingBottom: 12 }}>
+        {/* Month Navigation */}
+        <View style={navStyles(theme).header}>
+          <InteractiveWrapper onPress={goToPreviousMonth}>
+            <View style={navStyles(theme).navBtn}>
+              <AppIcon
+                name="chevron-left"
+                size={20}
+                color={theme.colors.textPrimary}
+              />
+            </View>
+          </InteractiveWrapper>
+          <Typography variant="body" weight="bold" color="textPrimary">
+            {format(activeMonth, 'MMMM yyyy')}
           </Typography>
-
-          {/* Month Navigation */}
-          <View style={navStyles(theme).header}>
-            <InteractiveWrapper onPress={goToPreviousMonth}>
-              <View style={navStyles(theme).navBtn}>
-                <AppIcon
-                  name="chevron-left"
-                  size={20}
-                  color={theme.colors.textPrimary}
-                />
-              </View>
-            </InteractiveWrapper>
-            <Typography variant="body" weight="bold" color="textPrimary">
-              {format(activeMonth, 'MMMM yyyy')}
-            </Typography>
-            <InteractiveWrapper onPress={goToNextMonth}>
-              <View style={navStyles(theme).navBtn}>
-                <AppIcon
-                  name="chevron-right"
-                  size={20}
-                  color={theme.colors.textPrimary}
-                />
-              </View>
-            </InteractiveWrapper>
-          </View>
-
-          {/* Days of Week */}
-          <View style={navStyles(theme).daysOfWeekRow}>
-            {daysOfWeek.map(day => (
-              <Typography
-                key={day}
-                variant="caption"
-                weight="bold"
-                color="textSecondary"
-                align="center"
-                style={{ flex: 1, textTransform: 'uppercase' }}
-              >
-                {day}
-              </Typography>
-            ))}
-          </View>
-
-          {/* Calendar Grid */}
-          <View>
-            {weeks.map((week, i) => (
-              <View key={i} style={navStyles(theme).weekRow}>
-                {week.map(day => {
-                  const isCurrentMonth = isSameMonth(day, activeMonth);
-                  const isSelected = isSameDay(day, selectedDate);
-
-                  return (
-                    <InteractiveWrapper
-                      key={day.toString()}
-                      onPress={() => handleDateSelect(day)}
-                      style={[
-                        navStyles(theme).dayCell,
-                        isSelected && navStyles(theme).dayCellSelected,
-                      ]}
-                    >
-                      <Typography
-                        variant="bodySm"
-                        weight="semibold"
-                        color={
-                          isSelected
-                            ? 'accentOn'
-                            : isCurrentMonth
-                              ? 'textPrimary'
-                              : 'textTertiary'
-                        }
-                        align="center"
-                      >
-                        {format(day, 'd')}
-                      </Typography>
-                    </InteractiveWrapper>
-                  );
-                })}
-              </View>
-            ))}
-          </View>
+          <InteractiveWrapper onPress={goToNextMonth}>
+            <View style={navStyles(theme).navBtn}>
+              <AppIcon
+                name="chevron-right"
+                size={20}
+                color={theme.colors.textPrimary}
+              />
+            </View>
+          </InteractiveWrapper>
         </View>
-      </Animated.View>
-    </Modal>
+
+        {/* Days of Week */}
+        <View style={navStyles(theme).daysOfWeekRow}>
+          {daysOfWeek.map(day => (
+            <Typography
+              key={day}
+              variant="caption"
+              weight="bold"
+              color="textSecondary"
+              align="center"
+              style={{ flex: 1, textTransform: 'uppercase' }}
+            >
+              {day}
+            </Typography>
+          ))}
+        </View>
+
+        {/* Calendar Grid */}
+        <View>
+          {weeks.map((week, i) => (
+            <View key={i} style={navStyles(theme).weekRow}>
+              {week.map(day => {
+                const isCurrentMonth = isSameMonth(day, activeMonth);
+                const isSelected = isSameDay(day, selectedDate);
+
+                return (
+                  <InteractiveWrapper
+                    key={day.toString()}
+                    onPress={() => handleDateSelect(day)}
+                    style={[
+                      navStyles(theme).dayCell,
+                      isSelected && navStyles(theme).dayCellSelected,
+                    ]}
+                  >
+                    <Typography
+                      variant="bodySm"
+                      weight="semibold"
+                      color={
+                        isSelected
+                          ? 'accentOn'
+                          : isCurrentMonth
+                            ? 'textPrimary'
+                            : 'textTertiary'
+                      }
+                      align="center"
+                    >
+                      {format(day, 'd')}
+                    </Typography>
+                  </InteractiveWrapper>
+                );
+              })}
+            </View>
+          ))}
+        </View>
+      </View>
+    </BottomSheet>
   );
-}
-
-// ─── Styles ──────────────────────────────────────────────────
-function overlayStyles(theme: Theme) {
-  return StyleSheet.create({
-    overlay: {
-      flex: 1,
-      backgroundColor: theme.colors.overlay,
-      justifyContent: 'center',
-      alignItems: 'center',
-      padding: 24,
-    },
-  });
-}
-
-function containerStyles(theme: Theme) {
-  return StyleSheet.create({
-    container: {
-      backgroundColor: theme.colors.surface,
-      borderRadius: 24,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      padding: 24,
-      width: '100%',
-      maxWidth: 340,
-    },
-  });
 }
 
 function navStyles(theme: Theme) {

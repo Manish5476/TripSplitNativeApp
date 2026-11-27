@@ -4,18 +4,13 @@ import {
   View,
   Text,
   StyleSheet,
-  Modal,
   Pressable,
   TextInput,
   ScrollView,
   Platform,
-  KeyboardAvoidingView,
-  TouchableWithoutFeedback,
-  useWindowDimensions,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BottomSheet } from '../ui/BottomSheet';
 import { useTheme } from '../../providers/ThemeProvider';
-import { GlobalBackground } from '../ui/GlobalBackground';
 import AppIcon from '../common/AppIcon';
 import { haptics } from '../../utils/haptics';
 
@@ -40,9 +35,6 @@ export function SearchFilterModal({
   onApply,
 }: SearchFilterModalProps) {
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const isDesktop = Platform.OS === 'web' && width >= 768;
 
   const [localFilters, setLocalFilters] = useState<SearchFilters>(filters);
 
@@ -104,702 +96,513 @@ export function SearchFilterModal({
     { key: 'planning', label: 'Planning', icon: 'compass' },
   ];
 
-  if (!visible) return null;
-
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      animationType="slide"
-      transparent
-      statusBarTranslucent
-      onRequestClose={onClose}
+      onClose={onClose}
+      title="Search & Filter"
+      subtitle="Find trips across all destinations & members"
+      snapPoints={['82%', '95%']}
+      scrollable={false}
+      testID="search-filter-sheet"
+      footer={
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          {hasActiveFilters ? (
+            <Pressable
+              onPress={handleClear}
+              style={({ pressed }) => [
+                {
+                  paddingHorizontal: 16,
+                  paddingVertical: 14,
+                  borderRadius: 14,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
+                  backgroundColor: theme.colors.surfaceElevated,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                },
+                pressed && { opacity: 0.75 },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Reset all filters"
+            >
+              <Text
+                style={{
+                  fontSize: 14,
+                  fontWeight: '700',
+                  color: theme.colors.textSecondary,
+                }}
+              >
+                Reset
+              </Text>
+            </Pressable>
+          ) : null}
+          <Pressable
+            onPress={handleApply}
+            style={({ pressed }) => [
+              {
+                flex: 1,
+                paddingVertical: 14,
+                borderRadius: 14,
+                backgroundColor: theme.colors.accent,
+                alignItems: 'center',
+                justifyContent: 'center',
+              },
+              pressed && { opacity: 0.85 },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Apply filters"
+          >
+            <Text
+              style={{
+                fontSize: 15,
+                fontWeight: '800',
+                color: theme.colors.accentOn,
+              }}
+            >
+              {hasActiveFilters
+                ? `Apply Filters (${activeFilterCount})`
+                : 'Apply Filters'}
+            </Text>
+          </Pressable>
+        </View>
+      }
     >
-      <View
-        style={[
-          styles.modalRoot,
-          {
-            backgroundColor: isDesktop
-              ? 'rgba(0,0,0,0.65)'
-              : theme.colors.background,
-          },
-        ]}
+      {/* Body */}
+      <ScrollView
+        style={{ flexShrink: 1 }}
+        showsVerticalScrollIndicator={true}
+        contentContainerStyle={styles.bodyContent}
+        keyboardShouldPersistTaps="handled"
+        nestedScrollEnabled={true}
+        bounces={true}
       >
-        {/* Full Global Background on mobile devices */}
-        {!isDesktop && (
-          <View style={StyleSheet.absoluteFill} pointerEvents="none">
-            <GlobalBackground />
+        {/* Search by Trip Name */}
+        <View style={styles.fieldGroup}>
+          <View style={styles.fieldHeader}>
+            <View
+              style={[
+                styles.fieldIconBox,
+                {
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
+                },
+              ]}
+            >
+              <AppIcon name="compass" size={15} color={theme.colors.accent} />
+            </View>
+            <Text style={[styles.label, { color: theme.colors.textSecondary }]}>
+              TRIP OR DESTINATION
+            </Text>
           </View>
-        )}
-
-        {/* Backdrop Dismiss on Desktop */}
-        {isDesktop && (
-          <TouchableWithoutFeedback onPress={onClose}>
-            <View style={StyleSheet.absoluteFill} />
-          </TouchableWithoutFeedback>
-        )}
-
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={[styles.keyboardView, isDesktop && styles.desktopKeyboardView]}
-        >
           <View
             style={[
-              styles.modalContent,
-              isDesktop
-                ? styles.desktopModalContent
-                : styles.mobileModalContent,
+              styles.inputContainer,
               {
-                backgroundColor: theme.colors.surface,
+                backgroundColor: theme.colors.surfaceElevated,
                 borderColor: theme.colors.border,
-                paddingTop: isDesktop
-                  ? 20
-                  : insets.top + (Platform.OS === 'android' ? 12 : 8),
-                paddingBottom: isDesktop ? 20 : Math.max(insets.bottom, 16),
               },
             ]}
           >
-            {/* Header */}
-            <View
-              style={[
-                styles.header,
-                {
-                  borderBottomColor: theme.colors.border,
-                },
-              ]}
-            >
+            <AppIcon
+              name="search"
+              size={16}
+              color={theme.colors.textTertiary}
+            />
+            <TextInput
+              style={[styles.input, { color: theme.colors.textPrimary }]}
+              placeholder="e.g. Goa Trip, Tokyo Trek, Bali..."
+              placeholderTextColor={theme.colors.textTertiary}
+              value={localFilters.searchName}
+              onChangeText={text =>
+                setLocalFilters({ ...localFilters, searchName: text })
+              }
+              autoCapitalize="words"
+              returnKeyType="next"
+            />
+            {Boolean(localFilters.searchName.length) && (
               <Pressable
                 onPress={() => {
                   haptics.light();
-                  onClose();
+                  setLocalFilters({ ...localFilters, searchName: '' });
                 }}
-                style={[
-                  styles.backBtn,
-                  {
-                    backgroundColor: theme.colors.surfaceElevated,
-                    borderColor: theme.colors.border,
-                  },
-                ]}
-                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                accessibilityRole="button"
-                accessibilityLabel="Close search"
+                style={styles.inputClearBtn}
+                hitSlop={8}
               >
-                <AppIcon
-                  name={isDesktop ? 'x' : 'arrow-left'}
-                  size={18}
-                  color={theme.colors.textPrimary}
-                />
+                <AppIcon name="x" size={14} color={theme.colors.textTertiary} />
               </Pressable>
+            )}
+          </View>
+        </View>
 
-              <View style={styles.headerTitleWrap}>
-                <View style={styles.titleRow}>
-                  <Text
-                    style={[styles.title, { color: theme.colors.textPrimary }]}
-                  >
-                    Search & Filter
-                  </Text>
-                  {activeFilterCount > 0 && (
-                    <View
-                      style={[
-                        styles.activeBadge,
-                        { backgroundColor: theme.colors.accent },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.activeBadgeText,
-                          { color: theme.colors.accentOn },
-                        ]}
-                      >
-                        {activeFilterCount}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-                <Text
-                  style={[
-                    styles.subtitle,
-                    { color: theme.colors.textSecondary },
-                  ]}
-                >
-                  Find trips across all destinations & members
-                </Text>
-              </View>
-
-              {hasActiveFilters ? (
-                <Pressable
-                  onPress={handleClear}
-                  style={styles.headerResetBtn}
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  accessibilityLabel="Reset all filters"
-                >
-                  <Text
-                    style={[
-                      styles.headerResetText,
-                      { color: theme.colors.accent },
-                    ]}
-                  >
-                    Reset
-                  </Text>
-                </Pressable>
-              ) : (
-                <View style={styles.headerPlaceholder} />
-              )}
-            </View>
-
-            {/* Body */}
-            <ScrollView
-              style={styles.body}
-              showsVerticalScrollIndicator={true}
-              contentContainerStyle={styles.bodyContent}
-              keyboardShouldPersistTaps="handled"
-              nestedScrollEnabled={true}
-              bounces={true}
+        {/* Search by Traveler */}
+        <View style={styles.fieldGroup}>
+          <View style={styles.fieldHeader}>
+            <View
+              style={[styles.fieldIconBox, { backgroundColor: '#10B98118' }]}
             >
-              {/* Search by Trip Name */}
-              <View style={styles.fieldGroup}>
-                <View style={styles.fieldHeader}>
-                  <View
+              <AppIcon name="users" size={15} color="#10B981" />
+            </View>
+            <Text style={[styles.label, { color: theme.colors.textSecondary }]}>
+              CO-TRAVELER / CREW MEMBER
+            </Text>
+          </View>
+          <View
+            style={[
+              styles.inputContainer,
+              {
+                backgroundColor: theme.isDark
+                  ? 'rgba(255,255,255,0.06)'
+                  : 'rgba(0,0,0,0.04)',
+                borderColor: theme.isDark
+                  ? 'rgba(255,255,255,0.10)'
+                  : 'rgba(15,23,42,0.10)',
+              },
+            ]}
+          >
+            <AppIcon name="user" size={16} color={theme.colors.textTertiary} />
+            <TextInput
+              style={[styles.input, { color: theme.colors.textPrimary }]}
+              placeholder="Search by member name or email..."
+              placeholderTextColor={theme.colors.textTertiary}
+              value={localFilters.searchUser}
+              onChangeText={text =>
+                setLocalFilters({ ...localFilters, searchUser: text })
+              }
+              returnKeyType="done"
+            />
+            {Boolean(localFilters.searchUser.length) && (
+              <Pressable
+                onPress={() => {
+                  haptics.light();
+                  setLocalFilters({ ...localFilters, searchUser: '' });
+                }}
+                style={styles.inputClearBtn}
+                hitSlop={8}
+              >
+                <AppIcon name="x" size={14} color={theme.colors.textTertiary} />
+              </Pressable>
+            )}
+          </View>
+        </View>
+
+        {/* Status Filter */}
+        <View style={styles.fieldGroup}>
+          <View style={styles.fieldHeader}>
+            <View
+              style={[styles.fieldIconBox, { backgroundColor: '#F59E0B18' }]}
+            >
+              <AppIcon name="layers" size={15} color="#F59E0B" />
+            </View>
+            <Text style={[styles.label, { color: theme.colors.textSecondary }]}>
+              TRIP STATUS
+            </Text>
+          </View>
+          <View style={styles.presetWrap}>
+            {statusOptions.map(option => {
+              const isSelected = (localFilters.status || 'all') === option.key;
+              return (
+                <Pressable
+                  key={option.key}
+                  style={({ pressed }) => [
+                    styles.presetBtn,
+                    {
+                      borderColor: isSelected
+                        ? theme.colors.accent
+                        : theme.colors.border,
+                      backgroundColor: isSelected
+                        ? theme.colors.accent
+                        : theme.colors.surfaceElevated,
+                    },
+                    pressed && { opacity: 0.8 },
+                  ]}
+                  onPress={() => {
+                    haptics.light();
+                    setLocalFilters({
+                      ...localFilters,
+                      status: option.key === 'all' ? undefined : option.key,
+                    });
+                  }}
+                >
+                  <AppIcon
+                    name={option.icon as any}
+                    size={14}
+                    color={
+                      isSelected
+                        ? theme.colors.accentOn
+                        : theme.colors.textSecondary
+                    }
+                    style={styles.presetIcon}
+                  />
+                  <Text
                     style={[
-                      styles.fieldIconBox,
+                      styles.presetText,
                       {
-                        backgroundColor: theme.colors.surfaceElevated,
-                        borderWidth: 1,
-                        borderColor: theme.colors.border,
+                        color: isSelected
+                          ? theme.colors.accentOn
+                          : theme.colors.textPrimary,
+                        fontWeight: isSelected ? '800' : '600',
                       },
                     ]}
                   >
-                    <AppIcon
-                      name="compass"
-                      size={15}
-                      color={theme.colors.accent}
-                    />
-                  </View>
-                  <Text
-                    style={[
-                      styles.label,
-                      { color: theme.colors.textSecondary },
-                    ]}
-                  >
-                    TRIP OR DESTINATION
+                    {option.label}
                   </Text>
-                </View>
-                <View
-                  style={[
-                    styles.inputContainer,
-                    {
-                      backgroundColor: theme.colors.surfaceElevated,
-                      borderColor: theme.colors.border,
-                    },
-                  ]}
-                >
-                  <AppIcon
-                    name="search"
-                    size={16}
-                    color={theme.colors.textTertiary}
-                  />
-                  <TextInput
-                    style={[styles.input, { color: theme.colors.textPrimary }]}
-                    placeholder="e.g. Goa Trip, Tokyo Trek, Bali..."
-                    placeholderTextColor={theme.colors.textTertiary}
-                    value={localFilters.searchName}
-                    onChangeText={text =>
-                      setLocalFilters({ ...localFilters, searchName: text })
-                    }
-                    autoCapitalize="words"
-                    returnKeyType="next"
-                  />
-                  {Boolean(localFilters.searchName.length) && (
-                    <Pressable
-                      onPress={() => {
-                        haptics.light();
-                        setLocalFilters({ ...localFilters, searchName: '' });
-                      }}
-                      style={styles.inputClearBtn}
-                      hitSlop={8}
-                    >
-                      <AppIcon
-                        name="x"
-                        size={14}
-                        color={theme.colors.textTertiary}
-                      />
-                    </Pressable>
-                  )}
-                </View>
-              </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
 
-              {/* Search by Traveler */}
-              <View style={styles.fieldGroup}>
-                <View style={styles.fieldHeader}>
-                  <View
-                    style={[
-                      styles.fieldIconBox,
-                      { backgroundColor: '#10B98118' },
-                    ]}
-                  >
-                    <AppIcon name="users" size={15} color="#10B981" />
-                  </View>
-                  <Text
-                    style={[
-                      styles.label,
-                      { color: theme.colors.textSecondary },
-                    ]}
-                  >
-                    CO-TRAVELER / CREW MEMBER
-                  </Text>
-                </View>
-                <View
-                  style={[
-                    styles.inputContainer,
-                    {
-                      backgroundColor: theme.isDark
-                        ? 'rgba(255,255,255,0.06)'
-                        : 'rgba(0,0,0,0.04)',
-                      borderColor: theme.isDark
-                        ? 'rgba(255,255,255,0.10)'
-                        : 'rgba(15,23,42,0.10)',
-                    },
-                  ]}
-                >
-                  <AppIcon
-                    name="user"
-                    size={16}
-                    color={theme.colors.textTertiary}
-                  />
-                  <TextInput
-                    style={[styles.input, { color: theme.colors.textPrimary }]}
-                    placeholder="Search by member name or email..."
-                    placeholderTextColor={theme.colors.textTertiary}
-                    value={localFilters.searchUser}
-                    onChangeText={text =>
-                      setLocalFilters({ ...localFilters, searchUser: text })
-                    }
-                    returnKeyType="done"
-                  />
-                  {Boolean(localFilters.searchUser.length) && (
-                    <Pressable
-                      onPress={() => {
-                        haptics.light();
-                        setLocalFilters({ ...localFilters, searchUser: '' });
-                      }}
-                      style={styles.inputClearBtn}
-                      hitSlop={8}
-                    >
-                      <AppIcon
-                        name="x"
-                        size={14}
-                        color={theme.colors.textTertiary}
-                      />
-                    </Pressable>
-                  )}
-                </View>
-              </View>
-
-              {/* Status Filter */}
-              <View style={styles.fieldGroup}>
-                <View style={styles.fieldHeader}>
-                  <View
-                    style={[
-                      styles.fieldIconBox,
-                      { backgroundColor: '#F59E0B18' },
-                    ]}
-                  >
-                    <AppIcon name="layers" size={15} color="#F59E0B" />
-                  </View>
-                  <Text
-                    style={[
-                      styles.label,
-                      { color: theme.colors.textSecondary },
-                    ]}
-                  >
-                    TRIP STATUS
-                  </Text>
-                </View>
-                <View style={styles.presetWrap}>
-                  {statusOptions.map(option => {
-                    const isSelected =
-                      (localFilters.status || 'all') === option.key;
-                    return (
-                      <Pressable
-                        key={option.key}
-                        style={({ pressed }) => [
-                          styles.presetBtn,
-                          {
-                            borderColor: isSelected
-                              ? theme.colors.accent
-                              : theme.colors.border,
-                            backgroundColor: isSelected
-                              ? theme.colors.accent
-                              : theme.colors.surfaceElevated,
-                          },
-                          pressed && { opacity: 0.8 },
-                        ]}
-                        onPress={() => {
-                          haptics.light();
-                          setLocalFilters({
-                            ...localFilters,
-                            status:
-                              option.key === 'all' ? undefined : option.key,
-                          });
-                        }}
-                      >
-                        <AppIcon
-                          name={option.icon as any}
-                          size={14}
-                          color={
-                            isSelected
-                              ? theme.colors.accentOn
-                              : theme.colors.textSecondary
-                          }
-                          style={styles.presetIcon}
-                        />
-                        <Text
-                          style={[
-                            styles.presetText,
-                            {
-                              color: isSelected
-                                ? theme.colors.accentOn
-                                : theme.colors.textPrimary,
-                              fontWeight: isSelected ? '800' : '600',
-                            },
-                          ]}
-                        >
-                          {option.label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
-
-              {/* Date Range Presets */}
-              <View style={styles.fieldGroup}>
-                <View style={styles.fieldHeader}>
-                  <View
-                    style={[
-                      styles.fieldIconBox,
-                      { backgroundColor: '#6366F118' },
-                    ]}
-                  >
-                    <AppIcon name="calendar" size={15} color="#6366F1" />
-                  </View>
-                  <Text
-                    style={[
-                      styles.label,
-                      { color: theme.colors.textSecondary },
-                    ]}
-                  >
-                    TIMELINE WINDOW
-                  </Text>
-                </View>
-                <View style={styles.presetWrap}>
-                  {dateRangeOptions.map(option => {
-                    const isSelected = localFilters.dateRange === option.key;
-                    return (
-                      <Pressable
-                        key={option.key}
-                        style={({ pressed }) => [
-                          styles.presetBtn,
-                          {
-                            borderColor: isSelected
-                              ? theme.colors.accent
-                              : theme.colors.border,
-                            backgroundColor: isSelected
-                              ? theme.colors.accent
-                              : theme.colors.surfaceElevated,
-                          },
-                          pressed && { opacity: 0.8 },
-                        ]}
-                        onPress={() => {
-                          haptics.light();
-                          setLocalFilters({
-                            ...localFilters,
-                            dateRange: option.key,
-                          });
-                        }}
-                      >
-                        <AppIcon
-                          name={option.icon as any}
-                          size={14}
-                          color={
-                            isSelected
-                              ? theme.colors.accentOn
-                              : theme.colors.textSecondary
-                          }
-                          style={styles.presetIcon}
-                        />
-                        <Text
-                          style={[
-                            styles.presetText,
-                            {
-                              color: isSelected
-                                ? theme.colors.accentOn
-                                : theme.colors.textPrimary,
-                              fontWeight: isSelected ? '800' : '600',
-                            },
-                          ]}
-                        >
-                          {option.label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
-
-              {/* Active Filters Summary Card */}
-              {hasActiveFilters && (
-                <View
-                  style={[
-                    styles.activeFiltersCard,
-                    {
-                      backgroundColor: theme.colors.surfaceElevated,
-                      borderColor: theme.colors.border,
-                    },
-                  ]}
-                >
-                  <View style={styles.activeFiltersHeader}>
-                    <View style={styles.activeFiltersLeft}>
-                      <AppIcon
-                        name="filter"
-                        size={14}
-                        color={theme.colors.accent}
-                      />
-                      <Text
-                        style={[
-                          styles.activeFiltersTitle,
-                          { color: theme.colors.accent },
-                        ]}
-                      >
-                        {activeFilterCount} active condition
-                        {activeFilterCount > 1 ? 's' : ''}
-                      </Text>
-                    </View>
-                    <Pressable onPress={handleClear} hitSlop={6}>
-                      <Text
-                        style={[
-                          styles.clearLink,
-                          { color: theme.colors.accent },
-                        ]}
-                      >
-                        Reset all
-                      </Text>
-                    </Pressable>
-                  </View>
-
-                  <View style={styles.chipsRow}>
-                    {Boolean(localFilters.searchName.trim()) && (
-                      <View
-                        style={[
-                          styles.chip,
-                          {
-                            backgroundColor: theme.colors.surface,
-                            borderColor: theme.colors.border,
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.chipText,
-                            { color: theme.colors.textPrimary },
-                          ]}
-                        >
-                          Name: "{localFilters.searchName.trim()}"
-                        </Text>
-                        <Pressable
-                          onPress={() =>
-                            setLocalFilters({ ...localFilters, searchName: '' })
-                          }
-                          hitSlop={4}
-                        >
-                          <AppIcon
-                            name="x"
-                            size={12}
-                            color={theme.colors.textSecondary}
-                          />
-                        </Pressable>
-                      </View>
-                    )}
-                    {Boolean(localFilters.searchUser.trim()) && (
-                      <View
-                        style={[
-                          styles.chip,
-                          {
-                            backgroundColor: theme.colors.surface,
-                            borderColor: theme.colors.border,
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.chipText,
-                            { color: theme.colors.textPrimary },
-                          ]}
-                        >
-                          Member: "{localFilters.searchUser.trim()}"
-                        </Text>
-                        <Pressable
-                          onPress={() =>
-                            setLocalFilters({ ...localFilters, searchUser: '' })
-                          }
-                          hitSlop={4}
-                        >
-                          <AppIcon
-                            name="x"
-                            size={12}
-                            color={theme.colors.textSecondary}
-                          />
-                        </Pressable>
-                      </View>
-                    )}
-                    {localFilters.status && localFilters.status !== 'all' && (
-                      <View
-                        style={[
-                          styles.chip,
-                          {
-                            backgroundColor: theme.colors.surface,
-                            borderColor: theme.colors.border,
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.chipText,
-                            { color: theme.colors.textPrimary },
-                          ]}
-                        >
-                          Status:{' '}
-                          {
-                            statusOptions.find(
-                              s => s.key === localFilters.status,
-                            )?.label
-                          }
-                        </Text>
-                        <Pressable
-                          onPress={() =>
-                            setLocalFilters({
-                              ...localFilters,
-                              status: undefined,
-                            })
-                          }
-                          hitSlop={4}
-                        >
-                          <AppIcon
-                            name="x"
-                            size={12}
-                            color={theme.colors.textSecondary}
-                          />
-                        </Pressable>
-                      </View>
-                    )}
-                    {localFilters.dateRange !== 'all' && (
-                      <View
-                        style={[
-                          styles.chip,
-                          {
-                            backgroundColor: theme.colors.surface,
-                            borderColor: theme.colors.border,
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.chipText,
-                            { color: theme.colors.textPrimary },
-                          ]}
-                        >
-                          Time:{' '}
-                          {
-                            dateRangeOptions.find(
-                              d => d.key === localFilters.dateRange,
-                            )?.label
-                          }
-                        </Text>
-                        <Pressable
-                          onPress={() =>
-                            setLocalFilters({
-                              ...localFilters,
-                              dateRange: 'all',
-                            })
-                          }
-                          hitSlop={4}
-                        >
-                          <AppIcon
-                            name="x"
-                            size={12}
-                            color={theme.colors.textSecondary}
-                          />
-                        </Pressable>
-                      </View>
-                    )}
-                  </View>
-                </View>
-              )}
-            </ScrollView>
-
-            {/* Footer Actions */}
+        {/* Date Range Presets */}
+        <View style={styles.fieldGroup}>
+          <View style={styles.fieldHeader}>
             <View
-              style={[
-                styles.footer,
-                {
-                  borderTopColor: theme.colors.border,
-                },
-              ]}
+              style={[styles.fieldIconBox, { backgroundColor: '#6366F118' }]}
             >
-              <Pressable
-                onPress={handleClear}
-                style={({ pressed }) => [
-                  styles.clearBtn,
-                  {
-                    backgroundColor: theme.colors.surfaceElevated,
-                    borderColor: theme.colors.border,
-                  },
-                  pressed && { opacity: 0.8 },
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel="Clear all search filters"
-              >
+              <AppIcon name="calendar" size={15} color="#6366F1" />
+            </View>
+            <Text style={[styles.label, { color: theme.colors.textSecondary }]}>
+              TIMELINE WINDOW
+            </Text>
+          </View>
+          <View style={styles.presetWrap}>
+            {dateRangeOptions.map(option => {
+              const isSelected = localFilters.dateRange === option.key;
+              return (
+                <Pressable
+                  key={option.key}
+                  style={({ pressed }) => [
+                    styles.presetBtn,
+                    {
+                      borderColor: isSelected
+                        ? theme.colors.accent
+                        : theme.colors.border,
+                      backgroundColor: isSelected
+                        ? theme.colors.accent
+                        : theme.colors.surfaceElevated,
+                    },
+                    pressed && { opacity: 0.8 },
+                  ]}
+                  onPress={() => {
+                    haptics.light();
+                    setLocalFilters({
+                      ...localFilters,
+                      dateRange: option.key,
+                    });
+                  }}
+                >
+                  <AppIcon
+                    name={option.icon as any}
+                    size={14}
+                    color={
+                      isSelected
+                        ? theme.colors.accentOn
+                        : theme.colors.textSecondary
+                    }
+                    style={styles.presetIcon}
+                  />
+                  <Text
+                    style={[
+                      styles.presetText,
+                      {
+                        color: isSelected
+                          ? theme.colors.accentOn
+                          : theme.colors.textPrimary,
+                        fontWeight: isSelected ? '800' : '600',
+                      },
+                    ]}
+                  >
+                    {option.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Active Filters Summary Card */}
+        {hasActiveFilters && (
+          <View
+            style={[
+              styles.activeFiltersCard,
+              {
+                backgroundColor: theme.colors.surfaceElevated,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            <View style={styles.activeFiltersHeader}>
+              <View style={styles.activeFiltersLeft}>
+                <AppIcon name="filter" size={14} color={theme.colors.accent} />
                 <Text
                   style={[
-                    styles.clearBtnText,
-                    { color: theme.colors.textSecondary },
+                    styles.activeFiltersTitle,
+                    { color: theme.colors.accent },
                   ]}
                 >
-                  Clear All
+                  {activeFilterCount} active condition
+                  {activeFilterCount > 1 ? 's' : ''}
                 </Text>
-              </Pressable>
-              <Pressable
-                onPress={handleApply}
-                style={({ pressed }) => [
-                  styles.applyBtn,
-                  { backgroundColor: theme.colors.accent },
-                  pressed && { opacity: 0.9 },
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel="Apply filters"
-              >
-                <AppIcon
-                  name="check"
-                  size={16}
-                  color={theme.colors.accentOn}
-                  style={styles.applyIcon}
-                />
+              </View>
+              <Pressable onPress={handleClear} hitSlop={6}>
                 <Text
-                  style={[
-                    styles.applyBtnText,
-                    { color: theme.colors.accentOn },
-                  ]}
+                  style={[styles.clearLink, { color: theme.colors.accent }]}
                 >
-                  {activeFilterCount > 0
-                    ? `Apply Filters (${activeFilterCount})`
-                    : 'Show Results'}
+                  Reset all
                 </Text>
               </Pressable>
             </View>
+
+            <View style={styles.chipsRow}>
+              {Boolean(localFilters.searchName.trim()) && (
+                <View
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor: theme.colors.surface,
+                      borderColor: theme.colors.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.chipText,
+                      { color: theme.colors.textPrimary },
+                    ]}
+                  >
+                    Name: "{localFilters.searchName.trim()}"
+                  </Text>
+                  <Pressable
+                    onPress={() =>
+                      setLocalFilters({ ...localFilters, searchName: '' })
+                    }
+                    hitSlop={4}
+                  >
+                    <AppIcon
+                      name="x"
+                      size={12}
+                      color={theme.colors.textSecondary}
+                    />
+                  </Pressable>
+                </View>
+              )}
+              {Boolean(localFilters.searchUser.trim()) && (
+                <View
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor: theme.colors.surface,
+                      borderColor: theme.colors.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.chipText,
+                      { color: theme.colors.textPrimary },
+                    ]}
+                  >
+                    Member: "{localFilters.searchUser.trim()}"
+                  </Text>
+                  <Pressable
+                    onPress={() =>
+                      setLocalFilters({ ...localFilters, searchUser: '' })
+                    }
+                    hitSlop={4}
+                  >
+                    <AppIcon
+                      name="x"
+                      size={12}
+                      color={theme.colors.textSecondary}
+                    />
+                  </Pressable>
+                </View>
+              )}
+              {localFilters.status && localFilters.status !== 'all' && (
+                <View
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor: theme.colors.surface,
+                      borderColor: theme.colors.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.chipText,
+                      { color: theme.colors.textPrimary },
+                    ]}
+                  >
+                    Status:{' '}
+                    {
+                      statusOptions.find(s => s.key === localFilters.status)
+                        ?.label
+                    }
+                  </Text>
+                  <Pressable
+                    onPress={() =>
+                      setLocalFilters({
+                        ...localFilters,
+                        status: undefined,
+                      })
+                    }
+                    hitSlop={4}
+                  >
+                    <AppIcon
+                      name="x"
+                      size={12}
+                      color={theme.colors.textSecondary}
+                    />
+                  </Pressable>
+                </View>
+              )}
+              {localFilters.dateRange !== 'all' && (
+                <View
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor: theme.colors.surface,
+                      borderColor: theme.colors.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.chipText,
+                      { color: theme.colors.textPrimary },
+                    ]}
+                  >
+                    Time:{' '}
+                    {
+                      dateRangeOptions.find(
+                        d => d.key === localFilters.dateRange,
+                      )?.label
+                    }
+                  </Text>
+                  <Pressable
+                    onPress={() =>
+                      setLocalFilters({
+                        ...localFilters,
+                        dateRange: 'all',
+                      })
+                    }
+                    hitSlop={4}
+                  >
+                    <AppIcon
+                      name="x"
+                      size={12}
+                      color={theme.colors.textSecondary}
+                    />
+                  </Pressable>
+                </View>
+              )}
+            </View>
           </View>
-        </KeyboardAvoidingView>
-      </View>
-    </Modal>
+        )}
+      </ScrollView>
+    </BottomSheet>
   );
 }
 

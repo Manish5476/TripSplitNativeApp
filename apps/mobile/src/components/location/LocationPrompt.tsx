@@ -4,7 +4,6 @@ import {
   View,
   StyleSheet,
   TouchableOpacity,
-  Alert,
   Linking,
   Platform,
   ActivityIndicator,
@@ -22,6 +21,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useTheme } from '../../providers/ThemeProvider';
 
+import { appAlert, showConfirmDialog } from '../../utils/dialog';
 import { haptics } from '../../utils/haptics';
 import { locationApi } from '../../services/api/location.api';
 import AppIcon from '../common/AppIcon';
@@ -163,23 +163,20 @@ export function LocationPrompt({
       // Request permission
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert(
-          'Permission Needed',
-          'Location permission is required to detect your current location.',
-          [
-            { text: 'Cancel', style: 'cancel' },
-            {
-              text: 'Settings',
-              onPress: () => {
-                if (Platform.OS === 'ios') {
-                  Linking.openURL('app-settings:');
-                } else {
-                  Linking.openSettings();
-                }
-              },
-            },
-          ],
-        );
+        showConfirmDialog({
+          title: 'Permission Needed',
+          message:
+            'Location permission is required to detect your current location.',
+          cancelLabel: 'Cancel',
+          confirmLabel: 'Settings',
+          onConfirm: () => {
+            if (Platform.OS === 'ios') {
+              Linking.openURL('app-settings:');
+            } else {
+              Linking.openSettings();
+            }
+          },
+        });
         setLoading(false);
         return;
       }
@@ -243,10 +240,9 @@ export function LocationPrompt({
       setError(errorMessage);
       haptics.error?.();
 
-      Alert.alert(
+      appAlert(
         'Location Error',
         'Could not detect your location. Please try again.',
-        [{ text: 'OK' }],
       );
     } finally {
       setLoading(false);

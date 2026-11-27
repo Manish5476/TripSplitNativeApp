@@ -6,7 +6,6 @@ import {
   View,
   Text,
   StyleSheet,
-  Modal,
   ScrollView,
   Pressable,
   Linking,
@@ -17,7 +16,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { useTheme } from '../../providers/ThemeProvider';
-import { Card } from '../ui/Card';
+import { BottomSheet } from '../ui/BottomSheet';
+import { SegmentedTabs } from '../ui/SegmentedTabs';
 import { Typography } from '../ui/Typography';
 import AppIcon from './AppIcon';
 import { haptics } from '../../utils/haptics';
@@ -111,56 +111,326 @@ export function AppAboutModal({
     });
   };
 
-  const isDesktop = width > 768;
-  const availableHeight =
-    height - insets.top - insets.bottom - (Platform.OS === 'web' ? 48 : 28);
-  const modalHeight = isDesktop
-    ? Math.min(height * 0.85, 720)
-    : Math.min(Math.max(availableHeight, 460), 660);
-  const modalWidth = isDesktop ? 600 : '100%';
-
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
+      onClose={onClose}
+      title={`${APP_NAME} v1.0.0`}
+      subtitle={APP_TAGLINE}
+      snapPoints={['82%', '94%']}
+      scrollable={false}
+      testID="app-about-sheet"
     >
+      {/* Tab Selector (Unified SegmentedTabs) */}
       <View
         style={[
-          styles.backdrop,
-          {
-            paddingTop: Math.max(insets.top, 14),
-            paddingBottom: Math.max(insets.bottom, 14),
-          },
+          styles.tabsContainer,
+          { borderBottomColor: theme.colors.border },
         ]}
       >
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-
-        <Card
-          variant="outlined"
-          padding={0}
-          style={[
-            styles.modalCard,
-            {
-              height: modalHeight,
-              width: modalWidth,
-              maxWidth: 620,
-              borderColor: theme.colors.border,
-            },
+        <SegmentedTabs<'about' | 'support'>
+          activeKey={activeTab}
+          onChange={setActiveTab}
+          size="sm"
+          tabs={[
+            { key: 'about', label: `About ${APP_NAME}`, icon: 'info' },
+            { key: 'support', label: 'Help & Support', icon: 'life-buoy' },
           ]}
-        >
-          {/* Header */}
-          <View
-            style={[
-              styles.headerRow,
-              { borderBottomColor: theme.colors.border },
-            ]}
-          >
-            <View style={styles.headerTitleWrap}>
+        />
+      </View>
+
+      {/* Tab Content */}
+      <ScrollView
+        style={styles.modalScroll}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        bounces={true}
+      >
+        {activeTab === 'about' ? (
+          <View style={styles.aboutContainer}>
+            {/* Hero Pitch */}
+            <View
+              style={[
+                styles.pitchBox,
+                {
+                  backgroundColor: theme.isDark
+                    ? 'rgba(255,255,255,0.03)'
+                    : '#F8FAFC',
+                  borderColor: theme.colors.borderLight,
+                },
+              ]}
+            >
+              <Typography
+                variant="bodySm"
+                weight="bold"
+                color="textPrimary"
+                style={{ lineHeight: 22 }}
+              >
+                {APP_NAME} is the next-generation group expense operating system
+                engineered specifically for travelers, friends, roommates, and
+                expeditions worldwide.
+              </Typography>
+              <Typography
+                variant="caption"
+                color="textSecondary"
+                style={{ lineHeight: 20, marginTop: 8 }}
+              >
+                We designed {APP_NAME} from the ground up to solve awkward money
+                conversations on trips. It replaces error-prone spreadsheets
+                with automated debt simplification, live foreign exchange
+                conversion, offline-first reliability, and interactive geotagged
+                travel maps.
+              </Typography>
+            </View>
+
+            {/* Core Capabilities */}
+            <Typography
+              variant="overline"
+              color="textTertiary"
+              style={{ marginTop: 18, marginBottom: 10 }}
+            >
+              KEY CAPABILITIES
+            </Typography>
+
+            <View style={styles.featuresList}>
+              {APP_FEATURES.map((item, idx) => (
+                <View
+                  key={idx}
+                  style={[
+                    styles.featureCard,
+                    {
+                      backgroundColor: theme.isDark
+                        ? 'rgba(255,255,255,0.02)'
+                        : '#FFFFFF',
+                      borderColor: theme.colors.borderLight,
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.featureIconBadge,
+                      { backgroundColor: `${item.color}15` },
+                    ]}
+                  >
+                    <AppIcon
+                      name={item.icon as any}
+                      size={16}
+                      color={item.color}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Typography
+                      variant="caption"
+                      weight="bold"
+                      color="textPrimary"
+                      style={{ fontSize: 13 }}
+                    >
+                      {item.title}
+                    </Typography>
+                    <Typography
+                      variant="caption"
+                      color="textSecondary"
+                      style={{ fontSize: 11, marginTop: 2, lineHeight: 16 }}
+                    >
+                      {item.desc}
+                    </Typography>
+                  </View>
+                </View>
+              ))}
+            </View>
+
+            {/* Company / Developer note */}
+            <View
+              style={[
+                styles.companyFooter,
+                { borderTopColor: theme.colors.borderLight },
+              ]}
+            >
+              <Typography
+                variant="caption"
+                color="textTertiary"
+                style={{ textAlign: 'center', fontSize: 11 }}
+              >
+                © {new Date().getFullYear()} {COMPANY_NAME}. All rights
+                reserved.
+              </Typography>
+              <Typography
+                variant="caption"
+                color="textTertiary"
+                style={{ textAlign: 'center', fontSize: 10, marginTop: 2 }}
+              >
+                Crafted with precision for explorers and travelers.
+              </Typography>
+            </View>
+          </View>
+        ) : (
+          <View style={styles.supportContainer}>
+            {/* Support Email Card */}
+            <View
+              style={[
+                styles.supportCard,
+                {
+                  backgroundColor: theme.isDark
+                    ? 'rgba(255,255,255,0.03)'
+                    : '#F8FAFC',
+                  borderColor: theme.colors.borderLight,
+                },
+              ]}
+            >
+              <View style={styles.supportBadgeWrap}>
+                <AppIcon name="mail" size={20} color="#4F46E5" />
+              </View>
+              <Typography
+                variant="body"
+                weight="extrabold"
+                color="textPrimary"
+                style={{ marginTop: 10 }}
+              >
+                Official Support Contact
+              </Typography>
+              <Typography
+                variant="caption"
+                color="textSecondary"
+                style={{
+                  textAlign: 'center',
+                  marginTop: 4,
+                  lineHeight: 18,
+                }}
+              >
+                Our engineering and customer support team is available to assist
+                you with any questions, bug reports, or feature ideas.
+              </Typography>
+
+              <Pressable
+                onPress={handleCopyEmail}
+                style={({ pressed }) => [
+                  styles.emailDisplayPill,
+                  {
+                    backgroundColor: theme.isDark
+                      ? 'rgba(255, 255, 255, 0.05)'
+                      : '#FFFFFF',
+                    borderColor: copied ? '#10B981' : theme.colors.borderStrong,
+                  },
+                  pressed && { opacity: 0.8 },
+                ]}
+              >
+                <AppIcon name="mail" size={16} color={theme.colors.accent} />
+                <Text
+                  style={[
+                    styles.emailDisplayText,
+                    { color: theme.colors.textPrimary },
+                  ]}
+                  selectable
+                >
+                  {SUPPORT_EMAIL}
+                </Text>
+                <View
+                  style={[
+                    styles.copyBadge,
+                    {
+                      backgroundColor: copied
+                        ? 'rgba(16, 185, 129, 0.15)'
+                        : theme.colors.surfaceElevated,
+                    },
+                  ]}
+                >
+                  <AppIcon
+                    name={copied ? 'check' : 'copy'}
+                    size={11}
+                    color={copied ? theme.colors.positive : theme.colors.accent}
+                  />
+                  <Text
+                    style={[
+                      styles.copyBadgeText,
+                      {
+                        color: copied
+                          ? theme.colors.positive
+                          : theme.colors.accent,
+                      },
+                    ]}
+                  >
+                    {copied ? 'Copied' : 'Copy'}
+                  </Text>
+                </View>
+              </Pressable>
+
+              <View style={styles.supportActionsRow}>
+                <Pressable
+                  onPress={handleEmailSupport}
+                  style={({ pressed }) => [
+                    styles.primaryActionBtn,
+                    { backgroundColor: theme.colors.accent },
+                    pressed && { opacity: 0.8 },
+                  ]}
+                >
+                  <AppIcon
+                    name="send"
+                    size={13}
+                    color={theme.colors.accentOn}
+                  />
+                  <Text
+                    style={[
+                      styles.primaryActionBtnText,
+                      { color: theme.colors.accentOn },
+                    ]}
+                  >
+                    Email Support
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={handleCopyEmail}
+                  style={({ pressed }) => [
+                    styles.secondaryActionBtn,
+                    {
+                      borderColor: theme.colors.borderStrong,
+                      backgroundColor: theme.colors.card,
+                    },
+                    pressed && { opacity: 0.8 },
+                  ]}
+                >
+                  <AppIcon
+                    name={copied ? 'check' : 'copy'}
+                    size={13}
+                    color={copied ? '#10B981' : theme.colors.textPrimary}
+                  />
+                  <Text
+                    style={[
+                      styles.secondaryActionBtnText,
+                      {
+                        color: copied ? '#10B981' : theme.colors.textPrimary,
+                      },
+                    ]}
+                  >
+                    {copied ? 'Copied!' : 'Copy Email'}
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+
+            {/* Additional Support Resources */}
+            <Typography
+              variant="overline"
+              color="textTertiary"
+              style={{ marginTop: 18, marginBottom: 10 }}
+            >
+              MORE RESOURCES
+            </Typography>
+
+            <Pressable
+              onPress={() => {
+                onClose();
+                router.push('/faq');
+              }}
+              style={[
+                styles.resourceRow,
+                { borderColor: theme.colors.borderLight },
+              ]}
+            >
               <View
                 style={[
-                  styles.logoIcon,
+                  styles.resourceIconBox,
                   {
                     backgroundColor: theme.colors.surfaceElevated,
                     borderWidth: 1,
@@ -168,531 +438,86 @@ export function AppAboutModal({
                   },
                 ]}
               >
-                <AppIcon name="map-pin" size={18} color={theme.colors.accent} />
+                <AppIcon
+                  name="help-circle"
+                  size={15}
+                  color={theme.colors.accent}
+                />
               </View>
-              <View>
-                <View
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+              <View style={{ flex: 1 }}>
+                <Typography variant="caption" weight="bold" color="textPrimary">
+                  Frequently Asked Questions (FAQ)
+                </Typography>
+                <Typography
+                  variant="caption"
+                  color="textTertiary"
+                  style={{ fontSize: 11 }}
                 >
-                  <Typography
-                    variant="body"
-                    weight="extrabold"
-                    color="textPrimary"
-                  >
-                    {APP_NAME}
-                  </Typography>
-                  <View style={styles.versionBadge}>
-                    <Text style={styles.versionText}>v1.0.0</Text>
-                  </View>
-                </View>
-                <Typography variant="caption" color="textTertiary">
-                  {APP_TAGLINE}
+                  Answers to currency conversion, offline sync & debts
                 </Typography>
               </View>
-            </View>
-
-            <Pressable onPress={onClose} hitSlop={12} style={styles.closeBtn}>
-              <AppIcon name="x" size={18} color={theme.colors.textSecondary} />
+              <AppIcon
+                name="chevron-right"
+                size={14}
+                color={theme.colors.textTertiary}
+              />
             </Pressable>
-          </View>
 
-          {/* Tab Selector (Segmented Pill) */}
-          <View
-            style={[
-              styles.tabsContainer,
-              { borderBottomColor: theme.colors.border },
-            ]}
-          >
-            <View
+            <Pressable
+              onPress={() => {
+                onClose();
+                router.push('/(app)/profile/feedback');
+              }}
               style={[
-                styles.tabsSegment,
-                {
-                  backgroundColor: theme.colors.surfaceElevated,
-                },
+                styles.resourceRow,
+                { borderColor: theme.colors.borderLight },
               ]}
             >
-              <Pressable
-                onPress={() => {
-                  haptics.light();
-                  setActiveTab('about');
-                }}
+              <View
                 style={[
-                  styles.tabBtn,
-                  activeTab === 'about' && [
-                    styles.tabBtnActive,
-                    {
-                      backgroundColor: theme.colors.accent,
-                    },
-                  ],
+                  styles.resourceIconBox,
+                  { backgroundColor: 'rgba(234, 88, 12, 0.12)' },
                 ]}
               >
-                <AppIcon
-                  name="info"
-                  size={14}
-                  color={
-                    activeTab === 'about'
-                      ? theme.colors.accentOn
-                      : theme.colors.textTertiary
-                  }
-                />
-                <Text
-                  style={[
-                    styles.tabBtnText,
-                    {
-                      color:
-                        activeTab === 'about'
-                          ? theme.colors.accentOn
-                          : theme.colors.textSecondary,
-                    },
-                    activeTab === 'about' && { fontWeight: '800' },
-                  ]}
+                <AppIcon name="message-square" size={15} color="#EA580C" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Typography variant="caption" weight="bold" color="textPrimary">
+                  Submit Feedback or Bug Report
+                </Typography>
+                <Typography
+                  variant="caption"
+                  color="textTertiary"
+                  style={{ fontSize: 11 }}
                 >
-                  About {APP_NAME}
-                </Text>
-              </Pressable>
+                  Directly notify our engineering team
+                </Typography>
+              </View>
+              <AppIcon
+                name="chevron-right"
+                size={14}
+                color={theme.colors.textTertiary}
+              />
+            </Pressable>
 
-              <Pressable
-                onPress={() => {
-                  haptics.light();
-                  setActiveTab('support');
-                }}
-                style={[
-                  styles.tabBtn,
-                  activeTab === 'support' && [
-                    styles.tabBtnActive,
-                    {
-                      backgroundColor: theme.colors.accent,
-                    },
-                  ],
-                ]}
+            <View style={styles.supportResponseNote}>
+              <AppIcon
+                name="clock"
+                size={12}
+                color={theme.colors.textTertiary}
+              />
+              <Typography
+                variant="caption"
+                color="textTertiary"
+                style={{ fontSize: 11 }}
               >
-                <AppIcon
-                  name="life-buoy"
-                  size={14}
-                  color={
-                    activeTab === 'support'
-                      ? theme.colors.accentOn
-                      : theme.colors.textTertiary
-                  }
-                />
-                <Text
-                  style={[
-                    styles.tabBtnText,
-                    {
-                      color:
-                        activeTab === 'support'
-                          ? theme.colors.accentOn
-                          : theme.colors.textSecondary,
-                    },
-                    activeTab === 'support' && { fontWeight: '800' },
-                  ]}
-                >
-                  Help & Support
-                </Text>
-              </Pressable>
+                Average response time: within 24 hours
+              </Typography>
             </View>
           </View>
-
-          {/* Tab Content */}
-          <ScrollView
-            style={styles.modalScroll}
-            contentContainerStyle={styles.scrollContent}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-            bounces={true}
-          >
-            {activeTab === 'about' ? (
-              <View style={styles.aboutContainer}>
-                {/* Hero Pitch */}
-                <View
-                  style={[
-                    styles.pitchBox,
-                    {
-                      backgroundColor: theme.isDark
-                        ? 'rgba(255,255,255,0.03)'
-                        : '#F8FAFC',
-                      borderColor: theme.colors.borderLight,
-                    },
-                  ]}
-                >
-                  <Typography
-                    variant="bodySm"
-                    weight="bold"
-                    color="textPrimary"
-                    style={{ lineHeight: 22 }}
-                  >
-                    {APP_NAME} is the next-generation group expense operating
-                    system engineered specifically for travelers, friends,
-                    roommates, and expeditions worldwide.
-                  </Typography>
-                  <Typography
-                    variant="caption"
-                    color="textSecondary"
-                    style={{ lineHeight: 20, marginTop: 8 }}
-                  >
-                    We designed {APP_NAME} from the ground up to solve awkward
-                    money conversations on trips. It replaces error-prone
-                    spreadsheets with automated debt simplification, live
-                    foreign exchange conversion, offline-first reliability, and
-                    interactive geotagged travel maps.
-                  </Typography>
-                </View>
-
-                {/* Core Capabilities */}
-                <Typography
-                  variant="overline"
-                  color="textTertiary"
-                  style={{ marginTop: 18, marginBottom: 10 }}
-                >
-                  KEY CAPABILITIES
-                </Typography>
-
-                <View style={styles.featuresList}>
-                  {APP_FEATURES.map((item, idx) => (
-                    <View
-                      key={idx}
-                      style={[
-                        styles.featureCard,
-                        {
-                          backgroundColor: theme.isDark
-                            ? 'rgba(255,255,255,0.02)'
-                            : '#FFFFFF',
-                          borderColor: theme.colors.borderLight,
-                        },
-                      ]}
-                    >
-                      <View
-                        style={[
-                          styles.featureIconBadge,
-                          { backgroundColor: `${item.color}15` },
-                        ]}
-                      >
-                        <AppIcon
-                          name={item.icon as any}
-                          size={16}
-                          color={item.color}
-                        />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Typography
-                          variant="caption"
-                          weight="bold"
-                          color="textPrimary"
-                          style={{ fontSize: 13 }}
-                        >
-                          {item.title}
-                        </Typography>
-                        <Typography
-                          variant="caption"
-                          color="textSecondary"
-                          style={{ fontSize: 11, marginTop: 2, lineHeight: 16 }}
-                        >
-                          {item.desc}
-                        </Typography>
-                      </View>
-                    </View>
-                  ))}
-                </View>
-
-                {/* Company / Developer note */}
-                <View
-                  style={[
-                    styles.companyFooter,
-                    { borderTopColor: theme.colors.borderLight },
-                  ]}
-                >
-                  <Typography
-                    variant="caption"
-                    color="textTertiary"
-                    style={{ textAlign: 'center', fontSize: 11 }}
-                  >
-                    © {new Date().getFullYear()} {COMPANY_NAME}. All rights
-                    reserved.
-                  </Typography>
-                  <Typography
-                    variant="caption"
-                    color="textTertiary"
-                    style={{ textAlign: 'center', fontSize: 10, marginTop: 2 }}
-                  >
-                    Crafted with precision for explorers and travelers.
-                  </Typography>
-                </View>
-              </View>
-            ) : (
-              <View style={styles.supportContainer}>
-                {/* Support Email Card */}
-                <View
-                  style={[
-                    styles.supportCard,
-                    {
-                      backgroundColor: theme.isDark
-                        ? 'rgba(255,255,255,0.03)'
-                        : '#F8FAFC',
-                      borderColor: theme.colors.borderLight,
-                    },
-                  ]}
-                >
-                  <View style={styles.supportBadgeWrap}>
-                    <AppIcon name="mail" size={20} color="#4F46E5" />
-                  </View>
-                  <Typography
-                    variant="body"
-                    weight="extrabold"
-                    color="textPrimary"
-                    style={{ marginTop: 10 }}
-                  >
-                    Official Support Contact
-                  </Typography>
-                  <Typography
-                    variant="caption"
-                    color="textSecondary"
-                    style={{
-                      textAlign: 'center',
-                      marginTop: 4,
-                      lineHeight: 18,
-                    }}
-                  >
-                    Our engineering and customer support team is available to
-                    assist you with any questions, bug reports, or feature
-                    ideas.
-                  </Typography>
-
-                  <Pressable
-                    onPress={handleCopyEmail}
-                    style={({ pressed }) => [
-                      styles.emailDisplayPill,
-                      {
-                        backgroundColor: theme.isDark
-                          ? 'rgba(255, 255, 255, 0.05)'
-                          : '#FFFFFF',
-                        borderColor: copied
-                          ? '#10B981'
-                          : theme.colors.borderStrong,
-                      },
-                      pressed && { opacity: 0.8 },
-                    ]}
-                  >
-                    <AppIcon
-                      name="mail"
-                      size={16}
-                      color={theme.colors.accent}
-                    />
-                    <Text
-                      style={[
-                        styles.emailDisplayText,
-                        { color: theme.colors.textPrimary },
-                      ]}
-                      selectable
-                    >
-                      {SUPPORT_EMAIL}
-                    </Text>
-                    <View
-                      style={[
-                        styles.copyBadge,
-                        {
-                          backgroundColor: copied
-                            ? 'rgba(16, 185, 129, 0.15)'
-                            : theme.colors.surfaceElevated,
-                        },
-                      ]}
-                    >
-                      <AppIcon
-                        name={copied ? 'check' : 'copy'}
-                        size={11}
-                        color={
-                          copied ? theme.colors.positive : theme.colors.accent
-                        }
-                      />
-                      <Text
-                        style={[
-                          styles.copyBadgeText,
-                          {
-                            color: copied
-                              ? theme.colors.positive
-                              : theme.colors.accent,
-                          },
-                        ]}
-                      >
-                        {copied ? 'Copied' : 'Copy'}
-                      </Text>
-                    </View>
-                  </Pressable>
-
-                  <View style={styles.supportActionsRow}>
-                    <Pressable
-                      onPress={handleEmailSupport}
-                      style={({ pressed }) => [
-                        styles.primaryActionBtn,
-                        { backgroundColor: theme.colors.accent },
-                        pressed && { opacity: 0.8 },
-                      ]}
-                    >
-                      <AppIcon
-                        name="send"
-                        size={13}
-                        color={theme.colors.accentOn}
-                      />
-                      <Text
-                        style={[
-                          styles.primaryActionBtnText,
-                          { color: theme.colors.accentOn },
-                        ]}
-                      >
-                        Email Support
-                      </Text>
-                    </Pressable>
-
-                    <Pressable
-                      onPress={handleCopyEmail}
-                      style={({ pressed }) => [
-                        styles.secondaryActionBtn,
-                        {
-                          borderColor: theme.colors.borderStrong,
-                          backgroundColor: theme.colors.card,
-                        },
-                        pressed && { opacity: 0.8 },
-                      ]}
-                    >
-                      <AppIcon
-                        name={copied ? 'check' : 'copy'}
-                        size={13}
-                        color={copied ? '#10B981' : theme.colors.textPrimary}
-                      />
-                      <Text
-                        style={[
-                          styles.secondaryActionBtnText,
-                          {
-                            color: copied
-                              ? '#10B981'
-                              : theme.colors.textPrimary,
-                          },
-                        ]}
-                      >
-                        {copied ? 'Copied!' : 'Copy Email'}
-                      </Text>
-                    </Pressable>
-                  </View>
-                </View>
-
-                {/* Additional Support Resources */}
-                <Typography
-                  variant="overline"
-                  color="textTertiary"
-                  style={{ marginTop: 18, marginBottom: 10 }}
-                >
-                  MORE RESOURCES
-                </Typography>
-
-                <Pressable
-                  onPress={() => {
-                    onClose();
-                    router.push('/faq');
-                  }}
-                  style={[
-                    styles.resourceRow,
-                    { borderColor: theme.colors.borderLight },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.resourceIconBox,
-                      {
-                        backgroundColor: theme.colors.surfaceElevated,
-                        borderWidth: 1,
-                        borderColor: theme.colors.border,
-                      },
-                    ]}
-                  >
-                    <AppIcon
-                      name="help-circle"
-                      size={15}
-                      color={theme.colors.accent}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Typography
-                      variant="caption"
-                      weight="bold"
-                      color="textPrimary"
-                    >
-                      Frequently Asked Questions (FAQ)
-                    </Typography>
-                    <Typography
-                      variant="caption"
-                      color="textTertiary"
-                      style={{ fontSize: 11 }}
-                    >
-                      Answers to currency conversion, offline sync & debts
-                    </Typography>
-                  </View>
-                  <AppIcon
-                    name="chevron-right"
-                    size={14}
-                    color={theme.colors.textTertiary}
-                  />
-                </Pressable>
-
-                <Pressable
-                  onPress={() => {
-                    onClose();
-                    router.push('/(app)/profile/feedback');
-                  }}
-                  style={[
-                    styles.resourceRow,
-                    { borderColor: theme.colors.borderLight },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.resourceIconBox,
-                      { backgroundColor: 'rgba(234, 88, 12, 0.12)' },
-                    ]}
-                  >
-                    <AppIcon name="message-square" size={15} color="#EA580C" />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Typography
-                      variant="caption"
-                      weight="bold"
-                      color="textPrimary"
-                    >
-                      Submit Feedback or Bug Report
-                    </Typography>
-                    <Typography
-                      variant="caption"
-                      color="textTertiary"
-                      style={{ fontSize: 11 }}
-                    >
-                      Directly notify our engineering team
-                    </Typography>
-                  </View>
-                  <AppIcon
-                    name="chevron-right"
-                    size={14}
-                    color={theme.colors.textTertiary}
-                  />
-                </Pressable>
-
-                <View style={styles.supportResponseNote}>
-                  <AppIcon
-                    name="clock"
-                    size={12}
-                    color={theme.colors.textTertiary}
-                  />
-                  <Typography
-                    variant="caption"
-                    color="textTertiary"
-                    style={{ fontSize: 11 }}
-                  >
-                    Average response time: within 24 hours
-                  </Typography>
-                </View>
-              </View>
-            )}
-          </ScrollView>
-        </Card>
-      </View>
-    </Modal>
+        )}
+      </ScrollView>
+    </BottomSheet>
   );
 }
 

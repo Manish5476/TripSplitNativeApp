@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, Switch, StyleSheet, Alert } from 'react-native';
+import { View, Text, Switch, StyleSheet } from 'react-native';
 import { useTheme } from '../../../../../providers/ThemeProvider';
 import { Business } from '../../../../../types/local.types';
 import {
@@ -8,6 +8,7 @@ import {
   SectionHeader,
   StatusChip,
 } from '../../../../../components/ui';
+import { showConfirmDialog } from '../../../../../utils/dialog';
 import { getBusinessStatusDisplay } from '../../../../../utils/businessSelectors';
 
 interface SettingsTabProps {
@@ -38,18 +39,14 @@ export function SettingsTab({
       onToggleBusinessActive('active');
       return;
     }
-    Alert.alert(
-      'Pause Business?',
-      `${business.businessName} will be temporarily hidden from traveler search until you reactivate it.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Pause Business',
-          style: 'destructive',
-          onPress: () => onToggleBusinessActive('inactive'),
-        },
-      ],
-    );
+    showConfirmDialog({
+      title: 'Pause Business?',
+      message: `${business.businessName} will be temporarily hidden from traveler search until you reactivate it.`,
+      cancelLabel: 'Cancel',
+      confirmLabel: 'Pause Business',
+      destructive: true,
+      onConfirm: () => onToggleBusinessActive('inactive'),
+    });
   };
 
   return (

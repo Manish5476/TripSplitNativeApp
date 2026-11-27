@@ -5,7 +5,6 @@ import {
   ScrollView,
   TextInput,
   Pressable,
-  Alert,
   ActivityIndicator,
   RefreshControl,
   StyleSheet,
@@ -27,6 +26,7 @@ import {
   StatusChip,
 } from '../../../components/ui';
 import AppIcon from '../../../components/common/AppIcon';
+import { appAlert } from '../../../utils/dialog';
 import { formatAmount, formatDate } from '../../../utils/formatters';
 import { normalizeApiError } from '../../../utils/error';
 import {
@@ -126,10 +126,7 @@ export default function VendorPayoutsScreen() {
       haptics.success();
       showToast.success('Payout settings saved');
     } catch (err: any) {
-      Alert.alert(
-        'Could not save payout details',
-        normalizeApiError(err).message,
-      );
+      appAlert('Could not save payout details', normalizeApiError(err).message);
     }
   };
 

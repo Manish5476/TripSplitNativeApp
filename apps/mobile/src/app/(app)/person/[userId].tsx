@@ -13,7 +13,6 @@ import {
   Pressable,
   RefreshControl,
   Image,
-  Alert,
   Share,
   ActivityIndicator,
 } from 'react-native';
@@ -30,6 +29,7 @@ import {
   useSharedTrips,
 } from '../../../hooks/usePerson';
 import { useTheme } from '../../../providers/ThemeProvider';
+import { appAlert, showConfirmDialog } from '../../../utils/dialog';
 import { Badge } from '../../../components/ui/Badge';
 import { Card } from '../../../components/ui/Card';
 import { StatCard } from '../../../components/ui/StatCard';
@@ -810,32 +810,30 @@ export default function PersonDetailScreen() {
     const amount = formatCurrency(option.data?.amount || 0);
     switch (option.type) {
       case 'upi':
-        Alert.alert('UPI Payment', `${option.label} to ${personName}?`, [
-          { text: 'Open UPI', style: 'default' },
-          { text: 'Cancel', style: 'cancel' },
-        ]);
+        showConfirmDialog({
+          title: 'UPI Payment',
+          message: `${option.label} to ${personName}?`,
+          confirmLabel: 'Open UPI',
+          cancelLabel: 'Cancel',
+        });
         break;
       case 'remind':
-        Alert.alert(
-          'Reminder',
-          `Send payment reminder to ${personName} for ${amount}?`,
-          [
-            {
-              text: 'Send',
-              onPress: () => Alert.alert('Sent!', 'Reminder has been sent.'),
-            },
-            { text: 'Cancel', style: 'cancel' },
-          ],
-        );
+        showConfirmDialog({
+          title: 'Reminder',
+          message: `Send payment reminder to ${personName} for ${amount}?`,
+          confirmLabel: 'Send',
+          cancelLabel: 'Cancel',
+          onConfirm: () => appAlert('Sent!', 'Reminder has been sent.'),
+        });
         break;
       case 'cash':
-        Alert.alert('Mark as Paid', `Mark ${amount} as paid by cash?`, [
-          {
-            text: 'Yes',
-            onPress: () => Alert.alert('Done!', 'Marked as paid.'),
-          },
-          { text: 'Cancel', style: 'cancel' },
-        ]);
+        showConfirmDialog({
+          title: 'Mark as Paid',
+          message: `Mark ${amount} as paid by cash?`,
+          confirmLabel: 'Yes',
+          cancelLabel: 'Cancel',
+          onConfirm: () => appAlert('Done!', 'Marked as paid.'),
+        });
         break;
     }
   };

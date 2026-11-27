@@ -7,7 +7,6 @@ import {
   FlatList,
   TouchableOpacity,
   RefreshControl,
-  Alert,
   TextInput,
   Platform,
   useWindowDimensions,
@@ -31,6 +30,7 @@ import {
   useTrip,
 } from '../../../../../hooks';
 import { useAuthStore } from '../../../../../stores/auth.store';
+import { appAlert, showConfirmDialog } from '../../../../../utils/dialog';
 import { haptics } from '../../../../../utils/haptics';
 import { showToast } from '../../../../../utils/toast';
 import { getStopCoverImage } from '../../../../../utils/tripImage';
@@ -355,18 +355,14 @@ export default function StopDetailScreen() {
         archiveExpense(expenseId);
       }
     } else {
-      Alert.alert(
-        'Archive Expense',
-        'This will reverse all related balances. Are you sure?',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Archive',
-            style: 'destructive',
-            onPress: () => archiveExpense(expenseId),
-          },
-        ],
-      );
+      showConfirmDialog({
+        title: 'Archive Expense',
+        message: 'This will reverse all related balances. Are you sure?',
+        cancelLabel: 'Cancel',
+        confirmLabel: 'Archive',
+        destructive: true,
+        onConfirm: () => archiveExpense(expenseId),
+      });
     }
   };
 
@@ -386,10 +382,9 @@ export default function StopDetailScreen() {
     haptics.warning();
     const expenseCount = totalExpenses || expenses.length;
     if (expenseCount > 0) {
-      Alert.alert(
+      appAlert(
         'Cannot Delete Stop',
         `This stop has ${expenseCount} expense${expenseCount !== 1 ? 's' : ''}. To protect your trip financial balances, please delete all expenses in this stop first before deleting the stop.`,
-        [{ text: 'OK', style: 'default' }],
       );
       return;
     }
@@ -408,22 +403,22 @@ export default function StopDetailScreen() {
         );
       }
     } else {
-      Alert.alert('Delete Stop', confirmMsg, [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete Stop',
-          style: 'destructive',
-          onPress: () =>
-            deleteStop(
-              { tripId, stopId },
-              {
-                onSuccess: () => router.back(),
-                onError: (err: any) =>
-                  showToast.fromError(err, 'Failed to delete stop'),
-              },
-            ),
-        },
-      ]);
+      showConfirmDialog({
+        title: 'Delete Stop',
+        message: confirmMsg,
+        cancelLabel: 'Cancel',
+        confirmLabel: 'Delete Stop',
+        destructive: true,
+        onConfirm: () =>
+          deleteStop(
+            { tripId, stopId },
+            {
+              onSuccess: () => router.back(),
+              onError: (err: any) =>
+                showToast.fromError(err, 'Failed to delete stop'),
+            },
+          ),
+      });
     }
   };
 

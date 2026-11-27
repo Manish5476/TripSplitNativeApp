@@ -8,8 +8,6 @@ import {
   Platform,
   TextInput,
   RefreshControl,
-  Alert,
-  Modal,
   Pressable,
   Linking,
 } from 'react-native';
@@ -23,6 +21,8 @@ import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
 
+import { CenterDialog } from '../ui/CenterDialog';
+import { appAlert, showConfirmDialog } from '../../utils/dialog';
 import { TripHero } from './planner/TripHero';
 import { PremiumSegmentedTabs, TabItem } from './planner/PremiumSegmentedTabs';
 import { PlannerProgressCard } from './planner/PlannerProgressCard';
@@ -1758,9 +1758,9 @@ export default function PlannerTab({
           createBudgetReminder(
             { category: 'Overall', spentPercent: 80, month: new Date() },
             {
-              onSuccess: () => Alert.alert('Success', 'Budget reminder active'),
+              onSuccess: () => appAlert('Success', 'Budget reminder active'),
               onError: (err: any) =>
-                Alert.alert('Error', err.message || 'Failed to set reminder'),
+                appAlert('Error', err.message || 'Failed to set reminder'),
             },
           );
         }}
@@ -3183,14 +3183,14 @@ export default function PlannerTab({
                 contact={contact}
                 onEdit={() => openWizard('contact', contact)}
                 onDelete={() => {
-                  Alert.alert('Delete Contact', 'Are you sure?', [
-                    { text: 'Cancel', style: 'cancel' },
-                    {
-                      text: 'Delete',
-                      style: 'destructive',
-                      onPress: () => deleteContact(contact._id!),
-                    },
-                  ]);
+                  showConfirmDialog({
+                    title: 'Delete Contact',
+                    message: 'Are you sure?',
+                    cancelLabel: 'Cancel',
+                    confirmLabel: 'Delete',
+                    destructive: true,
+                    onConfirm: () => deleteContact(contact._id!),
+                  });
                 }}
                 onSetPrimary={() =>
                   setPrimaryContact({
@@ -3413,87 +3413,28 @@ export default function PlannerTab({
         />
       )}
 
-      {/* Activation Modal */}
-      <Modal visible={showActivationModal} transparent animationType="fade">
-        <View style={modalStyles(theme).overlay}>
-          <Animated.View
-            entering={ZoomIn.springify()}
-            style={[
-              modalStyles(theme).container,
-              { backgroundColor: theme.colors.surface },
-            ]}
-          >
-            <View
-              style={[
-                modalStyles(theme).iconCircle,
-                {
-                  backgroundColor: theme.colors.surfaceElevated,
-                  borderWidth: 1,
-                  borderColor: theme.colors.border,
-                },
-              ]}
-            >
-              <AppIcon name="zap" size={26} color={theme.colors.accent} />
-            </View>
-            <Text
-              style={[
-                modalStyles(theme).title,
-                { color: theme.colors.textPrimary },
-              ]}
-            >
-              Activate Your Trip
-            </Text>
-            <Text
-              style={[
-                modalStyles(theme).subtitle,
-                { color: theme.colors.textSecondary },
-              ]}
-            >
-              This will transition your itinerary into active mode and unlock
-              real-time trip alerts.
-            </Text>
-            <View style={modalStyles(theme).btnRow}>
-              <Pressable
-                onPress={() => setShowActivationModal(false)}
-                style={[
-                  modalStyles(theme).cancelBtn,
-                  { borderColor: theme.colors.border },
-                ]}
-              >
-                <Text
-                  style={[
-                    modalStyles(theme).cancelBtnText,
-                    { color: theme.colors.textSecondary },
-                  ]}
-                >
-                  Cancel
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={() => {
-                  haptics.medium();
-                  activateTrip();
-                  setShowActivationModal(false);
-                }}
-                style={[
-                  modalStyles(theme).confirmBtn,
-                  { backgroundColor: theme.colors.accent },
-                ]}
-              >
-                <AppIcon name="zap" size={14} color={theme.colors.accentOn} />
-                <Text
-                  style={[
-                    modalStyles(theme).confirmBtnText,
-                    { color: theme.colors.accentOn },
-                  ]}
-                >
-                  Activate Now
-                </Text>
-              </Pressable>
-            </View>
-          </Animated.View>
-        </View>
-      </Modal>
+      {/* Activation Dialog */}
+      <CenterDialog
+        visible={showActivationModal}
+        onClose={() => setShowActivationModal(false)}
+        title="Activate Your Trip"
+        description="This will transition your itinerary into active mode and unlock real-time trip alerts."
+        tone="default"
+        primaryAction={{
+          label: 'Activate Now',
+          variant: 'primary',
+          onPress: () => {
+            haptics.medium();
+            activateTrip();
+            setShowActivationModal(false);
+          },
+        }}
+        secondaryAction={{
+          label: 'Cancel',
+          onPress: () => setShowActivationModal(false),
+        }}
+        testID="planner-activation-dialog"
+      />
     </View>
   );
 }

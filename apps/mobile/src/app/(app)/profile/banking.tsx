@@ -8,7 +8,6 @@ import {
   StyleSheet,
   TextInput,
   ScrollView,
-  Alert,
   Platform,
   useWindowDimensions,
   Pressable,
@@ -19,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../providers/ThemeProvider';
 import { useAuthStore } from '../../../stores/auth.store';
 import { useUpdateBankingDetails } from '../../../hooks/useUsers';
+import { appAlert } from '../../../utils/dialog';
 import { haptics } from '../../../utils/haptics';
 import { GlassCard } from '../../../components/ui/GlassCard';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -70,7 +70,7 @@ export default function BankingScreen() {
         !bankName.trim() ||
         !accountHolderName.trim()
       ) {
-        Alert.alert(
+        appAlert(
           'Incomplete Bank Details',
           'Please fill all bank account fields if you wish to save bank details.',
         );
@@ -85,7 +85,7 @@ export default function BankingScreen() {
     }
 
     if (Object.keys(data).length === 0) {
-      Alert.alert(
+      appAlert(
         'Empty Details',
         'Please enter either a UPI ID or Bank Account details.',
       );
@@ -95,11 +95,11 @@ export default function BankingScreen() {
     updateBanking(data, {
       onSuccess: () => {
         haptics.success();
-        Alert.alert('Success', 'Banking details updated successfully.');
+        appAlert('Success', 'Banking details updated successfully.');
         router.back();
       },
       onError: (err: any) => {
-        Alert.alert('Error', err.message || 'Failed to update banking details');
+        appAlert('Error', err.message || 'Failed to update banking details');
       },
     });
   };

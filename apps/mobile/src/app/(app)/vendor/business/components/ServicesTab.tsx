@@ -178,7 +178,6 @@ export function ServicesTab({
         <SegmentedTabs<ServiceStatusFilter>
           activeKey={statusFilter}
           onChange={setStatusFilter}
-          style={{ marginHorizontal: -16 }}
           tabs={[
             { key: 'all', label: 'All', count: statusCounts.all },
             {

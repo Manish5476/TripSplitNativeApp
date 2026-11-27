@@ -8,14 +8,11 @@ import {
   StyleSheet,
   ScrollView,
   TextInput,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
   PressableStateCallbackType,
   useWindowDimensions,
-  Modal,
-  TouchableWithoutFeedback,
   Image,
   StatusBar,
 } from 'react-native';
@@ -42,8 +39,10 @@ import {
 } from '../../../../hooks/useTrips';
 import { useTheme } from '../../../../providers/ThemeProvider';
 import { useAuthStore } from '../../../../stores/auth.store';
+import { appAlert, showConfirmDialog } from '../../../../utils/dialog';
 import { haptics } from '../../../../utils/haptics';
 import { showToast } from '../../../../utils/toast';
+import { BottomSheet } from '../../../../components/ui/BottomSheet';
 import { GlassCard } from '../../../../components/ui/GlassCard';
 import { Badge } from '../../../../components/ui/Badge';
 import { isUserTripAdmin } from '../../../../utils/tripPermissions';
@@ -254,11 +253,11 @@ export default function TripSettingsScreen() {
       return;
     }
     if (!title.trim()) {
-      Alert.alert('Missing Title', 'Please enter a trip title');
+      appAlert('Missing Title', 'Please enter a trip title');
       return;
     }
     if (endDate < startDate) {
-      Alert.alert('Invalid Dates', 'End date must be after start date');
+      appAlert('Invalid Dates', 'End date must be after start date');
       return;
     }
 
@@ -311,25 +310,22 @@ export default function TripSettingsScreen() {
       return;
     }
 
-    Alert.alert(
-      'Archive Trip',
-      'This trip will be moved to the Archive tab and hidden from active lists. Are you sure?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Archive',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await archiveMutation.mutateAsync(id as string);
-              router.replace('/(app)/(tabs)/home');
-            } catch (e: any) {
-              showToast.fromError(e, 'Failed to Archive Trip');
-            }
-          },
-        },
-      ],
-    );
+    showConfirmDialog({
+      title: 'Archive Trip',
+      message:
+        'This trip will be moved to the Archive tab and hidden from active lists. Are you sure?',
+      cancelLabel: 'Cancel',
+      confirmLabel: 'Archive',
+      destructive: true,
+      onConfirm: async () => {
+        try {
+          await archiveMutation.mutateAsync(id as string);
+          router.replace('/(app)/(tabs)/home');
+        } catch (e: any) {
+          showToast.fromError(e, 'Failed to Archive Trip');
+        }
+      },
+    });
   };
 
   const handleUnarchive = async () => {
@@ -349,24 +345,19 @@ export default function TripSettingsScreen() {
       return;
     }
 
-    Alert.alert(
-      'Unarchive Trip',
-      'This trip will be restored to your active list. Are you sure?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Unarchive',
-          style: 'default',
-          onPress: async () => {
-            try {
-              await unarchiveMutation.mutateAsync(id as string);
-            } catch (e: any) {
-              showToast.fromError(e, 'Failed to Unarchive Trip');
-            }
-          },
-        },
-      ],
-    );
+    showConfirmDialog({
+      title: 'Unarchive Trip',
+      message: 'This trip will be restored to your active list. Are you sure?',
+      cancelLabel: 'Cancel',
+      confirmLabel: 'Unarchive',
+      onConfirm: async () => {
+        try {
+          await unarchiveMutation.mutateAsync(id as string);
+        } catch (e: any) {
+          showToast.fromError(e, 'Failed to Unarchive Trip');
+        }
+      },
+    });
   };
 
   const handleDeletePermanent = async () => {
@@ -394,25 +385,22 @@ export default function TripSettingsScreen() {
       return;
     }
 
-    Alert.alert(
-      'Delete Permanently',
-      'WARNING: This will permanently delete the trip and all its expenses. This action cannot be undone. Are you absolutely sure?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await deleteMutation.mutateAsync(id as string);
-              router.replace('/(app)/(tabs)/home');
-            } catch (e: any) {
-              showToast.fromError(e, 'Failed to Delete Trip');
-            }
-          },
-        },
-      ],
-    );
+    showConfirmDialog({
+      title: 'Delete Permanently',
+      message:
+        'WARNING: This will permanently delete the trip and all its expenses. This action cannot be undone. Are you absolutely sure?',
+      cancelLabel: 'Cancel',
+      confirmLabel: 'Delete',
+      destructive: true,
+      onConfirm: async () => {
+        try {
+          await deleteMutation.mutateAsync(id as string);
+          router.replace('/(app)/(tabs)/home');
+        } catch (e: any) {
+          showToast.fromError(e, 'Failed to Delete Trip');
+        }
+      },
+    });
   };
 
   const handleDateChange = (date: Date | undefined, isStart: boolean) => {
@@ -426,10 +414,9 @@ export default function TripSettingsScreen() {
       } else {
         // Ensure end date is not before start date
         if (isBefore(date, startDate)) {
-          Alert.alert(
+          appAlert(
             'Invalid Date',
             'End date must be after or equal to start date',
-            [{ text: 'OK' }],
           );
           return;
         }
@@ -452,100 +439,78 @@ export default function TripSettingsScreen() {
   }) => {
     const [tempDate, setTempDate] = useState(currentDate);
     return (
-      <Modal
-        transparent
-        animationType="fade"
+      <BottomSheet
         visible={true}
-        onRequestClose={onClose}
+        onClose={onClose}
+        title="Select Date"
+        snapPoints={['42%']}
+        scrollable={false}
+        testID="trip-settings-date-sheet"
       >
-        <TouchableWithoutFeedback onPress={onClose}>
-          <View style={styles.webModalOverlay}>
-            <TouchableWithoutFeedback>
-              <View
-                style={[
-                  styles.webModalContent,
-                  {
-                    backgroundColor: theme.colors.surface,
-                    borderColor: theme.colors.borderLight,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.webModalTitle,
-                    { color: theme.colors.textPrimary },
-                  ]}
-                >
-                  Select Date
-                </Text>
-                {/* @ts-ignore — web-only <input> element */}
-                <input
-                  type="date"
-                  value={format(tempDate, 'yyyy-MM-dd')}
-                  min={minDate ? format(minDate, 'yyyy-MM-dd') : undefined}
-                  onChange={(e: any) => {
-                    const newDate = new Date(e.target.value + 'T00:00:00');
-                    if (!isNaN(newDate.getTime())) setTempDate(newDate);
-                  }}
-                  style={{
-                    width: '100%',
-                    padding: 12,
-                    fontSize: 16,
-                    borderRadius: 12,
-                    border: `1px solid ${theme.colors.borderLight}`,
-                    color: theme.colors.textPrimary,
-                    backgroundColor: 'transparent',
-                    marginTop: 16,
-                    marginBottom: 16,
-                    outline: 'none',
-                    boxSizing: 'border-box',
-                  }}
-                />
-                <View style={styles.webModalActions}>
-                  <Pressable
-                    onPress={onClose}
-                    style={[
-                      styles.webModalBtn,
-                      { borderColor: theme.colors.borderLight },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.webModalBtnText,
-                        { color: theme.colors.textSecondary },
-                      ]}
-                    >
-                      Cancel
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => {
-                      onSave(tempDate);
-                      onClose();
-                    }}
-                    style={[
-                      styles.webModalBtn,
-                      {
-                        backgroundColor: theme.colors.primary,
-                        borderColor: theme.colors.primary,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.webModalBtnText,
-                        { color: theme.colors.textInverse },
-                      ]}
-                    >
-                      Save
-                    </Text>
-                  </Pressable>
-                </View>
-              </View>
-            </TouchableWithoutFeedback>
-          </View>
-        </TouchableWithoutFeedback>
-      </Modal>
+        {/* @ts-ignore — web-only <input> element */}
+        <input
+          type="date"
+          value={format(tempDate, 'yyyy-MM-dd')}
+          min={minDate ? format(minDate, 'yyyy-MM-dd') : undefined}
+          onChange={(e: any) => {
+            const newDate = new Date(e.target.value + 'T00:00:00');
+            if (!isNaN(newDate.getTime())) setTempDate(newDate);
+          }}
+          style={{
+            width: '100%',
+            padding: 12,
+            fontSize: 16,
+            borderRadius: 12,
+            border: `1px solid ${theme.colors.borderLight}`,
+            color: theme.colors.textPrimary,
+            backgroundColor: 'transparent',
+            marginTop: 16,
+            marginBottom: 16,
+            outline: 'none',
+            boxSizing: 'border-box',
+          }}
+        />
+        <View style={styles.webModalActions}>
+          <Pressable
+            onPress={onClose}
+            style={[
+              styles.webModalBtn,
+              { borderColor: theme.colors.borderLight },
+            ]}
+          >
+            <Text
+              style={[
+                styles.webModalBtnText,
+                { color: theme.colors.textSecondary },
+              ]}
+            >
+              Cancel
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              onSave(tempDate);
+              onClose();
+            }}
+            style={[
+              styles.webModalBtn,
+              {
+                backgroundColor: theme.colors.primary,
+                borderColor: theme.colors.primary,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.webModalBtnText,
+                { color: theme.colors.textInverse },
+              ]}
+            >
+              Save
+            </Text>
+          </Pressable>
+        </View>
+      </BottomSheet>
     );
   };
 
@@ -562,7 +527,7 @@ export default function TripSettingsScreen() {
         error?.response?.data?.message ||
         error?.message ||
         'Could not update role';
-      Alert.alert('Role Update Failed', msg);
+      appAlert('Role Update Failed', msg);
     }
   };
 
@@ -579,20 +544,16 @@ export default function TripSettingsScreen() {
       return;
     }
 
-    Alert.alert(
-      'Remove Member',
-      `Are you sure you want to remove ${userName} from this trip?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Remove',
-          style: 'destructive',
-          onPress: () => {
-            removeMember.mutate({ tripId: id as string, userId });
-          },
-        },
-      ],
-    );
+    showConfirmDialog({
+      title: 'Remove Member',
+      message: `Are you sure you want to remove ${userName} from this trip?`,
+      cancelLabel: 'Cancel',
+      confirmLabel: 'Remove',
+      destructive: true,
+      onConfirm: () => {
+        removeMember.mutate({ tripId: id as string, userId });
+      },
+    });
   };
 
   if (!trip && isLoading) {

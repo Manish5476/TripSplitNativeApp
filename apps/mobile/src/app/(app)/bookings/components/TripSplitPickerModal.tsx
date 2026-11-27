@@ -1,12 +1,7 @@
 import React from 'react';
-import {
-  View,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  Modal,
-} from 'react-native';
+import { View, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { useTheme } from '../../../../providers/ThemeProvider';
+import { BottomSheet } from '../../../../components/ui/BottomSheet';
 import { Typography } from '../../../../components/ui/Typography';
 import AppIcon from '../../../../components/common/AppIcon';
 import { haptics } from '../../../../utils/haptics';
@@ -27,154 +22,105 @@ export function TripSplitPickerModal({
   const theme = useTheme();
 
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
+      onClose={onClose}
+      title="Select Trip to Split Expense"
+      subtitle="Divide this booking cost equally or by custom shares"
+      snapPoints={['65%', '85%']}
+      scrollable={false}
+      testID="trip-split-picker-sheet"
     >
-      <View style={styles.modalOverlay}>
-        <View
-          style={[
-            styles.modalCard,
-            {
-              backgroundColor: theme.colors.card,
-              borderColor: theme.colors.borderLight,
-            },
-          ]}
-        >
-          {/* Modal Header */}
-          <View style={styles.modalHeader}>
-            <View>
-              <Typography
-                variant="body"
-                weight="bold"
-                style={{ color: theme.colors.textPrimary, fontSize: 16 }}
-              >
-                Select Trip to Split Expense
-              </Typography>
-              <Typography
-                variant="caption"
-                style={{
-                  color: theme.colors.textSecondary,
-                  marginTop: 2,
-                  fontSize: 11,
+      {/* Trip Selection List */}
+      <ScrollView style={styles.tripsList} showsVerticalScrollIndicator={false}>
+        {trips.length === 0 ? (
+          <View style={styles.emptyTrips}>
+            <AppIcon
+              name="compass"
+              size={32}
+              color={theme.colors.textTertiary}
+            />
+            <Typography
+              variant="caption"
+              style={{
+                color: theme.colors.textSecondary,
+                marginTop: 8,
+                textAlign: 'center',
+              }}
+            >
+              No active travel groups found. Create a trip first.
+            </Typography>
+          </View>
+        ) : (
+          trips.map((t: any) => {
+            const tripId = t._id || t.id;
+            return (
+              <TouchableOpacity
+                key={tripId}
+                activeOpacity={0.7}
+                style={[
+                  styles.tripItem,
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.borderLight,
+                  },
+                ]}
+                onPress={() => {
+                  haptics.medium();
+                  onSelectTrip(tripId);
                 }}
               >
-                Divide this luxury booking cost equally or by custom shares
-              </Typography>
-            </View>
-
-            <TouchableOpacity
-              onPress={() => {
-                haptics.light();
-                onClose();
-              }}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              style={[
-                styles.closeBtn,
-                { backgroundColor: theme.colors.surface },
-              ]}
-            >
-              <AppIcon name="x" size={16} color={theme.colors.textSecondary} />
-            </TouchableOpacity>
-          </View>
-
-          {/* Trip Selection List */}
-          <ScrollView
-            style={styles.tripsList}
-            showsVerticalScrollIndicator={false}
-          >
-            {trips.length === 0 ? (
-              <View style={styles.emptyTrips}>
-                <AppIcon
-                  name="compass"
-                  size={32}
-                  color={theme.colors.textTertiary}
-                />
-                <Typography
-                  variant="caption"
-                  style={{
-                    color: theme.colors.textSecondary,
-                    marginTop: 8,
-                    textAlign: 'center',
-                  }}
+                <View
+                  style={[
+                    styles.tripIconBox,
+                    { backgroundColor: theme.colors.primaryBg },
+                  ]}
                 >
-                  No active travel groups found. Create a trip first.
-                </Typography>
-              </View>
-            ) : (
-              trips.map((t: any) => {
-                const tripId = t._id || t.id;
-                return (
-                  <TouchableOpacity
-                    key={tripId}
-                    activeOpacity={0.7}
-                    style={[
-                      styles.tripItem,
-                      {
-                        backgroundColor: theme.colors.surface,
-                        borderColor: theme.colors.borderLight,
-                      },
-                    ]}
-                    onPress={() => {
-                      haptics.medium();
-                      onSelectTrip(tripId);
+                  <AppIcon
+                    name="compass"
+                    size={16}
+                    color={theme.colors.primary}
+                  />
+                </View>
+
+                <View style={{ flex: 1, marginLeft: 10 }}>
+                  <Typography
+                    variant="body"
+                    weight="bold"
+                    style={{
+                      color: theme.colors.textPrimary,
+                      fontSize: 14,
                     }}
+                    numberOfLines={1}
                   >
-                    <View
-                      style={[
-                        styles.tripIconBox,
-                        { backgroundColor: theme.colors.primaryBg },
-                      ]}
+                    {t.title || t.name}
+                  </Typography>
+                  {t.destination ? (
+                    <Typography
+                      variant="caption"
+                      style={{
+                        color: theme.colors.textSecondary,
+                        fontSize: 11,
+                        marginTop: 1,
+                      }}
+                      numberOfLines={1}
                     >
-                      <AppIcon
-                        name="compass"
-                        size={16}
-                        color={theme.colors.primary}
-                      />
-                    </View>
+                      {t.destination}
+                    </Typography>
+                  ) : null}
+                </View>
 
-                    <View style={{ flex: 1, marginLeft: 10 }}>
-                      <Typography
-                        variant="body"
-                        weight="bold"
-                        style={{
-                          color: theme.colors.textPrimary,
-                          fontSize: 14,
-                        }}
-                        numberOfLines={1}
-                      >
-                        {t.title || t.name}
-                      </Typography>
-                      {t.destination ? (
-                        <Typography
-                          variant="caption"
-                          style={{
-                            color: theme.colors.textSecondary,
-                            fontSize: 11,
-                            marginTop: 1,
-                          }}
-                          numberOfLines={1}
-                        >
-                          {t.destination}
-                        </Typography>
-                      ) : null}
-                    </View>
-
-                    <AppIcon
-                      name="chevron-right"
-                      size={16}
-                      color={theme.colors.textSecondary}
-                    />
-                  </TouchableOpacity>
-                );
-              })
-            )}
-          </ScrollView>
-        </View>
-      </View>
-    </Modal>
+                <AppIcon
+                  name="chevron-right"
+                  size={16}
+                  color={theme.colors.textSecondary}
+                />
+              </TouchableOpacity>
+            );
+          })
+        )}
+      </ScrollView>
+    </BottomSheet>
   );
 }
 

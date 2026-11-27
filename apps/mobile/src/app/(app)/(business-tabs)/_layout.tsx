@@ -1,17 +1,8 @@
 import React, { useContext, useMemo } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Platform,
-  Pressable,
-  TouchableOpacity,
-  useWindowDimensions,
-} from 'react-native';
+import { Platform, useWindowDimensions } from 'react-native';
 import { Tabs, useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { BusinessThemeScope, typeScale } from '@tripsplit/design-system';
+import { BusinessThemeScope } from '@tripsplit/design-system';
 import { useTheme } from '../../../providers/ThemeProvider';
 import {
   useAllVendorBookingRequests,
@@ -19,13 +10,14 @@ import {
 } from '../../../hooks/useLocal';
 import { classifyVendorInboxBookings } from '../../../utils/bookingHelpers';
 import { SidebarMenuContext } from '../(tabs)/_layout';
-import AppIcon from '../../../components/common/AppIcon';
-import { haptics } from '../../../utils/haptics';
+import {
+  BottomTabBar,
+  type BottomTabItem,
+} from '../../../components/ui/BottomTabBar';
 import type {
   BookingRequest,
   BusinessConversation,
 } from '../../../types/local.types';
-import type { Theme } from '../../../theme';
 
 interface BusinessTabNavItem {
   key: string;
@@ -75,7 +67,6 @@ const BUSINESS_TAB_ITEMS: BusinessTabNavItem[] = [
 
 export function BusinessBottomTabBar({ state, navigation }: BottomTabBarProps) {
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { onMenuPress } = useContext(SidebarMenuContext);
 
@@ -100,114 +91,59 @@ export function BusinessBottomTabBar({ state, navigation }: BottomTabBarProps) {
   }, [rawConversations]);
 
   const isWebDesktop = Platform.OS === 'web' && width > 768;
+
+  const activeKey = useMemo(() => {
+    const activeName = state.routes[state.index]?.name;
+    const match = BUSINESS_TAB_ITEMS.find(
+      item => activeName === item.routeName || activeName === item.altRouteName,
+    );
+    return match?.key ?? 'home';
+  }, [state.index, state.routes]);
+
+  const items: BottomTabItem<string>[] = useMemo(
+    () =>
+      BUSINESS_TAB_ITEMS.map(item => ({
+        key: item.key,
+        label: item.label,
+        icon: item.icon,
+        badge:
+          item.key === 'bookings' && pendingCount > 0
+            ? pendingCount
+            : item.key === 'inbox' && unreadInboxCount > 0
+              ? unreadInboxCount
+              : undefined,
+      })),
+    [pendingCount, unreadInboxCount],
+  );
+
   if (isWebDesktop) return null;
 
-  const bottomInset = Math.max(insets.bottom, 8);
-  const styles = tabStyles(theme, bottomInset);
-
   return (
-    <View style={styles.barWrapper}>
-      <View style={styles.barContainer}>
-        {onMenuPress && (
-          <TouchableOpacity
-            onPress={() => {
-              haptics.light();
-              onMenuPress();
-            }}
-            style={styles.menuBtn}
-            accessibilityLabel="Open navigation menu"
-            accessibilityRole="button"
-          >
-            <View style={styles.menuBtnInner}>
-              <AppIcon
-                name="menu"
-                size={20}
-                color={theme.colors.textSecondary}
-              />
-            </View>
-          </TouchableOpacity>
-        )}
-
-        <View style={styles.tabsRow}>
-          {BUSINESS_TAB_ITEMS.map(item => {
-            const activeName = state.routes[state.index]?.name;
-            const isFocused =
-              activeName === item.routeName || activeName === item.altRouteName;
-            const badge =
-              item.key === 'bookings' && pendingCount > 0
-                ? pendingCount
-                : item.key === 'inbox' && unreadInboxCount > 0
-                  ? unreadInboxCount
-                  : undefined;
-
-            const onPress = () => {
-              haptics.light();
-              const tabRoute = state.routes.find(
-                (r: { name: string | undefined }) =>
-                  r.name === item.routeName || r.name === item.altRouteName,
-              );
-              if (tabRoute) {
-                const event = navigation.emit({
-                  type: 'tabPress',
-                  target: tabRoute.key,
-                  canPreventDefault: true,
-                });
-                if (!isFocused && !event.defaultPrevented) {
-                  navigation.navigate(tabRoute.name);
-                }
-              }
-            };
-
-            return (
-              <Pressable
-                key={item.key}
-                onPress={onPress}
-                style={({ pressed }) => [
-                  styles.tabItem,
-                  pressed && styles.tabItemPressed,
-                ]}
-                accessibilityRole="button"
-                accessibilityState={{ selected: isFocused }}
-                accessibilityLabel={`${item.label} tab`}
-              >
-                <View style={styles.iconWrap}>
-                  <AppIcon
-                    name={item.icon as any}
-                    size={21}
-                    color={
-                      isFocused
-                        ? theme.colors.businessAccent
-                        : theme.colors.textTertiary
-                    }
-                  />
-                  {badge !== undefined && (
-                    <View style={styles.badge}>
-                      <Text style={styles.badgeText}>
-                        {badge > 99 ? '99+' : badge}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-                <Text
-                  style={[
-                    styles.tabText,
-                    {
-                      color: isFocused
-                        ? theme.colors.businessAccent
-                        : theme.colors.textTertiary,
-                      fontWeight: isFocused ? '700' : '500',
-                    },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {item.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
-    </View>
+    <BottomTabBar
+      items={items}
+      activeKey={activeKey}
+      onSelect={key => {
+        const item = BUSINESS_TAB_ITEMS.find(entry => entry.key === key);
+        if (!item) return;
+        const tabRoute = state.routes.find(
+          (r: { name: string | undefined }) =>
+            r.name === item.routeName || r.name === item.altRouteName,
+        );
+        if (tabRoute) {
+          const event = navigation.emit({
+            type: 'tabPress',
+            target: tabRoute.key,
+            canPreventDefault: true,
+          });
+          if (key !== activeKey && !event.defaultPrevented) {
+            navigation.navigate(tabRoute.name);
+          }
+        }
+      }}
+      onMenuPress={onMenuPress}
+      accentColor={theme.colors.businessAccent}
+      testID="business-bottom-tab-bar"
+    />
   );
 }
 
@@ -232,78 +168,4 @@ export default function BusinessTabLayout() {
       </Tabs>
     </BusinessThemeScope>
   );
-}
-
-function tabStyles(theme: Theme, bottomInset: number) {
-  return StyleSheet.create({
-    barWrapper: {
-      backgroundColor: theme.colors.background,
-      borderTopWidth: 1,
-      borderTopColor: theme.colors.border,
-      paddingBottom: bottomInset,
-    },
-    barContainer: {
-      width: '100%',
-      height: 58,
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingHorizontal: 8,
-    },
-    menuBtn: {
-      paddingHorizontal: 6,
-      height: '100%',
-      justifyContent: 'center',
-    },
-    menuBtnInner: {
-      width: 44,
-      height: 44,
-      borderRadius: 12,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    tabsRow: {
-      flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-around',
-      height: '100%',
-    },
-    tabItem: {
-      flex: 1,
-      alignItems: 'center',
-      justifyContent: 'center',
-      minHeight: 44,
-      gap: 3,
-    },
-    tabItemPressed: {
-      opacity: 0.72,
-    },
-    iconWrap: {
-      position: 'relative',
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    tabText: {
-      ...typeScale.micro,
-    },
-    badge: {
-      position: 'absolute',
-      top: -4,
-      right: -9,
-      minWidth: 16,
-      height: 16,
-      borderRadius: 8,
-      backgroundColor: theme.colors.negative,
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingHorizontal: 3,
-      borderWidth: 1.5,
-      borderColor: theme.colors.background,
-    },
-    badgeText: {
-      color: theme.colors.white,
-      fontSize: 9,
-      fontWeight: '700',
-    },
-  });
 }

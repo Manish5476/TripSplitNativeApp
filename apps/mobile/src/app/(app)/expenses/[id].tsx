@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  Alert,
   Platform,
   useWindowDimensions,
   Pressable,
@@ -14,7 +13,6 @@ import {
 import { router, useLocalSearchParams, Redirect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { format } from 'date-fns';
-import { LinearGradient } from 'expo-linear-gradient';
 
 import { useTheme } from '../../../providers/ThemeProvider';
 import { useResponsive } from '../../../hooks/useResponsive';
@@ -29,6 +27,7 @@ import {
 } from '../../../hooks';
 import { useAuthStore } from '../../../stores/auth.store';
 import { haptics } from '../../../utils/haptics';
+import { appAlert, showConfirmDialog } from '../../../utils/dialog';
 import { safeFormatCurrency } from '../../../utils/formatters';
 
 import { GlobalBackground } from '../../../components/ui/GlobalBackground';
@@ -119,70 +118,56 @@ export default function ExpenseDetailScreen() {
 
   const handleArchive = () => {
     haptics.warning();
-    Alert.alert(
-      'Archive Expense',
-      'This expense will be moved to the archive and removed from active balances.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Archive',
-          style: 'destructive',
-          onPress: () => {
-            archiveExpense(id, {
-              onSuccess: () => {
-                haptics.success();
-                router.back();
-              },
-            });
+    showConfirmDialog({
+      title: 'Archive Expense',
+      message:
+        'This expense will be moved to the archive and removed from active balances.',
+      confirmLabel: 'Archive',
+      destructive: true,
+      onConfirm: () => {
+        archiveExpense(id, {
+          onSuccess: () => {
+            haptics.success();
+            router.back();
           },
-        },
-      ],
-    );
+        });
+      },
+    });
   };
 
   const handleUnarchive = () => {
     haptics.medium();
-    Alert.alert(
-      'Unarchive Expense',
-      'This expense will be restored and its balances re-applied.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Unarchive',
-          onPress: () => {
-            unarchiveExpense(id, {
-              onSuccess: () => {
-                haptics.success();
-                refetch();
-              },
-            });
+    showConfirmDialog({
+      title: 'Unarchive Expense',
+      message: 'This expense will be restored and its balances re-applied.',
+      confirmLabel: 'Unarchive',
+      onConfirm: () => {
+        unarchiveExpense(id, {
+          onSuccess: () => {
+            haptics.success();
+            refetch();
           },
-        },
-      ],
-    );
+        });
+      },
+    });
   };
 
   const handleDelete = () => {
     haptics.warning();
-    Alert.alert(
-      'Delete Permanently',
-      'This action cannot be undone. Are you sure?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => {
-            deletePermanent(id, {
-              onSuccess: () => {
-                haptics.success();
-                router.back();
-              },
-            });
+    showConfirmDialog({
+      title: 'Delete Permanently',
+      message: 'This action cannot be undone. Are you sure?',
+      confirmLabel: 'Delete',
+      destructive: true,
+      onConfirm: () => {
+        deletePermanent(id, {
+          onSuccess: () => {
+            haptics.success();
+            router.back();
           },
-        },
-      ],
-    );
+        });
+      },
+    });
   };
 
   const handleMarkPaid = (userId: string) => {
@@ -193,7 +178,7 @@ export default function ExpenseDetailScreen() {
         onSuccess: (data?: { isFullySettled?: boolean }) => {
           haptics.success();
           if (data?.isFullySettled) {
-            Alert.alert('All Settled!', 'This expense is now fully settled.');
+            appAlert('All Settled!', 'This expense is now fully settled.');
           }
           refetch();
         },
@@ -220,45 +205,55 @@ export default function ExpenseDetailScreen() {
 
   if (isLoading) {
     return (
-      <GlobalBackground>
-        <View style={styles.centerBox}>
-          <GlobalLoader
-            variant="inline"
-            size="large"
-            color={theme.colors.primary}
-          />
-          <Text
-            style={[styles.loadingText, { color: theme.colors.textSecondary }]}
-          >
-            Loading expense details...
-          </Text>
-        </View>
-      </GlobalBackground>
+      <View
+        style={[styles.centerBox, { backgroundColor: theme.colors.background }]}
+      >
+        <GlobalLoader
+          variant="inline"
+          size="large"
+          color={theme.colors.accent}
+        />
+        <Text
+          style={[styles.loadingText, { color: theme.colors.textSecondary }]}
+        >
+          Loading expense details...
+        </Text>
+      </View>
     );
   }
 
   if (!expense) {
     return (
-      <GlobalBackground>
-        <View style={styles.centerBox}>
-          <View style={styles.errorIconWrap}>
-            <AppIcon name="alert-circle" size={44} color="#EF4444" />
-          </View>
-          <Text
-            style={[styles.errorTitle, { color: theme.colors.textPrimary }]}
-          >
-            Expense Not Found
-          </Text>
-          <Text
-            style={[styles.errorSub, { color: theme.colors.textSecondary }]}
-          >
-            The expense you're looking for doesn't exist or has been deleted.
-          </Text>
-          <Pressable onPress={handleBack} style={styles.errorBackBtn}>
-            <Text style={styles.errorBackBtnText}>Go Back</Text>
-          </Pressable>
+      <View
+        style={[styles.centerBox, { backgroundColor: theme.colors.background }]}
+      >
+        <View style={styles.errorIconWrap}>
+          <AppIcon
+            name="alert-circle"
+            size={44}
+            color={theme.colors.negative}
+          />
         </View>
-      </GlobalBackground>
+        <Text style={[styles.errorTitle, { color: theme.colors.textPrimary }]}>
+          Expense Not Found
+        </Text>
+        <Text style={[styles.errorSub, { color: theme.colors.textSecondary }]}>
+          The expense you're looking for doesn't exist or has been deleted.
+        </Text>
+        <Pressable
+          onPress={handleBack}
+          style={[
+            styles.errorBackBtn,
+            { backgroundColor: theme.colors.accent },
+          ]}
+        >
+          <Text
+            style={[styles.errorBackBtnText, { color: theme.colors.accentOn }]}
+          >
+            Go Back
+          </Text>
+        </Pressable>
+      </View>
     );
   }
 
@@ -273,7 +268,7 @@ export default function ExpenseDetailScreen() {
 
   return (
     <KeyboardAvoidingView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: theme.colors.background }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -384,17 +379,25 @@ export default function ExpenseDetailScreen() {
           {/* ======================================================== */}
           <View style={[styles.bentoColumn, isDesktop && { flex: 1.15 }]}>
             {/* Executive Amount Hero Card */}
-            <LinearGradient
-              colors={['#0F172A', '#1E1B4B', '#1E293B']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.heroCard}
+            <View
+              style={[
+                styles.heroCard,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.border,
+                  borderWidth: 1,
+                },
+              ]}
             >
               <View style={styles.heroTopRow}>
                 <View
                   style={[
                     styles.categoryIconWrap,
-                    { backgroundColor: `${categoryConfig.color}25` },
+                    {
+                      backgroundColor: theme.colors.surfaceElevated,
+                      borderColor: theme.colors.border,
+                      borderWidth: 1,
+                    },
                   ]}
                 >
                   <AppIcon
@@ -407,10 +410,19 @@ export default function ExpenseDetailScreen() {
                   <View
                     style={[
                       styles.categoryBadge,
-                      { backgroundColor: 'rgba(255,255,255,0.12)' },
+                      {
+                        backgroundColor: theme.colors.surfaceElevated,
+                        borderColor: theme.colors.border,
+                        borderWidth: 1,
+                      },
                     ]}
                   >
-                    <Text style={styles.categoryBadgeText}>
+                    <Text
+                      style={[
+                        styles.categoryBadgeText,
+                        { color: theme.colors.textSecondary },
+                      ]}
+                    >
                       {categoryConfig.label}
                     </Text>
                   </View>
@@ -418,26 +430,44 @@ export default function ExpenseDetailScreen() {
                     <View
                       style={[
                         styles.statusBadge,
-                        { backgroundColor: 'rgba(113,113,122,0.3)' },
+                        {
+                          backgroundColor: theme.colors.surfaceElevated,
+                          borderColor: theme.colors.border,
+                          borderWidth: 1,
+                        },
                       ]}
                     >
-                      <Text style={styles.statusBadgeText}>Archived</Text>
+                      <Text
+                        style={[
+                          styles.statusBadgeText,
+                          { color: theme.colors.textSecondary },
+                        ]}
+                      >
+                        Archived
+                      </Text>
                     </View>
                   ) : isSettled ? (
                     <View
                       style={[
                         styles.statusBadge,
-                        { backgroundColor: 'rgba(16,185,129,0.25)' },
+                        {
+                          backgroundColor: theme.colors.successBg,
+                          borderColor: theme.colors.positive,
+                          borderWidth: 1,
+                        },
                       ]}
                     >
                       <View
                         style={[
                           styles.statusDot,
-                          { backgroundColor: '#10B981' },
+                          { backgroundColor: theme.colors.positive },
                         ]}
                       />
                       <Text
-                        style={[styles.statusBadgeText, { color: '#10B981' }]}
+                        style={[
+                          styles.statusBadgeText,
+                          { color: theme.colors.positive },
+                        ]}
                       >
                         Settled
                       </Text>
@@ -446,17 +476,24 @@ export default function ExpenseDetailScreen() {
                     <View
                       style={[
                         styles.statusBadge,
-                        { backgroundColor: 'rgba(245,158,11,0.25)' },
+                        {
+                          backgroundColor: theme.colors.warningBg,
+                          borderColor: theme.colors.warning,
+                          borderWidth: 1,
+                        },
                       ]}
                     >
                       <View
                         style={[
                           styles.statusDot,
-                          { backgroundColor: '#F59E0B' },
+                          { backgroundColor: theme.colors.warning },
                         ]}
                       />
                       <Text
-                        style={[styles.statusBadgeText, { color: '#F59E0B' }]}
+                        style={[
+                          styles.statusBadgeText,
+                          { color: theme.colors.warning },
+                        ]}
                       >
                         Pending
                       </Text>
@@ -465,14 +502,34 @@ export default function ExpenseDetailScreen() {
                 </View>
               </View>
 
-              <Text style={styles.heroExpenseTitle}>{expense.title}</Text>
+              <Text
+                style={[
+                  styles.heroExpenseTitle,
+                  { color: theme.colors.textPrimary },
+                ]}
+              >
+                {expense.title}
+              </Text>
 
               {/* Large High-Contrast Amount Box */}
               <View style={styles.amountDisplayBlock}>
-                <Text style={styles.amountCurrencyLabel}>
+                <Text
+                  style={[
+                    styles.amountCurrencyLabel,
+                    { color: theme.colors.accent },
+                  ]}
+                >
                   {expense.localCurrency}
                 </Text>
-                <Text style={styles.amountMainValue}>
+                <Text
+                  style={[
+                    styles.amountMainValue,
+                    {
+                      color: theme.colors.textPrimary,
+                      fontVariant: ['tabular-nums'],
+                    },
+                  ]}
+                >
                   {safeFormatCurrency(expense.amountLocal)}
                 </Text>
               </View>
@@ -482,9 +539,14 @@ export default function ExpenseDetailScreen() {
                   <AppIcon
                     name="refresh-cw"
                     size={12}
-                    color="rgba(255,255,255,0.6)"
+                    color={theme.colors.textTertiary}
                   />
-                  <Text style={styles.foreignConversionText}>
+                  <Text
+                    style={[
+                      styles.foreignConversionText,
+                      { color: theme.colors.textSecondary },
+                    ]}
+                  >
                     ≈ {safeFormatCurrency(expense.amountBase)}{' '}
                     {expense.baseCurrency} (Rate: {expense.exchangeRateUsed})
                   </Text>
@@ -494,29 +556,45 @@ export default function ExpenseDetailScreen() {
               {/* Settlement Progress Strip */}
               <View style={styles.progressSection}>
                 <View style={styles.progressLabelRow}>
-                  <Text style={styles.progressLabel}>Settlement Progress</Text>
-                  <Text style={styles.progressValueText}>
+                  <Text
+                    style={[
+                      styles.progressLabel,
+                      { color: theme.colors.textSecondary },
+                    ]}
+                  >
+                    Settlement Progress
+                  </Text>
+                  <Text
+                    style={[
+                      styles.progressValueText,
+                      { color: theme.colors.textPrimary },
+                    ]}
+                  >
                     {paidSplits} of {totalSplits} Paid (
                     {settlementProgress.toFixed(0)}%)
                   </Text>
                 </View>
-                <View style={styles.progressBarTrack}>
-                  <LinearGradient
-                    colors={
-                      settlementProgress === 100
-                        ? ['#10B981', '#059669']
-                        : ['#38BDF8', '#2563EB']
-                    }
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
+                <View
+                  style={[
+                    styles.progressBarTrack,
+                    { backgroundColor: theme.colors.surfaceElevated },
+                  ]}
+                >
+                  <View
                     style={[
                       styles.progressBarFill,
-                      { width: `${settlementProgress}%` },
+                      {
+                        width: `${settlementProgress}%`,
+                        backgroundColor:
+                          settlementProgress === 100
+                            ? theme.colors.positive
+                            : theme.colors.accent,
+                      },
                     ]}
                   />
                 </View>
               </View>
-            </LinearGradient>
+            </View>
 
             {/* Split Distribution Matrix Tile */}
             <View
@@ -986,26 +1064,7 @@ function createStyles(theme: Theme) {
       borderRadius: 18,
       backgroundColor: theme.colors.surface,
       borderWidth: 1,
-      borderColor: theme.isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
-
-      ...Platform.select({
-        web: {
-          boxShadow: '0 2px 10px rgba(0,0,0,0.03)',
-        } as any,
-
-        default: {
-          shadowColor: '#000',
-
-          shadowOffset: {
-            width: 0,
-            height: 4,
-          },
-
-          shadowOpacity: 0.1,
-          shadowRadius: 10,
-          elevation: 4,
-        },
-      }),
+      borderColor: theme.colors.border,
     },
     desktopHeaderInner: {
       maxWidth: 1300,
@@ -1060,26 +1119,7 @@ function createStyles(theme: Theme) {
       borderRadius: 22,
       padding: 20,
       borderWidth: 1,
-      borderColor: theme.isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
-
-      ...Platform.select({
-        web: {
-          boxShadow: '0 4px 16px rgba(0,0,0,0.02)',
-        } as any,
-
-        default: {
-          shadowColor: '#000',
-
-          shadowOffset: {
-            width: 0,
-            height: 4,
-          },
-
-          shadowOpacity: 0.1,
-          shadowRadius: 10,
-          elevation: 4,
-        },
-      }),
+      borderColor: theme.colors.border,
     },
     tileHeader: {
       flexDirection: 'row',
@@ -1097,25 +1137,6 @@ function createStyles(theme: Theme) {
     heroCard: {
       borderRadius: 24,
       padding: 24,
-
-      ...Platform.select({
-        web: {
-          boxShadow: '0 8px 30px rgba(15, 23, 42, 0.15)',
-        } as any,
-
-        default: {
-          shadowColor: '#000',
-
-          shadowOffset: {
-            width: 0,
-            height: 4,
-          },
-
-          shadowOpacity: 0.1,
-          shadowRadius: 10,
-          elevation: 4,
-        },
-      }),
     },
     heroTopRow: {
       flexDirection: 'row',
@@ -1250,7 +1271,7 @@ function createStyles(theme: Theme) {
       padding: 12,
       borderRadius: 16,
       borderWidth: 1,
-      borderColor: 'rgba(15,23,42,0.04)',
+      borderColor: theme.colors.border,
     },
     splitLeft: {
       flexDirection: 'row',

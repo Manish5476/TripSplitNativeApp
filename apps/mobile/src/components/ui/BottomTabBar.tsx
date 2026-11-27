@@ -1,301 +1,236 @@
-// src/components/navigation/BottomTabBar.tsx
-import React, { useState, useEffect, useCallback } from 'react';
+import React from 'react';
 import {
-  View,
-  TouchableOpacity,
+  Pressable,
+  StyleProp,
   StyleSheet,
-  Platform,
   Text,
+  TouchableOpacity,
+  View,
+  ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-} from 'react-native-reanimated';
 
-import AppIcon from '../common/AppIcon';
 import { useTheme } from '../../providers/ThemeProvider';
 import { haptics } from '../../utils/haptics';
+import AppIcon from '../common/AppIcon';
 
-export interface BottomTabBarProps {
-  state: {
-    index: number;
-    routes: Array<{ key: string; name: string; params?: any }>;
-  };
-  descriptors: Record<string, { options: any }>;
-  navigation: {
-    emit: (event: {
-      type: string;
-      target: string;
-      canPreventDefault?: boolean;
-    }) => { defaultPrevented: boolean };
-    navigate: (name: string, params?: any) => void;
-  };
+export interface BottomTabItem<K extends string = string> {
+  key: K;
+  label: string;
+  icon: string;
+  badge?: number;
+  accessibilityLabel?: string;
 }
 
-const TAB_BAR_HEIGHT = 70;
-const FAB_SIZE = 60;
+export interface BottomTabBarProps<K extends string = string> {
+  items: BottomTabItem<K>[];
+  activeKey: K;
+  onSelect: (key: K) => void;
+  onMenuPress?: () => void;
+  accentColor?: string;
+  floating?: boolean;
+  style?: StyleProp<ViewStyle>;
+  testID?: string;
+}
 
-export function BottomTabBar({
-  state,
-  descriptors,
-  navigation,
-}: BottomTabBarProps) {
+/**
+ * Canonical mobile BottomTabBar shared across traveler and business shells.
+ * Uses solid background surface, hairline top border, 44px+ touch targets,
+ * crisp 11.5px labels with bolder active weight, and unread badge indicators.
+ */
+export function BottomTabBar<K extends string = string>({
+  items,
+  activeKey,
+  onSelect,
+  onMenuPress,
+  accentColor,
+  floating = false,
+  style,
+  testID = 'bottom-tab-bar',
+}: BottomTabBarProps<K>) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-
-  const [isVisible, setIsVisible] = useState(true);
-  const translateY = useSharedValue(0);
-  const fabScale = useSharedValue(1);
-
-  const iconMap: {
-    [key: string]: {
-      icon: React.ComponentProps<typeof AppIcon>['name'];
-      label: string;
-    };
-  } = {
-    home: { icon: 'home', label: 'Home' },
-    trips: { icon: 'map', label: 'Trips' },
-    expenses: { icon: 'credit-card', label: 'Expenses' },
-    budget: { icon: 'pie-chart', label: 'Budget' },
-    profile: { icon: 'user', label: 'Profile' },
-  };
-
-  useEffect(() => {
-    // Keep tab bar persistently visible
-    setIsVisible(true);
-  }, [state.index]);
-
-  useEffect(() => {
-    translateY.value = withSpring(
-      isVisible ? 0 : TAB_BAR_HEIGHT + (insets.bottom || 20) + 20,
-      {
-        damping: 18,
-        stiffness: 150,
-      },
-    );
-  }, [isVisible, insets.bottom]);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: translateY.value }],
-  }));
-
-  const handleFabPress = () => {
-    fabScale.value = withSpring(0.9, { damping: 15, stiffness: 400 }, () => {
-      fabScale.value = withSpring(1);
-    });
-    navigation.navigate('quick-actions');
-    haptics.heavy();
-  };
-
-  const fabAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: fabScale.value }],
-  }));
-
-  const toggleVisibility = useCallback(() => {
-    setIsVisible(prev => !prev);
-    haptics.light();
-  }, []);
+  const resolvedAccent = accentColor ?? theme.colors.accent;
+  const bottomInset = Math.max(insets.bottom, 8);
 
   return (
-    <>
-      {/* Show/Hide Toggle Button */}
-      {!isVisible && (
-        <TouchableOpacity
-          onPress={toggleVisibility}
-          style={[styles.showButton, { bottom: (insets.bottom || 10) + 5 }]}
-        >
-          <View
-            style={[
-              styles.showButtonGlass,
-              {
-                backgroundColor: theme.colors.surface,
-                borderWidth: 1,
-                borderColor: theme.colors.border,
-              },
-            ]}
+    <View
+      testID={testID}
+      accessibilityRole="tablist"
+      style={[
+        styles.barWrapper,
+        floating && styles.floatingWrapper,
+        {
+          backgroundColor: theme.colors.background,
+          borderTopColor: theme.colors.border,
+          paddingBottom: bottomInset,
+        },
+        style,
+      ]}
+    >
+      <View style={styles.barContainer}>
+        {onMenuPress ? (
+          <TouchableOpacity
+            onPress={() => {
+              haptics.light();
+              onMenuPress();
+            }}
+            style={styles.menuBtn}
+            accessibilityLabel="Open navigation menu"
+            accessibilityRole="button"
+            testID={`${testID}-menu`}
           >
-            <AppIcon
-              name="chevron-up"
-              size={20}
-              color={theme.colors.textSecondary}
-            />
-          </View>
-        </TouchableOpacity>
-      )}
+            <View style={styles.menuBtnInner}>
+              <AppIcon
+                name="menu"
+                size={20}
+                color={theme.colors.textSecondary}
+              />
+            </View>
+          </TouchableOpacity>
+        ) : null}
 
-      {/* Main Pill Bar */}
-      <Animated.View
-        style={[
-          styles.wrapper,
-          { paddingBottom: insets.bottom || 20 },
-          animatedStyle,
-        ]}
-      >
-        <View
-          style={[
-            styles.pillContainer,
-            {
-              backgroundColor: theme.colors.surface,
-              borderWidth: 1,
-              borderColor: theme.colors.border,
-            },
-          ]}
-        >
-          {state.routes.map((route, index) => {
-            const { options } = descriptors[route.key];
-            const isFocused = state.index === index;
-
-            if (route.name === 'create')
-              return <View key={route.key} style={styles.fabPlaceholder} />;
-
-            const config = iconMap[route.name];
-            if (!config) return null;
+        <View style={styles.tabsRow}>
+          {items.map(item => {
+            const isFocused = item.key === activeKey;
+            const tint = isFocused ? resolvedAccent : theme.colors.textTertiary;
 
             return (
-              <TouchableOpacity
-                key={route.key}
-                accessibilityRole="button"
-                accessibilityState={isFocused ? { selected: true } : {}}
+              <Pressable
+                key={String(item.key)}
                 onPress={() => {
-                  const event = navigation.emit({
-                    type: 'tabPress',
-                    target: route.key,
-                    canPreventDefault: true,
-                  });
-                  if (!isFocused && !event.defaultPrevented) {
-                    navigation.navigate(route.name);
-                    haptics.medium();
-                  }
+                  haptics.light();
+                  onSelect(item.key);
                 }}
-                style={styles.tabItem}
+                style={({ pressed }) => [
+                  styles.tabItem,
+                  pressed && styles.tabItemPressed,
+                ]}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: isFocused }}
+                accessibilityLabel={
+                  item.accessibilityLabel ?? `${item.label} tab`
+                }
+                testID={`${testID}-tab-${String(item.key)}`}
               >
-                <AppIcon
-                  name={config.icon}
-                  size={isFocused ? 22 : 20}
-                  color={
-                    isFocused ? theme.colors.accent : theme.colors.textTertiary
-                  }
-                />
+                <View style={styles.iconWrap}>
+                  <AppIcon name={item.icon as any} size={21} color={tint} />
+                  {typeof item.badge === 'number' && item.badge > 0 ? (
+                    <View
+                      style={[
+                        styles.badge,
+                        {
+                          backgroundColor: theme.colors.negative,
+                          borderColor: theme.colors.background,
+                        },
+                      ]}
+                      testID={`${testID}-badge-${String(item.key)}`}
+                    >
+                      <Text style={styles.badgeText}>
+                        {item.badge > 99 ? '99+' : String(item.badge)}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+
                 <Text
                   style={[
-                    styles.label,
+                    styles.tabText,
                     {
-                      color: isFocused
-                        ? theme.colors.accent
-                        : theme.colors.textTertiary,
+                      color: tint,
+                      fontWeight: isFocused ? '700' : '500',
                     },
-                    isFocused && styles.labelFocused,
                   ]}
+                  numberOfLines={1}
                 >
-                  {config.label}
+                  {item.label}
                 </Text>
-              </TouchableOpacity>
+              </Pressable>
             );
           })}
         </View>
-
-        {/* 
-                   FAB - Nested properly inside the pill container using `position: 'absolute'`.
-                   `alignSelf: 'center'` ensures it centers horizontally.
-                   `bottom: 0` paired with `translateY(-50%)` ensures perfect vertical center regardless of device padding or height.
-                */}
-        <View
-          style={[
-            styles.fabContainer,
-            { bottom: (insets.bottom || 20) + (TAB_BAR_HEIGHT - FAB_SIZE) / 2 },
-          ]}
-        >
-          <Animated.View style={fabAnimatedStyle}>
-            <TouchableOpacity
-              activeOpacity={0.9}
-              style={[
-                styles.fab,
-                {
-                  backgroundColor: theme.colors.accent,
-                  borderColor: theme.colors.background,
-                },
-              ]}
-              onPress={handleFabPress}
-            >
-              <AppIcon name="plus" size={28} color={theme.colors.accentOn} />
-            </TouchableOpacity>
-          </Animated.View>
-        </View>
-      </Animated.View>
-    </>
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrapper: {
+  barWrapper: {
+    width: '100%',
+    borderTopWidth: 1,
+  },
+  floatingWrapper: {
     position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,
-    alignItems: 'center',
+    zIndex: 1000,
   },
-  pillContainer: {
+  barContainer: {
+    width: '100%',
+    height: 58,
     flexDirection: 'row',
-    height: TAB_BAR_HEIGHT,
-    borderRadius: 35,
     alignItems: 'center',
-    justifyContent: 'space-around',
-    width: '92%',
-    maxWidth: 460,
     paddingHorizontal: 8,
-    position: 'relative', // Essential for absolute positioning of FAB
   },
-  tabItem: {
+  menuBtn: {
+    paddingHorizontal: 4,
+    height: '100%',
+    justifyContent: 'center',
+  },
+  menuBtnInner: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabsRow: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-around',
     height: '100%',
-    gap: 8,
   },
-  label: {
-    fontSize: 14,
-    fontWeight: '600',
+  tabItem: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
+    paddingVertical: 4,
+    gap: 3,
   },
-  labelFocused: {
+  tabItemPressed: {
+    opacity: 0.72,
+  },
+  iconWrap: {
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabText: {
+    fontSize: 11.5,
+    lineHeight: 14,
+    letterSpacing: -0.1,
+    includeFontPadding: false,
+  },
+  badge: {
+    position: 'absolute',
+    top: -4,
+    right: -9,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+    borderWidth: 1.5,
+  },
+  badgeText: {
+    color: '#FFFFFF',
+    fontSize: 9,
     fontWeight: '700',
   },
-  fabPlaceholder: {
-    width: FAB_SIZE * 0.8,
-  },
-  fabContainer: {
-    position: 'absolute',
-    alignSelf: 'center', // Perfect horizontal centering
-    zIndex: 10,
-    // bottom is calculated dynamically with the correct insets in the component props
-  },
-  fab: {
-    width: FAB_SIZE,
-    height: FAB_SIZE,
-    borderRadius: FAB_SIZE / 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-    borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.2)',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 10,
-  },
-  showButton: {
-    position: 'absolute',
-    alignSelf: 'center',
-    zIndex: 1,
-  },
-  showButtonGlass: {
-    width: 44,
-    height: 32,
-    borderRadius: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
 });
+
+export default BottomTabBar;

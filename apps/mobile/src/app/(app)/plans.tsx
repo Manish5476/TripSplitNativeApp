@@ -6,20 +6,20 @@ import {
   ScrollView,
   Pressable,
   Platform,
-  Alert,
   ActivityIndicator,
-  Modal,
   Linking,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../providers/ThemeProvider';
 import AppIcon from '../../components/common/AppIcon';
+import { BottomSheet } from '../../components/ui/BottomSheet';
 import { GlassCard } from '../../components/ui/GlassCard';
 import { GlobalBackground } from '../../components/ui/GlobalBackground';
 import { useEntitlements, usePublicPlans } from '../../hooks/useEntitlements';
 import { subscriptionApi } from '../../services/api/subscription.api';
 import { IPlan } from '../../types/subscription.types';
+import { appAlert, showConfirmDialog } from '../../utils/dialog';
 import { haptics } from '../../utils/haptics';
 import { showToast } from '../../utils/toast';
 
@@ -67,7 +67,7 @@ export default function PlansScreen() {
   // Open checkout review sheet
   const handleOpenCheckout = (plan: IPlan) => {
     if (plan.key === currentPlanKey) {
-      Alert.alert('Current Plan', `You are already enjoying the ${plan.name}.`);
+      appAlert('Current Plan', `You are already enjoying the ${plan.name}.`);
       return;
     }
     haptics.selection();
@@ -115,14 +115,14 @@ export default function PlansScreen() {
       haptics.success();
       setCheckoutPlan(null);
 
-      Alert.alert(
+      appAlert(
         'Plan Activated! 🌟',
         `Your membership has been upgraded to ${checkoutPlan.name}. Your enhanced group size, AI receipts, and analytics are ready.`,
         [{ text: 'Awesome', onPress: () => router.back() }],
       );
     } catch (err: any) {
       haptics.error();
-      Alert.alert(
+      appAlert(
         'Purchase Error',
         err?.message || 'Unable to process purchase. Please try again.',
       );
@@ -134,39 +134,35 @@ export default function PlansScreen() {
   // Cancel subscription handler
   const handleCancelSubscription = () => {
     haptics.warning();
-    Alert.alert(
-      'Cancel Auto-Renew?',
-      `Your ${entitlements?.plan?.name || 'Pro'} membership benefits will remain active until ${formatPeriodDate(
+    showConfirmDialog({
+      title: 'Cancel Auto-Renew?',
+      message: `Your ${entitlements?.plan?.name || 'Pro'} membership benefits will remain active until ${formatPeriodDate(
         entitlements?.subscription?.currentPeriodEnd,
       )}. You will not be charged again.`,
-      [
-        { text: 'Keep Plan', style: 'cancel' },
-        {
-          text: 'Cancel Subscription',
-          style: 'destructive',
-          onPress: async () => {
-            setIsCanceling(true);
-            try {
-              await subscriptionApi.cancelSubscription();
-              await refetchEntitlements();
-              haptics.success();
-              showToast.success(
-                'Auto-Renew Cancelled',
-                'Your access remains active until the end of your billing cycle.',
-              );
-            } catch (err: any) {
-              haptics.error();
-              Alert.alert(
-                'Cancellation Error',
-                err?.message || 'Unable to cancel subscription.',
-              );
-            } finally {
-              setIsCanceling(false);
-            }
-          },
-        },
-      ],
-    );
+      cancelLabel: 'Keep Plan',
+      confirmLabel: 'Cancel Subscription',
+      destructive: true,
+      onConfirm: async () => {
+        setIsCanceling(true);
+        try {
+          await subscriptionApi.cancelSubscription();
+          await refetchEntitlements();
+          haptics.success();
+          showToast.success(
+            'Auto-Renew Cancelled',
+            'Your access remains active until the end of your billing cycle.',
+          );
+        } catch (err: any) {
+          haptics.error();
+          appAlert(
+            'Cancellation Error',
+            err?.message || 'Unable to cancel subscription.',
+          );
+        } finally {
+          setIsCanceling(false);
+        }
+      },
+    });
   };
 
   return (
@@ -1052,293 +1048,237 @@ export default function PlansScreen() {
         </View>
       </ScrollView>
 
-      {/* Checkout Order Summary Modal */}
-      <Modal
+      {/* Checkout Order Summary Sheet */}
+      <BottomSheet
         visible={!!checkoutPlan}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setCheckoutPlan(null)}
+        onClose={() => setCheckoutPlan(null)}
+        title="Order Review"
+        subtitle="Confirm your membership selection"
+        snapPoints={['75%', '92%']}
+        scrollable={true}
+        testID="plan-checkout-sheet"
       >
-        <View style={styles.modalOverlay}>
-          <Pressable
-            style={styles.modalDismiss}
-            onPress={() => setCheckoutPlan(null)}
-          />
-          <View
-            style={[
-              styles.checkoutSheet,
-              { backgroundColor: theme.colors.surface },
-            ]}
-          >
-            {/* Sheet Header */}
+        {checkoutPlan && (
+          <View style={styles.sheetBody}>
+            {/* Plan Summary Row */}
             <View
               style={[
-                styles.checkoutSheetHeader,
-                { borderBottomColor: theme.colors.borderLight },
+                styles.summaryCard,
+                {
+                  backgroundColor: `${theme.colors.primary}0D`,
+                  borderColor: `${theme.colors.primary}25`,
+                },
               ]}
             >
-              <View>
-                <Text
+              <View style={styles.summaryCardLeft}>
+                <View
                   style={[
-                    styles.sheetTitle,
-                    { color: theme.colors.textPrimary },
+                    styles.planIconWrap,
+                    { backgroundColor: `${theme.colors.primary}20` },
                   ]}
                 >
-                  Order Review
-                </Text>
+                  <AppIcon
+                    name="award"
+                    size={22}
+                    color={theme.colors.primary}
+                  />
+                </View>
+                <View>
+                  <Text
+                    style={[
+                      styles.summaryPlanName,
+                      { color: theme.colors.textPrimary },
+                    ]}
+                  >
+                    {checkoutPlan.name}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.summaryBillingInterval,
+                      { color: theme.colors.textSecondary },
+                    ]}
+                  >
+                    {billingCycle === 'year'
+                      ? 'Billed annually'
+                      : 'Billed monthly'}
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            {/* Price Breakdown */}
+            <View
+              style={[
+                styles.breakdownCard,
+                { borderColor: theme.colors.borderLight },
+              ]}
+            >
+              <View style={styles.breakdownRow}>
                 <Text
                   style={[
-                    styles.sheetSubtitle,
+                    styles.breakdownLabel,
                     { color: theme.colors.textSecondary },
                   ]}
                 >
-                  Confirm your membership selection
+                  Base Subscription
                 </Text>
-              </View>
-              <Pressable
-                onPress={() => setCheckoutPlan(null)}
-                style={({ pressed }) => [
-                  styles.closeSheetBtn,
-                  pressed && { opacity: 0.7 },
-                ]}
-              >
-                <AppIcon name="x" size={20} color={theme.colors.textPrimary} />
-              </Pressable>
-            </View>
-
-            {checkoutPlan && (
-              <ScrollView
-                style={styles.sheetBody}
-                showsVerticalScrollIndicator={false}
-              >
-                {/* Plan Summary Row */}
-                <View
-                  style={[
-                    styles.summaryCard,
-                    {
-                      backgroundColor: `${theme.colors.primary}0D`,
-                      borderColor: `${theme.colors.primary}25`,
-                    },
-                  ]}
-                >
-                  <View style={styles.summaryCardLeft}>
-                    <View
-                      style={[
-                        styles.planIconWrap,
-                        { backgroundColor: `${theme.colors.primary}20` },
-                      ]}
-                    >
-                      <AppIcon
-                        name="award"
-                        size={22}
-                        color={theme.colors.primary}
-                      />
-                    </View>
-                    <View>
-                      <Text
-                        style={[
-                          styles.summaryPlanName,
-                          { color: theme.colors.textPrimary },
-                        ]}
-                      >
-                        {checkoutPlan.name}
-                      </Text>
-                      <Text
-                        style={[
-                          styles.summaryBillingInterval,
-                          { color: theme.colors.textSecondary },
-                        ]}
-                      >
-                        {billingCycle === 'year'
-                          ? 'Billed annually'
-                          : 'Billed monthly'}
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-
-                {/* Price Breakdown */}
-                <View
-                  style={[
-                    styles.breakdownCard,
-                    { borderColor: theme.colors.borderLight },
-                  ]}
-                >
-                  <View style={styles.breakdownRow}>
-                    <Text
-                      style={[
-                        styles.breakdownLabel,
-                        { color: theme.colors.textSecondary },
-                      ]}
-                    >
-                      Base Subscription
-                    </Text>
-                    <Text
-                      style={[
-                        styles.breakdownValue,
-                        { color: theme.colors.textPrimary },
-                      ]}
-                    >
-                      {currency === 'INR'
-                        ? `₹${billingCycle === 'year' ? checkoutPlan.pricing.yearlyAmount || Math.round(checkoutPlan.pricing.amount * 0.8 * 12) : checkoutPlan.pricing.amount}`
-                        : `$${billingCycle === 'year' ? checkoutPlan.pricing.tiers?.USD?.yearlyAmount || 39.99 : checkoutPlan.pricing.tiers?.USD?.amount || 4.99}`}
-                    </Text>
-                  </View>
-
-                  {billingCycle === 'year' && (
-                    <View style={styles.breakdownRow}>
-                      <Text
-                        style={[
-                          styles.breakdownLabel,
-                          { color: theme.colors.success },
-                        ]}
-                      >
-                        Annual Discount (20% OFF)
-                      </Text>
-                      <Text
-                        style={[
-                          styles.breakdownValue,
-                          { color: theme.colors.success },
-                        ]}
-                      >
-                        Included
-                      </Text>
-                    </View>
-                  )}
-
-                  <View style={styles.breakdownRow}>
-                    <Text
-                      style={[
-                        styles.breakdownLabel,
-                        { color: theme.colors.textSecondary },
-                      ]}
-                    >
-                      Estimated Taxes (GST)
-                    </Text>
-                    <Text
-                      style={[
-                        styles.breakdownValue,
-                        { color: theme.colors.textSecondary },
-                      ]}
-                    >
-                      Included
-                    </Text>
-                  </View>
-
-                  <View
-                    style={[
-                      styles.breakdownDivider,
-                      { backgroundColor: theme.colors.borderLight },
-                    ]}
-                  />
-
-                  <View style={styles.breakdownRow}>
-                    <Text
-                      style={[
-                        styles.totalLabel,
-                        { color: theme.colors.textPrimary },
-                      ]}
-                    >
-                      Total Due Today
-                    </Text>
-                    <Text
-                      style={[
-                        styles.totalValue,
-                        { color: theme.colors.primary },
-                      ]}
-                    >
-                      {currency === 'INR'
-                        ? `₹${billingCycle === 'year' ? checkoutPlan.pricing.yearlyAmount || Math.round(checkoutPlan.pricing.amount * 0.8 * 12) : checkoutPlan.pricing.amount}`
-                        : `$${billingCycle === 'year' ? checkoutPlan.pricing.tiers?.USD?.yearlyAmount || 39.99 : checkoutPlan.pricing.tiers?.USD?.amount || 4.99}`}
-                    </Text>
-                  </View>
-                </View>
-
-                {/* Trust Badges */}
-                <View style={styles.trustBadgesRow}>
-                  <View style={styles.trustBadgeItem}>
-                    <AppIcon
-                      name="lock"
-                      size={13}
-                      color={theme.colors.success}
-                    />
-                    <Text
-                      style={[
-                        styles.trustBadgeText,
-                        { color: theme.colors.textSecondary },
-                      ]}
-                    >
-                      256-Bit SSL Encryption
-                    </Text>
-                  </View>
-                  <View style={styles.trustBadgeItem}>
-                    <AppIcon
-                      name="check-circle"
-                      size={13}
-                      color={theme.colors.success}
-                    />
-                    <Text
-                      style={[
-                        styles.trustBadgeText,
-                        { color: theme.colors.textSecondary },
-                      ]}
-                    >
-                      Instant Activation
-                    </Text>
-                  </View>
-                  <View style={styles.trustBadgeItem}>
-                    <AppIcon
-                      name="refresh-cw"
-                      size={13}
-                      color={theme.colors.success}
-                    />
-                    <Text
-                      style={[
-                        styles.trustBadgeText,
-                        { color: theme.colors.textSecondary },
-                      ]}
-                    >
-                      Cancel Anytime
-                    </Text>
-                  </View>
-                </View>
-
-                {/* Confirm & Checkout Button */}
-                <Pressable
-                  disabled={isProcessingCheckout}
-                  onPress={handleConfirmCheckout}
-                  style={({ pressed }) => [
-                    styles.confirmCheckoutBtn,
-                    { backgroundColor: theme.colors.primary },
-                    pressed && { opacity: 0.9 },
-                  ]}
-                >
-                  {isProcessingCheckout ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                  ) : (
-                    <View style={styles.confirmBtnContent}>
-                      <AppIcon name="shield" size={16} color="#FFFFFF" />
-                      <Text style={styles.confirmCheckoutBtnText}>
-                        Proceed to Secure Checkout
-                      </Text>
-                    </View>
-                  )}
-                </Pressable>
-
                 <Text
                   style={[
-                    styles.legalDisclaimer,
-                    { color: theme.colors.textTertiary },
+                    styles.breakdownValue,
+                    { color: theme.colors.textPrimary },
                   ]}
                 >
-                  By confirming, you agree to our Terms of Service and Privacy
-                  Policy. Subscriptions auto-renew until cancelled in settings.
+                  {currency === 'INR'
+                    ? `₹${billingCycle === 'year' ? checkoutPlan.pricing.yearlyAmount || Math.round(checkoutPlan.pricing.amount * 0.8 * 12) : checkoutPlan.pricing.amount}`
+                    : `$${billingCycle === 'year' ? checkoutPlan.pricing.tiers?.USD?.yearlyAmount || 39.99 : checkoutPlan.pricing.tiers?.USD?.amount || 4.99}`}
                 </Text>
-              </ScrollView>
-            )}
+              </View>
+
+              {billingCycle === 'year' && (
+                <View style={styles.breakdownRow}>
+                  <Text
+                    style={[
+                      styles.breakdownLabel,
+                      { color: theme.colors.success },
+                    ]}
+                  >
+                    Annual Discount (20% OFF)
+                  </Text>
+                  <Text
+                    style={[
+                      styles.breakdownValue,
+                      { color: theme.colors.success },
+                    ]}
+                  >
+                    Included
+                  </Text>
+                </View>
+              )}
+
+              <View style={styles.breakdownRow}>
+                <Text
+                  style={[
+                    styles.breakdownLabel,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  Estimated Taxes (GST)
+                </Text>
+                <Text
+                  style={[
+                    styles.breakdownValue,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  Included
+                </Text>
+              </View>
+
+              <View
+                style={[
+                  styles.breakdownDivider,
+                  { backgroundColor: theme.colors.borderLight },
+                ]}
+              />
+
+              <View style={styles.breakdownRow}>
+                <Text
+                  style={[
+                    styles.totalLabel,
+                    { color: theme.colors.textPrimary },
+                  ]}
+                >
+                  Total Due Today
+                </Text>
+                <Text
+                  style={[styles.totalValue, { color: theme.colors.primary }]}
+                >
+                  {currency === 'INR'
+                    ? `₹${billingCycle === 'year' ? checkoutPlan.pricing.yearlyAmount || Math.round(checkoutPlan.pricing.amount * 0.8 * 12) : checkoutPlan.pricing.amount}`
+                    : `$${billingCycle === 'year' ? checkoutPlan.pricing.tiers?.USD?.yearlyAmount || 39.99 : checkoutPlan.pricing.tiers?.USD?.amount || 4.99}`}
+                </Text>
+              </View>
+            </View>
+
+            {/* Trust Badges */}
+            <View style={styles.trustBadgesRow}>
+              <View style={styles.trustBadgeItem}>
+                <AppIcon name="lock" size={13} color={theme.colors.success} />
+                <Text
+                  style={[
+                    styles.trustBadgeText,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  256-Bit SSL Encryption
+                </Text>
+              </View>
+              <View style={styles.trustBadgeItem}>
+                <AppIcon
+                  name="check-circle"
+                  size={13}
+                  color={theme.colors.success}
+                />
+                <Text
+                  style={[
+                    styles.trustBadgeText,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  Instant Activation
+                </Text>
+              </View>
+              <View style={styles.trustBadgeItem}>
+                <AppIcon
+                  name="refresh-cw"
+                  size={13}
+                  color={theme.colors.success}
+                />
+                <Text
+                  style={[
+                    styles.trustBadgeText,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  Cancel Anytime
+                </Text>
+              </View>
+            </View>
+
+            {/* Confirm & Checkout Button */}
+            <Pressable
+              disabled={isProcessingCheckout}
+              onPress={handleConfirmCheckout}
+              style={({ pressed }) => [
+                styles.confirmCheckoutBtn,
+                { backgroundColor: theme.colors.primary },
+                pressed && { opacity: 0.9 },
+              ]}
+            >
+              {isProcessingCheckout ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <View style={styles.confirmBtnContent}>
+                  <AppIcon name="shield" size={16} color="#FFFFFF" />
+                  <Text style={styles.confirmCheckoutBtnText}>
+                    Proceed to Secure Checkout
+                  </Text>
+                </View>
+              )}
+            </Pressable>
+
+            <Text
+              style={[
+                styles.legalDisclaimer,
+                { color: theme.colors.textTertiary },
+              ]}
+            >
+              By confirming, you agree to our Terms of Service and Privacy
+              Policy. Subscriptions auto-renew until cancelled in settings.
+            </Text>
           </View>
-        </View>
-      </Modal>
+        )}
+      </BottomSheet>
     </View>
   );
 }

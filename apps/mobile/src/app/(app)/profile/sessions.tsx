@@ -5,7 +5,6 @@ import {
   View,
   StyleSheet,
   Platform,
-  Alert,
   useWindowDimensions,
   ScrollView,
   RefreshControl,
@@ -15,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../providers/ThemeProvider';
 import { useAuthStore } from '../../../stores/auth.store';
 import { authApi, Session } from '../../../services/api/auth.api';
+import { appAlert, showConfirmDialog } from '../../../utils/dialog';
 import { GlassCard } from '../../../components/ui/GlassCard';
 import { GlobalBackground } from '../../../components/ui/GlobalBackground';
 import { Typography } from '../../../components/ui/Typography';
@@ -128,7 +128,7 @@ export default function ActiveSessionsScreen() {
         throw new Error(res.message || 'Failed to fetch sessions');
       }
     } catch (error: any) {
-      Alert.alert('Error', error.message || 'Could not load active sessions.');
+      appAlert('Error', error.message || 'Could not load active sessions.');
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -140,61 +140,46 @@ export default function ActiveSessionsScreen() {
   }, []);
 
   const handleLogoutSession = async (token: string) => {
-    Alert.alert(
-      'Revoke Session',
-      'Are you sure you want to sign out of this device?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Sign Out',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              setActionLoading(token);
-              const res = await authApi.logout(token);
-              if (res.success) {
-                setSessions(prev => prev.filter(s => s.token !== token));
-              } else {
-                throw new Error(res.message);
-              }
-            } catch (error: any) {
-              Alert.alert(
-                'Error',
-                error.message || 'Failed to revoke session.',
-              );
-            } finally {
-              setActionLoading(null);
-            }
-          },
-        },
-      ],
-    );
+    showConfirmDialog({
+      title: 'Revoke Session',
+      message: 'Are you sure you want to sign out of this device?',
+      confirmLabel: 'Sign Out',
+      destructive: true,
+      onConfirm: async () => {
+        try {
+          setActionLoading(token);
+          const res = await authApi.logout(token);
+          if (res.success) {
+            setSessions(prev => prev.filter(s => s.token !== token));
+          } else {
+            throw new Error(res.message);
+          }
+        } catch (error: any) {
+          appAlert('Error', error.message || 'Failed to revoke session.');
+        } finally {
+          setActionLoading(null);
+        }
+      },
+    });
   };
 
   const handleLogoutAll = () => {
-    Alert.alert(
-      'Sign out of all other devices',
-      'Are you sure you want to log out from ALL devices? You will need to log in again on those devices.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Sign Out All',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              setActionLoading('all');
-              await logoutAll();
-            } catch (error: any) {
-              Alert.alert(
-                'Error',
-                error.message || 'Failed to sign out all devices.',
-              );
-              setActionLoading(null);
-            }
-          },
-        },
-      ],
-    );
+    showConfirmDialog({
+      title: 'Sign out of all other devices',
+      message:
+        'Are you sure you want to log out from ALL devices? You will need to log in again on those devices.',
+      confirmLabel: 'Sign Out All',
+      destructive: true,
+      onConfirm: async () => {
+        try {
+          setActionLoading('all');
+          await logoutAll();
+        } catch (error: any) {
+          appAlert('Error', error.message || 'Failed to sign out all devices.');
+          setActionLoading(null);
+        }
+      },
+    });
   };
 
   const renderHeader = () => (

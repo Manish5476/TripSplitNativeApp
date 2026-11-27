@@ -1,5 +1,11 @@
 // app/(app)/(tabs)/finance.tsx
-import React, { useState, useCallback, useMemo, useEffect } from 'react';
+import React, {
+  useState,
+  useCallback,
+  useMemo,
+  useEffect,
+  useRef,
+} from 'react';
 import {
   View,
   Text,
@@ -549,6 +555,16 @@ export default function FinanceDashboard() {
   const [activeTab, setActiveTab] = useState('Overview');
   const [includeTripExpenses, setIncludeTripExpenses] = useState(false);
   const [month, setMonth] = useState<string>(currentYM);
+  const scrollViewRef = useRef<ScrollView>(null);
+  const tabScrollOffsetsRef = useRef<Record<string, number>>({});
+
+  useEffect(() => {
+    const savedOffset = tabScrollOffsetsRef.current[activeTab] ?? 0;
+    const frame = requestAnimationFrame(() => {
+      scrollViewRef.current?.scrollTo({ y: savedOffset, animated: false });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [activeTab]);
 
   const {
     data: dashboard,
@@ -766,7 +782,13 @@ export default function FinanceDashboard() {
 
       {/* ─── Content ─── */}
       <ScrollView
+        ref={scrollViewRef}
         style={styles.scroll}
+        scrollEventThrottle={16}
+        onScroll={event => {
+          tabScrollOffsetsRef.current[activeTab] =
+            event.nativeEvent.contentOffset.y;
+        }}
         contentContainerStyle={[
           styles.scrollContent,
           isDesktop && styles.desktopScrollContent,

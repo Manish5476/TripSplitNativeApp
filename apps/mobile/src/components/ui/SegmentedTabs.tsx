@@ -1,21 +1,23 @@
 import React from 'react';
 import {
-  View,
-  Text,
-  ScrollView,
+  Platform,
   Pressable,
-  StyleSheet,
   StyleProp,
+  StyleSheet,
+  Text,
+  View,
   ViewStyle,
 } from 'react-native';
+
 import { useTheme } from '../../providers/ThemeProvider';
 import { haptics } from '../../utils/haptics';
 import AppIcon from '../common/AppIcon';
+import { ScrollableTabs } from './ScrollableTabs';
 
 export interface SegmentedTabItem<K extends string = string> {
   key: K;
   label: string;
-  count?: number;
+  count?: number | string;
   icon?: string;
 }
 
@@ -25,12 +27,22 @@ export interface SegmentedTabsProps<K extends string = string> {
   onChange: (key: K) => void;
   moreLabel?: string;
   onMorePress?: () => void;
+  variant?: 'pill' | 'underline';
+  size?: 'sm' | 'md' | 'lg';
+  accentColor?: string;
+  hapticFeedback?: boolean;
   style?: StyleProp<ViewStyle>;
+  contentContainerStyle?: StyleProp<ViewStyle>;
+  testID?: string;
 }
 
+const isLucideIconName = (icon?: string): boolean =>
+  typeof icon === 'string' && icon.length > 2 && !icon.includes(' ');
+
 /**
- * Scrollable segmented tab strip with visible solid active pill and optional overflow "More" sheet trigger.
- * Prevents horizontal tab overflow on narrow mobile viewports.
+ * Equal-width segmented tab control for 2-4 primary tabs inside a solid capsule.
+ * Automatically delegates to ScrollableTabs when 5+ tabs or an overflow action is provided
+ * so labels never clip or wrap awkwardly on narrow mobile screens.
  */
 export function SegmentedTabs<K extends string = string>({
   tabs,
@@ -38,128 +50,174 @@ export function SegmentedTabs<K extends string = string>({
   onChange,
   moreLabel = 'More',
   onMorePress,
+  variant = 'pill',
+  size = 'md',
+  accentColor,
+  hapticFeedback = true,
   style,
+  contentContainerStyle,
+  testID = 'segmented-tabs',
 }: SegmentedTabsProps<K>) {
   const theme = useTheme();
+  const resolvedAccent = accentColor ?? theme.colors.accent;
+
+  if (tabs.length > 4 || onMorePress) {
+    return (
+      <ScrollableTabs
+        tabs={tabs}
+        activeKey={activeKey}
+        onChange={onChange}
+        moreLabel={moreLabel}
+        onMorePress={onMorePress}
+        variant={variant}
+        size={size}
+        accentColor={resolvedAccent}
+        hapticFeedback={hapticFeedback}
+        style={style}
+        contentContainerStyle={contentContainerStyle}
+        testID={testID}
+      />
+    );
+  }
+
+  const isUnderline = variant === 'underline';
+  const minHeight = size === 'lg' ? 48 : 44;
+  const fontSize = size === 'sm' ? 12.5 : size === 'lg' ? 14.5 : 13;
 
   return (
-    <View style={[styles.wrap, style]}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
-        {tabs.map(tab => {
-          const isActive = tab.key === activeKey;
-          return (
-            <Pressable
-              key={tab.key}
-              onPress={() => {
-                if (!isActive) {
-                  haptics.selection();
-                  onChange(tab.key);
-                }
-              }}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: isActive }}
-              style={({ pressed }) => [
-                styles.tabPill,
-                {
-                  backgroundColor: isActive
-                    ? theme.colors.accent
-                    : theme.colors.surface,
-                  borderColor: isActive
-                    ? theme.colors.accent
-                    : theme.colors.border,
-                },
-                pressed && { opacity: 0.78 },
-              ]}
-            >
-              {tab.icon ? (
-                <AppIcon
-                  name={tab.icon as any}
-                  size={14}
-                  color={
-                    isActive
-                      ? theme.colors.accentOn
-                      : theme.colors.textSecondary
-                  }
-                />
-              ) : null}
-              <Text
-                style={[
-                  styles.tabText,
-                  {
-                    color: isActive
-                      ? theme.colors.accentOn
-                      : theme.colors.textPrimary,
-                  },
-                ]}
-                numberOfLines={1}
-              >
-                {tab.label}
-              </Text>
-              {typeof tab.count === 'number' && tab.count > 0 ? (
-                <View
-                  style={[
-                    styles.countPill,
-                    {
-                      backgroundColor: isActive
-                        ? theme.colors.surface
-                        : theme.isDark
-                          ? theme.colors.surfaceElevated
-                          : theme.colors.surfaceMuted,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.countText,
-                      {
-                        color: isActive
-                          ? theme.colors.accent
-                          : theme.colors.textSecondary,
-                      },
-                    ]}
-                  >
-                    {tab.count > 99 ? '99+' : tab.count}
-                  </Text>
-                </View>
-              ) : null}
-            </Pressable>
-          );
-        })}
+    <View
+      accessibilityRole="tablist"
+      testID={testID}
+      style={[
+        styles.wrap,
+        isUnderline
+          ? {
+              backgroundColor: 'transparent',
+              borderBottomWidth: 1,
+              borderBottomColor: theme.colors.border,
+              borderRadius: 0,
+              padding: 0,
+            }
+          : {
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.border,
+              borderWidth: 1,
+              borderRadius: 16,
+              padding: 4,
+            },
+        style,
+        contentContainerStyle,
+      ]}
+    >
+      {tabs.map(tab => {
+        const isActive = tab.key === activeKey;
+        const badgeValue =
+          tab.count !== undefined && tab.count !== null && tab.count !== 0
+            ? tab.count
+            : null;
+        const activeTextColor = isUnderline
+          ? resolvedAccent
+          : theme.colors.accentOn;
+        const inactiveTextColor = theme.colors.textSecondary;
 
-        {onMorePress && (
+        return (
           <Pressable
+            key={String(tab.key)}
             onPress={() => {
-              haptics.light();
-              onMorePress();
+              if (!isActive) {
+                if (hapticFeedback) haptics.selection();
+                onChange(tab.key);
+              }
             }}
-            accessibilityRole="button"
-            accessibilityLabel={moreLabel}
-            style={({ pressed }) => [
-              styles.tabPill,
+            accessibilityRole="tab"
+            accessibilityState={{ selected: isActive }}
+            accessibilityLabel={tab.label}
+            testID={`${testID}-item-${String(tab.key)}`}
+            style={({ pressed, hovered }: any) => [
+              styles.segment,
               {
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.border,
+                minHeight,
+                borderRadius: isUnderline ? 0 : 12,
+                backgroundColor: isUnderline
+                  ? 'transparent'
+                  : isActive
+                    ? resolvedAccent
+                    : 'transparent',
+                borderBottomWidth: isUnderline && isActive ? 2.5 : 0,
+                borderBottomColor:
+                  isUnderline && isActive ? resolvedAccent : 'transparent',
               },
+              Platform.OS === 'web' &&
+                hovered &&
+                !isActive && {
+                  backgroundColor: isUnderline
+                    ? 'transparent'
+                    : theme.colors.surfaceElevated,
+                },
               pressed && { opacity: 0.78 },
             ]}
           >
-            <AppIcon
-              name="more-horizontal"
-              size={14}
-              color={theme.colors.textSecondary}
-            />
+            {tab.icon ? (
+              isLucideIconName(tab.icon) ? (
+                <AppIcon
+                  name={tab.icon as any}
+                  size={size === 'sm' ? 13 : 14}
+                  color={isActive ? activeTextColor : inactiveTextColor}
+                />
+              ) : (
+                <Text style={styles.emojiIcon}>{tab.icon}</Text>
+              )
+            ) : null}
+
             <Text
-              style={[styles.tabText, { color: theme.colors.textSecondary }]}
+              style={[
+                styles.tabText,
+                {
+                  fontSize,
+                  fontWeight: isActive ? '700' : '600',
+                  color: isActive ? activeTextColor : inactiveTextColor,
+                },
+              ]}
+              numberOfLines={1}
+              ellipsizeMode="tail"
             >
-              {moreLabel}
+              {tab.label}
             </Text>
+
+            {badgeValue !== null ? (
+              <View
+                style={[
+                  styles.countPill,
+                  {
+                    backgroundColor: isUnderline
+                      ? theme.colors.surfaceElevated
+                      : isActive
+                        ? theme.colors.surface
+                        : theme.colors.surfaceElevated,
+                    borderColor: theme.colors.border,
+                    borderWidth: isActive && !isUnderline ? 0 : 1,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.countText,
+                    {
+                      color: isActive
+                        ? resolvedAccent
+                        : theme.colors.textSecondary,
+                    },
+                  ]}
+                >
+                  {typeof badgeValue === 'number' && badgeValue > 99
+                    ? '99+'
+                    : String(badgeValue)}
+                </Text>
+              </View>
+            ) : null}
           </Pressable>
-        )}
-      </ScrollView>
+        );
+      })}
     </View>
   );
 }
@@ -167,26 +225,25 @@ export function SegmentedTabs<K extends string = string>({
 const styles = StyleSheet.create({
   wrap: {
     width: '100%',
-  },
-  scrollContent: {
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 4,
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 4,
   },
-  tabPill: {
+  segment: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    minHeight: 38,
-    paddingHorizontal: 14,
-    borderRadius: 999,
-    borderWidth: 1,
+    gap: 5,
+    paddingHorizontal: 8,
+    minWidth: 0,
+  },
+  emojiIcon: {
+    fontSize: 13,
   },
   tabText: {
-    fontSize: 13,
-    fontWeight: '700',
+    includeFontPadding: false,
+    flexShrink: 1,
   },
   countPill: {
     minWidth: 18,
@@ -195,9 +252,12 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   countText: {
     fontSize: 10,
     fontWeight: '800',
   },
 });
+
+export default SegmentedTabs;

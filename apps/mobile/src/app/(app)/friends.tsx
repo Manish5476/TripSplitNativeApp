@@ -1,19 +1,9 @@
 // app/(app)/friends.tsx
 import React, { useState } from 'react';
-import {
-  View,
-  StyleSheet,
-  useWindowDimensions,
-  Platform,
-  Modal,
-} from 'react-native';
+import { View, StyleSheet, useWindowDimensions, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, {
-  SlideInRight,
-  SlideOutRight,
-  FadeIn,
-  FadeOut,
-} from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
+import { BottomSheet } from '../../components/ui/BottomSheet';
 
 import { useTheme } from '../../providers/ThemeProvider';
 import { GlobalBackground } from '../../components/ui/GlobalBackground';
@@ -26,8 +16,8 @@ import type { Theme } from '../../theme';
 
 export default function FriendsScreen() {
   const theme = useTheme();
-  const styles = React.useMemo(() => createStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
+  const styles = React.useMemo(() => createStyles(theme), [theme]);
   const { width } = useWindowDimensions();
 
   // Responsive Layout breakpoints
@@ -153,28 +143,22 @@ export default function FriendsScreen() {
         </View>
       </View>
 
-      {/* ── MOBILE DETAILS MODAL ── */}
+      {/* ── MOBILE DETAILS SHEET ── */}
       {!isSplitView && (
-        <Modal
+        <BottomSheet
           visible={isMobileDetailsOpen}
-          animationType="slide"
-          presentationStyle="fullScreen"
-          onRequestClose={() => setIsMobileDetailsOpen(false)}
-          statusBarTranslucent
+          onClose={() => setIsMobileDetailsOpen(false)}
+          snapPoints={['92%']}
+          scrollable={false}
+          testID="mobile-friend-details-sheet"
         >
-          <View
-            style={{
-              flex: 1,
-              backgroundColor: theme.colors.background,
-              paddingTop: insets.top,
-            }}
-          >
+          <View style={{ flex: 1 }}>
             <FriendDetailsPanel
               userId={selectedUserId}
               onClose={() => setIsMobileDetailsOpen(false)}
             />
           </View>
-        </Modal>
+        </BottomSheet>
       )}
 
       {/* ── SEND REQUEST MODAL ── */}

@@ -7,12 +7,12 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  Alert,
   Platform,
   useWindowDimensions,
   Pressable,
   PressableStateCallbackType,
 } from 'react-native';
+import { appAlert, showConfirmDialog } from '../../utils/dialog';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   FadeInDown,
@@ -251,14 +251,16 @@ export default function SettlementTab({ tripId }: { tripId: string }) {
       {
         onSuccess: (data: any) => {
           if (data?.upiDeepLink) {
-            Alert.alert('Open UPI', 'Complete payment via UPI app?', [
-              { text: 'Cancel', style: 'cancel' },
-              { text: 'Pay Now', onPress: () => openUPIApp(data.upiDeepLink) },
-            ]);
+            showConfirmDialog({
+              title: 'Open UPI',
+              message: 'Complete payment via UPI app?',
+              confirmLabel: 'Pay Now',
+              onConfirm: () => openUPIApp(data.upiDeepLink),
+            });
           }
         },
         onError: (error: any) =>
-          Alert.alert(
+          appAlert(
             'Payment Failed',
             error.message || 'An error occurred while initiating payment.',
           ),
@@ -271,37 +273,29 @@ export default function SettlementTab({ tripId }: { tripId: string }) {
     confirmPayment(
       { tripId, transactionId: txnId },
       {
-        onSuccess: () => Alert.alert('Done! ✅', 'Payment confirmed'),
+        onSuccess: () => appAlert('Done!', 'Payment confirmed'),
         onError: (error: any) =>
-          Alert.alert('Error', error.message || 'Failed to confirm payment.'),
+          appAlert('Error', error.message || 'Failed to confirm payment.'),
       },
     );
   };
 
   const handleDispute = (txnId: string) => {
     haptics.warning();
-    Alert.alert(
-      'Dispute Payment?',
-      'Flag this payment for review by the group?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Dispute',
-          style: 'destructive',
-          onPress: () =>
-            disputePayment(
-              { tripId, transactionId: txnId },
-              {
-                onError: (error: any) =>
-                  Alert.alert(
-                    'Error',
-                    error.message || 'Failed to dispute payment.',
-                  ),
-              },
-            ),
-        },
-      ],
-    );
+    showConfirmDialog({
+      title: 'Dispute Payment?',
+      message: 'Flag this payment for review by the group?',
+      confirmLabel: 'Dispute',
+      destructive: true,
+      onConfirm: () =>
+        disputePayment(
+          { tripId, transactionId: txnId },
+          {
+            onError: (error: any) =>
+              appAlert('Error', error.message || 'Failed to dispute payment.'),
+          },
+        ),
+    });
   };
 
   const handlePing = (txn: any) => {
@@ -314,9 +308,9 @@ export default function SettlementTab({ tripId }: { tripId: string }) {
       },
       {
         onSuccess: () =>
-          Alert.alert('Sent! 🔔', 'Persistent settlement reminder sent.'),
+          appAlert('Sent!', 'Persistent settlement reminder sent.'),
         onError: (error: any) =>
-          Alert.alert('Error', error.message || 'Failed to send reminder.'),
+          appAlert('Error', error.message || 'Failed to send reminder.'),
       },
     );
   };
@@ -650,7 +644,7 @@ export default function SettlementTab({ tripId }: { tripId: string }) {
                   hovered &&
                   ({ backgroundColor: theme.colors.overlayLight } as any),
               ]}
-              onPress={() => Alert.alert('Export', 'Coming Soon!')}
+              onPress={() => appAlert('Export', 'Coming Soon!')}
             >
               <AppIcon
                 name="download"
@@ -677,7 +671,7 @@ export default function SettlementTab({ tripId }: { tripId: string }) {
                   hovered &&
                   ({ backgroundColor: theme.colors.overlayLight } as any),
               ]}
-              onPress={() => Alert.alert('History', 'Coming Soon!')}
+              onPress={() => appAlert('History', 'Coming Soon!')}
             >
               <AppIcon
                 name="clock"

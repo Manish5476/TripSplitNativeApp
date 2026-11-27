@@ -7,9 +7,7 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  Alert,
   Dimensions,
-  Modal,
   Platform,
 } from 'react-native';
 import ViewShot, { captureRef } from 'react-native-view-shot';
@@ -18,8 +16,10 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { LinearGradient } from 'expo-linear-gradient';
 import { format } from 'date-fns';
 import { useTheme } from '../../providers/ThemeProvider';
+import { BottomSheet } from '../ui/BottomSheet';
 import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
+import { appAlert } from '../../utils/dialog';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CARD_WIDTH = SCREEN_WIDTH - 80;
@@ -81,10 +81,10 @@ export function TripShareCard({
           UTI: 'public.png',
         });
       } else {
-        Alert.alert('Share', 'Sharing is not available on this device');
+        appAlert('Share', 'Sharing is not available on this device');
       }
     } catch (error) {
-      Alert.alert('Error', 'Failed to generate share card');
+      appAlert('Error', 'Failed to generate share card');
     } finally {
       setIsGenerating(false);
     }
@@ -320,190 +320,170 @@ export function TripShareCard({
   });
 
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
+      onClose={onClose}
+      title="Share Trip Summary"
+      snapPoints={['80%', '94%']}
+      scrollable={true}
+      testID="trip-share-sheet"
     >
-      <View style={styles.modalOverlay}>
-        <Card variant="outlined" padding={20} style={styles.container}>
-          <View style={styles.header}>
-            <Text style={styles.headerTitle}>Share Trip Summary</Text>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <AppIcon name="x" size={22} color={theme.colors.textSecondary} />
-            </TouchableOpacity>
-          </View>
+      <View style={styles.cardWrapper}>
+        <ViewShot ref={viewShotRef} options={{ format: 'png', quality: 1 }}>
+          <LinearGradient
+            colors={['#0B0B0C', '#141416', '#1F1F23']}
+            locations={[0, 0.5, 1]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.card}
+          >
+            {/* Glow Effects */}
+            <View
+              style={{
+                position: 'absolute',
+                top: -50,
+                right: -50,
+                width: 150,
+                height: 150,
+                borderRadius: 75,
+                backgroundColor: '#4F46E5',
+                opacity: 0.1,
+              }}
+            />
+            <View
+              style={{
+                position: 'absolute',
+                bottom: -30,
+                left: -30,
+                width: 100,
+                height: 100,
+                borderRadius: 50,
+                backgroundColor: '#EA580C',
+                opacity: 0.08,
+              }}
+            />
 
-          {/* The card that gets captured */}
-          <View style={styles.cardWrapper}>
-            <ViewShot ref={viewShotRef} options={{ format: 'png', quality: 1 }}>
-              <LinearGradient
-                colors={['#0B0B0C', '#141416', '#1F1F23']}
-                locations={[0, 0.5, 1]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.card}
-              >
-                {/* Glow Effects */}
-                <View
-                  style={{
-                    position: 'absolute',
-                    top: -50,
-                    right: -50,
-                    width: 150,
-                    height: 150,
-                    borderRadius: 75,
-                    backgroundColor: '#4F46E5',
-                    opacity: 0.1,
-                  }}
-                />
-                <View
-                  style={{
-                    position: 'absolute',
-                    bottom: -30,
-                    left: -30,
-                    width: 100,
-                    height: 100,
-                    borderRadius: 50,
-                    backgroundColor: '#EA580C',
-                    opacity: 0.08,
-                  }}
-                />
-
-                {/* Header */}
-                <View style={styles.cardHeader}>
-                  <View style={styles.cardLogoWrap}>
-                    <View style={styles.cardLogoIcon}>
-                      <AppIcon name="send" size={16} color="#FFF" />
-                    </View>
-                    <Text style={styles.cardLogo}>WAKERU</Text>
-                  </View>
-                  <Text style={styles.cardTripName}>
-                    {trip?.title || 'Trip'}
-                  </Text>
-                  {trip?.startDate && trip?.endDate && (
-                    <Text style={styles.cardTripDates}>
-                      {format(new Date(trip.startDate), 'MMM d')} -{' '}
-                      {format(new Date(trip.endDate), 'MMM d, yyyy')} •{' '}
-                      {duration}d
-                    </Text>
-                  )}
+            {/* Header */}
+            <View style={styles.cardHeader}>
+              <View style={styles.cardLogoWrap}>
+                <View style={styles.cardLogoIcon}>
+                  <AppIcon name="send" size={16} color="#FFF" />
                 </View>
+                <Text style={styles.cardLogo}>WAKERU</Text>
+              </View>
+              <Text style={styles.cardTripName}>{trip?.title || 'Trip'}</Text>
+              {trip?.startDate && trip?.endDate && (
+                <Text style={styles.cardTripDates}>
+                  {format(new Date(trip.startDate), 'MMM d')} -{' '}
+                  {format(new Date(trip.endDate), 'MMM d, yyyy')} • {duration}d
+                </Text>
+              )}
+            </View>
 
-                {/* Stats */}
-                <View style={styles.cardStats}>
-                  <View style={styles.statItem}>
-                    <Text style={styles.statValue}>
-                      ₹{totalSpent.toLocaleString()}
+            {/* Stats */}
+            <View style={styles.cardStats}>
+              <View style={styles.statItem}>
+                <Text style={styles.statValue}>
+                  ₹{totalSpent.toLocaleString()}
+                </Text>
+                <Text style={styles.statLabel}>Total Spent</Text>
+              </View>
+              <View style={styles.statItem}>
+                <Text style={styles.statValue}>{totalExpenses}</Text>
+                <Text style={styles.statLabel}>Expenses</Text>
+              </View>
+              <View style={styles.statItem}>
+                <Text style={styles.statValue}>{activeMembers.length}</Text>
+                <Text style={styles.statLabel}>Members</Text>
+              </View>
+            </View>
+
+            {/* Categories */}
+            {topCategories.length > 0 && (
+              <View style={styles.cardCategories}>
+                {topCategories.map((cat: any) => (
+                  <View key={cat.category} style={styles.categoryItem}>
+                    <Text style={styles.categoryEmoji}>
+                      {CATEGORY_EMOJIS[cat.category] || '📌'}
                     </Text>
-                    <Text style={styles.statLabel}>Total Spent</Text>
-                  </View>
-                  <View style={styles.statItem}>
-                    <Text style={styles.statValue}>{totalExpenses}</Text>
-                    <Text style={styles.statLabel}>Expenses</Text>
-                  </View>
-                  <View style={styles.statItem}>
-                    <Text style={styles.statValue}>{activeMembers.length}</Text>
-                    <Text style={styles.statLabel}>Members</Text>
-                  </View>
-                </View>
-
-                {/* Categories */}
-                {topCategories.length > 0 && (
-                  <View style={styles.cardCategories}>
-                    {topCategories.map((cat: any) => (
-                      <View key={cat.category} style={styles.categoryItem}>
-                        <Text style={styles.categoryEmoji}>
-                          {CATEGORY_EMOJIS[cat.category] || '📌'}
-                        </Text>
-                        <Text style={styles.categoryName}>{cat.category}</Text>
-                        <View
-                          style={{
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            gap: 8,
-                          }}
-                        >
-                          <View
-                            style={[
-                              styles.categoryDot,
-                              {
-                                backgroundColor:
-                                  CATEGORY_COLORS[cat.category] ||
-                                  theme.colors.textTertiary,
-                              },
-                            ]}
-                          />
-                          <Text style={styles.categoryPercent}>
-                            {cat.percentage}%
-                          </Text>
-                        </View>
-                      </View>
-                    ))}
-                  </View>
-                )}
-
-                {/* Members */}
-                <View style={styles.cardMembers}>
-                  {activeMembers.slice(0, 5).map((m: any, i: number) => (
+                    <Text style={styles.categoryName}>{cat.category}</Text>
                     <View
-                      key={i}
-                      style={[
-                        styles.cardMember,
-                        { marginLeft: i > 0 ? -8 : 0 },
-                      ]}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 8,
+                      }}
                     >
-                      <Text style={styles.cardMemberText}>
-                        {m.displayName?.charAt(0)?.toUpperCase() || '?'}
+                      <View
+                        style={[
+                          styles.categoryDot,
+                          {
+                            backgroundColor:
+                              CATEGORY_COLORS[cat.category] ||
+                              theme.colors.textTertiary,
+                          },
+                        ]}
+                      />
+                      <Text style={styles.categoryPercent}>
+                        {cat.percentage}%
                       </Text>
                     </View>
-                  ))}
-                  {activeMembers.length > 5 && (
-                    <Text style={styles.memberCount}>
-                      +{activeMembers.length - 5}
-                    </Text>
-                  )}
-                </View>
+                  </View>
+                ))}
+              </View>
+            )}
 
-                {/* Footer */}
-                <View style={styles.cardFooter}>
-                  <Text style={styles.cardFooterText}>Made with ✈️ Wakeru</Text>
-                  <Text style={styles.cardFooterSub}>
-                    The smart way to split expenses
+            {/* Members */}
+            <View style={styles.cardMembers}>
+              {activeMembers.slice(0, 5).map((m: any, i: number) => (
+                <View
+                  key={i}
+                  style={[styles.cardMember, { marginLeft: i > 0 ? -8 : 0 }]}
+                >
+                  <Text style={styles.cardMemberText}>
+                    {m.displayName?.charAt(0)?.toUpperCase() || '?'}
                   </Text>
                 </View>
-              </LinearGradient>
-            </ViewShot>
-          </View>
-
-          {/* Actions */}
-          <View style={styles.actions}>
-            <TouchableOpacity
-              style={styles.shareBtn}
-              onPress={handleShare}
-              disabled={isGenerating}
-              activeOpacity={0.8}
-            >
-              {isGenerating ? (
-                <GlobalLoader variant="inline" color={theme.colors.accentOn} />
-              ) : (
-                <>
-                  <AppIcon
-                    name="share-2"
-                    size={18}
-                    color={theme.colors.accentOn}
-                  />
-                  <Text style={styles.shareBtnText}>Share Card</Text>
-                </>
+              ))}
+              {activeMembers.length > 5 && (
+                <Text style={styles.memberCount}>
+                  +{activeMembers.length - 5}
+                </Text>
               )}
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
-              <Text style={styles.cancelBtnText}>Cancel</Text>
-            </TouchableOpacity>
-          </View>
-        </Card>
+            </View>
+
+            {/* Footer */}
+            <View style={styles.cardFooter}>
+              <Text style={styles.cardFooterText}>Made with ✈️ Wakeru</Text>
+              <Text style={styles.cardFooterSub}>
+                The smart way to split expenses
+              </Text>
+            </View>
+          </LinearGradient>
+        </ViewShot>
       </View>
-    </Modal>
+
+      {/* Actions */}
+      <View style={styles.actions}>
+        <TouchableOpacity
+          style={styles.shareBtn}
+          onPress={handleShare}
+          disabled={isGenerating}
+          activeOpacity={0.8}
+        >
+          {isGenerating ? (
+            <GlobalLoader variant="inline" color={theme.colors.accentOn} />
+          ) : (
+            <>
+              <AppIcon name="share-2" size={18} color={theme.colors.accentOn} />
+              <Text style={styles.shareBtnText}>Share Card</Text>
+            </>
+          )}
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
+          <Text style={styles.cancelBtnText}>Cancel</Text>
+        </TouchableOpacity>
+      </View>
+    </BottomSheet>
   );
 }

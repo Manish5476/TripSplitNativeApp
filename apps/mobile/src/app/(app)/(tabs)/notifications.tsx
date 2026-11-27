@@ -8,7 +8,6 @@ import {
   Platform,
   Pressable,
   Linking,
-  Alert,
   useWindowDimensions,
 } from 'react-native';
 import { router, Stack } from 'expo-router';
@@ -36,6 +35,7 @@ import { useResponsive } from '../../../hooks/useResponsive';
 import { useTheme } from '../../../providers/ThemeProvider';
 import { useQueryClient } from '@tanstack/react-query';
 import { showToast } from '../../../utils/toast';
+import { showConfirmDialog } from '../../../utils/dialog';
 
 // UI Components
 import { GlobalBackground } from '../../../components/ui/GlobalBackground';
@@ -245,14 +245,13 @@ export default function NotificationsScreen() {
         clearAllNotifications();
       }
     } else {
-      Alert.alert('Clear All', message, [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Clear All',
-          style: 'destructive',
-          onPress: () => clearAllNotifications(),
-        },
-      ]);
+      showConfirmDialog({
+        title: 'Clear All',
+        message,
+        confirmLabel: 'Clear All',
+        destructive: true,
+        onConfirm: () => clearAllNotifications(),
+      });
     }
   }, [clearAllNotifications]);
 
@@ -529,18 +528,14 @@ export default function NotificationsScreen() {
               finishAction();
             }
           } else {
-            Alert.alert(
-              'Decline Invitation',
-              'Are you sure you want to decline?',
-              [
-                { text: 'Cancel', style: 'cancel', onPress: finishAction },
-                {
-                  text: 'Decline',
-                  style: 'destructive',
-                  onPress: () => doDecline(id),
-                },
-              ],
-            );
+            showConfirmDialog({
+              title: 'Decline Invitation',
+              message: 'Are you sure you want to decline?',
+              confirmLabel: 'Decline',
+              destructive: true,
+              onConfirm: () => doDecline(id),
+              onCancel: finishAction,
+            });
           }
         };
 
@@ -678,14 +673,13 @@ export default function NotificationsScreen() {
                   deleteNotification(item._id);
                 }
               } else {
-                Alert.alert('Delete Notification', deleteMsg, [
-                  { text: 'Cancel', style: 'cancel' },
-                  {
-                    text: 'Delete',
-                    style: 'destructive',
-                    onPress: () => deleteNotification(item._id),
-                  },
-                ]);
+                showConfirmDialog({
+                  title: 'Delete Notification',
+                  message: deleteMsg,
+                  confirmLabel: 'Delete',
+                  destructive: true,
+                  onConfirm: () => deleteNotification(item._id),
+                });
               }
             }}
           >

@@ -5,7 +5,6 @@ import {
   StyleSheet,
   ScrollView,
   Pressable,
-  Alert,
   TextInput,
   Platform,
   KeyboardAvoidingView,
@@ -18,6 +17,7 @@ import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { BusinessThemeScope } from '@tripsplit/design-system';
 import { useTheme } from '../../../../providers/ThemeProvider';
+import { appAlert, showConfirmDialog } from '../../../../utils/dialog';
 import { useCreateVendorBusiness } from '../../../../hooks/useLocal';
 import { LeafletMap } from '../../../../components/map/LeafletMap';
 import { localMasterApi } from '../../../../services/api/local/master.api';
@@ -273,22 +273,18 @@ function CreateBusinessWizardInner() {
   };
 
   const handleResetDraft = () => {
-    Alert.alert(
-      'Reset Draft',
-      'Clear saved form progress and start from Step 1?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Clear',
-          style: 'destructive',
-          onPress: () => {
-            clearOnboardingWizardDraft();
-            setFieldErrors({});
-            setDraft(createEmptyOnboardingDraft());
-          },
-        },
-      ],
-    );
+    showConfirmDialog({
+      title: 'Reset Draft',
+      message: 'Clear saved form progress and start from Step 1?',
+      cancelLabel: 'Cancel',
+      confirmLabel: 'Clear',
+      destructive: true,
+      onConfirm: () => {
+        clearOnboardingWizardDraft();
+        setFieldErrors({});
+        setDraft(createEmptyOnboardingDraft());
+      },
+    });
   };
 
   const handleUploadPickedImage = async (isCover: boolean) => {
@@ -355,7 +351,7 @@ function CreateBusinessWizardInner() {
         },
         err => {
           setIsLocating(false);
-          Alert.alert(
+          appAlert(
             'GPS Unavailable',
             err.message || 'Use "Pin on Map" instead.',
           );
@@ -363,7 +359,7 @@ function CreateBusinessWizardInner() {
         { enableHighAccuracy: true, timeout: 10000 },
       );
     } else {
-      Alert.alert('GPS Unavailable', 'Tap "Pin on Map" to choose location.');
+      appAlert('GPS Unavailable', 'Tap "Pin on Map" to choose location.');
     }
   };
 
@@ -423,7 +419,7 @@ function CreateBusinessWizardInner() {
     const check = validateWizardStep(5, draft);
     if (!check.valid) {
       setFieldErrors(check.errors);
-      Alert.alert(
+      appAlert(
         'Review Incomplete',
         Object.values(check.errors)[0] || 'Check required details.',
       );
@@ -523,7 +519,7 @@ function CreateBusinessWizardInner() {
         servicesCreated: createdServices,
       });
     } catch (err: any) {
-      Alert.alert(
+      appAlert(
         'Submission Error',
         normalizeApiError(err).message || 'Could not submit business.',
       );

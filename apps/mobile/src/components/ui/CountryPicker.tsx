@@ -7,9 +7,9 @@ import {
   ScrollView,
   Pressable,
   StyleSheet,
-  Modal,
   Platform,
 } from 'react-native';
+import { BottomSheet } from './BottomSheet';
 import {
   useLocationService,
   useSupportedCountries,
@@ -146,38 +146,18 @@ export function CountryPicker({
         </Typography>
       )}
 
-      <Modal
+      <BottomSheet
         visible={visible}
-        animationType="slide"
-        presentationStyle="pageSheet"
+        onClose={() => {
+          setVisible(false);
+          setSearch('');
+        }}
+        title="Select Country"
+        snapPoints={['78%', '94%']}
+        scrollable={false}
+        testID="country-picker-sheet"
       >
-        <View
-          style={[styles.modal, { backgroundColor: theme.colors.background }]}
-        >
-          <View
-            style={[
-              styles.modalHeader,
-              { borderBottomColor: theme.colors.border },
-            ]}
-          >
-            <Pressable
-              onPress={() => {
-                setVisible(false);
-                setSearch('');
-              }}
-            >
-              <AppIcon name="x" size={24} color={theme.colors.textPrimary} />
-            </Pressable>
-            <Typography
-              variant="title"
-              color="textPrimary"
-              style={{ fontSize: 16 }}
-            >
-              Select Country
-            </Typography>
-            <View style={{ width: 24 }} />
-          </View>
-
+        <View style={{ flexShrink: 1 }}>
           {loading && (
             <View style={styles.loadingContainer}>
               <GlobalLoader
@@ -320,7 +300,7 @@ export function CountryPicker({
             </View>
           </ScrollView>
         </View>
-      </Modal>
+      </BottomSheet>
     </View>
   );
 }

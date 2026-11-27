@@ -1,18 +1,12 @@
 import React, { useState } from 'react';
-import {
-  View,
-  StyleSheet,
-  ScrollView,
-  Image,
-  Linking,
-  Alert,
-} from 'react-native';
+import { View, StyleSheet, ScrollView, Image, Linking } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useTheme } from '../../../../providers/ThemeProvider';
 import { Typography } from '../../../../components/ui/Typography';
 import { GlobalBackground } from '../../../../components/ui/GlobalBackground';
 import GlobalLoader from '../../../../components/common/GlobalLoader';
+import { appAlert } from '../../../../utils/dialog';
 import { haptics } from '../../../../utils/haptics';
 import {
   BookingRequestModal,
@@ -118,7 +112,7 @@ export default function BusinessDetailScreen() {
       recordInteraction.mutate({ id: business.id, type: 'call' });
       Linking.openURL(`tel:${business.phone}`);
     } else {
-      Alert.alert('Notice', 'Phone contact is not available for this venue.');
+      appAlert('Notice', 'Phone contact is not available for this venue.');
     }
   };
 
@@ -128,7 +122,7 @@ export default function BusinessDetailScreen() {
       const num = business.whatsapp || business.phone;
       Linking.openURL(`https://wa.me/${num?.replace(/[^0-9]/g, '')}`);
     } else {
-      Alert.alert('Notice', 'WhatsApp concierge contact is not available.');
+      appAlert('Notice', 'WhatsApp concierge contact is not available.');
     }
   };
 
@@ -160,7 +154,7 @@ export default function BusinessDetailScreen() {
 
   const handleMessageHost = async () => {
     if (isOwnListing) {
-      Alert.alert(
+      appAlert(
         'This is your listing',
         'Switch to Business Mode Inbox to reply to travelers.',
       );
@@ -179,7 +173,7 @@ export default function BusinessDetailScreen() {
         );
       }
     } catch (err: any) {
-      Alert.alert('Unable to Message', normalizeApiError(err).message);
+      appAlert('Unable to Message', normalizeApiError(err).message);
     }
   };
 
@@ -190,7 +184,7 @@ export default function BusinessDetailScreen() {
 
   const handleBookService = (service: BusinessService) => {
     if (isOwnListing) {
-      Alert.alert(
+      appAlert(
         'This is your listing',
         'Owners cannot book their own business listing.',
       );
@@ -203,7 +197,7 @@ export default function BusinessDetailScreen() {
 
   const handleRequestGeneralBooking = () => {
     if (isOwnListing) {
-      Alert.alert(
+      appAlert(
         'This is your listing',
         'Owners cannot book their own business listing.',
       );
@@ -336,7 +330,7 @@ export default function BusinessDetailScreen() {
             isOwnListing={isOwnListing}
             onWriteReview={(serviceId?: string) => {
               if (isOwnListing) {
-                Alert.alert(
+                appAlert(
                   'This is your listing',
                   'Owners cannot review their own business.',
                 );
@@ -380,7 +374,7 @@ export default function BusinessDetailScreen() {
           onBook={handleBookService}
           onWriteReview={(serviceId: string) => {
             if (isOwnListing) {
-              Alert.alert(
+              appAlert(
                 'This is your listing',
                 'Owners cannot review their own business.',
               );

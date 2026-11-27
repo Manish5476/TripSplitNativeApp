@@ -8,7 +8,6 @@ import {
   Pressable,
   PressableStateCallbackType,
   TextInput,
-  Alert,
   ScrollView,
   Animated,
   Image,
@@ -21,6 +20,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 
 import { useTheme } from '../../../providers/ThemeProvider';
 import { useAuthStore } from '../../../stores/auth.store';
+import { appAlert } from '../../../utils/dialog';
 import { haptics } from '../../../utils/haptics';
 import { feedbackApi, IFeedbackItem } from '../../../services/api/feedback.api';
 
@@ -320,7 +320,7 @@ export default function AdminFeedbackDashboard() {
       setIsAuthorized(true);
       haptics.success();
     } else {
-      Alert.alert('Access Denied', 'Incorrect password.');
+      appAlert('Access Denied', 'Incorrect password.');
       haptics.error();
     }
   };

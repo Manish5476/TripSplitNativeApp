@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  Modal,
   View,
   ScrollView,
   TextInput,
@@ -8,9 +7,9 @@ import {
   StyleSheet,
 } from 'react-native';
 import { useTheme } from '../../../../../providers/ThemeProvider';
+import { BottomSheet } from '../../../../../components/ui/BottomSheet';
 import { Typography } from '../../../../../components/ui/Typography';
 import { Button } from '../../../../../components/ui/Button';
-import AppIcon from '../../../../../components/common/AppIcon';
 
 export interface CreateOfferModalProps {
   visible: boolean;
@@ -48,45 +47,101 @@ export const CreateOfferModal: React.FC<CreateOfferModalProps> = ({
   const theme = useTheme();
 
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      animationType="slide"
-      transparent
-      onRequestClose={onClose}
+      onClose={onClose}
+      title="Create Promotional Offer"
+      snapPoints={['78%', '92%']}
+      scrollable={false}
+      testID="create-offer-sheet"
     >
-      <View
-        style={[styles.modalOverlay, { backgroundColor: theme.colors.overlay }]}
-      >
-        <View
+      <ScrollView showsVerticalScrollIndicator={false}>
+        {/* Offer Title */}
+        <Typography
+          variant="caption"
+          weight="bold"
+          style={[styles.modalLabel, { color: theme.colors.textSecondary }]}
+        >
+          OFFER / DEAL TITLE *
+        </Typography>
+        <TextInput
           style={[
-            styles.modalCard,
+            styles.modalInput,
             {
-              backgroundColor: theme.colors.card,
+              color: theme.colors.textPrimary,
               borderColor: theme.colors.borderDefault,
+              backgroundColor: theme.colors.surface,
             },
           ]}
-        >
-          <View style={styles.modalHeader}>
-            <Typography
-              variant="h3"
-              weight="bold"
-              style={{ color: theme.colors.textPrimary }}
-            >
-              Create Promotional Offer
-            </Typography>
-            <TouchableOpacity onPress={onClose} style={{ padding: 4 }}>
-              <AppIcon name="x" size={20} color={theme.colors.textTertiary} />
-            </TouchableOpacity>
-          </View>
+          placeholder="e.g. 20% Off Weekend Special, Free Breakfast Deal"
+          placeholderTextColor={theme.colors.textTertiary}
+          value={title}
+          onChangeText={setTitle}
+        />
 
-          <ScrollView showsVerticalScrollIndicator={false}>
-            {/* Offer Title */}
+        {/* Discount Type Selector */}
+        <Typography
+          variant="caption"
+          weight="bold"
+          style={[
+            styles.modalLabel,
+            { color: theme.colors.textSecondary, marginTop: 14 },
+          ]}
+        >
+          DISCOUNT TYPE
+        </Typography>
+        <View style={styles.chipGrid}>
+          {(
+            [
+              { key: 'PERCENTAGE', label: '% Percentage Off' },
+              { key: 'FIXED', label: '₹ Flat Amount Off' },
+              { key: 'SPECIAL', label: '🎁 Special Perk / Freebie' },
+            ] as const
+          ).map(t => {
+            const isSelected = discountType === t.key;
+            return (
+              <TouchableOpacity
+                key={t.key}
+                onPress={() => setDiscountType(t.key)}
+                style={[
+                  styles.modalChip,
+                  {
+                    backgroundColor: isSelected
+                      ? theme.colors.primary
+                      : theme.colors.surface,
+                    borderColor: isSelected
+                      ? theme.colors.primary
+                      : theme.colors.borderLight,
+                  },
+                ]}
+              >
+                <Typography
+                  variant="caption"
+                  weight={isSelected ? 'bold' : 'normal'}
+                  style={{
+                    color: isSelected
+                      ? theme.colors.textInverse
+                      : theme.colors.textSecondary,
+                  }}
+                >
+                  {t.label}
+                </Typography>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {/* Discount Value (if not SPECIAL perk) */}
+        {discountType !== 'SPECIAL' && (
+          <View style={{ marginTop: 14 }}>
             <Typography
               variant="caption"
               weight="bold"
               style={[styles.modalLabel, { color: theme.colors.textSecondary }]}
             >
-              OFFER / DEAL TITLE *
+              {discountType === 'PERCENTAGE'
+                ? 'DISCOUNT PERCENTAGE (%) *'
+                : 'DISCOUNT AMOUNT (₹) *'}
             </Typography>
             <TextInput
               style={[
@@ -97,209 +152,125 @@ export const CreateOfferModal: React.FC<CreateOfferModalProps> = ({
                   backgroundColor: theme.colors.surface,
                 },
               ]}
-              placeholder="e.g. 20% Off Weekend Special, Free Breakfast Deal"
+              placeholder={
+                discountType === 'PERCENTAGE' ? 'e.g. 20' : 'e.g. 500'
+              }
               placeholderTextColor={theme.colors.textTertiary}
-              value={title}
-              onChangeText={setTitle}
+              value={discountValue}
+              onChangeText={setDiscountValue}
+              keyboardType="numeric"
             />
+          </View>
+        )}
 
-            {/* Discount Type Selector */}
-            <Typography
-              variant="caption"
-              weight="bold"
-              style={[
-                styles.modalLabel,
-                { color: theme.colors.textSecondary, marginTop: 14 },
-              ]}
-            >
-              DISCOUNT TYPE
-            </Typography>
-            <View style={styles.chipGrid}>
-              {(
-                [
-                  { key: 'PERCENTAGE', label: '% Percentage Off' },
-                  { key: 'FIXED', label: '₹ Flat Amount Off' },
-                  { key: 'SPECIAL', label: '🎁 Special Perk / Freebie' },
-                ] as const
-              ).map(t => {
-                const isSelected = discountType === t.key;
-                return (
-                  <TouchableOpacity
-                    key={t.key}
-                    onPress={() => setDiscountType(t.key)}
-                    style={[
-                      styles.modalChip,
-                      {
-                        backgroundColor: isSelected
-                          ? theme.colors.primary
-                          : theme.colors.surface,
-                        borderColor: isSelected
-                          ? theme.colors.primary
-                          : theme.colors.borderLight,
-                      },
-                    ]}
-                  >
-                    <Typography
-                      variant="caption"
-                      weight={isSelected ? 'bold' : 'normal'}
-                      style={{
-                        color: isSelected
-                          ? theme.colors.textInverse
-                          : theme.colors.textSecondary,
-                      }}
-                    >
-                      {t.label}
-                    </Typography>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            {/* Discount Value (if not SPECIAL perk) */}
-            {discountType !== 'SPECIAL' && (
-              <View style={{ marginTop: 14 }}>
+        {/* Validity Period */}
+        <Typography
+          variant="caption"
+          weight="bold"
+          style={[
+            styles.modalLabel,
+            { color: theme.colors.textSecondary, marginTop: 14 },
+          ]}
+        >
+          DEAL VALIDITY
+        </Typography>
+        <View style={styles.chipGrid}>
+          {[
+            { label: '7 Days', days: 7 },
+            { label: '15 Days', days: 15 },
+            { label: '30 Days', days: 30 },
+            { label: '90 Days', days: 90 },
+            { label: 'Ongoing', days: null },
+          ].map(v => {
+            const isSelected = validityDays === v.days;
+            return (
+              <TouchableOpacity
+                key={v.label}
+                onPress={() => setValidityDays(v.days)}
+                style={[
+                  styles.modalChip,
+                  {
+                    backgroundColor: isSelected
+                      ? theme.colors.primary
+                      : theme.colors.surface,
+                    borderColor: isSelected
+                      ? theme.colors.primary
+                      : theme.colors.borderLight,
+                  },
+                ]}
+              >
                 <Typography
                   variant="caption"
-                  weight="bold"
-                  style={[
-                    styles.modalLabel,
-                    { color: theme.colors.textSecondary },
-                  ]}
+                  weight={isSelected ? 'bold' : 'normal'}
+                  style={{
+                    color: isSelected
+                      ? theme.colors.textInverse
+                      : theme.colors.textSecondary,
+                  }}
                 >
-                  {discountType === 'PERCENTAGE'
-                    ? 'DISCOUNT PERCENTAGE (%) *'
-                    : 'DISCOUNT AMOUNT (₹) *'}
+                  {v.label}
                 </Typography>
-                <TextInput
-                  style={[
-                    styles.modalInput,
-                    {
-                      color: theme.colors.textPrimary,
-                      borderColor: theme.colors.borderDefault,
-                      backgroundColor: theme.colors.surface,
-                    },
-                  ]}
-                  placeholder={
-                    discountType === 'PERCENTAGE' ? 'e.g. 20' : 'e.g. 500'
-                  }
-                  placeholderTextColor={theme.colors.textTertiary}
-                  value={discountValue}
-                  onChangeText={setDiscountValue}
-                  keyboardType="numeric"
-                />
-              </View>
-            )}
-
-            {/* Validity Period */}
-            <Typography
-              variant="caption"
-              weight="bold"
-              style={[
-                styles.modalLabel,
-                { color: theme.colors.textSecondary, marginTop: 14 },
-              ]}
-            >
-              DEAL VALIDITY
-            </Typography>
-            <View style={styles.chipGrid}>
-              {[
-                { label: '7 Days', days: 7 },
-                { label: '15 Days', days: 15 },
-                { label: '30 Days', days: 30 },
-                { label: '90 Days', days: 90 },
-                { label: 'Ongoing', days: null },
-              ].map(v => {
-                const isSelected = validityDays === v.days;
-                return (
-                  <TouchableOpacity
-                    key={v.label}
-                    onPress={() => setValidityDays(v.days)}
-                    style={[
-                      styles.modalChip,
-                      {
-                        backgroundColor: isSelected
-                          ? theme.colors.primary
-                          : theme.colors.surface,
-                        borderColor: isSelected
-                          ? theme.colors.primary
-                          : theme.colors.borderLight,
-                      },
-                    ]}
-                  >
-                    <Typography
-                      variant="caption"
-                      weight={isSelected ? 'bold' : 'normal'}
-                      style={{
-                        color: isSelected
-                          ? theme.colors.textInverse
-                          : theme.colors.textSecondary,
-                      }}
-                    >
-                      {v.label}
-                    </Typography>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            {/* Terms / Redemption Details */}
-            <Typography
-              variant="caption"
-              weight="bold"
-              style={[
-                styles.modalLabel,
-                { color: theme.colors.textSecondary, marginTop: 14 },
-              ]}
-            >
-              TERMS & REDEMPTION DETAILS (OPTIONAL)
-            </Typography>
-            <TextInput
-              style={[
-                styles.modalInput,
-                {
-                  color: theme.colors.textPrimary,
-                  borderColor: theme.colors.borderDefault,
-                  backgroundColor: theme.colors.surface,
-                  height: 80,
-                  textAlignVertical: 'top',
-                },
-              ]}
-              placeholder="e.g. Valid on stays of 2+ nights. Show offer voucher upon arrival."
-              placeholderTextColor={theme.colors.textTertiary}
-              value={terms}
-              onChangeText={setTerms}
-              multiline
-            />
-
-            {/* Modal Buttons */}
-            <View
-              style={{
-                flexDirection: 'row',
-                gap: 12,
-                marginTop: 20,
-                marginBottom: 10,
-              }}
-            >
-              <Button
-                title="Cancel"
-                variant="secondary"
-                size="md"
-                onPress={onClose}
-                style={{ flex: 1 }}
-              />
-              <Button
-                title={loading ? 'Publishing...' : 'Publish Offer'}
-                variant="primary"
-                size="md"
-                onPress={onSubmit}
-                loading={loading}
-                style={{ flex: 1 }}
-              />
-            </View>
-          </ScrollView>
+              </TouchableOpacity>
+            );
+          })}
         </View>
-      </View>
-    </Modal>
+
+        {/* Terms / Redemption Details */}
+        <Typography
+          variant="caption"
+          weight="bold"
+          style={[
+            styles.modalLabel,
+            { color: theme.colors.textSecondary, marginTop: 14 },
+          ]}
+        >
+          TERMS & REDEMPTION DETAILS (OPTIONAL)
+        </Typography>
+        <TextInput
+          style={[
+            styles.modalInput,
+            {
+              color: theme.colors.textPrimary,
+              borderColor: theme.colors.borderDefault,
+              backgroundColor: theme.colors.surface,
+              height: 80,
+              textAlignVertical: 'top',
+            },
+          ]}
+          placeholder="e.g. Valid on stays of 2+ nights. Show offer voucher upon arrival."
+          placeholderTextColor={theme.colors.textTertiary}
+          value={terms}
+          onChangeText={setTerms}
+          multiline
+        />
+
+        {/* Modal Buttons */}
+        <View
+          style={{
+            flexDirection: 'row',
+            gap: 12,
+            marginTop: 20,
+            marginBottom: 10,
+          }}
+        >
+          <Button
+            title="Cancel"
+            variant="secondary"
+            size="md"
+            onPress={onClose}
+            style={{ flex: 1 }}
+          />
+          <Button
+            title={loading ? 'Publishing...' : 'Publish Offer'}
+            variant="primary"
+            size="md"
+            onPress={onSubmit}
+            loading={loading}
+            style={{ flex: 1 }}
+          />
+        </View>
+      </ScrollView>
+    </BottomSheet>
   );
 };
 

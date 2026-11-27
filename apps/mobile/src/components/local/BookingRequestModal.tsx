@@ -3,16 +3,16 @@ import {
   View,
   Text,
   StyleSheet,
-  Modal,
   TouchableOpacity,
   ScrollView,
   TextInput,
-  Alert,
   Platform,
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { format } from 'date-fns';
 import { useTheme } from '../../providers/ThemeProvider';
+import { BottomSheet } from '../ui/BottomSheet';
+import { appAlert } from '../../utils/dialog';
 import { Typography } from '../ui/Typography';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
@@ -160,7 +160,7 @@ export function BookingRequestModal({
           businessId: business.id,
         },
       );
-      Alert.alert(
+      appAlert(
         'Self-Booking Not Allowed',
         'You cannot create a booking request on your own business.',
       );
@@ -168,7 +168,7 @@ export function BookingRequestModal({
     }
 
     if (isDatesUnavailable) {
-      Alert.alert(
+      appAlert(
         'Dates Unavailable',
         'No units remain for the selected dates. Please pick different dates.',
       );
@@ -227,11 +227,11 @@ export function BookingRequestModal({
         },
       );
       if (normalized.code === 'SELF_BOOKING_NOT_ALLOWED') {
-        Alert.alert('Self-Booking Not Allowed', normalized.message);
+        appAlert('Self-Booking Not Allowed', normalized.message);
         return;
       }
       if (normalized.code === 'DATES_UNAVAILABLE') {
-        Alert.alert('Dates Unavailable', normalized.message);
+        appAlert('Dates Unavailable', normalized.message);
         return;
       }
       const detailedErr = Array.isArray(err.details)
@@ -247,395 +247,234 @@ export function BookingRequestModal({
                 .join('\n')
             : JSON.stringify(err.response.data.details)
           : normalized.message || 'Failed to submit booking request.';
-      Alert.alert('Booking Error', detailedErr);
+      appAlert('Booking Error', detailedErr);
     }
   };
 
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      animationType="slide"
-      transparent
-      onRequestClose={onClose}
-    >
-      <View style={styles.overlay}>
-        <View
-          style={[
-            styles.container,
-            {
-              backgroundColor: theme.colors.surface,
-              borderColor: theme.colors.border,
-            },
-          ]}
-        >
-          {/* Drag Handle Indicator */}
-          <View style={styles.dragHandleWrapper}>
-            <View
-              style={[
-                styles.dragHandle,
-                {
-                  backgroundColor: theme.isDark
-                    ? 'rgba(255,255,255,0.2)'
-                    : 'rgba(0,0,0,0.15)',
-                },
-              ]}
-            />
-          </View>
-
-          <View style={styles.header}>
-            <View style={{ flex: 1, paddingRight: 10 }}>
-              <Typography
-                variant="h3"
-                weight="bold"
-                style={{ color: theme.colors.textPrimary, fontSize: 18 }}
-              >
-                {selectedService?.name || business.businessName}
-              </Typography>
-              <Typography
-                variant="caption"
-                style={{ color: theme.colors.textSecondary, marginTop: 2 }}
-              >
-                📍 {business.address ? `${business.address}, ` : ''}
-                {business.city || 'Local Area'}
-              </Typography>
-            </View>
-
-            {/* Floating White Price Pill */}
-            <View style={styles.modalPricePill}>
-              <Text style={styles.modalPricePillText}>
-                {formatAmount(basePriceMinor / 100, business.currency || 'INR')}
-              </Text>
-            </View>
-
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <AppIcon name="x" size={18} color={theme.colors.textSecondary} />
-            </TouchableOpacity>
-          </View>
-
-          {/* Image 4 4-Column Facility Specs */}
-          <View
+      onClose={onClose}
+      title={selectedService?.name || business.businessName}
+      subtitle={`📍 ${business.address ? `${business.address}, ` : ''}${
+        business.city || 'Local Area'
+      }`}
+      snapPoints={['82%', '95%']}
+      scrollable={false}
+      testID="booking-request-sheet"
+      footer={
+        <View style={styles.footerRow}>
+          <Button
+            title={
+              isDatesUnavailable ? 'Dates Unavailable' : 'Send Booking Request'
+            }
+            variant="primary"
+            size="lg"
+            disabled={isDatesUnavailable}
+            loading={createBookingMutation.isPending}
+            onPress={handleSubmit}
+            style={{ flex: 1 }}
+          />
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => setShowDatePicker(true)}
             style={[
-              styles.modalSpecsRow,
+              styles.calendarIconBtn,
               {
+                borderColor: theme.colors.border,
                 backgroundColor: theme.isDark
-                  ? 'rgba(255,255,255,0.04)'
-                  : '#F8FAFC',
-                borderColor: theme.isDark
-                  ? 'rgba(255,255,255,0.08)'
-                  : '#E2E8F0',
+                  ? 'rgba(255,255,255,0.06)'
+                  : '#FFFFFF',
               },
             ]}
           >
-            <View style={styles.modalSpecCol}>
-              <Text
-                style={[
-                  styles.modalSpecLabel,
-                  { color: theme.colors.textTertiary },
-                ]}
-              >
-                Size
-              </Text>
-              <Text
-                style={[
-                  styles.modalSpecValue,
-                  { color: theme.colors.textPrimary },
-                ]}
-              >
-                {selectedService?.attributes?.floorArea ||
-                  selectedService?.attributes?.roomType ||
-                  (isStayCategory ? 'Suite' : 'Standard')}
-              </Text>
-            </View>
-            <View style={styles.modalSpecDivider} />
-            <View style={styles.modalSpecCol}>
-              <Text
-                style={[
-                  styles.modalSpecLabel,
-                  { color: theme.colors.textTertiary },
-                ]}
-              >
-                Price
-              </Text>
-              <Text
-                style={[
-                  styles.modalSpecValue,
-                  { color: theme.colors.textPrimary },
-                ]}
-              >
-                {formatAmount(basePriceMinor / 100, business.currency || 'INR')}
-              </Text>
-            </View>
-            <View style={styles.modalSpecDivider} />
-            <View style={styles.modalSpecCol}>
-              <Text
-                style={[
-                  styles.modalSpecLabel,
-                  { color: theme.colors.textTertiary },
-                ]}
-              >
-                Capacity
-              </Text>
-              <Text
-                style={[
-                  styles.modalSpecValue,
-                  { color: theme.colors.textPrimary },
-                ]}
-              >
-                {guestCount} Guests
-              </Text>
-            </View>
-            <View style={styles.modalSpecDivider} />
-            <View style={styles.modalSpecCol}>
-              <Text
-                style={[
-                  styles.modalSpecLabel,
-                  { color: theme.colors.textTertiary },
-                ]}
-              >
-                Design
-              </Text>
-              <Text
-                style={[
-                  styles.modalSpecValue,
-                  { color: theme.colors.textPrimary },
-                ]}
-              >
-                {selectedService?.attributes?.design || 'Luxury'}
-              </Text>
+            <AppIcon
+              name="calendar"
+              size={18}
+              color={theme.colors.textPrimary}
+            />
+          </TouchableOpacity>
+        </View>
+      }
+    >
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'flex-end',
+          marginBottom: 8,
+        }}
+      >
+        {/* Price Pill */}
+        <View
+          style={[
+            styles.modalPricePill,
+            {
+              backgroundColor: theme.colors.surfaceElevated,
+              borderColor: theme.colors.border,
+              borderWidth: 1,
+              marginRight: 0,
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.modalPricePillText,
+              { color: theme.colors.textPrimary },
+            ]}
+          >
+            {formatAmount(basePriceMinor / 100, business.currency || 'INR')}
+          </Text>
+        </View>
+      </View>
+
+      {/* 4-Column Facility Specs */}
+      <View
+        style={[
+          styles.modalSpecsRow,
+          {
+            marginHorizontal: 0,
+            backgroundColor: theme.isDark
+              ? 'rgba(255,255,255,0.04)'
+              : '#F8FAFC',
+            borderColor: theme.isDark ? 'rgba(255,255,255,0.08)' : '#E2E8F0',
+          },
+        ]}
+      >
+        <View style={styles.modalSpecCol}>
+          <Text
+            style={[
+              styles.modalSpecLabel,
+              { color: theme.colors.textTertiary },
+            ]}
+          >
+            Size
+          </Text>
+          <Text
+            style={[styles.modalSpecValue, { color: theme.colors.textPrimary }]}
+          >
+            {selectedService?.attributes?.floorArea ||
+              selectedService?.attributes?.roomType ||
+              (isStayCategory ? 'Suite' : 'Standard')}
+          </Text>
+        </View>
+        <View style={styles.modalSpecDivider} />
+        <View style={styles.modalSpecCol}>
+          <Text
+            style={[
+              styles.modalSpecLabel,
+              { color: theme.colors.textTertiary },
+            ]}
+          >
+            Price
+          </Text>
+          <Text
+            style={[styles.modalSpecValue, { color: theme.colors.textPrimary }]}
+          >
+            {formatAmount(basePriceMinor / 100, business.currency || 'INR')}
+          </Text>
+        </View>
+        <View style={styles.modalSpecDivider} />
+        <View style={styles.modalSpecCol}>
+          <Text
+            style={[
+              styles.modalSpecLabel,
+              { color: theme.colors.textTertiary },
+            ]}
+          >
+            Capacity
+          </Text>
+          <Text
+            style={[styles.modalSpecValue, { color: theme.colors.textPrimary }]}
+          >
+            {guestCount} Guests
+          </Text>
+        </View>
+        <View style={styles.modalSpecDivider} />
+        <View style={styles.modalSpecCol}>
+          <Text
+            style={[
+              styles.modalSpecLabel,
+              { color: theme.colors.textTertiary },
+            ]}
+          >
+            Design
+          </Text>
+          <Text
+            style={[styles.modalSpecValue, { color: theme.colors.textPrimary }]}
+          >
+            {selectedService?.attributes?.design || 'Luxury'}
+          </Text>
+        </View>
+      </View>
+
+      <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
+        {/* Service Selection */}
+        {services.length > 0 && (
+          <View style={styles.section}>
+            <Typography
+              variant="body"
+              weight="semibold"
+              style={{ color: theme.colors.textPrimary, marginBottom: 8 }}
+            >
+              Select Service
+            </Typography>
+            <View style={styles.serviceList}>
+              {services.map(svc => {
+                const isSelected = selectedServiceId === svc.id;
+                return (
+                  <TouchableOpacity
+                    key={svc.id}
+                    onPress={() => setSelectedServiceId(svc.id)}
+                    style={[
+                      styles.serviceOption,
+                      {
+                        backgroundColor: isSelected
+                          ? theme.colors.surfaceElevated
+                          : theme.colors.surface,
+                        borderColor: isSelected
+                          ? theme.colors.accent
+                          : theme.colors.border,
+                      },
+                    ]}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Typography
+                        variant="body"
+                        weight={isSelected ? 'bold' : 'medium'}
+                        style={{ color: theme.colors.textPrimary }}
+                      >
+                        {svc.name}
+                      </Typography>
+                      {svc.description && (
+                        <Typography
+                          variant="caption"
+                          numberOfLines={1}
+                          style={{ color: theme.colors.textSecondary }}
+                        >
+                          {svc.description}
+                        </Typography>
+                      )}
+                    </View>
+                    <Typography
+                      variant="caption"
+                      weight="bold"
+                      style={{ color: theme.colors.accent }}
+                    >
+                      {formatAmount(svc.priceMinor / 100, svc.currency)}
+                    </Typography>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           </View>
+        )}
 
-          <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
-            {/* Service Selection */}
-            {services.length > 0 && (
-              <View style={styles.section}>
-                <Typography
-                  variant="body"
-                  weight="semibold"
-                  style={{ color: theme.colors.textPrimary, marginBottom: 8 }}
-                >
-                  Select Service
-                </Typography>
-                <View style={styles.serviceList}>
-                  {services.map(svc => {
-                    const isSelected = selectedServiceId === svc.id;
-                    return (
-                      <TouchableOpacity
-                        key={svc.id}
-                        onPress={() => setSelectedServiceId(svc.id)}
-                        style={[
-                          styles.serviceOption,
-                          {
-                            backgroundColor: isSelected
-                              ? theme.colors.surfaceElevated
-                              : theme.colors.surface,
-                            borderColor: isSelected
-                              ? theme.colors.accent
-                              : theme.colors.border,
-                          },
-                        ]}
-                      >
-                        <View style={{ flex: 1 }}>
-                          <Typography
-                            variant="body"
-                            weight={isSelected ? 'bold' : 'medium'}
-                            style={{ color: theme.colors.textPrimary }}
-                          >
-                            {svc.name}
-                          </Typography>
-                          {svc.description && (
-                            <Typography
-                              variant="caption"
-                              numberOfLines={1}
-                              style={{ color: theme.colors.textSecondary }}
-                            >
-                              {svc.description}
-                            </Typography>
-                          )}
-                        </View>
-                        <Typography
-                          variant="caption"
-                          weight="bold"
-                          style={{ color: theme.colors.accent }}
-                        >
-                          {formatAmount(svc.priceMinor / 100, svc.currency)}
-                        </Typography>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </View>
-            )}
-
-            {/* Interactive Date Picker (Check-In & Check-Out for Stays) */}
-            {isStayCategory ? (
-              <View style={styles.section}>
-                <View style={{ flexDirection: 'row', gap: 10 }}>
-                  {/* Check-In */}
-                  <View style={{ flex: 1 }}>
-                    <Typography
-                      variant="body"
-                      weight="semibold"
-                      style={{
-                        color: theme.colors.textPrimary,
-                        marginBottom: 6,
-                      }}
-                    >
-                      Check-In Date
-                    </Typography>
-                    <TouchableOpacity
-                      activeOpacity={0.8}
-                      onPress={() => setShowDatePicker(true)}
-                      style={[
-                        styles.input,
-                        {
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          borderColor: theme.colors.border,
-                          backgroundColor: theme.colors.surface,
-                          paddingHorizontal: 10,
-                        },
-                      ]}
-                    >
-                      <View
-                        style={{ flexDirection: 'row', alignItems: 'center' }}
-                      >
-                        <AppIcon
-                          name="calendar"
-                          size={14}
-                          color={theme.colors.accent}
-                        />
-                        <Typography
-                          variant="caption"
-                          weight="medium"
-                          style={{
-                            color: theme.colors.textPrimary,
-                            marginLeft: 6,
-                          }}
-                        >
-                          {format(selectedDate, 'MMM d, yyyy')}
-                        </Typography>
-                      </View>
-                    </TouchableOpacity>
-
-                    {showDatePicker && (
-                      <DateTimePicker
-                        value={selectedDate}
-                        mode="date"
-                        display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                        minimumDate={new Date()}
-                        onChange={(_, date) => {
-                          setShowDatePicker(Platform.OS === 'ios');
-                          if (date) {
-                            setSelectedDate(date);
-                            if (date >= selectedCheckOutDate) {
-                              setSelectedCheckOutDate(
-                                new Date(date.getTime() + 24 * 60 * 60 * 1000),
-                              );
-                            }
-                          }
-                        }}
-                      />
-                    )}
-                  </View>
-
-                  {/* Check-Out */}
-                  <View style={{ flex: 1 }}>
-                    <Typography
-                      variant="body"
-                      weight="semibold"
-                      style={{
-                        color: theme.colors.textPrimary,
-                        marginBottom: 6,
-                      }}
-                    >
-                      Check-Out Date
-                    </Typography>
-                    <TouchableOpacity
-                      activeOpacity={0.8}
-                      onPress={() => setShowCheckOutPicker(true)}
-                      style={[
-                        styles.input,
-                        {
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          borderColor: theme.colors.border,
-                          backgroundColor: theme.colors.surface,
-                          paddingHorizontal: 10,
-                        },
-                      ]}
-                    >
-                      <View
-                        style={{ flexDirection: 'row', alignItems: 'center' }}
-                      >
-                        <AppIcon
-                          name="calendar"
-                          size={14}
-                          color={theme.colors.accent}
-                        />
-                        <Typography
-                          variant="caption"
-                          weight="medium"
-                          style={{
-                            color: theme.colors.textPrimary,
-                            marginLeft: 6,
-                          }}
-                        >
-                          {format(selectedCheckOutDate, 'MMM d, yyyy')}
-                        </Typography>
-                      </View>
-                    </TouchableOpacity>
-
-                    {showCheckOutPicker && (
-                      <DateTimePicker
-                        value={selectedCheckOutDate}
-                        mode="date"
-                        display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                        minimumDate={
-                          new Date(selectedDate.getTime() + 24 * 60 * 60 * 1000)
-                        }
-                        onChange={(_, date) => {
-                          setShowCheckOutPicker(Platform.OS === 'ios');
-                          if (date) {
-                            setSelectedCheckOutDate(date);
-                          }
-                        }}
-                      />
-                    )}
-                  </View>
-                </View>
-
-                {/* Stay Duration Pill */}
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: theme.colors.surfaceElevated,
-                    borderWidth: 1,
-                    borderColor: theme.colors.border,
-                    paddingVertical: 7,
-                    paddingHorizontal: 12,
-                    borderRadius: 10,
-                    marginTop: 8,
-                  }}
-                >
-                  <AppIcon name="clock" size={13} color={theme.colors.accent} />
-                  <Typography
-                    variant="caption"
-                    weight="bold"
-                    style={{ color: theme.colors.accent, marginLeft: 6 }}
-                  >
-                    {stayNights} Night{stayNights > 1 ? 's' : ''} Stay (
-                    {format(selectedDate, 'MMM d')} →{' '}
-                    {format(selectedCheckOutDate, 'MMM d')})
-                  </Typography>
-                </View>
-              </View>
-            ) : (
-              <View style={styles.section}>
+        {/* Interactive Date Picker (Check-In & Check-Out for Stays) */}
+        {isStayCategory ? (
+          <View style={styles.section}>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              {/* Check-In */}
+              <View style={{ flex: 1 }}>
                 <Typography
                   variant="body"
                   weight="semibold"
@@ -644,7 +483,7 @@ export function BookingRequestModal({
                     marginBottom: 6,
                   }}
                 >
-                  Booking Date
+                  Check-In Date
                 </Typography>
                 <TouchableOpacity
                   activeOpacity={0.8}
@@ -657,31 +496,27 @@ export function BookingRequestModal({
                       justifyContent: 'space-between',
                       borderColor: theme.colors.border,
                       backgroundColor: theme.colors.surface,
+                      paddingHorizontal: 10,
                     },
                   ]}
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                     <AppIcon
                       name="calendar"
-                      size={16}
+                      size={14}
                       color={theme.colors.accent}
                     />
                     <Typography
-                      variant="body"
+                      variant="caption"
                       weight="medium"
                       style={{
                         color: theme.colors.textPrimary,
-                        marginLeft: 8,
+                        marginLeft: 6,
                       }}
                     >
-                      {format(selectedDate, 'EEEE, MMM d, yyyy')}
+                      {format(selectedDate, 'MMM d, yyyy')}
                     </Typography>
                   </View>
-                  <AppIcon
-                    name="chevron-down"
-                    size={16}
-                    color={theme.colors.textTertiary}
-                  />
                 </TouchableOpacity>
 
                 {showDatePicker && (
@@ -694,146 +529,338 @@ export function BookingRequestModal({
                       setShowDatePicker(Platform.OS === 'ios');
                       if (date) {
                         setSelectedDate(date);
+                        if (date >= selectedCheckOutDate) {
+                          setSelectedCheckOutDate(
+                            new Date(date.getTime() + 24 * 60 * 60 * 1000),
+                          );
+                        }
                       }
                     }}
                   />
                 )}
               </View>
-            )}
 
-            {/* Guests Stepper (Image 4 Style) */}
-            <View style={styles.section}>
-              <Typography
-                variant="body"
-                weight="semibold"
-                style={{ color: theme.colors.textPrimary, marginBottom: 8 }}
-              >
-                Guests / Travelers
-              </Typography>
-              <View style={styles.stepperRow}>
-                <TouchableOpacity
-                  onPress={() => {
-                    const current = parseInt(guestCount, 10) || 1;
-                    if (current > 1) setGuestCount(String(current - 1));
-                  }}
-                  style={[
-                    styles.stepperBtn,
-                    {
-                      borderColor: theme.colors.border,
-                      backgroundColor: theme.colors.surface,
-                    },
-                  ]}
-                >
-                  <AppIcon
-                    name="minus"
-                    size={16}
-                    color={theme.colors.textPrimary}
-                  />
-                </TouchableOpacity>
-
-                <View style={styles.stepperValueContainer}>
-                  <Typography
-                    variant="body"
-                    weight="bold"
-                    style={{ color: theme.colors.textPrimary, fontSize: 16 }}
-                  >
-                    {guestCount}{' '}
-                    {parseInt(guestCount, 10) === 1 ? 'Guest' : 'Guests'}
-                  </Typography>
-                </View>
-
-                <TouchableOpacity
-                  onPress={() => {
-                    const current = parseInt(guestCount, 10) || 1;
-                    setGuestCount(String(current + 1));
-                  }}
-                  style={[
-                    styles.stepperBtn,
-                    {
-                      borderColor: theme.colors.border,
-                      backgroundColor: theme.colors.surface,
-                    },
-                  ]}
-                >
-                  <AppIcon
-                    name="plus"
-                    size={16}
-                    color={theme.colors.textPrimary}
-                  />
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {/* Notes */}
-            <View style={styles.section}>
-              <Typography
-                variant="body"
-                weight="semibold"
-                style={{ color: theme.colors.textPrimary, marginBottom: 6 }}
-              >
-                Special Requests or Notes (Optional)
-              </Typography>
-              <TextInput
-                value={notes}
-                onChangeText={setNotes}
-                multiline
-                numberOfLines={3}
-                placeholder="E.g., early check-in, dietary preferences"
-                placeholderTextColor={theme.colors.textTertiary}
-                style={[
-                  styles.textArea,
-                  {
-                    color: theme.colors.textPrimary,
-                    borderColor: theme.colors.border,
-                    backgroundColor: theme.colors.surface,
-                  },
-                ]}
-              />
-            </View>
-
-            {/* Link to Trip Itinerary */}
-            {userTrips.length > 0 && (
-              <View style={styles.section}>
-                <View
+              {/* Check-Out */}
+              <View style={{ flex: 1 }}>
+                <Typography
+                  variant="body"
+                  weight="semibold"
                   style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
+                    color: theme.colors.textPrimary,
                     marginBottom: 6,
                   }}
                 >
-                  <Typography
-                    variant="body"
-                    weight="semibold"
-                    style={{ color: theme.colors.textPrimary }}
-                  >
-                    📍 Link to Trip Itinerary
-                  </Typography>
-                  <Badge label="Auto-Sync Stop" variant="success" />
-                </View>
+                  Check-Out Date
+                </Typography>
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() => setShowCheckOutPicker(true)}
+                  style={[
+                    styles.input,
+                    {
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      borderColor: theme.colors.border,
+                      backgroundColor: theme.colors.surface,
+                      paddingHorizontal: 10,
+                    },
+                  ]}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <AppIcon
+                      name="calendar"
+                      size={14}
+                      color={theme.colors.accent}
+                    />
+                    <Typography
+                      variant="caption"
+                      weight="medium"
+                      style={{
+                        color: theme.colors.textPrimary,
+                        marginLeft: 6,
+                      }}
+                    >
+                      {format(selectedCheckOutDate, 'MMM d, yyyy')}
+                    </Typography>
+                  </View>
+                </TouchableOpacity>
+
+                {showCheckOutPicker && (
+                  <DateTimePicker
+                    value={selectedCheckOutDate}
+                    mode="date"
+                    display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                    minimumDate={
+                      new Date(selectedDate.getTime() + 24 * 60 * 60 * 1000)
+                    }
+                    onChange={(_, date) => {
+                      setShowCheckOutPicker(Platform.OS === 'ios');
+                      if (date) {
+                        setSelectedCheckOutDate(date);
+                      }
+                    }}
+                  />
+                )}
+              </View>
+            </View>
+
+            {/* Stay Duration Pill */}
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: theme.colors.surfaceElevated,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+                paddingVertical: 7,
+                paddingHorizontal: 12,
+                borderRadius: 10,
+                marginTop: 8,
+              }}
+            >
+              <AppIcon name="clock" size={13} color={theme.colors.accent} />
+              <Typography
+                variant="caption"
+                weight="bold"
+                style={{ color: theme.colors.accent, marginLeft: 6 }}
+              >
+                {stayNights} Night{stayNights > 1 ? 's' : ''} Stay (
+                {format(selectedDate, 'MMM d')} →{' '}
+                {format(selectedCheckOutDate, 'MMM d')})
+              </Typography>
+            </View>
+          </View>
+        ) : (
+          <View style={styles.section}>
+            <Typography
+              variant="body"
+              weight="semibold"
+              style={{
+                color: theme.colors.textPrimary,
+                marginBottom: 6,
+              }}
+            >
+              Booking Date
+            </Typography>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => setShowDatePicker(true)}
+              style={[
+                styles.input,
+                {
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  borderColor: theme.colors.border,
+                  backgroundColor: theme.colors.surface,
+                },
+              ]}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <AppIcon
+                  name="calendar"
+                  size={16}
+                  color={theme.colors.accent}
+                />
+                <Typography
+                  variant="body"
+                  weight="medium"
+                  style={{
+                    color: theme.colors.textPrimary,
+                    marginLeft: 8,
+                  }}
+                >
+                  {format(selectedDate, 'EEEE, MMM d, yyyy')}
+                </Typography>
+              </View>
+              <AppIcon
+                name="chevron-down"
+                size={16}
+                color={theme.colors.textTertiary}
+              />
+            </TouchableOpacity>
+
+            {showDatePicker && (
+              <DateTimePicker
+                value={selectedDate}
+                mode="date"
+                display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                minimumDate={new Date()}
+                onChange={(_, date) => {
+                  setShowDatePicker(Platform.OS === 'ios');
+                  if (date) {
+                    setSelectedDate(date);
+                  }
+                }}
+              />
+            )}
+          </View>
+        )}
+
+        {/* Guests Stepper (Image 4 Style) */}
+        <View style={styles.section}>
+          <Typography
+            variant="body"
+            weight="semibold"
+            style={{ color: theme.colors.textPrimary, marginBottom: 8 }}
+          >
+            Guests / Travelers
+          </Typography>
+          <View style={styles.stepperRow}>
+            <TouchableOpacity
+              onPress={() => {
+                const current = parseInt(guestCount, 10) || 1;
+                if (current > 1) setGuestCount(String(current - 1));
+              }}
+              style={[
+                styles.stepperBtn,
+                {
+                  borderColor: theme.colors.border,
+                  backgroundColor: theme.colors.surface,
+                },
+              ]}
+            >
+              <AppIcon
+                name="minus"
+                size={16}
+                color={theme.colors.textPrimary}
+              />
+            </TouchableOpacity>
+
+            <View style={styles.stepperValueContainer}>
+              <Typography
+                variant="body"
+                weight="bold"
+                style={{ color: theme.colors.textPrimary, fontSize: 16 }}
+              >
+                {guestCount}{' '}
+                {parseInt(guestCount, 10) === 1 ? 'Guest' : 'Guests'}
+              </Typography>
+            </View>
+
+            <TouchableOpacity
+              onPress={() => {
+                const current = parseInt(guestCount, 10) || 1;
+                setGuestCount(String(current + 1));
+              }}
+              style={[
+                styles.stepperBtn,
+                {
+                  borderColor: theme.colors.border,
+                  backgroundColor: theme.colors.surface,
+                },
+              ]}
+            >
+              <AppIcon name="plus" size={16} color={theme.colors.textPrimary} />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Notes */}
+        <View style={styles.section}>
+          <Typography
+            variant="body"
+            weight="semibold"
+            style={{ color: theme.colors.textPrimary, marginBottom: 6 }}
+          >
+            Special Requests or Notes (Optional)
+          </Typography>
+          <TextInput
+            value={notes}
+            onChangeText={setNotes}
+            multiline
+            numberOfLines={3}
+            placeholder="E.g., early check-in, dietary preferences"
+            placeholderTextColor={theme.colors.textTertiary}
+            style={[
+              styles.textArea,
+              {
+                color: theme.colors.textPrimary,
+                borderColor: theme.colors.border,
+                backgroundColor: theme.colors.surface,
+              },
+            ]}
+          />
+        </View>
+
+        {/* Link to Trip Itinerary */}
+        {userTrips.length > 0 && (
+          <View style={styles.section}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginBottom: 6,
+              }}
+            >
+              <Typography
+                variant="body"
+                weight="semibold"
+                style={{ color: theme.colors.textPrimary }}
+              >
+                📍 Link to Trip Itinerary
+              </Typography>
+              <Badge label="Auto-Sync Stop" variant="success" />
+            </View>
+            <Typography
+              variant="caption"
+              style={{ color: theme.colors.textSecondary, marginBottom: 8 }}
+            >
+              When the business confirms your booking, it will be automatically
+              pinned as a stop in your chosen trip!
+            </Typography>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
+            >
+              <TouchableOpacity
+                onPress={() => setSelectedTripId(undefined)}
+                style={[
+                  styles.tripChip,
+                  {
+                    backgroundColor: !selectedTripId
+                      ? theme.colors.accent
+                      : theme.isDark
+                        ? 'rgba(255,255,255,0.06)'
+                        : '#F1F5F9',
+                    borderColor: !selectedTripId
+                      ? theme.colors.accent
+                      : theme.colors.border,
+                  },
+                ]}
+              >
                 <Typography
                   variant="caption"
-                  style={{ color: theme.colors.textSecondary, marginBottom: 8 }}
+                  weight={!selectedTripId ? 'bold' : 'normal'}
+                  style={{
+                    color: !selectedTripId
+                      ? theme.colors.accentOn
+                      : theme.colors.textSecondary,
+                  }}
                 >
-                  When the business confirms your booking, it will be
-                  automatically pinned as a stop in your chosen trip!
+                  No Specific Trip
                 </Typography>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
-                >
+              </TouchableOpacity>
+              {userTrips.map((t: any) => {
+                const tripId = t._id || t.id;
+                const isSelected = selectedTripId === tripId;
+                return (
                   <TouchableOpacity
-                    onPress={() => setSelectedTripId(undefined)}
+                    key={tripId}
+                    onPress={() => setSelectedTripId(tripId)}
                     style={[
                       styles.tripChip,
                       {
-                        backgroundColor: !selectedTripId
+                        backgroundColor: isSelected
                           ? theme.colors.accent
                           : theme.isDark
                             ? 'rgba(255,255,255,0.06)'
                             : '#F1F5F9',
-                        borderColor: !selectedTripId
+                        borderColor: isSelected
                           ? theme.colors.accent
                           : theme.colors.border,
                       },
@@ -841,221 +868,145 @@ export function BookingRequestModal({
                   >
                     <Typography
                       variant="caption"
-                      weight={!selectedTripId ? 'bold' : 'normal'}
+                      weight={isSelected ? 'bold' : 'normal'}
                       style={{
-                        color: !selectedTripId
+                        color: isSelected
                           ? theme.colors.accentOn
                           : theme.colors.textSecondary,
                       }}
                     >
-                      No Specific Trip
+                      ✈️ {t.title || 'Trip'}
                     </Typography>
                   </TouchableOpacity>
-                  {userTrips.map((t: any) => {
-                    const tripId = t._id || t.id;
-                    const isSelected = selectedTripId === tripId;
-                    return (
-                      <TouchableOpacity
-                        key={tripId}
-                        onPress={() => setSelectedTripId(tripId)}
-                        style={[
-                          styles.tripChip,
-                          {
-                            backgroundColor: isSelected
-                              ? theme.colors.accent
-                              : theme.isDark
-                                ? 'rgba(255,255,255,0.06)'
-                                : '#F1F5F9',
-                            borderColor: isSelected
-                              ? theme.colors.accent
-                              : theme.colors.border,
-                          },
-                        ]}
-                      >
-                        <Typography
-                          variant="caption"
-                          weight={isSelected ? 'bold' : 'normal'}
-                          style={{
-                            color: isSelected
-                              ? theme.colors.accentOn
-                              : theme.colors.textSecondary,
-                          }}
-                        >
-                          ✈️ {t.title || 'Trip'}
-                        </Typography>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
-              </View>
-            )}
-
-            {/* Availability Status Banner */}
-            {availability ? (
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  padding: 12,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  marginBottom: 12,
-                  backgroundColor: isDatesUnavailable
-                    ? theme.colors.dangerBg
-                    : theme.colors.successBg,
-                  borderColor: isDatesUnavailable
-                    ? theme.colors.dangerLight
-                    : theme.colors.successBorder,
-                }}
-              >
-                <AppIcon
-                  name={isDatesUnavailable ? 'alert-circle' : 'check-circle'}
-                  size={16}
-                  color={
-                    isDatesUnavailable
-                      ? theme.colors.danger
-                      : theme.colors.success
-                  }
-                />
-                <Typography
-                  variant="caption"
-                  weight="semibold"
-                  style={{
-                    marginLeft: 8,
-                    flex: 1,
-                    color: isDatesUnavailable
-                      ? theme.colors.danger
-                      : theme.colors.success,
-                  }}
-                >
-                  {isDatesUnavailable
-                    ? 'Selected dates are unavailable for this option. Pick different dates.'
-                    : `Available (${availability.availableUnits} spot${availability.availableUnits === 1 ? '' : 's'} left)`}
-                </Typography>
-              </View>
-            ) : null}
-
-            {/* Itemized Price Breakdown */}
-            <Card variant="outlined" padding={16} style={styles.disclaimerCard}>
-              <View style={[styles.priceRow, { marginBottom: 6 }]}>
-                <Typography
-                  variant="caption"
-                  style={{ color: theme.colors.textSecondary }}
-                >
-                  {formatAmount(
-                    basePriceMinor / 100,
-                    business.currency || 'INR',
-                  )}{' '}
-                  × {stayNights}{' '}
-                  {isStayCategory
-                    ? stayNights === 1
-                      ? 'night'
-                      : 'nights'
-                    : 'booking'}
-                </Typography>
-                <Typography
-                  variant="caption"
-                  weight="semibold"
-                  style={{ color: theme.colors.textPrimary }}
-                >
-                  {formatAmount(
-                    estimatedPriceMinor / 100,
-                    business.currency || 'INR',
-                  )}
-                </Typography>
-              </View>
-
-              <View style={[styles.priceRow, { marginBottom: 10 }]}>
-                <Typography
-                  variant="caption"
-                  style={{ color: theme.colors.textSecondary }}
-                >
-                  Taxes & Platform Fees
-                </Typography>
-                <Typography
-                  variant="caption"
-                  weight="semibold"
-                  style={{ color: theme.colors.success }}
-                >
-                  {formatAmount(0, business.currency || 'INR')}
-                </Typography>
-              </View>
-
-              <View
-                style={{
-                  height: StyleSheet.hairlineWidth,
-                  backgroundColor: theme.colors.border,
-                  marginBottom: 10,
-                }}
-              />
-
-              <View style={styles.priceRow}>
-                <Typography
-                  variant="body"
-                  weight="bold"
-                  style={{ color: theme.colors.textPrimary }}
-                >
-                  Total Price Snapshot
-                </Typography>
-                <Typography
-                  variant="h3"
-                  weight="bold"
-                  style={{ color: theme.colors.accent }}
-                >
-                  {formatAmount(
-                    estimatedPriceMinor / 100,
-                    business.currency || 'INR',
-                  )}
-                </Typography>
-              </View>
-              <Typography
-                variant="caption"
-                style={{ color: theme.colors.textTertiary, marginTop: 6 }}
-              >
-                No payment is charged now. Your host reviews availability and
-                responds within 24 hours.
-              </Typography>
-            </Card>
-          </ScrollView>
-
-          {/* Action buttons */}
-          <View style={styles.footerRow}>
-            <Button
-              title={
-                isDatesUnavailable
-                  ? 'Dates Unavailable'
-                  : 'Send Booking Request'
-              }
-              variant="primary"
-              size="lg"
-              disabled={isDatesUnavailable}
-              loading={createBookingMutation.isPending}
-              onPress={handleSubmit}
-              style={{ flex: 1 }}
-            />
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => setShowDatePicker(true)}
-              style={[
-                styles.calendarIconBtn,
-                {
-                  borderColor: theme.colors.border,
-                  backgroundColor: theme.isDark
-                    ? 'rgba(255,255,255,0.06)'
-                    : '#FFFFFF',
-                },
-              ]}
-            >
-              <AppIcon
-                name="calendar"
-                size={18}
-                color={theme.colors.textPrimary}
-              />
-            </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
           </View>
-        </View>
-      </View>
-    </Modal>
+        )}
+
+        {/* Availability Status Banner */}
+        {availability ? (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              padding: 12,
+              borderRadius: 12,
+              borderWidth: 1,
+              marginBottom: 12,
+              backgroundColor: isDatesUnavailable
+                ? theme.colors.dangerBg
+                : theme.colors.successBg,
+              borderColor: isDatesUnavailable
+                ? theme.colors.dangerLight
+                : theme.colors.successBorder,
+            }}
+          >
+            <AppIcon
+              name={isDatesUnavailable ? 'alert-circle' : 'check-circle'}
+              size={16}
+              color={
+                isDatesUnavailable ? theme.colors.danger : theme.colors.success
+              }
+            />
+            <Typography
+              variant="caption"
+              weight="semibold"
+              style={{
+                marginLeft: 8,
+                flex: 1,
+                color: isDatesUnavailable
+                  ? theme.colors.danger
+                  : theme.colors.success,
+              }}
+            >
+              {isDatesUnavailable
+                ? 'Selected dates are unavailable for this option. Pick different dates.'
+                : `Available (${availability.availableUnits} spot${availability.availableUnits === 1 ? '' : 's'} left)`}
+            </Typography>
+          </View>
+        ) : null}
+
+        {/* Itemized Price Breakdown */}
+        <Card variant="outlined" padding={16} style={styles.disclaimerCard}>
+          <View style={[styles.priceRow, { marginBottom: 6 }]}>
+            <Typography
+              variant="caption"
+              style={{ color: theme.colors.textSecondary }}
+            >
+              {formatAmount(basePriceMinor / 100, business.currency || 'INR')} ×{' '}
+              {stayNights}{' '}
+              {isStayCategory
+                ? stayNights === 1
+                  ? 'night'
+                  : 'nights'
+                : 'booking'}
+            </Typography>
+            <Typography
+              variant="caption"
+              weight="semibold"
+              style={{ color: theme.colors.textPrimary }}
+            >
+              {formatAmount(
+                estimatedPriceMinor / 100,
+                business.currency || 'INR',
+              )}
+            </Typography>
+          </View>
+
+          <View style={[styles.priceRow, { marginBottom: 10 }]}>
+            <Typography
+              variant="caption"
+              style={{ color: theme.colors.textSecondary }}
+            >
+              Taxes & Platform Fees
+            </Typography>
+            <Typography
+              variant="caption"
+              weight="semibold"
+              style={{ color: theme.colors.success }}
+            >
+              {formatAmount(0, business.currency || 'INR')}
+            </Typography>
+          </View>
+
+          <View
+            style={{
+              height: StyleSheet.hairlineWidth,
+              backgroundColor: theme.colors.border,
+              marginBottom: 10,
+            }}
+          />
+
+          <View style={styles.priceRow}>
+            <Typography
+              variant="body"
+              weight="bold"
+              style={{ color: theme.colors.textPrimary }}
+            >
+              Total Price Snapshot
+            </Typography>
+            <Typography
+              variant="h3"
+              weight="bold"
+              style={{ color: theme.colors.accent }}
+            >
+              {formatAmount(
+                estimatedPriceMinor / 100,
+                business.currency || 'INR',
+              )}
+            </Typography>
+          </View>
+          <Typography
+            variant="caption"
+            style={{ color: theme.colors.textTertiary, marginTop: 6 }}
+          >
+            No payment is charged now. Your host reviews availability and
+            responds within 24 hours.
+          </Typography>
+        </Card>
+      </ScrollView>
+    </BottomSheet>
   );
 }
 

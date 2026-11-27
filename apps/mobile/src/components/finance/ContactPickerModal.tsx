@@ -5,19 +5,16 @@ import {
   View,
   Text,
   StyleSheet,
-  Modal,
   TextInput,
   Pressable,
   ScrollView,
   Platform,
-  KeyboardAvoidingView,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { useTheme } from '../../providers/ThemeProvider';
 import { useFriends } from '../../hooks/useFriends';
 import { useLendingSummary } from '../../hooks/useFinance';
+import { BottomSheet } from '../ui/BottomSheet';
 import AppIcon from '../common/AppIcon';
 import { haptics } from '../../utils/haptics';
 import { APP_NAME } from '../../config/branding';
@@ -42,7 +39,6 @@ export function ContactPickerModal({
   selectedContact,
 }: ContactPickerModalProps) {
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<'all' | 'friends' | 'manual'>(
     'all',
@@ -105,673 +101,597 @@ export function ContactPickerModal({
   };
 
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
+      onClose={onClose}
+      title="Select Contact"
+      subtitle="Choose a friend or enter contact details"
+      snapPoints={['78%', '94%']}
+      scrollable={false}
+      testID="contact-picker-sheet"
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.modalOverlay}
+      {/* Tab Selector */}
+      <View
+        style={[
+          styles.tabRow,
+          {
+            backgroundColor: theme.colors.surfaceElevated,
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+          },
+        ]}
       >
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-
-        <Animated.View
-          entering={FadeInDown.springify().damping(22)}
+        <Pressable
+          onPress={() => {
+            haptics.light();
+            setActiveTab('all');
+          }}
           style={[
-            styles.sheetContainer,
-            {
-              backgroundColor: theme.colors.surface,
-              borderColor: theme.colors.borderLight,
-              paddingBottom: Math.max(insets.bottom, 16),
+            styles.tabBtn,
+            activeTab === 'all' && {
+              backgroundColor: theme.colors.accent,
             },
           ]}
         >
-          {/* Header */}
-          <View style={styles.sheetHeader}>
-            <View>
-              <Text
-                style={[styles.sheetTitle, { color: theme.colors.textPrimary }]}
-              >
-                Select Contact
-              </Text>
-              <Text
-                style={[
-                  styles.sheetSubtitle,
-                  { color: theme.colors.textTertiary },
-                ]}
-              >
-                Choose a friend or enter contact details
-              </Text>
-            </View>
-
-            <Pressable
-              onPress={onClose}
-              style={[
-                styles.closeBtn,
-                {
-                  backgroundColor: theme.isDark
-                    ? 'rgba(255,255,255,0.08)'
-                    : 'rgba(0,0,0,0.05)',
-                },
-              ]}
-              hitSlop={8}
-            >
-              <AppIcon name="x" size={16} color={theme.colors.textSecondary} />
-            </Pressable>
-          </View>
-
-          {/* Tab Selector */}
-          <View
+          <Text
             style={[
-              styles.tabRow,
+              styles.tabBtnText,
               {
-                backgroundColor: theme.isDark
-                  ? 'rgba(255,255,255,0.05)'
-                  : 'rgba(0,0,0,0.03)',
+                color:
+                  activeTab === 'all'
+                    ? theme.colors.accentOn
+                    : theme.colors.textSecondary,
+                fontWeight: activeTab === 'all' ? '700' : '500',
               },
             ]}
           >
-            <Pressable
-              onPress={() => {
-                haptics.light();
-                setActiveTab('all');
-              }}
-              style={[
-                styles.tabBtn,
-                activeTab === 'all' && {
-                  backgroundColor: theme.colors.accent,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.tabBtnText,
-                  {
-                    color:
-                      activeTab === 'all'
-                        ? theme.colors.accentOn
-                        : theme.colors.textSecondary,
-                    fontWeight: activeTab === 'all' ? '700' : '500',
-                  },
-                ]}
-              >
-                Suggested
-              </Text>
-            </Pressable>
+            Suggested
+          </Text>
+        </Pressable>
 
-            <Pressable
-              onPress={() => {
-                haptics.light();
-                setActiveTab('friends');
-              }}
-              style={[
-                styles.tabBtn,
-                activeTab === 'friends' && {
-                  backgroundColor: theme.colors.accent,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.tabBtnText,
-                  {
-                    color:
-                      activeTab === 'friends'
-                        ? theme.colors.accentOn
-                        : theme.colors.textSecondary,
-                    fontWeight: activeTab === 'friends' ? '700' : '500',
-                  },
-                ]}
-              >
-                {APP_NAME} Friends ({friends.length})
-              </Text>
-            </Pressable>
+        <Pressable
+          onPress={() => {
+            haptics.light();
+            setActiveTab('friends');
+          }}
+          style={[
+            styles.tabBtn,
+            activeTab === 'friends' && {
+              backgroundColor: theme.colors.accent,
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.tabBtnText,
+              {
+                color:
+                  activeTab === 'friends'
+                    ? theme.colors.accentOn
+                    : theme.colors.textSecondary,
+                fontWeight: activeTab === 'friends' ? '700' : '500',
+              },
+            ]}
+          >
+            {APP_NAME} Friends ({friends.length})
+          </Text>
+        </Pressable>
 
-            <Pressable
-              onPress={() => {
-                haptics.light();
-                setActiveTab('manual');
-              }}
-              style={[
-                styles.tabBtn,
-                activeTab === 'manual' && {
-                  backgroundColor: theme.colors.accent,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.tabBtnText,
-                  {
-                    color:
-                      activeTab === 'manual'
-                        ? theme.colors.accentOn
-                        : theme.colors.textSecondary,
-                    fontWeight: activeTab === 'manual' ? '700' : '500',
-                  },
-                ]}
-              >
-                + Manual Entry
-              </Text>
-            </Pressable>
-          </View>
+        <Pressable
+          onPress={() => {
+            haptics.light();
+            setActiveTab('manual');
+          }}
+          style={[
+            styles.tabBtn,
+            activeTab === 'manual' && {
+              backgroundColor: theme.colors.accent,
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.tabBtnText,
+              {
+                color:
+                  activeTab === 'manual'
+                    ? theme.colors.accentOn
+                    : theme.colors.textSecondary,
+                fontWeight: activeTab === 'manual' ? '700' : '500',
+              },
+            ]}
+          >
+            + Manual Entry
+          </Text>
+        </Pressable>
+      </View>
 
-          {/* Search Box (For 'all' and 'friends' tabs) */}
-          {activeTab !== 'manual' && (
-            <View
+      {/* Search Box (For 'all' and 'friends' tabs) */}
+      {activeTab !== 'manual' && (
+        <View
+          style={[
+            styles.searchBar,
+            {
+              backgroundColor: theme.colors.background,
+              borderColor: theme.colors.borderLight,
+            },
+          ]}
+        >
+          <AppIcon name="search" size={16} color={theme.colors.textTertiary} />
+          <TextInput
+            style={[styles.searchInput, { color: theme.colors.textPrimary }]}
+            placeholder="Search by name or phone..."
+            placeholderTextColor={theme.colors.textTertiary}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            autoCorrect={false}
+          />
+          {searchQuery.length > 0 && (
+            <Pressable onPress={() => setSearchQuery('')} hitSlop={6}>
+              <AppIcon name="x" size={14} color={theme.colors.textTertiary} />
+            </Pressable>
+          )}
+        </View>
+      )}
+
+      {/* Tab Content */}
+      <ScrollView
+        style={styles.scrollList}
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {activeTab === 'manual' ? (
+          /* ── MANUAL ENTRY FORM ── */
+          <View style={styles.manualForm}>
+            <Text
+              style={[styles.fieldLabel, { color: theme.colors.textSecondary }]}
+            >
+              Contact Full Name *
+            </Text>
+            <TextInput
               style={[
-                styles.searchBar,
+                styles.formInput,
                 {
+                  color: theme.colors.textPrimary,
                   backgroundColor: theme.colors.background,
                   borderColor: theme.colors.borderLight,
                 },
               ]}
+              placeholder="e.g. Rahul Sharma"
+              placeholderTextColor={theme.colors.textTertiary}
+              value={manualName}
+              onChangeText={setManualName}
+              autoFocus
+            />
+
+            <Text
+              style={[
+                styles.fieldLabel,
+                { color: theme.colors.textSecondary, marginTop: 14 },
+              ]}
+            >
+              Phone Number (Optional)
+            </Text>
+            <TextInput
+              style={[
+                styles.formInput,
+                {
+                  color: theme.colors.textPrimary,
+                  backgroundColor: theme.colors.background,
+                  borderColor: theme.colors.borderLight,
+                },
+              ]}
+              placeholder="e.g. +91 98765 43210"
+              placeholderTextColor={theme.colors.textTertiary}
+              value={manualPhone}
+              onChangeText={setManualPhone}
+              keyboardType="phone-pad"
+            />
+
+            <Pressable
+              onPress={handleManualSubmit}
+              disabled={!manualName.trim()}
+              style={[
+                styles.submitManualBtn,
+                {
+                  backgroundColor: manualName.trim()
+                    ? theme.colors.accent
+                    : theme.colors.surfaceElevated,
+                },
+              ]}
             >
               <AppIcon
-                name="search"
+                name="check"
                 size={16}
-                color={theme.colors.textTertiary}
+                color={
+                  manualName.trim()
+                    ? theme.colors.accentOn
+                    : theme.colors.textTertiary
+                }
               />
-              <TextInput
+              <Text
                 style={[
-                  styles.searchInput,
-                  { color: theme.colors.textPrimary },
+                  styles.submitManualBtnText,
+                  {
+                    color: manualName.trim()
+                      ? theme.colors.accentOn
+                      : theme.colors.textTertiary,
+                  },
                 ]}
-                placeholder="Search by name or phone..."
-                placeholderTextColor={theme.colors.textTertiary}
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                autoCorrect={false}
-              />
-              {searchQuery.length > 0 && (
-                <Pressable onPress={() => setSearchQuery('')} hitSlop={6}>
-                  <AppIcon
-                    name="x"
-                    size={14}
-                    color={theme.colors.textTertiary}
-                  />
-                </Pressable>
-              )}
+              >
+                Select Contact
+              </Text>
+            </Pressable>
+          </View>
+        ) : activeTab === 'friends' ? (
+          /* ── TRIP SPLIT APP FRIENDS ── */
+          friends.length === 0 ? (
+            <View style={styles.emptyWrap}>
+              <Text
+                style={[styles.emptyText, { color: theme.colors.textTertiary }]}
+              >
+                No registered friends found.
+              </Text>
+              <Pressable
+                onPress={() => setActiveTab('manual')}
+                style={[
+                  styles.inlineAddBtn,
+                  { borderColor: theme.colors.accent },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.inlineAddBtnText,
+                    { color: theme.colors.accent },
+                  ]}
+                >
+                  + Enter Name Manually
+                </Text>
+              </Pressable>
             </View>
-          )}
-
-          {/* Tab Content */}
-          <ScrollView
-            style={styles.scrollList}
-            contentContainerStyle={styles.scrollContent}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          >
-            {activeTab === 'manual' ? (
-              /* ── MANUAL ENTRY FORM ── */
-              <View style={styles.manualForm}>
-                <Text
-                  style={[
-                    styles.fieldLabel,
-                    { color: theme.colors.textSecondary },
-                  ]}
-                >
-                  Contact Full Name *
-                </Text>
-                <TextInput
-                  style={[
-                    styles.formInput,
-                    {
-                      color: theme.colors.textPrimary,
-                      backgroundColor: theme.colors.background,
-                      borderColor: theme.colors.borderLight,
-                    },
-                  ]}
-                  placeholder="e.g. Rahul Sharma"
-                  placeholderTextColor={theme.colors.textTertiary}
-                  value={manualName}
-                  onChangeText={setManualName}
-                  autoFocus
-                />
-
-                <Text
-                  style={[
-                    styles.fieldLabel,
-                    { color: theme.colors.textSecondary, marginTop: 14 },
-                  ]}
-                >
-                  Phone Number (Optional)
-                </Text>
-                <TextInput
-                  style={[
-                    styles.formInput,
-                    {
-                      color: theme.colors.textPrimary,
-                      backgroundColor: theme.colors.background,
-                      borderColor: theme.colors.borderLight,
-                    },
-                  ]}
-                  placeholder="e.g. +91 98765 43210"
-                  placeholderTextColor={theme.colors.textTertiary}
-                  value={manualPhone}
-                  onChangeText={setManualPhone}
-                  keyboardType="phone-pad"
-                />
-
+          ) : (
+            friends.map((friend: any, index: number) => {
+              const isSelected =
+                selectedContact?.userId === (friend.userId || friend._id);
+              return (
                 <Pressable
-                  onPress={handleManualSubmit}
-                  disabled={!manualName.trim()}
+                  key={friend.userId || friend._id || String(index)}
+                  onPress={() =>
+                    handleSelect({
+                      name: friend.displayName || friend.name || 'Friend',
+                      phone: friend.phoneNumber || friend.phone,
+                      userId: friend.userId || friend._id,
+                    })
+                  }
                   style={[
-                    styles.submitManualBtn,
+                    styles.contactItem,
                     {
-                      backgroundColor: manualName.trim()
+                      backgroundColor: isSelected
+                        ? theme.colors.surfaceElevated
+                        : theme.colors.surface,
+                      borderColor: isSelected
                         ? theme.colors.accent
-                        : theme.colors.surfaceElevated,
+                        : theme.colors.border,
                     },
                   ]}
                 >
-                  <AppIcon
-                    name="check"
-                    size={16}
-                    color={
-                      manualName.trim()
-                        ? theme.colors.accentOn
-                        : theme.colors.textTertiary
-                    }
-                  />
-                  <Text
+                  <View
                     style={[
-                      styles.submitManualBtnText,
+                      styles.avatarCircle,
                       {
-                        color: manualName.trim()
-                          ? theme.colors.accentOn
-                          : theme.colors.textTertiary,
+                        backgroundColor: theme.colors.surfaceElevated,
+                        borderWidth: 1,
+                        borderColor: theme.colors.border,
                       },
-                    ]}
-                  >
-                    Select Contact
-                  </Text>
-                </Pressable>
-              </View>
-            ) : activeTab === 'friends' ? (
-              /* ── TRIP SPLIT APP FRIENDS ── */
-              friends.length === 0 ? (
-                <View style={styles.emptyWrap}>
-                  <Text
-                    style={[
-                      styles.emptyText,
-                      { color: theme.colors.textTertiary },
-                    ]}
-                  >
-                    No registered friends found.
-                  </Text>
-                  <Pressable
-                    onPress={() => setActiveTab('manual')}
-                    style={[
-                      styles.inlineAddBtn,
-                      { borderColor: theme.colors.accent },
                     ]}
                   >
                     <Text
                       style={[
-                        styles.inlineAddBtnText,
+                        styles.avatarText,
                         { color: theme.colors.accent },
                       ]}
                     >
-                      + Enter Name Manually
+                      {getInitials(friend.displayName || friend.name || 'F')}
                     </Text>
-                  </Pressable>
-                </View>
-              ) : (
-                friends.map((friend: any, index: number) => {
-                  const isSelected =
-                    selectedContact?.userId === (friend.userId || friend._id);
-                  return (
-                    <Pressable
-                      key={friend.userId || friend._id || String(index)}
-                      onPress={() =>
-                        handleSelect({
-                          name: friend.displayName || friend.name || 'Friend',
-                          phone: friend.phoneNumber || friend.phone,
-                          userId: friend.userId || friend._id,
-                        })
-                      }
-                      style={[
-                        styles.contactItem,
-                        {
-                          backgroundColor: isSelected
-                            ? theme.colors.surfaceElevated
-                            : theme.colors.surface,
-                          borderColor: isSelected
-                            ? theme.colors.accent
-                            : theme.colors.border,
-                        },
-                      ]}
-                    >
-                      <View
-                        style={[
-                          styles.avatarCircle,
-                          {
-                            backgroundColor: theme.colors.surfaceElevated,
-                            borderWidth: 1,
-                            borderColor: theme.colors.border,
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.avatarText,
-                            { color: theme.colors.accent },
-                          ]}
-                        >
-                          {getInitials(
-                            friend.displayName || friend.name || 'F',
-                          )}
-                        </Text>
-                      </View>
+                  </View>
 
-                      <View style={styles.contactDetails}>
-                        <View
-                          style={{
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            gap: 6,
-                          }}
-                        >
-                          <Text
-                            style={[
-                              styles.contactName,
-                              { color: theme.colors.textPrimary },
-                            ]}
-                          >
-                            {friend.displayName || friend.name}
-                          </Text>
-                          <View style={styles.badgeAppUser}>
-                            <Text style={styles.badgeAppUserText}>
-                              Wakeru User
-                            </Text>
-                          </View>
-                        </View>
-                        {friend.email ? (
-                          <Text
-                            style={[
-                              styles.contactSub,
-                              { color: theme.colors.textTertiary },
-                            ]}
-                          >
-                            {friend.email}
-                          </Text>
-                        ) : null}
-                      </View>
-
-                      {isSelected && (
-                        <AppIcon
-                          name="check-circle"
-                          size={18}
-                          color={theme.colors.accent}
-                        />
-                      )}
-                    </Pressable>
-                  );
-                })
-              )
-            ) : (
-              /* ── ALL / SUGGESTED (Recent + Friends) ── */
-              <View>
-                {/* Quick Add Custom Name Option */}
-                {searchQuery.trim().length > 0 && (
-                  <Pressable
-                    onPress={() =>
-                      handleSelect({
-                        name: searchQuery.trim(),
-                      })
-                    }
-                    style={[
-                      styles.contactItem,
-                      {
-                        backgroundColor: theme.colors.surfaceElevated,
-                        borderColor: theme.colors.accent,
-                        marginBottom: 12,
-                      },
-                    ]}
-                  >
+                  <View style={styles.contactDetails}>
                     <View
-                      style={[
-                        styles.avatarCircle,
-                        { backgroundColor: theme.colors.accent },
-                      ]}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 6,
+                      }}
                     >
-                      <AppIcon
-                        name="plus"
-                        size={16}
-                        color={theme.colors.accentOn}
-                      />
-                    </View>
-                    <View style={styles.contactDetails}>
                       <Text
                         style={[
                           styles.contactName,
-                          { color: theme.colors.accent },
+                          { color: theme.colors.textPrimary },
                         ]}
                       >
-                        Use "{searchQuery.trim()}"
+                        {friend.displayName || friend.name}
                       </Text>
+                      <View style={styles.badgeAppUser}>
+                        <Text style={styles.badgeAppUserText}>Wakeru User</Text>
+                      </View>
+                    </View>
+                    {friend.email ? (
                       <Text
                         style={[
                           styles.contactSub,
                           { color: theme.colors.textTertiary },
                         ]}
                       >
-                        Tap to create record with this name
+                        {friend.email}
                       </Text>
-                    </View>
-                  </Pressable>
-                )}
-
-                {/* Recent Contacts Section */}
-                {filteredRecent.length > 0 && (
-                  <View style={styles.sectionHeader}>
-                    <AppIcon
-                      name="clock"
-                      size={12}
-                      color={theme.colors.textTertiary}
-                    />
-                    <Text
-                      style={[
-                        styles.sectionTitle,
-                        { color: theme.colors.textTertiary },
-                      ]}
-                    >
-                      RECENT CONTACTS
-                    </Text>
+                    ) : null}
                   </View>
-                )}
-                {filteredRecent.map((contact, idx) => {
-                  const isSelected = selectedContact?.name === contact.name;
-                  return (
-                    <Pressable
-                      key={`recent-${idx}`}
-                      onPress={() => handleSelect(contact)}
-                      style={[
-                        styles.contactItem,
-                        {
-                          backgroundColor: isSelected
-                            ? theme.colors.surfaceElevated
-                            : theme.colors.surface,
-                          borderColor: isSelected
-                            ? theme.colors.accent
-                            : theme.colors.border,
-                        },
-                      ]}
-                    >
-                      <View
-                        style={[
-                          styles.avatarCircle,
-                          {
-                            backgroundColor: theme.colors.surfaceElevated,
-                            borderWidth: 1,
-                            borderColor: theme.colors.border,
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.avatarText,
-                            { color: theme.colors.warning },
-                          ]}
-                        >
-                          {getInitials(contact.name)}
-                        </Text>
-                      </View>
 
-                      <View style={styles.contactDetails}>
-                        <Text
-                          style={[
-                            styles.contactName,
-                            { color: theme.colors.textPrimary },
-                          ]}
-                        >
-                          {contact.name}
-                        </Text>
-                        {contact.phone ? (
-                          <Text
-                            style={[
-                              styles.contactSub,
-                              { color: theme.colors.textTertiary },
-                            ]}
-                          >
-                            {contact.phone}
-                          </Text>
-                        ) : null}
-                      </View>
-
-                      {isSelected && (
-                        <AppIcon
-                          name="check-circle"
-                          size={18}
-                          color={theme.colors.accent}
-                        />
-                      )}
-                    </Pressable>
-                  );
-                })}
-
-                {/* Friends Section */}
-                <View style={[styles.sectionHeader, { marginTop: 16 }]}>
+                  {isSelected && (
+                    <AppIcon
+                      name="check-circle"
+                      size={18}
+                      color={theme.colors.accent}
+                    />
+                  )}
+                </Pressable>
+              );
+            })
+          )
+        ) : (
+          /* ── ALL / SUGGESTED (Recent + Friends) ── */
+          <View>
+            {/* Quick Add Custom Name Option */}
+            {searchQuery.trim().length > 0 && (
+              <Pressable
+                onPress={() =>
+                  handleSelect({
+                    name: searchQuery.trim(),
+                  })
+                }
+                style={[
+                  styles.contactItem,
+                  {
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderColor: theme.colors.accent,
+                    marginBottom: 12,
+                  },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.avatarCircle,
+                    { backgroundColor: theme.colors.accent },
+                  ]}
+                >
                   <AppIcon
-                    name="users"
-                    size={12}
-                    color={theme.colors.textTertiary}
+                    name="plus"
+                    size={16}
+                    color={theme.colors.accentOn}
                   />
+                </View>
+                <View style={styles.contactDetails}>
+                  <Text
+                    style={[styles.contactName, { color: theme.colors.accent }]}
+                  >
+                    Use "{searchQuery.trim()}"
+                  </Text>
                   <Text
                     style={[
-                      styles.sectionTitle,
+                      styles.contactSub,
                       { color: theme.colors.textTertiary },
                     ]}
                   >
-                    TRIPSPLIT FRIENDS
+                    Tap to create record with this name
                   </Text>
                 </View>
-                {friends.slice(0, 10).map((friend: any, idx: number) => {
-                  const isSelected =
-                    selectedContact?.userId === (friend.userId || friend._id);
-                  return (
-                    <Pressable
-                      key={`friend-${idx}`}
-                      onPress={() =>
-                        handleSelect({
-                          name: friend.displayName || friend.name || 'Friend',
-                          phone: friend.phoneNumber || friend.phone,
-                          userId: friend.userId || friend._id,
-                        })
-                      }
-                      style={[
-                        styles.contactItem,
-                        {
-                          backgroundColor: isSelected
-                            ? theme.colors.surfaceElevated
-                            : theme.colors.surface,
-                          borderColor: isSelected
-                            ? theme.colors.accent
-                            : theme.colors.border,
-                        },
-                      ]}
-                    >
-                      <View
-                        style={[
-                          styles.avatarCircle,
-                          {
-                            backgroundColor: theme.colors.surfaceElevated,
-                            borderWidth: 1,
-                            borderColor: theme.colors.border,
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.avatarText,
-                            { color: theme.colors.accent },
-                          ]}
-                        >
-                          {getInitials(
-                            friend.displayName || friend.name || 'F',
-                          )}
-                        </Text>
-                      </View>
+              </Pressable>
+            )}
 
-                      <View style={styles.contactDetails}>
-                        <Text
-                          style={[
-                            styles.contactName,
-                            { color: theme.colors.textPrimary },
-                          ]}
-                        >
-                          {friend.displayName || friend.name}
-                        </Text>
-                        {friend.email ? (
-                          <Text
-                            style={[
-                              styles.contactSub,
-                              { color: theme.colors.textTertiary },
-                            ]}
-                          >
-                            {friend.email}
-                          </Text>
-                        ) : null}
-                      </View>
-
-                      {isSelected && (
-                        <AppIcon
-                          name="check-circle"
-                          size={18}
-                          color={theme.colors.accent}
-                        />
-                      )}
-                    </Pressable>
-                  );
-                })}
-
-                {/* Manual Add Button At Bottom */}
-                <Pressable
-                  onPress={() => setActiveTab('manual')}
+            {/* Recent Contacts Section */}
+            {filteredRecent.length > 0 && (
+              <View style={styles.sectionHeader}>
+                <AppIcon
+                  name="clock"
+                  size={12}
+                  color={theme.colors.textTertiary}
+                />
+                <Text
                   style={[
-                    styles.bottomAddBtn,
-                    { borderColor: theme.colors.border },
+                    styles.sectionTitle,
+                    { color: theme.colors.textTertiary },
                   ]}
                 >
-                  <AppIcon name="plus" size={16} color={theme.colors.accent} />
-                  <Text
-                    style={[
-                      styles.bottomAddBtnText,
-                      { color: theme.colors.accent },
-                    ]}
-                  >
-                    Enter Custom Name / Phone
-                  </Text>
-                </Pressable>
+                  RECENT CONTACTS
+                </Text>
               </View>
             )}
-          </ScrollView>
-        </Animated.View>
-      </KeyboardAvoidingView>
-    </Modal>
+            {filteredRecent.map((contact, idx) => {
+              const isSelected = selectedContact?.name === contact.name;
+              return (
+                <Pressable
+                  key={`recent-${idx}`}
+                  onPress={() => handleSelect(contact)}
+                  style={[
+                    styles.contactItem,
+                    {
+                      backgroundColor: isSelected
+                        ? theme.colors.surfaceElevated
+                        : theme.colors.surface,
+                      borderColor: isSelected
+                        ? theme.colors.accent
+                        : theme.colors.border,
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.avatarCircle,
+                      {
+                        backgroundColor: theme.colors.surfaceElevated,
+                        borderWidth: 1,
+                        borderColor: theme.colors.border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.avatarText,
+                        { color: theme.colors.warning },
+                      ]}
+                    >
+                      {getInitials(contact.name)}
+                    </Text>
+                  </View>
+
+                  <View style={styles.contactDetails}>
+                    <Text
+                      style={[
+                        styles.contactName,
+                        { color: theme.colors.textPrimary },
+                      ]}
+                    >
+                      {contact.name}
+                    </Text>
+                    {contact.phone ? (
+                      <Text
+                        style={[
+                          styles.contactSub,
+                          { color: theme.colors.textTertiary },
+                        ]}
+                      >
+                        {contact.phone}
+                      </Text>
+                    ) : null}
+                  </View>
+
+                  {isSelected && (
+                    <AppIcon
+                      name="check-circle"
+                      size={18}
+                      color={theme.colors.accent}
+                    />
+                  )}
+                </Pressable>
+              );
+            })}
+
+            {/* Friends Section */}
+            <View style={[styles.sectionHeader, { marginTop: 16 }]}>
+              <AppIcon
+                name="users"
+                size={12}
+                color={theme.colors.textTertiary}
+              />
+              <Text
+                style={[
+                  styles.sectionTitle,
+                  { color: theme.colors.textTertiary },
+                ]}
+              >
+                TRIPSPLIT FRIENDS
+              </Text>
+            </View>
+            {friends.slice(0, 10).map((friend: any, idx: number) => {
+              const isSelected =
+                selectedContact?.userId === (friend.userId || friend._id);
+              return (
+                <Pressable
+                  key={`friend-${idx}`}
+                  onPress={() =>
+                    handleSelect({
+                      name: friend.displayName || friend.name || 'Friend',
+                      phone: friend.phoneNumber || friend.phone,
+                      userId: friend.userId || friend._id,
+                    })
+                  }
+                  style={[
+                    styles.contactItem,
+                    {
+                      backgroundColor: isSelected
+                        ? theme.colors.surfaceElevated
+                        : theme.colors.surface,
+                      borderColor: isSelected
+                        ? theme.colors.accent
+                        : theme.colors.border,
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.avatarCircle,
+                      {
+                        backgroundColor: theme.colors.surfaceElevated,
+                        borderWidth: 1,
+                        borderColor: theme.colors.border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.avatarText,
+                        { color: theme.colors.accent },
+                      ]}
+                    >
+                      {getInitials(friend.displayName || friend.name || 'F')}
+                    </Text>
+                  </View>
+
+                  <View style={styles.contactDetails}>
+                    <Text
+                      style={[
+                        styles.contactName,
+                        { color: theme.colors.textPrimary },
+                      ]}
+                    >
+                      {friend.displayName || friend.name}
+                    </Text>
+                    {friend.email ? (
+                      <Text
+                        style={[
+                          styles.contactSub,
+                          { color: theme.colors.textTertiary },
+                        ]}
+                      >
+                        {friend.email}
+                      </Text>
+                    ) : null}
+                  </View>
+
+                  {isSelected && (
+                    <AppIcon
+                      name="check-circle"
+                      size={18}
+                      color={theme.colors.accent}
+                    />
+                  )}
+                </Pressable>
+              );
+            })}
+
+            {/* Manual Add Button At Bottom */}
+            <Pressable
+              onPress={() => setActiveTab('manual')}
+              style={[
+                styles.bottomAddBtn,
+                { borderColor: theme.colors.border },
+              ]}
+            >
+              <AppIcon name="plus" size={16} color={theme.colors.accent} />
+              <Text
+                style={[
+                  styles.bottomAddBtnText,
+                  { color: theme.colors.accent },
+                ]}
+              >
+                Enter Custom Name / Phone
+              </Text>
+            </Pressable>
+          </View>
+        )}
+      </ScrollView>
+    </BottomSheet>
   );
 }
 

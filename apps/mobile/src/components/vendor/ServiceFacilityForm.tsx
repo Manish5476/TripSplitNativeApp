@@ -9,12 +9,12 @@ import {
   Text,
   TextInput,
   ActivityIndicator,
-  Alert,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../providers/ThemeProvider';
 import { Typography } from '../ui/Typography';
 import AppIcon from '../common/AppIcon';
+import { appAlert } from '../../utils/dialog';
 import { usersApi } from '../../services/api/users.api';
 import {
   ROOM_TYPE_PRESETS,
@@ -115,7 +115,7 @@ export function ServiceFacilityForm({
         }
       }
     } catch (err: any) {
-      Alert.alert(
+      appAlert(
         'Upload Error',
         err.message || 'Could not process selected image.',
       );

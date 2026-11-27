@@ -6,7 +6,6 @@ import {
   TextInput,
   ScrollView,
   Pressable,
-  Alert,
 } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -15,6 +14,7 @@ import { financeApi } from '../../../../../services/api';
 import { GlobalBackground } from '../../../../../components/ui/GlobalBackground';
 import { GlassCard } from '../../../../../components/ui/GlassCard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { appAlert, showConfirmDialog } from '../../../../../utils/dialog';
 import { haptics } from '../../../../../utils/haptics';
 import { useTransaction } from '../../../../../hooks/useFinance';
 import GlobalLoader from '../../../../../components/common/GlobalLoader';
@@ -158,23 +158,23 @@ export default function EditTransactionScreen() {
       router.back();
     },
     onError: (error: any) => {
-      Alert.alert('Error', error.message || 'Failed to update transaction.');
+      appAlert('Error', error.message || 'Failed to update transaction.');
     },
   });
 
   const handleSave = () => {
     haptics.heavy();
     if (!amount || !title) {
-      return Alert.alert('Missing Info', 'Please enter an amount and title.');
+      return appAlert('Missing Info', 'Please enter an amount and title.');
     }
     if (type === 'expense' && !category) {
-      return Alert.alert(
+      return appAlert(
         'Missing Info',
         'Please select a category for the expense.',
       );
     }
     if (type === 'expense' && !paymentMethod) {
-      return Alert.alert('Missing Info', 'Please select a payment method.');
+      return appAlert('Missing Info', 'Please select a payment method.');
     }
     mutation.mutate({
       title,
@@ -194,24 +194,20 @@ export default function EditTransactionScreen() {
       router.back();
     },
     onError: (error: any) => {
-      Alert.alert('Error', error.message || 'Failed to delete transaction.');
+      appAlert('Error', error.message || 'Failed to delete transaction.');
     },
   });
 
   const handleDelete = () => {
     haptics.heavy();
-    Alert.alert(
-      'Delete Transaction',
-      'Are you sure you want to delete this transaction?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => deleteMutation.mutate(),
-        },
-      ],
-    );
+    showConfirmDialog({
+      title: 'Delete Transaction',
+      message: 'Are you sure you want to delete this transaction?',
+      cancelLabel: 'Cancel',
+      confirmLabel: 'Delete',
+      destructive: true,
+      onConfirm: () => deleteMutation.mutate(),
+    });
   };
 
   if (isTransactionLoading) {

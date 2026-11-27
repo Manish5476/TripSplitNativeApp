@@ -5,7 +5,6 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  Alert,
   Linking,
   Share,
   Platform,
@@ -20,6 +19,7 @@ import { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { typeScale, radius } from '@tripsplit/design-system';
 
 import { useAuthStore } from '../../stores/auth.store';
+import { appAlert, showConfirmDialog } from '../../utils/dialog';
 import { haptics } from '../../utils/haptics';
 import { useTheme } from '../../providers/ThemeProvider';
 import { GlobalBackground } from '../../components/ui/GlobalBackground';
@@ -231,14 +231,12 @@ export default function QuickActionsScreen() {
     haptics.medium();
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
     if (status !== 'granted') {
-      Alert.alert(
-        'Permission Required',
-        'Camera access is required to scan receipts.',
-        [
-          { text: 'Settings', onPress: () => Linking.openSettings() },
-          { text: 'Cancel', style: 'cancel' },
-        ],
-      );
+      showConfirmDialog({
+        title: 'Permission Required',
+        message: 'Camera access is required to scan receipts.',
+        confirmLabel: 'Settings',
+        onConfirm: () => Linking.openSettings(),
+      });
       return;
     }
     const result = await ImagePicker.launchCameraAsync({
@@ -261,7 +259,7 @@ export default function QuickActionsScreen() {
           'Join me on Wakeru — the ultimate tool for splitting expenses & traveling together! ✈️',
       });
     } catch (error: any) {
-      Alert.alert('Notice', error.message);
+      appAlert('Notice', error.message);
     }
   };
 

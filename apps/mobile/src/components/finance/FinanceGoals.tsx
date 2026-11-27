@@ -6,9 +6,7 @@ import {
   ScrollView,
   RefreshControl,
   Platform,
-  Modal,
   TextInput,
-  Alert,
   Pressable,
 } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -21,6 +19,8 @@ import Animated, {
 import { useTheme } from '../../providers/ThemeProvider';
 import { useResponsive } from '../../hooks/useResponsive';
 import { haptics } from '../../utils/haptics';
+import { appAlert, showConfirmDialog } from '../../utils/dialog';
+import { BottomSheet } from '../ui/BottomSheet';
 import {
   useGoals,
   useContributeToGoal,
@@ -30,6 +30,7 @@ import {
 import { safeFormatCurrency } from '../../utils/formatters';
 
 import { Card } from '../ui/Card';
+import { SegmentedTabs } from '../ui/SegmentedTabs';
 import { Typography } from '../ui/Typography';
 import { AmountDisplay } from '../ui/AmountDisplay';
 import { Badge } from '../ui/Badge';
@@ -91,64 +92,16 @@ function FilterTabBar({
   activeCount: number;
   completedCount: number;
 }) {
-  const theme = useTheme();
-
   return (
-    <Card variant="outlined" padding={6}>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 4,
-          paddingHorizontal: 4,
-        }}
-      >
-        <InteractiveWrapper
-          onPress={() => {
-            haptics.light();
-            onChange('active');
-          }}
-          style={{ flex: 1 }}
-        >
-          <View
-            style={[
-              tabBarStyles(theme).tabItem,
-              activeKey === 'active' && tabBarStyles(theme).tabItemActive,
-            ]}
-          >
-            <Typography
-              variant="caption"
-              weight="semibold"
-              color={activeKey === 'active' ? 'accentOn' : 'textSecondary'}
-            >
-              Active ({activeCount})
-            </Typography>
-          </View>
-        </InteractiveWrapper>
-        <InteractiveWrapper
-          onPress={() => {
-            haptics.light();
-            onChange('completed');
-          }}
-          style={{ flex: 1 }}
-        >
-          <View
-            style={[
-              tabBarStyles(theme).tabItem,
-              activeKey === 'completed' && tabBarStyles(theme).tabItemActive,
-            ]}
-          >
-            <Typography
-              variant="caption"
-              weight="semibold"
-              color={activeKey === 'completed' ? 'accentOn' : 'textSecondary'}
-            >
-              Completed ({completedCount})
-            </Typography>
-          </View>
-        </InteractiveWrapper>
-      </View>
-    </Card>
+    <SegmentedTabs<'active' | 'completed'>
+      tabs={[
+        { key: 'active', label: 'Active', count: activeCount },
+        { key: 'completed', label: 'Completed', count: completedCount },
+      ]}
+      activeKey={activeKey}
+      onChange={onChange}
+      size="sm"
+    />
   );
 }
 
@@ -527,119 +480,74 @@ function ContributeModal({
     Number(amount) <= remaining;
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
+    <BottomSheet
+      visible={visible && Boolean(goal)}
+      onClose={onClose}
+      title="Add Contribution"
+      subtitle={`${goal.icon} ${goal.title}`}
+      snapPoints={['55%', '75%']}
+      scrollable
+      testID="goal-contribute-sheet"
     >
-      <Pressable style={modalStyles(theme).overlay} onPress={onClose}>
-        <Animated.View
-          entering={FadeInUp.springify().damping(20)}
-          style={[
-            modalStyles(theme).content,
-            {
-              backgroundColor: theme.colors.surface,
-              borderTopLeftRadius: theme.borderRadius['3xl'],
-              borderTopRightRadius: theme.borderRadius['3xl'],
-            },
-          ]}
-        >
-          <View style={modalStyles(theme).handleContainer}>
-            <View
-              style={[
-                modalStyles(theme).handle,
-                { backgroundColor: theme.colors.borderStrong },
-              ]}
-            />
-          </View>
-
-          <View style={modalStyles(theme).header}>
-            <View>
-              <Typography variant="h3" weight="bold" color="textPrimary">
-                Add Contribution
-              </Typography>
-              <Typography
-                variant="bodySm"
-                color="textSecondary"
-                style={{ marginTop: 2 }}
-              >
-                {goal.icon} {goal.title}
-              </Typography>
-            </View>
-            <IconButton
-              icon={
-                <AppIcon name="x" size={20} color={theme.colors.textPrimary} />
-              }
+      <View style={{ gap: theme.spacing.lg, paddingBottom: 12 }}>
+        {/* Goal Info */}
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <View>
+            <Typography variant="caption" color="textTertiary">
+              Saved
+            </Typography>
+            <AmountDisplay
+              amount={goal.savedAmount || 0}
+              currency="INR"
               size="sm"
-              variant="ghost"
-              onPress={onClose}
+              variant="default"
             />
           </View>
-
-          <View style={{ gap: theme.spacing.lg }}>
-            {/* Goal Info */}
-            <View
-              style={{ flexDirection: 'row', justifyContent: 'space-between' }}
-            >
-              <View>
-                <Typography variant="caption" color="textTertiary">
-                  Saved
-                </Typography>
-                <AmountDisplay
-                  amount={goal.savedAmount || 0}
-                  currency="INR"
-                  size="sm"
-                  variant="default"
-                />
-              </View>
-              <View style={{ alignItems: 'flex-end' }}>
-                <Typography variant="caption" color="textTertiary">
-                  Remaining
-                </Typography>
-                <AmountDisplay
-                  amount={remaining}
-                  currency="INR"
-                  size="sm"
-                  variant="default"
-                />
-              </View>
-            </View>
-
-            {/* Amount Input */}
-            <View style={{ gap: theme.spacing.xs }}>
-              <Typography
-                variant="caption"
-                weight="semibold"
-                color="textSecondary"
-                style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}
-              >
-                Amount
-              </Typography>
-              <TextInput
-                style={inputStyles(theme).input}
-                keyboardType="numeric"
-                placeholder="Enter amount"
-                placeholderTextColor={theme.colors.textTertiary}
-                value={amount}
-                onChangeText={setAmount}
-                autoFocus
-              />
-            </View>
-
-            <Button
-              title={isPending ? 'Saving…' : 'Confirm Contribution'}
-              variant="primary"
-              size="lg"
-              fullWidth
-              onPress={onConfirm}
-              disabled={!isValid || isPending}
-              loading={isPending}
+          <View style={{ alignItems: 'flex-end' }}>
+            <Typography variant="caption" color="textTertiary">
+              Remaining
+            </Typography>
+            <AmountDisplay
+              amount={remaining}
+              currency="INR"
+              size="sm"
+              variant="default"
             />
           </View>
-        </Animated.View>
-      </Pressable>
-    </Modal>
+        </View>
+
+        {/* Amount Input */}
+        <View style={{ gap: theme.spacing.xs }}>
+          <Typography
+            variant="caption"
+            weight="semibold"
+            color="textSecondary"
+            style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}
+          >
+            Amount
+          </Typography>
+          <TextInput
+            style={inputStyles(theme).input}
+            keyboardType="numeric"
+            placeholder="Enter amount"
+            placeholderTextColor={theme.colors.textTertiary}
+            value={amount}
+            onChangeText={setAmount}
+            autoFocus
+          />
+        </View>
+
+        <Button
+          title={isPending ? 'Saving…' : 'Confirm Contribution'}
+          variant="primary"
+          size="lg"
+          fullWidth
+          onPress={onConfirm}
+          disabled={!isValid || isPending}
+          loading={isPending}
+        />
+      </View>
+    </BottomSheet>
   );
 }
 
@@ -666,11 +574,11 @@ function CreateGoalModal({
 
   const handleCreate = () => {
     if (!title.trim()) {
-      Alert.alert('Error', 'Please enter a goal title');
+      appAlert('Error', 'Please enter a goal title');
       return;
     }
     if (!target || isNaN(Number(target)) || Number(target) <= 0) {
-      Alert.alert('Error', 'Please enter a valid target amount');
+      appAlert('Error', 'Please enter a valid target amount');
       return;
     }
 
@@ -697,293 +605,242 @@ function CreateGoalModal({
     setCategory('savings');
   };
 
-  if (!visible) return null;
-
   const isValid =
     title.trim().length > 0 && target.trim().length > 0 && Number(target) > 0;
 
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
+      onClose={onClose}
+      title="Create New Goal"
+      subtitle="Set a target and start saving"
+      snapPoints={['82%', '94%']}
+      scrollable
+      testID="create-goal-sheet"
     >
-      <Pressable style={modalStyles(theme).overlay} onPress={onClose}>
-        <Animated.View
-          entering={FadeInUp.springify().damping(20)}
-          style={[
-            modalStyles(theme).content,
-            {
-              backgroundColor: theme.colors.surface,
-              borderTopLeftRadius: theme.borderRadius['3xl'],
-              borderTopRightRadius: theme.borderRadius['3xl'],
-            },
-          ]}
-        >
-          <View style={modalStyles(theme).handleContainer}>
-            <View
-              style={[
-                modalStyles(theme).handle,
-                { backgroundColor: theme.colors.borderStrong },
-              ]}
-            />
-          </View>
-
-          <View style={modalStyles(theme).header}>
-            <View>
-              <Typography variant="h3" weight="bold" color="textPrimary">
-                Create New Goal
-              </Typography>
-              <Typography
-                variant="bodySm"
-                color="textSecondary"
-                style={{ marginTop: 2 }}
-              >
-                Set a target and start saving
-              </Typography>
-            </View>
-            <IconButton
-              icon={
-                <AppIcon name="x" size={20} color={theme.colors.textPrimary} />
-              }
-              size="sm"
-              variant="ghost"
-              onPress={onClose}
-            />
-          </View>
-
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={{
-              gap: theme.spacing.lg,
-              paddingBottom: theme.spacing.xl,
+      <View style={{ gap: theme.spacing.lg, paddingBottom: theme.spacing.xl }}>
+        {/* Icon Selection */}
+        <View style={{ gap: theme.spacing.sm }}>
+          <Typography
+            variant="caption"
+            weight="semibold"
+            color="textSecondary"
+            style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}
+          >
+            Choose Icon
+          </Typography>
+          <View
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              gap: theme.spacing.sm,
             }}
           >
-            {/* Icon Selection */}
-            <View style={{ gap: theme.spacing.sm }}>
-              <Typography
-                variant="caption"
-                weight="semibold"
-                color="textSecondary"
-                style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}
-              >
-                Choose Icon
-              </Typography>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  flexWrap: 'wrap',
-                  gap: theme.spacing.sm,
-                }}
-              >
-                {GOAL_ICONS.map(item => {
-                  const isActive = selectedIcon === item.icon;
-                  return (
-                    <InteractiveWrapper
-                      key={item.icon}
-                      onPress={() => {
-                        haptics.light();
-                        setSelectedIcon(item.icon);
-                      }}
+            {GOAL_ICONS.map(item => {
+              const isActive = selectedIcon === item.icon;
+              return (
+                <InteractiveWrapper
+                  key={item.icon}
+                  onPress={() => {
+                    haptics.light();
+                    setSelectedIcon(item.icon);
+                  }}
+                >
+                  <View
+                    style={[
+                      selectStyles(theme).iconOption,
+                      isActive && selectStyles(theme).iconOptionActive,
+                    ]}
+                  >
+                    <Typography variant="h3">{item.icon}</Typography>
+                  </View>
+                </InteractiveWrapper>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Color Selection */}
+        <View style={{ gap: theme.spacing.sm }}>
+          <Typography
+            variant="caption"
+            weight="semibold"
+            color="textSecondary"
+            style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}
+          >
+            Choose Color
+          </Typography>
+          <View
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              gap: theme.spacing.sm,
+            }}
+          >
+            {GOAL_COLORS.map(color => {
+              const isActive = selectedColor === color;
+              return (
+                <InteractiveWrapper
+                  key={color}
+                  onPress={() => {
+                    haptics.light();
+                    setSelectedColor(color);
+                  }}
+                >
+                  <View
+                    style={[
+                      selectStyles(theme).colorOption,
+                      { backgroundColor: color },
+                      isActive && selectStyles(theme).colorOptionActive,
+                    ]}
+                  />
+                </InteractiveWrapper>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Category */}
+        <View style={{ gap: theme.spacing.sm }}>
+          <Typography
+            variant="caption"
+            weight="semibold"
+            color="textSecondary"
+            style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}
+          >
+            Category
+          </Typography>
+          <View
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              gap: theme.spacing.sm,
+            }}
+          >
+            {GOAL_CATEGORIES.map(cat => {
+              const isActive = category === cat.value;
+              return (
+                <InteractiveWrapper
+                  key={cat.value}
+                  onPress={() => {
+                    haptics.light();
+                    setCategory(cat.value);
+                  }}
+                >
+                  <View
+                    style={[
+                      selectStyles(theme).chip,
+                      isActive && selectStyles(theme).chipActive,
+                    ]}
+                  >
+                    <Typography
+                      variant="caption"
+                      weight="semibold"
+                      color={isActive ? 'accentOn' : 'textSecondary'}
                     >
-                      <View
-                        style={[
-                          selectStyles(theme).iconOption,
-                          isActive && selectStyles(theme).iconOptionActive,
-                        ]}
-                      >
-                        <Typography variant="h3">{item.icon}</Typography>
-                      </View>
-                    </InteractiveWrapper>
-                  );
-                })}
-              </View>
-            </View>
+                      {cat.label}
+                    </Typography>
+                  </View>
+                </InteractiveWrapper>
+              );
+            })}
+          </View>
+        </View>
 
-            {/* Color Selection */}
-            <View style={{ gap: theme.spacing.sm }}>
-              <Typography
-                variant="caption"
-                weight="semibold"
-                color="textSecondary"
-                style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}
-              >
-                Choose Color
-              </Typography>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  flexWrap: 'wrap',
-                  gap: theme.spacing.sm,
-                }}
-              >
-                {GOAL_COLORS.map(color => {
-                  const isActive = selectedColor === color;
-                  return (
-                    <InteractiveWrapper
-                      key={color}
-                      onPress={() => {
-                        haptics.light();
-                        setSelectedColor(color);
-                      }}
-                    >
-                      <View
-                        style={[
-                          selectStyles(theme).colorOption,
-                          { backgroundColor: color },
-                          isActive && selectStyles(theme).colorOptionActive,
-                        ]}
-                      />
-                    </InteractiveWrapper>
-                  );
-                })}
-              </View>
-            </View>
+        {/* Title */}
+        <View style={{ gap: theme.spacing.xs }}>
+          <Typography
+            variant="caption"
+            weight="semibold"
+            color="textSecondary"
+            style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}
+          >
+            Goal Title
+          </Typography>
+          <TextInput
+            style={inputStyles(theme).input}
+            placeholder="e.g. New Car"
+            placeholderTextColor={theme.colors.textTertiary}
+            value={title}
+            onChangeText={setTitle}
+          />
+        </View>
 
-            {/* Category */}
-            <View style={{ gap: theme.spacing.sm }}>
-              <Typography
-                variant="caption"
-                weight="semibold"
-                color="textSecondary"
-                style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}
-              >
-                Category
-              </Typography>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  flexWrap: 'wrap',
-                  gap: theme.spacing.sm,
-                }}
-              >
-                {GOAL_CATEGORIES.map(cat => {
-                  const isActive = category === cat.value;
-                  return (
-                    <InteractiveWrapper
-                      key={cat.value}
-                      onPress={() => {
-                        haptics.light();
-                        setCategory(cat.value);
-                      }}
-                    >
-                      <View
-                        style={[
-                          selectStyles(theme).chip,
-                          isActive && selectStyles(theme).chipActive,
-                        ]}
-                      >
-                        <Typography
-                          variant="caption"
-                          weight="semibold"
-                          color={isActive ? 'accentOn' : 'textSecondary'}
-                        >
-                          {cat.label}
-                        </Typography>
-                      </View>
-                    </InteractiveWrapper>
-                  );
-                })}
-              </View>
-            </View>
+        {/* Target Amount */}
+        <View style={{ gap: theme.spacing.xs }}>
+          <Typography
+            variant="caption"
+            weight="semibold"
+            color="textSecondary"
+            style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}
+          >
+            Target Amount
+          </Typography>
+          <TextInput
+            style={inputStyles(theme).input}
+            keyboardType="numeric"
+            placeholder="e.g. 100000"
+            placeholderTextColor={theme.colors.textTertiary}
+            value={target}
+            onChangeText={setTarget}
+          />
+        </View>
 
-            {/* Title */}
-            <View style={{ gap: theme.spacing.xs }}>
-              <Typography
-                variant="caption"
-                weight="semibold"
-                color="textSecondary"
-                style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}
-              >
-                Goal Title
-              </Typography>
-              <TextInput
-                style={inputStyles(theme).input}
-                placeholder="e.g. New Car"
-                placeholderTextColor={theme.colors.textTertiary}
-                value={title}
-                onChangeText={setTitle}
-              />
-            </View>
+        {/* Description */}
+        <View style={{ gap: theme.spacing.xs }}>
+          <Typography
+            variant="caption"
+            weight="semibold"
+            color="textSecondary"
+            style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}
+          >
+            Description (Optional)
+          </Typography>
+          <TextInput
+            style={[
+              inputStyles(theme).input,
+              { minHeight: 60, textAlignVertical: 'top' },
+            ]}
+            placeholder="Add a description…"
+            placeholderTextColor={theme.colors.textTertiary}
+            value={description}
+            onChangeText={setDescription}
+            multiline
+            numberOfLines={3}
+          />
+        </View>
 
-            {/* Target Amount */}
-            <View style={{ gap: theme.spacing.xs }}>
-              <Typography
-                variant="caption"
-                weight="semibold"
-                color="textSecondary"
-                style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}
-              >
-                Target Amount
-              </Typography>
-              <TextInput
-                style={inputStyles(theme).input}
-                keyboardType="numeric"
-                placeholder="e.g. 100000"
-                placeholderTextColor={theme.colors.textTertiary}
-                value={target}
-                onChangeText={setTarget}
-              />
-            </View>
+        {/* Target Date */}
+        <View style={{ gap: theme.spacing.xs }}>
+          <Typography
+            variant="caption"
+            weight="semibold"
+            color="textSecondary"
+            style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}
+          >
+            Target Date (Optional)
+          </Typography>
+          <TextInput
+            style={inputStyles(theme).input}
+            placeholder="YYYY-MM-DD (defaults to 1 year)"
+            placeholderTextColor={theme.colors.textTertiary}
+            value={targetDate}
+            onChangeText={setTargetDate}
+          />
+        </View>
 
-            {/* Description */}
-            <View style={{ gap: theme.spacing.xs }}>
-              <Typography
-                variant="caption"
-                weight="semibold"
-                color="textSecondary"
-                style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}
-              >
-                Description (Optional)
-              </Typography>
-              <TextInput
-                style={[
-                  inputStyles(theme).input,
-                  { minHeight: 60, textAlignVertical: 'top' },
-                ]}
-                placeholder="Add a description…"
-                placeholderTextColor={theme.colors.textTertiary}
-                value={description}
-                onChangeText={setDescription}
-                multiline
-                numberOfLines={3}
-              />
-            </View>
-
-            {/* Target Date */}
-            <View style={{ gap: theme.spacing.xs }}>
-              <Typography
-                variant="caption"
-                weight="semibold"
-                color="textSecondary"
-                style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}
-              >
-                Target Date (Optional)
-              </Typography>
-              <TextInput
-                style={inputStyles(theme).input}
-                placeholder="YYYY-MM-DD (defaults to 1 year)"
-                placeholderTextColor={theme.colors.textTertiary}
-                value={targetDate}
-                onChangeText={setTargetDate}
-              />
-            </View>
-
-            {/* Submit */}
-            <Button
-              title={isPending ? 'Creating…' : 'Create Goal'}
-              variant="primary"
-              size="lg"
-              fullWidth
-              onPress={handleCreate}
-              disabled={!isValid || isPending}
-              loading={isPending}
-            />
-          </ScrollView>
-        </Animated.View>
-      </Pressable>
-    </Modal>
+        {/* Submit */}
+        <Button
+          title={isPending ? 'Creating…' : 'Create Goal'}
+          variant="primary"
+          size="lg"
+          fullWidth
+          onPress={handleCreate}
+          disabled={!isValid || isPending}
+          loading={isPending}
+        />
+      </View>
+    </BottomSheet>
   );
 }
 
@@ -1024,11 +881,11 @@ export function FinanceGoals() {
     if (!selectedGoal) return;
     const amount = Number(contributionAmount);
     if (isNaN(amount) || amount <= 0) {
-      Alert.alert('Error', 'Please enter a valid amount');
+      appAlert('Error', 'Please enter a valid amount');
       return;
     }
     if (amount > selectedGoal.targetAmount - selectedGoal.savedAmount) {
-      Alert.alert('Error', 'Amount exceeds remaining target');
+      appAlert('Error', 'Amount exceeds remaining target');
       return;
     }
 
@@ -1042,10 +899,10 @@ export function FinanceGoals() {
           setSelectedGoal(null);
           refetch();
           refetchCompleted();
-          Alert.alert('Success', 'Contribution added successfully!');
+          appAlert('Success', 'Contribution added successfully!');
         },
         onError: (error: any) => {
-          Alert.alert('Error', error?.message || 'Failed to add contribution.');
+          appAlert('Error', error?.message || 'Failed to add contribution.');
         },
       },
     );
@@ -1058,10 +915,10 @@ export function FinanceGoals() {
         onSuccess: () => {
           setCreateModalVisible(false);
           refetch();
-          Alert.alert('Success', 'Goal created successfully!');
+          appAlert('Success', 'Goal created successfully!');
         },
         onError: (error: any) => {
-          Alert.alert('Error', error?.message || 'Failed to create goal');
+          appAlert('Error', error?.message || 'Failed to create goal');
         },
       });
     },
@@ -1070,23 +927,22 @@ export function FinanceGoals() {
 
   const handleDeleteGoal = useCallback(
     (goalId: string, goalTitle: string) => {
-      Alert.alert('Delete Goal', `Delete "${goalTitle}"?`, [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => {
-            haptics.light();
-            deleteGoal(goalId, {
-              onSuccess: () => {
-                refetch();
-                Alert.alert('Success', 'Goal deleted');
-              },
-              onError: () => Alert.alert('Error', 'Failed to delete goal'),
-            });
-          },
+      showConfirmDialog({
+        title: 'Delete Goal',
+        message: `Delete "${goalTitle}"?`,
+        confirmLabel: 'Delete',
+        destructive: true,
+        onConfirm: () => {
+          haptics.light();
+          deleteGoal(goalId, {
+            onSuccess: () => {
+              refetch();
+              appAlert('Success', 'Goal deleted');
+            },
+            onError: () => appAlert('Error', 'Failed to delete goal'),
+          });
         },
-      ]);
+      });
     },
     [deleteGoal, refetch],
   );
@@ -1281,22 +1137,6 @@ const styles = StyleSheet.create({
     padding: 40,
   },
 });
-
-// ─── Tab Bar Styles ──────────────────────────────────────────
-function tabBarStyles(theme: Theme) {
-  return StyleSheet.create({
-    tabItem: {
-      flex: 1,
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingVertical: 10,
-      borderRadius: theme.borderRadius.lg,
-    },
-    tabItemActive: {
-      backgroundColor: theme.colors.accent,
-    },
-  });
-}
 
 // ─── Action Styles ───────────────────────────────────────────
 function actionStyles(theme: Theme) {

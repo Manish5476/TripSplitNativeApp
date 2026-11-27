@@ -5,7 +5,6 @@ import {
   ScrollView,
   RefreshControl,
   TouchableOpacity,
-  Alert,
   Text,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,6 +16,7 @@ import { BusinessThemeScope } from '@tripsplit/design-system';
 import { ModeSwitch } from '../../../components/navigation/ModeSwitch';
 import { writePersistedActiveMode } from '../../../utils/modePersistence';
 import AppIcon from '../../../components/common/AppIcon';
+import { appAlert } from '../../../utils/dialog';
 import { haptics } from '../../../utils/haptics';
 import {
   useVendorBusinesses,
@@ -117,7 +117,7 @@ function VendorDashboardInner() {
       const msg = isUnavailable
         ? 'The business service is starting up on the server. Please retry in a moment.'
         : e?.message || 'Could not activate Business Mode. Please try again.';
-      Alert.alert('Business Activation', msg);
+      appAlert('Business Activation', msg);
     }
   };
 

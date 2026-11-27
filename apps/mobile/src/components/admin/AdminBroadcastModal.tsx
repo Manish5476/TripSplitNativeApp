@@ -2,17 +2,13 @@ import React, { useState, useEffect } from 'react';
 import {
   View,
   StyleSheet,
-  Modal,
   TouchableOpacity,
   TextInput,
   ScrollView,
   Switch,
-  Platform,
-  useWindowDimensions,
-  Pressable,
 } from 'react-native';
 import { useTheme } from '../../providers/ThemeProvider';
-import { Card } from '../ui/Card';
+import { BottomSheet } from '../ui/BottomSheet';
 import { Typography } from '../ui/Typography';
 import AppIcon from '../common/AppIcon';
 import GlobalLoader from '../common/GlobalLoader';
@@ -31,8 +27,6 @@ export function AdminBroadcastModal({
   onClose,
 }: AdminBroadcastModalProps) {
   const theme = useTheme();
-  const { width } = useWindowDimensions();
-  const isDesktop = Platform.OS === 'web' && width >= 768;
 
   const [isCheckingPermission, setIsCheckingPermission] = useState(true);
   const [isOwnerAuthorized, setIsOwnerAuthorized] = useState(false);
@@ -124,321 +118,265 @@ export function AdminBroadcastModal({
     }
   };
 
-  if (!visible) return null;
-
-  const cardBg = theme.colors.surface;
   const inputBg = theme.colors.surfaceElevated;
   const borderColor = theme.colors.border;
 
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-    >
-      <View style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-
-        <View style={[styles.container, isDesktop && styles.desktopContainer]}>
-          <Card
-            variant="outlined"
-            padding={20}
-            style={[styles.card, { backgroundColor: cardBg, borderColor }]}
+      onClose={onClose}
+      title="Broadcast App Update"
+      subtitle="Owner & Admin Control"
+      snapPoints={['82%', '95%']}
+      scrollable={false}
+      testID="admin-broadcast-sheet"
+      footer={
+        <View style={styles.actionRow}>
+          <TouchableOpacity
+            style={[styles.cancelBtn, { borderColor }]}
+            onPress={onClose}
+            disabled={isBroadcasting}
           >
-            {/* Header */}
-            <View style={styles.header}>
-              <View
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}
-              >
-                <View
-                  style={[
-                    styles.iconWrap,
-                    {
-                      backgroundColor: theme.colors.surfaceElevated,
-                      borderWidth: 1,
-                      borderColor: theme.colors.border,
-                    },
-                  ]}
-                >
-                  <AppIcon name="radio" size={20} color={theme.colors.accent} />
-                </View>
-                <View>
-                  <Typography variant="title" weight="bold">
-                    Broadcast App Update
-                  </Typography>
-                  <Typography variant="caption" color="textTertiary">
-                    Owner & Admin Control
-                  </Typography>
-                </View>
-              </View>
-
-              <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-                <AppIcon
-                  name="x"
-                  size={20}
-                  color={theme.colors.textSecondary}
-                />
-              </TouchableOpacity>
-            </View>
-
-            {/* Permission Status Banner */}
-            {isCheckingPermission ? (
-              <View
-                style={[
-                  styles.permissionBanner,
-                  {
-                    backgroundColor: theme.colors.surfaceElevated,
-                    borderWidth: 1,
-                    borderColor: theme.colors.border,
-                  },
-                ]}
-              >
-                <GlobalLoader
-                  variant="inline"
-                  size="small"
-                  color={theme.colors.accent}
-                />
-                <Typography
-                  variant="caption"
-                  color="accent"
-                  weight="medium"
-                  style={{ marginLeft: 8 }}
-                >
-                  Verifying owner / admin permissions...
-                </Typography>
-              </View>
-            ) : isOwnerAuthorized ? (
-              <View
-                style={[
-                  styles.permissionBanner,
-                  {
-                    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-                    borderColor: 'rgba(16, 185, 129, 0.3)',
-                  },
-                ]}
-              >
-                <AppIcon name="shield-check" size={16} color="#10B981" />
-                <Typography
-                  variant="caption"
-                  weight="bold"
-                  style={{ color: '#10B981', marginLeft: 8, flex: 1 }}
-                >
-                  Verified Owner: {adminInfo?.adminEmail || 'Administrator'}
-                </Typography>
-              </View>
-            ) : (
-              <View
-                style={[
-                  styles.permissionBanner,
-                  {
-                    backgroundColor: 'rgba(239, 68, 68, 0.12)',
-                    borderColor: 'rgba(239, 68, 68, 0.3)',
-                  },
-                ]}
-              >
-                <AppIcon name="circle-alert" size={16} color="#EF4444" />
-                <Typography
-                  variant="caption"
-                  weight="bold"
-                  style={{ color: '#EF4444', marginLeft: 8, flex: 1 }}
-                >
-                  Access Denied: Only authenticated administrators can broadcast
-                  updates.
-                </Typography>
-              </View>
-            )}
-
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              style={{ maxHeight: 460 }}
+            <Typography
+              variant="bodySm"
+              weight="semibold"
+              color="textSecondary"
             >
-              {/* Version Field */}
-              <View style={styles.fieldGroup}>
-                <Typography
-                  variant="caption"
-                  weight="bold"
-                  color="textSecondary"
-                  style={styles.label}
-                >
-                  Target Version
-                </Typography>
-                <TextInput
-                  style={[
-                    styles.input,
-                    {
-                      backgroundColor: inputBg,
-                      borderColor,
-                      color: theme.colors.textPrimary,
-                    },
-                  ]}
-                  value={version}
-                  onChangeText={setVersion}
-                  placeholder="e.g. v1.1.0"
-                  placeholderTextColor={theme.colors.textTertiary}
-                />
-              </View>
+              Cancel
+            </Typography>
+          </TouchableOpacity>
 
-              {/* Title Field */}
-              <View style={styles.fieldGroup}>
-                <Typography
-                  variant="caption"
-                  weight="bold"
-                  color="textSecondary"
-                  style={styles.label}
-                >
-                  Notification Title
-                </Typography>
-                <TextInput
-                  style={[
-                    styles.input,
-                    {
-                      backgroundColor: inputBg,
-                      borderColor,
-                      color: theme.colors.textPrimary,
-                    },
-                  ]}
-                  value={title}
-                  onChangeText={setTitle}
-                  placeholder="Notification title"
-                  placeholderTextColor={theme.colors.textTertiary}
-                />
-              </View>
-
-              {/* Release Notes / Message */}
-              <View style={styles.fieldGroup}>
-                <Typography
-                  variant="caption"
-                  weight="bold"
-                  color="textSecondary"
-                  style={styles.label}
-                >
-                  Release Notes / Message
-                </Typography>
-                <TextInput
-                  style={[
-                    styles.textArea,
-                    {
-                      backgroundColor: inputBg,
-                      borderColor,
-                      color: theme.colors.textPrimary,
-                    },
-                  ]}
-                  value={message}
-                  onChangeText={setMessage}
-                  placeholder="What is new in this release?"
-                  placeholderTextColor={theme.colors.textTertiary}
-                  multiline
-                  numberOfLines={3}
-                />
-              </View>
-
-              {/* Download Link */}
-              <View style={styles.fieldGroup}>
-                <Typography
-                  variant="caption"
-                  weight="bold"
-                  color="textSecondary"
-                  style={styles.label}
-                >
-                  Download / Store URL
-                </Typography>
-                <TextInput
-                  style={[
-                    styles.input,
-                    {
-                      backgroundColor: inputBg,
-                      borderColor,
-                      color: theme.colors.textPrimary,
-                    },
-                  ]}
-                  value={link}
-                  onChangeText={setLink}
-                  placeholder="https://..."
-                  placeholderTextColor={theme.colors.textTertiary}
-                  autoCapitalize="none"
-                />
-              </View>
-
-              {/* Force Update Switch */}
-              <View style={styles.switchRow}>
-                <View style={{ flex: 1 }}>
-                  <Typography
-                    variant="bodySm"
-                    weight="bold"
-                    color="textPrimary"
-                  >
-                    Force Mandatory Update
-                  </Typography>
-                  <Typography variant="caption" color="textTertiary">
-                    Mark update as high priority for all active users
-                  </Typography>
-                </View>
-                <Switch
-                  value={forceUpdate}
-                  onValueChange={setForceUpdate}
-                  trackColor={{
-                    false: theme.colors.border,
-                    true: theme.colors.accent,
-                  }}
-                  thumbColor="#FFFFFF"
-                />
-              </View>
-            </ScrollView>
-
-            {/* Action Buttons */}
-            <View style={styles.actionRow}>
-              <TouchableOpacity
-                style={[styles.cancelBtn, { borderColor }]}
-                onPress={onClose}
-                disabled={isBroadcasting}
-              >
+          <TouchableOpacity
+            style={[
+              styles.broadcastBtn,
+              { backgroundColor: theme.colors.accent },
+              (!isOwnerAuthorized || isBroadcasting) && { opacity: 0.5 },
+            ]}
+            onPress={handleBroadcast}
+            disabled={!isOwnerAuthorized || isBroadcasting}
+          >
+            {isBroadcasting ? (
+              <GlobalLoader
+                variant="inline"
+                size="small"
+                color={theme.colors.accentOn}
+              />
+            ) : (
+              <>
+                <AppIcon name="send" size={16} color={theme.colors.accentOn} />
                 <Typography
                   variant="bodySm"
-                  weight="semibold"
-                  color="textSecondary"
+                  weight="bold"
+                  style={{ color: theme.colors.accentOn, marginLeft: 8 }}
                 >
-                  Cancel
+                  Broadcast to Users
                 </Typography>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[
-                  styles.broadcastBtn,
-                  { backgroundColor: theme.colors.accent },
-                  (!isOwnerAuthorized || isBroadcasting) && { opacity: 0.5 },
-                ]}
-                onPress={handleBroadcast}
-                disabled={!isOwnerAuthorized || isBroadcasting}
-              >
-                {isBroadcasting ? (
-                  <GlobalLoader
-                    variant="inline"
-                    size="small"
-                    color={theme.colors.accentOn}
-                  />
-                ) : (
-                  <>
-                    <AppIcon
-                      name="send"
-                      size={16}
-                      color={theme.colors.accentOn}
-                    />
-                    <Typography
-                      variant="bodySm"
-                      weight="bold"
-                      style={{ color: theme.colors.accentOn, marginLeft: 8 }}
-                    >
-                      Broadcast to Users
-                    </Typography>
-                  </>
-                )}
-              </TouchableOpacity>
-            </View>
-          </Card>
+              </>
+            )}
+          </TouchableOpacity>
         </View>
-      </View>
-    </Modal>
+      }
+    >
+      {/* Permission Status Banner */}
+      {isCheckingPermission ? (
+        <View
+          style={[
+            styles.permissionBanner,
+            {
+              backgroundColor: theme.colors.surfaceElevated,
+              borderWidth: 1,
+              borderColor: theme.colors.border,
+            },
+          ]}
+        >
+          <GlobalLoader
+            variant="inline"
+            size="small"
+            color={theme.colors.accent}
+          />
+          <Typography
+            variant="caption"
+            color="accent"
+            weight="medium"
+            style={{ marginLeft: 8 }}
+          >
+            Verifying owner / admin permissions...
+          </Typography>
+        </View>
+      ) : isOwnerAuthorized ? (
+        <View
+          style={[
+            styles.permissionBanner,
+            {
+              backgroundColor: 'rgba(16, 185, 129, 0.12)',
+              borderColor: 'rgba(16, 185, 129, 0.3)',
+            },
+          ]}
+        >
+          <AppIcon name="shield-check" size={16} color="#10B981" />
+          <Typography
+            variant="caption"
+            weight="bold"
+            style={{ color: '#10B981', marginLeft: 8, flex: 1 }}
+          >
+            Verified Owner: {adminInfo?.adminEmail || 'Administrator'}
+          </Typography>
+        </View>
+      ) : (
+        <View
+          style={[
+            styles.permissionBanner,
+            {
+              backgroundColor: 'rgba(239, 68, 68, 0.12)',
+              borderColor: 'rgba(239, 68, 68, 0.3)',
+            },
+          ]}
+        >
+          <AppIcon name="circle-alert" size={16} color="#EF4444" />
+          <Typography
+            variant="caption"
+            weight="bold"
+            style={{ color: '#EF4444', marginLeft: 8, flex: 1 }}
+          >
+            Access Denied: Only authenticated administrators can broadcast
+            updates.
+          </Typography>
+        </View>
+      )}
+
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        style={{ maxHeight: 460 }}
+      >
+        {/* Version Field */}
+        <View style={styles.fieldGroup}>
+          <Typography
+            variant="caption"
+            weight="bold"
+            color="textSecondary"
+            style={styles.label}
+          >
+            Target Version
+          </Typography>
+          <TextInput
+            style={[
+              styles.input,
+              {
+                backgroundColor: inputBg,
+                borderColor,
+                color: theme.colors.textPrimary,
+              },
+            ]}
+            value={version}
+            onChangeText={setVersion}
+            placeholder="e.g. v1.1.0"
+            placeholderTextColor={theme.colors.textTertiary}
+          />
+        </View>
+
+        {/* Title Field */}
+        <View style={styles.fieldGroup}>
+          <Typography
+            variant="caption"
+            weight="bold"
+            color="textSecondary"
+            style={styles.label}
+          >
+            Notification Title
+          </Typography>
+          <TextInput
+            style={[
+              styles.input,
+              {
+                backgroundColor: inputBg,
+                borderColor,
+                color: theme.colors.textPrimary,
+              },
+            ]}
+            value={title}
+            onChangeText={setTitle}
+            placeholder="Notification title"
+            placeholderTextColor={theme.colors.textTertiary}
+          />
+        </View>
+
+        {/* Release Notes / Message */}
+        <View style={styles.fieldGroup}>
+          <Typography
+            variant="caption"
+            weight="bold"
+            color="textSecondary"
+            style={styles.label}
+          >
+            Release Notes / Message
+          </Typography>
+          <TextInput
+            style={[
+              styles.textArea,
+              {
+                backgroundColor: inputBg,
+                borderColor,
+                color: theme.colors.textPrimary,
+              },
+            ]}
+            value={message}
+            onChangeText={setMessage}
+            placeholder="What is new in this release?"
+            placeholderTextColor={theme.colors.textTertiary}
+            multiline
+            numberOfLines={3}
+          />
+        </View>
+
+        {/* Download Link */}
+        <View style={styles.fieldGroup}>
+          <Typography
+            variant="caption"
+            weight="bold"
+            color="textSecondary"
+            style={styles.label}
+          >
+            Download / Store URL
+          </Typography>
+          <TextInput
+            style={[
+              styles.input,
+              {
+                backgroundColor: inputBg,
+                borderColor,
+                color: theme.colors.textPrimary,
+              },
+            ]}
+            value={link}
+            onChangeText={setLink}
+            placeholder="https://..."
+            placeholderTextColor={theme.colors.textTertiary}
+            autoCapitalize="none"
+          />
+        </View>
+
+        {/* Force Update Switch */}
+        <View style={styles.switchRow}>
+          <View style={{ flex: 1 }}>
+            <Typography variant="bodySm" weight="bold" color="textPrimary">
+              Force Mandatory Update
+            </Typography>
+            <Typography variant="caption" color="textTertiary">
+              Mark update as high priority for all active users
+            </Typography>
+          </View>
+          <Switch
+            value={forceUpdate}
+            onValueChange={setForceUpdate}
+            trackColor={{
+              false: theme.colors.border,
+              true: theme.colors.accent,
+            }}
+            thumbColor="#FFFFFF"
+          />
+        </View>
+      </ScrollView>
+    </BottomSheet>
   );
 }
 

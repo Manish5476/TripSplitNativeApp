@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  Modal,
   View,
   ScrollView,
   TextInput,
@@ -8,9 +7,9 @@ import {
   StyleSheet,
 } from 'react-native';
 import { useTheme } from '../../../../../providers/ThemeProvider';
+import { BottomSheet } from '../../../../../components/ui/BottomSheet';
 import { Typography } from '../../../../../components/ui/Typography';
 import { Button } from '../../../../../components/ui/Button';
-import AppIcon from '../../../../../components/common/AppIcon';
 import { ServiceFacilityForm } from '../../../../../components/vendor/ServiceFacilityForm';
 import type { ServiceStatus } from '../../../../../types/local.types';
 
@@ -97,45 +96,113 @@ export const ServiceFormModal: React.FC<ServiceFormModalProps> = ({
   const theme = useTheme();
 
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      animationType="slide"
-      transparent
-      onRequestClose={onClose}
+      onClose={onClose}
+      title={isEdit ? 'Edit Service' : 'Add New Service'}
+      snapPoints={['82%', '94%']}
+      scrollable={false}
+      testID="service-form-sheet"
     >
-      <View
-        style={[styles.modalOverlay, { backgroundColor: theme.colors.overlay }]}
-      >
-        <View
+      <ScrollView showsVerticalScrollIndicator={false}>
+        {/* Service Name */}
+        <Typography
+          variant="caption"
+          weight="bold"
+          style={[styles.modalLabel, { color: theme.colors.textSecondary }]}
+        >
+          SERVICE NAME *
+        </Typography>
+        <TextInput
           style={[
-            styles.modalCard,
+            styles.modalInput,
             {
-              backgroundColor: theme.colors.card,
+              color: theme.colors.textPrimary,
               borderColor: theme.colors.borderDefault,
+              backgroundColor: theme.colors.surface,
             },
           ]}
-        >
-          <View style={styles.modalHeader}>
-            <Typography
-              variant="h3"
-              weight="bold"
-              style={{ color: theme.colors.textPrimary }}
-            >
-              {isEdit ? 'Edit Service' : 'Add New Service'}
-            </Typography>
-            <TouchableOpacity onPress={onClose} style={{ padding: 4 }}>
-              <AppIcon name="x" size={22} color={theme.colors.textSecondary} />
-            </TouchableOpacity>
-          </View>
+          placeholder="e.g. Deluxe Room, Sunset Tour, Bike Rental"
+          placeholderTextColor={theme.colors.textTertiary}
+          value={serviceName}
+          onChangeText={setServiceName}
+        />
 
-          <ScrollView showsVerticalScrollIndicator={false}>
-            {/* Service Name */}
+        {/* Service Type Chips */}
+        <Typography
+          variant="caption"
+          weight="bold"
+          style={[
+            styles.modalLabel,
+            { color: theme.colors.textSecondary, marginTop: 12 },
+          ]}
+        >
+          SERVICE CATEGORY
+        </Typography>
+        <View style={styles.chipGrid}>
+          {SERVICE_TYPES.map(type => {
+            const isSelected = serviceType === type.value;
+            return (
+              <TouchableOpacity
+                key={type.value}
+                onPress={() => {
+                  setServiceType(type.value);
+                  if (
+                    !serviceUnit ||
+                    serviceUnit === 'per night' ||
+                    serviceUnit === 'per person'
+                  ) {
+                    setServiceUnit(type.defaultUnit);
+                  }
+                }}
+                style={[
+                  styles.modalChip,
+                  {
+                    backgroundColor: isSelected
+                      ? theme.colors.primary
+                      : theme.colors.surface,
+                    borderColor: isSelected
+                      ? theme.colors.primary
+                      : theme.colors.borderLight,
+                  },
+                ]}
+              >
+                <Typography
+                  variant="caption"
+                  weight={isSelected ? 'bold' : 'normal'}
+                  style={{
+                    color: isSelected
+                      ? theme.colors.textInverse
+                      : theme.colors.textSecondary,
+                  }}
+                >
+                  {type.label}
+                </Typography>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {/* Category-Specific Facilities & Configuration (Rooms, Dining, Rentals, Tours) */}
+        <ServiceFacilityForm
+          serviceType={serviceType}
+          attributes={serviceAttributes}
+          onChangeAttributes={setServiceAttributes}
+          onSelectPresetName={(suggested: string) => {
+            if (!serviceName.trim()) setServiceName(suggested);
+          }}
+          businessMedia={businessMedia}
+        />
+
+        {/* Price and Unit Row */}
+        <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>
+          <View style={{ flex: 1 }}>
             <Typography
               variant="caption"
               weight="bold"
               style={[styles.modalLabel, { color: theme.colors.textSecondary }]}
             >
-              SERVICE NAME *
+              PRICE (₹ INR) *
             </Typography>
             <TextInput
               style={[
@@ -146,13 +213,71 @@ export const ServiceFormModal: React.FC<ServiceFormModalProps> = ({
                   backgroundColor: theme.colors.surface,
                 },
               ]}
-              placeholder="e.g. Deluxe Room, Sunset Tour, Bike Rental"
+              placeholder="e.g. 1500"
               placeholderTextColor={theme.colors.textTertiary}
-              value={serviceName}
-              onChangeText={setServiceName}
+              value={servicePrice}
+              onChangeText={setServicePrice}
+              keyboardType="numeric"
             />
+          </View>
 
-            {/* Service Type Chips */}
+          <View style={{ flex: 1 }}>
+            <Typography
+              variant="caption"
+              weight="bold"
+              style={[styles.modalLabel, { color: theme.colors.textSecondary }]}
+            >
+              UNIT
+            </Typography>
+            <TextInput
+              style={[
+                styles.modalInput,
+                {
+                  color: theme.colors.textPrimary,
+                  borderColor: theme.colors.borderDefault,
+                  backgroundColor: theme.colors.surface,
+                },
+              ]}
+              placeholder="e.g. per night"
+              placeholderTextColor={theme.colors.textTertiary}
+              value={serviceUnit}
+              onChangeText={setServiceUnit}
+            />
+          </View>
+        </View>
+
+        {/* Description */}
+        <Typography
+          variant="caption"
+          weight="bold"
+          style={[
+            styles.modalLabel,
+            { color: theme.colors.textSecondary, marginTop: 12 },
+          ]}
+        >
+          DESCRIPTION
+        </Typography>
+        <TextInput
+          style={[
+            styles.modalInput,
+            {
+              height: 80,
+              textAlignVertical: 'top',
+              color: theme.colors.textPrimary,
+              borderColor: theme.colors.borderDefault,
+              backgroundColor: theme.colors.surface,
+            },
+          ]}
+          placeholder="What is included in this service?"
+          placeholderTextColor={theme.colors.textTertiary}
+          value={serviceDescription}
+          onChangeText={setServiceDescription}
+          multiline
+        />
+
+        {/* Visibility Status Selector (Published | Draft | Paused) */}
+        {setServiceStatus && (
+          <>
             <Typography
               variant="caption"
               weight="bold"
@@ -161,24 +286,21 @@ export const ServiceFormModal: React.FC<ServiceFormModalProps> = ({
                 { color: theme.colors.textSecondary, marginTop: 12 },
               ]}
             >
-              SERVICE CATEGORY
+              VISIBILITY STATUS
             </Typography>
             <View style={styles.chipGrid}>
-              {SERVICE_TYPES.map(type => {
-                const isSelected = serviceType === type.value;
+              {(
+                [
+                  { key: 'published', label: 'Published (Live)' },
+                  { key: 'draft', label: 'Draft (Hidden)' },
+                  { key: 'paused', label: 'Paused' },
+                ] as const
+              ).map(opt => {
+                const isSelected = serviceStatus === opt.key;
                 return (
                   <TouchableOpacity
-                    key={type.value}
-                    onPress={() => {
-                      setServiceType(type.value);
-                      if (
-                        !serviceUnit ||
-                        serviceUnit === 'per night' ||
-                        serviceUnit === 'per person'
-                      ) {
-                        setServiceUnit(type.defaultUnit);
-                      }
-                    }}
+                    key={opt.key}
+                    onPress={() => setServiceStatus(opt.key)}
                     style={[
                       styles.modalChip,
                       {
@@ -200,204 +322,50 @@ export const ServiceFormModal: React.FC<ServiceFormModalProps> = ({
                           : theme.colors.textSecondary,
                       }}
                     >
-                      {type.label}
+                      {opt.label}
                     </Typography>
                   </TouchableOpacity>
                 );
               })}
             </View>
+          </>
+        )}
 
-            {/* Category-Specific Facilities & Configuration (Rooms, Dining, Rentals, Tours) */}
-            <ServiceFacilityForm
-              serviceType={serviceType}
-              attributes={serviceAttributes}
-              onChangeAttributes={setServiceAttributes}
-              onSelectPresetName={(suggested: string) => {
-                if (!serviceName.trim()) setServiceName(suggested);
-              }}
-              businessMedia={businessMedia}
-            />
-
-            {/* Price and Unit Row */}
-            <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>
-              <View style={{ flex: 1 }}>
-                <Typography
-                  variant="caption"
-                  weight="bold"
-                  style={[
-                    styles.modalLabel,
-                    { color: theme.colors.textSecondary },
-                  ]}
-                >
-                  PRICE (₹ INR) *
-                </Typography>
-                <TextInput
-                  style={[
-                    styles.modalInput,
-                    {
-                      color: theme.colors.textPrimary,
-                      borderColor: theme.colors.borderDefault,
-                      backgroundColor: theme.colors.surface,
-                    },
-                  ]}
-                  placeholder="e.g. 1500"
-                  placeholderTextColor={theme.colors.textTertiary}
-                  value={servicePrice}
-                  onChangeText={setServicePrice}
-                  keyboardType="numeric"
-                />
-              </View>
-
-              <View style={{ flex: 1 }}>
-                <Typography
-                  variant="caption"
-                  weight="bold"
-                  style={[
-                    styles.modalLabel,
-                    { color: theme.colors.textSecondary },
-                  ]}
-                >
-                  UNIT
-                </Typography>
-                <TextInput
-                  style={[
-                    styles.modalInput,
-                    {
-                      color: theme.colors.textPrimary,
-                      borderColor: theme.colors.borderDefault,
-                      backgroundColor: theme.colors.surface,
-                    },
-                  ]}
-                  placeholder="e.g. per night"
-                  placeholderTextColor={theme.colors.textTertiary}
-                  value={serviceUnit}
-                  onChangeText={setServiceUnit}
-                />
-              </View>
-            </View>
-
-            {/* Description */}
-            <Typography
-              variant="caption"
-              weight="bold"
-              style={[
-                styles.modalLabel,
-                { color: theme.colors.textSecondary, marginTop: 12 },
-              ]}
-            >
-              DESCRIPTION
-            </Typography>
-            <TextInput
-              style={[
-                styles.modalInput,
-                {
-                  height: 80,
-                  textAlignVertical: 'top',
-                  color: theme.colors.textPrimary,
-                  borderColor: theme.colors.borderDefault,
-                  backgroundColor: theme.colors.surface,
-                },
-              ]}
-              placeholder="What is included in this service?"
-              placeholderTextColor={theme.colors.textTertiary}
-              value={serviceDescription}
-              onChangeText={setServiceDescription}
-              multiline
-            />
-
-            {/* Visibility Status Selector (Published | Draft | Paused) */}
-            {setServiceStatus && (
-              <>
-                <Typography
-                  variant="caption"
-                  weight="bold"
-                  style={[
-                    styles.modalLabel,
-                    { color: theme.colors.textSecondary, marginTop: 12 },
-                  ]}
-                >
-                  VISIBILITY STATUS
-                </Typography>
-                <View style={styles.chipGrid}>
-                  {(
-                    [
-                      { key: 'published', label: 'Published (Live)' },
-                      { key: 'draft', label: 'Draft (Hidden)' },
-                      { key: 'paused', label: 'Paused' },
-                    ] as const
-                  ).map(opt => {
-                    const isSelected = serviceStatus === opt.key;
-                    return (
-                      <TouchableOpacity
-                        key={opt.key}
-                        onPress={() => setServiceStatus(opt.key)}
-                        style={[
-                          styles.modalChip,
-                          {
-                            backgroundColor: isSelected
-                              ? theme.colors.primary
-                              : theme.colors.surface,
-                            borderColor: isSelected
-                              ? theme.colors.primary
-                              : theme.colors.borderLight,
-                          },
-                        ]}
-                      >
-                        <Typography
-                          variant="caption"
-                          weight={isSelected ? 'bold' : 'normal'}
-                          style={{
-                            color: isSelected
-                              ? theme.colors.textInverse
-                              : theme.colors.textSecondary,
-                          }}
-                        >
-                          {opt.label}
-                        </Typography>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </>
-            )}
-
-            {/* Modal Buttons */}
-            <View
-              style={{
-                flexDirection: 'row',
-                gap: 12,
-                marginTop: 20,
-                marginBottom: 16,
-              }}
-            >
-              <Button
-                title="Cancel"
-                variant="secondary"
-                size="md"
-                onPress={onClose}
-                style={{ flex: 1 }}
-              />
-              <Button
-                title={
-                  loading
-                    ? isEdit
-                      ? 'Saving...'
-                      : 'Adding...'
-                    : isEdit
-                      ? 'Save Changes'
-                      : 'Create Service'
-                }
-                variant="primary"
-                size="md"
-                onPress={onSubmit}
-                loading={loading}
-                style={{ flex: 1 }}
-              />
-            </View>
-          </ScrollView>
+        {/* Modal Buttons */}
+        <View
+          style={{
+            flexDirection: 'row',
+            gap: 12,
+            marginTop: 20,
+            marginBottom: 16,
+          }}
+        >
+          <Button
+            title="Cancel"
+            variant="secondary"
+            size="md"
+            onPress={onClose}
+            style={{ flex: 1 }}
+          />
+          <Button
+            title={
+              loading
+                ? isEdit
+                  ? 'Saving...'
+                  : 'Adding...'
+                : isEdit
+                  ? 'Save Changes'
+                  : 'Create Service'
+            }
+            variant="primary"
+            size="md"
+            onPress={onSubmit}
+            loading={loading}
+            style={{ flex: 1 }}
+          />
         </View>
-      </View>
-    </Modal>
+      </ScrollView>
+    </BottomSheet>
   );
 };
 

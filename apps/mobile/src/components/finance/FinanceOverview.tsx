@@ -1,5 +1,5 @@
 import React, { useMemo, useCallback, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, Alert, Switch } from 'react-native';
+import { View, Text, StyleSheet, Pressable, Switch } from 'react-native';
 import { router } from 'expo-router';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { typeScale, radius } from '@tripsplit/design-system';
@@ -14,6 +14,7 @@ import GlobalLoader from '../common/GlobalLoader';
 import { GlobalErrorState } from '../common/GlobalErrorState';
 import { FinanceStreakCard } from './FinanceStreakCard';
 import { haptics } from '../../utils/haptics';
+import { appAlert } from '../../utils/dialog';
 import { useResponsive } from '../../hooks/useResponsive';
 import {
   useFinanceDashboard,
@@ -93,11 +94,11 @@ export function FinanceOverview({
   const handleSync = useCallback(() => {
     syncTrips(undefined, {
       onSuccess: () => {
-        Alert.alert('Success', 'Trip expenses synced successfully');
+        appAlert('Success', 'Trip expenses synced successfully');
         refetch();
       },
       onError: (err: any) => {
-        Alert.alert('Error', err?.message || 'Failed to sync trip expenses');
+        appAlert('Error', err?.message || 'Failed to sync trip expenses');
       },
     });
   }, [syncTrips, refetch]);

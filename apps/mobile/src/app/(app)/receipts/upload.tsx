@@ -7,7 +7,6 @@ import {
   Text,
   StyleSheet,
   Image,
-  Alert,
   ScrollView,
   Platform,
   useWindowDimensions,
@@ -21,9 +20,10 @@ import { useMyTrips, useUploadReceipt } from '../../../hooks';
 import { useAuthStore } from '../../../stores/auth.store';
 import { receiptImageService } from '../../../services/image/receiptImageService';
 import { haptics } from '../../../utils/haptics';
+import { appAlert } from '../../../utils/dialog';
 import { useTheme } from '../../../providers/ThemeProvider';
 import { useGlobalStyles } from '../../../hooks/useGlobalStyles';
-import { GlassCard } from '../../../components/ui/GlassCard';
+import { Card } from '../../../components/ui/Card';
 import { Badge } from '../../../components/ui/Badge';
 import { GlobalBackground } from '../../../components/ui/GlobalBackground';
 
@@ -83,7 +83,7 @@ export default function UploadReceiptScreen() {
 
   const handleProceedToConfirm = () => {
     if (!activeImageUri) {
-      Alert.alert('No Image', 'Please capture or select a receipt image first');
+      appAlert('No Image', 'Please capture or select a receipt image first.');
       return;
     }
 
@@ -160,9 +160,10 @@ export default function UploadReceiptScreen() {
           >
             {/* Image Preview or Picker Buttons */}
             {activeImageUri ? (
-              <GlassCard
+              <Card
+                variant="outlined"
+                padding={16}
                 style={styles.previewContainer}
-                intensity={theme.isDark ? 12 : 6}
               >
                 <Image
                   source={{ uri: activeImageUri }}
@@ -175,9 +176,9 @@ export default function UploadReceiptScreen() {
                     style={[
                       styles.retryBtn,
                       {
-                        backgroundColor: theme.colors.surface,
+                        backgroundColor: theme.colors.surfaceElevated,
                         borderWidth: 1,
-                        borderColor: theme.colors.borderLight,
+                        borderColor: theme.colors.border,
                       },
                     ]}
                   >
@@ -200,9 +201,9 @@ export default function UploadReceiptScreen() {
                     style={[
                       styles.retryBtn,
                       {
-                        backgroundColor: theme.colors.surface,
+                        backgroundColor: theme.colors.surfaceElevated,
                         borderWidth: 1,
-                        borderColor: theme.colors.borderLight,
+                        borderColor: theme.colors.border,
                       },
                     ]}
                   >
@@ -221,16 +222,17 @@ export default function UploadReceiptScreen() {
                     </Text>
                   </Pressable>
                 </View>
-              </GlassCard>
+              </Card>
             ) : (
-              <GlassCard
+              <Card
+                variant="outlined"
+                padding={20}
                 style={[styles.previewContainer, { paddingVertical: 32 }]}
-                intensity={theme.isDark ? 12 : 6}
               >
                 <AppIcon
                   name="file-text"
                   size={48}
-                  color={theme.colors.primary}
+                  color={theme.colors.accent}
                 />
                 <Text
                   style={[
@@ -254,20 +256,31 @@ export default function UploadReceiptScreen() {
                     onPress={handleCameraCapture}
                     style={[
                       styles.retryBtn,
-                      { backgroundColor: theme.colors.primary },
+                      { backgroundColor: theme.colors.accent },
                     ]}
                   >
-                    <AppIcon name="camera" size={18} color="#FFF" />
-                    <Text style={styles.retryBtnText}>Take Photo</Text>
+                    <AppIcon
+                      name="camera"
+                      size={18}
+                      color={theme.colors.accentOn}
+                    />
+                    <Text
+                      style={[
+                        styles.retryBtnText,
+                        { color: theme.colors.accentOn },
+                      ]}
+                    >
+                      Take Photo
+                    </Text>
                   </Pressable>
                   <Pressable
                     onPress={handleGalleryPick}
                     style={[
                       styles.retryBtn,
                       {
-                        backgroundColor: theme.colors.surface,
+                        backgroundColor: theme.colors.surfaceElevated,
                         borderWidth: 1,
-                        borderColor: theme.colors.borderLight,
+                        borderColor: theme.colors.border,
                       },
                     ]}
                   >
@@ -286,7 +299,7 @@ export default function UploadReceiptScreen() {
                     </Text>
                   </Pressable>
                 </View>
-              </GlassCard>
+              </Card>
             )}
 
             {/* Status: Preview */}
@@ -320,16 +333,17 @@ export default function UploadReceiptScreen() {
                     horizontal
                     showsHorizontalScrollIndicator={false}
                     style={styles.tripRow}
+                    contentContainerStyle={{ paddingRight: 16 }}
                   >
                     <Pressable
                       style={({ hovered }: WebPressableState) => [
                         styles.tripChip,
                         {
                           borderColor: !selectedTripId
-                            ? theme.colors.primary
-                            : theme.colors.borderLight,
+                            ? theme.colors.accent
+                            : theme.colors.border,
                           backgroundColor: !selectedTripId
-                            ? theme.colors.primary
+                            ? theme.colors.accent
                             : theme.colors.surface,
                         },
                         Platform.OS === 'web' &&
@@ -344,7 +358,7 @@ export default function UploadReceiptScreen() {
                           styles.tripChipText,
                           {
                             color: !selectedTripId
-                              ? '#FFF'
+                              ? theme.colors.accentOn
                               : theme.colors.textSecondary,
                           },
                         ]}
@@ -356,39 +370,39 @@ export default function UploadReceiptScreen() {
                     {trips.map((trip: any) => {
                       const isActive = selectedTripId === trip._id;
                       return (
-                        <GlobalBackground key={trip._id}>
-                          <Pressable
-                            style={({ hovered }: WebPressableState) => [
-                              styles.tripChip,
+                        <Pressable
+                          key={trip._id}
+                          style={({ hovered }: WebPressableState) => [
+                            styles.tripChip,
+                            {
+                              borderColor: isActive
+                                ? theme.colors.accent
+                                : theme.colors.border,
+                              backgroundColor: isActive
+                                ? theme.colors.accent
+                                : theme.colors.surface,
+                            },
+                            Platform.OS === 'web' &&
+                              hovered &&
+                              !isActive &&
+                              styles.tripChipHovered,
+                          ]}
+                          onPress={() => setSelectedTripId(trip._id)}
+                        >
+                          <Text
+                            style={[
+                              styles.tripChipText,
                               {
-                                borderColor: isActive
-                                  ? theme.colors.primary
-                                  : theme.colors.borderLight,
-                                backgroundColor: isActive
-                                  ? theme.colors.primary
-                                  : theme.colors.surface,
+                                color: isActive
+                                  ? theme.colors.accentOn
+                                  : theme.colors.textSecondary,
                               },
-                              Platform.OS === 'web' &&
-                                hovered &&
-                                !isActive &&
-                                styles.tripChipHovered,
                             ]}
-                            onPress={() => setSelectedTripId(trip._id)}
+                            numberOfLines={1}
                           >
-                            <Text
-                              style={[
-                                styles.tripChipText,
-                                {
-                                  color: isActive
-                                    ? '#FFF'
-                                    : theme.colors.textSecondary,
-                                },
-                              ]}
-                            >
-                              {trip.stops?.[0]?.emoji || '📍'} {trip.title}
-                            </Text>
-                          </Pressable>
-                        </GlobalBackground>
+                            {trip.stops?.[0]?.emoji || '📍'} {trip.title}
+                          </Text>
+                        </Pressable>
                       );
                     })}
                   </ScrollView>
@@ -442,9 +456,10 @@ export default function UploadReceiptScreen() {
 
             {/* Status: Uploading */}
             {status === 'uploading' && (
-              <GlassCard
+              <Card
+                variant="outlined"
+                padding={20}
                 style={styles.statusContainer}
-                intensity={theme.isDark ? 12 : 6}
               >
                 <View style={styles.statusIconWrap}>
                   <GlobalLoader
@@ -496,14 +511,15 @@ export default function UploadReceiptScreen() {
                     {progress.toFixed(0)}%
                   </Text>
                 </View>
-              </GlassCard>
+              </Card>
             )}
 
             {/* Status: Done */}
             {status === 'done' && (
-              <GlassCard
+              <Card
+                variant="outlined"
+                padding={20}
                 style={styles.statusContainer}
-                intensity={theme.isDark ? 12 : 6}
               >
                 <View
                   style={[
@@ -536,9 +552,10 @@ export default function UploadReceiptScreen() {
                 </Text>
 
                 {uploadResult?.data?.receipt && (
-                  <GlassCard
+                  <Card
+                    variant="outlined"
+                    padding={16}
                     style={styles.receiptData}
-                    intensity={theme.isDark ? 8 : 4}
                   >
                     <View style={styles.receiptHeader}>
                       <AppIcon
@@ -653,7 +670,7 @@ export default function UploadReceiptScreen() {
                         </Text>
                       </View>
                     )}
-                  </GlassCard>
+                  </Card>
                 )}
 
                 <Pressable
@@ -680,14 +697,15 @@ export default function UploadReceiptScreen() {
                     Create Expense
                   </Text>
                 </Pressable>
-              </GlassCard>
+              </Card>
             )}
 
             {/* Status: Error */}
             {status === 'error' && (
-              <GlassCard
+              <Card
+                variant="outlined"
+                padding={20}
                 style={styles.statusContainer}
-                intensity={theme.isDark ? 12 : 6}
               >
                 <View
                   style={[
@@ -718,16 +736,27 @@ export default function UploadReceiptScreen() {
                 <Pressable
                   style={({ hovered, pressed }: WebPressableState) => [
                     styles.retryBtn,
-                    { backgroundColor: theme.colors.primary },
+                    { backgroundColor: theme.colors.accent },
                     Platform.OS === 'web' && hovered && styles.hoverLift,
                     pressed && styles.pressedState,
                   ]}
                   onPress={handleRetry}
                 >
-                  <AppIcon name="refresh-cw" size={16} color="#FFF" />
-                  <Text style={styles.retryBtnText}>Try Again</Text>
+                  <AppIcon
+                    name="refresh-cw"
+                    size={16}
+                    color={theme.colors.accentOn}
+                  />
+                  <Text
+                    style={[
+                      styles.retryBtnText,
+                      { color: theme.colors.accentOn },
+                    ]}
+                  >
+                    Try Again
+                  </Text>
                 </Pressable>
-              </GlassCard>
+              </Card>
             )}
           </ScrollView>
         </View>
@@ -810,9 +839,8 @@ const useStyles = () => {
           marginBottom: theme.spacing['4'],
           alignItems: 'center',
           borderWidth: 1,
-          borderColor: theme.isDark
-            ? 'rgba(255,255,255,0.06)'
-            : 'rgba(255,255,255,0.2)',
+          borderColor: theme.colors.border,
+          backgroundColor: theme.colors.surface,
         },
         previewImage: {
           width: '100%',

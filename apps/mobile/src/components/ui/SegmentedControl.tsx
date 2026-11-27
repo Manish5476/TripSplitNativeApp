@@ -1,5 +1,7 @@
-import React from 'react';
-import { TabBar, TabItem } from './TabBar';
+import React, { useMemo } from 'react';
+
+import { ScrollableTabs } from './ScrollableTabs';
+import { SegmentedTabs } from './SegmentedTabs';
 
 interface SegmentedControlProps {
   options: string[];
@@ -12,15 +14,27 @@ export function SegmentedControl({
   selectedValue,
   onChange,
 }: SegmentedControlProps) {
-  const tabs: TabItem[] = options.map(opt => ({ key: opt, label: opt }));
+  const tabs = useMemo(
+    () => options.map(opt => ({ key: opt, label: opt })),
+    [options],
+  );
+
+  if (tabs.length > 4) {
+    return (
+      <ScrollableTabs
+        tabs={tabs}
+        activeKey={selectedValue}
+        onChange={onChange}
+        size="sm"
+      />
+    );
+  }
 
   return (
-    <TabBar
+    <SegmentedTabs
       tabs={tabs}
       activeKey={selectedValue}
-      onTabChange={onChange}
-      variant="segmented"
-      scrollable
+      onChange={onChange}
       size="sm"
     />
   );

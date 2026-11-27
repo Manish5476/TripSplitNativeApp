@@ -4,11 +4,9 @@ import {
   Text,
   StyleSheet,
   Platform,
-  Modal,
   Pressable,
   ScrollView,
   Image,
-  Alert,
   Dimensions,
   TextInput,
   FlatList,
@@ -21,6 +19,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { GlobalBackground } from '../../../components/ui/GlobalBackground';
+import { BottomSheet } from '../../../components/ui/BottomSheet';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import { TabBar } from '../../../components/ui/TabBar';
 import { GlassCard } from '../../../components/ui/GlassCard';
@@ -34,6 +33,7 @@ import { useAuthStore } from '../../../stores/auth.store';
 import { useTheme } from '../../../providers/ThemeProvider';
 import { useResponsive } from '../../../hooks/useResponsive';
 import { haptics } from '../../../utils/haptics';
+import { showConfirmDialog } from '../../../utils/dialog';
 import AppIcon from '../../../components/common/AppIcon';
 import GlobalLoader from '../../../components/common/GlobalLoader';
 import { CustomDatePickerModal } from '../../../components/common/CustomDatePickerModal';
@@ -902,17 +902,12 @@ export default function MyExpensesDashboard() {
         <Pressable
           onPress={() => {
             selectableTrips.length === 0 && !isTripsLoading
-              ? Alert.alert(
-                  'No Trips Found',
-                  'Please create a trip first to add an expense.',
-                  [
-                    { text: 'Cancel', style: 'cancel' },
-                    {
-                      text: 'Create Trip',
-                      onPress: () => router.push('/(app)/create-trip'),
-                    },
-                  ],
-                )
+              ? showConfirmDialog({
+                  title: 'No Trips Found',
+                  message: 'Please create a trip first to add an expense.',
+                  confirmLabel: 'Create Trip',
+                  onConfirm: () => router.push('/(app)/create-trip'),
+                })
               : setIsTripSelectorVisible(true);
           }}
           onPressIn={() => {
@@ -930,625 +925,483 @@ export default function MyExpensesDashboard() {
         </Pressable>
       </Animated.View>
 
-      {/* Trip Selector Modal */}
-      <Modal
+      {/* Trip Selector BottomSheet */}
+      <BottomSheet
         visible={isTripSelectorVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setIsTripSelectorVisible(false)}
+        onClose={() => setIsTripSelectorVisible(false)}
+        title="Select Trip"
+        subtitle="Choose a trip to add an expense to"
+        snapPoints={['70%', '90%']}
+        scrollable={false}
+        testID="expense-trip-selector-sheet"
       >
-        <View style={modalStyles(theme).overlay}>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={() => setIsTripSelectorVisible(false)}
-          />
-          <Animated.View
-            entering={FadeInDown.duration(280).springify().damping(18)}
-            style={modalStyles(theme).animatedWrap}
+        {/* Search Bar for trips */}
+        {selectableTrips.length > 2 && (
+          <View
+            style={[
+              modalStyles(theme).tripSearchRow,
+              {
+                backgroundColor: theme.colors.surfaceElevated,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+              },
+            ]}
           >
-            <View
+            <AppIcon
+              name="search"
+              size={14}
+              color={theme.colors.textTertiary}
+            />
+            <TextInput
+              placeholder="Search trips..."
+              placeholderTextColor={theme.colors.textTertiary}
+              value={tripSearch}
+              onChangeText={setTripSearch}
               style={[
-                modalStyles(theme).content,
-                { backgroundColor: theme.colors.surface },
+                modalStyles(theme).tripSearchInput,
+                { color: theme.colors.textPrimary },
               ]}
-            >
-              <View style={modalStyles(theme).header}>
-                <View style={modalStyles(theme).headerLeft}>
-                  <View
-                    style={[
-                      modalStyles(theme).headerIconAura,
-                      { backgroundColor: `${theme.colors.primary}15` },
-                    ]}
-                  >
-                    <AppIcon
-                      name="map"
-                      size={18}
-                      color={theme.colors.primary}
-                    />
-                  </View>
-                  <View>
-                    <Text
-                      style={[
-                        modalStyles(theme).modalTitle,
-                        { color: theme.colors.textPrimary },
-                      ]}
-                    >
-                      Select Trip
-                    </Text>
-                    <Text
-                      style={[
-                        modalStyles(theme).modalSub,
-                        { color: theme.colors.textSecondary },
-                      ]}
-                    >
-                      Choose a trip to add an expense to
-                    </Text>
-                  </View>
-                </View>
-                <Pressable
-                  onPress={() => {
-                    haptics.light();
-                    setIsTripSelectorVisible(false);
-                  }}
-                  style={modalStyles(theme).closeBtn}
-                >
-                  <AppIcon
-                    name="x"
-                    size={16}
-                    color={theme.colors.textSecondary}
-                  />
-                </Pressable>
-              </View>
+            />
+            {tripSearch.length > 0 && (
+              <Pressable onPress={() => setTripSearch('')} hitSlop={6}>
+                <AppIcon name="x" size={12} color={theme.colors.textTertiary} />
+              </Pressable>
+            )}
+          </View>
+        )}
 
-              {/* Search Bar for trips */}
-              {selectableTrips.length > 2 && (
-                <View
-                  style={[
-                    modalStyles(theme).tripSearchRow,
-                    {
-                      backgroundColor: theme.isDark
-                        ? 'rgba(255,255,255,0.06)'
-                        : 'rgba(0,0,0,0.04)',
-                    },
-                  ]}
-                >
-                  <AppIcon
-                    name="search"
-                    size={14}
-                    color={theme.colors.textTertiary}
-                  />
-                  <TextInput
-                    placeholder="Search trips..."
-                    placeholderTextColor={theme.colors.textTertiary}
-                    value={tripSearch}
-                    onChangeText={setTripSearch}
-                    style={[
-                      modalStyles(theme).tripSearchInput,
-                      { color: theme.colors.textPrimary },
-                    ]}
-                  />
-                  {tripSearch.length > 0 && (
-                    <Pressable onPress={() => setTripSearch('')} hitSlop={6}>
-                      <AppIcon
-                        name="x"
-                        size={12}
-                        color={theme.colors.textTertiary}
-                      />
-                    </Pressable>
-                  )}
-                </View>
-              )}
-
-              <ScrollView
-                style={modalStyles(theme).scroll}
-                showsVerticalScrollIndicator={false}
-              >
-                {isTripsLoading ? (
-                  <View style={{ padding: 24, alignItems: 'center' }}>
-                    <GlobalLoader
-                      variant="inline"
-                      size="small"
-                      color={theme.colors.primary}
-                    />
-                  </View>
-                ) : filteredTrips.length === 0 ? (
-                  <View style={{ padding: 24, alignItems: 'center', gap: 10 }}>
-                    <Text
-                      style={{
-                        fontSize: 13,
-                        color: theme.colors.textTertiary,
-                        textAlign: 'center',
-                      }}
-                    >
-                      {tripSearch
-                        ? 'No matching trips found.'
-                        : 'No trips available. Create a trip to start adding expenses.'}
-                    </Text>
-                    <Pressable
-                      onPress={() => {
-                        setIsTripSelectorVisible(false);
-                        router.push('/(app)/create-trip');
-                      }}
-                      style={{
-                        marginTop: 4,
-                        paddingHorizontal: 14,
-                        paddingVertical: 8,
-                        borderRadius: 10,
-                        backgroundColor: theme.colors.primary,
-                      }}
-                    >
-                      <Text
-                        style={{
-                          fontSize: 12,
-                          fontWeight: '700',
-                          color: '#FFF',
-                        }}
-                      >
-                        Create New Trip
-                      </Text>
-                    </Pressable>
-                  </View>
-                ) : (
-                  filteredTrips.map((trip: any) => {
-                    const startD = safeDate(trip.startDate);
-                    const formattedDate = startD
-                      ? format(startD, 'MMM d, yyyy')
-                      : 'Date TBD';
-                    const isPlanning = trip.status === 'planning';
-                    return (
-                      <Pressable
-                        key={trip._id}
-                        onPress={() => {
-                          setIsTripSelectorVisible(false);
-                          router.push(`/(app)/trips/${trip._id}/add-expense`);
-                        }}
-                      >
-                        <View
-                          style={[
-                            modalStyles(theme).tripOption,
-                            { backgroundColor: theme.colors.background },
-                          ]}
-                        >
-                          <Image
-                            source={{
-                              uri:
-                                trip.coverImage ||
-                                'https://images.unsplash.com/photo-1512343879784-a960bf40e7f2',
-                            }}
-                            style={modalStyles(theme).tripImage}
-                          />
-                          <View style={{ flex: 1 }}>
-                            <View
-                              style={{
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                gap: 6,
-                              }}
-                            >
-                              <Text
-                                style={[
-                                  modalStyles(theme).tripTitle,
-                                  { color: theme.colors.textPrimary, flex: 1 },
-                                ]}
-                                numberOfLines={1}
-                              >
-                                {trip.title}
-                              </Text>
-                              {isPlanning && (
-                                <View
-                                  style={{
-                                    backgroundColor: theme.isDark
-                                      ? 'rgba(245, 158, 11, 0.2)'
-                                      : '#FEF3C7',
-                                    paddingHorizontal: 6,
-                                    paddingVertical: 2,
-                                    borderRadius: 6,
-                                  }}
-                                >
-                                  <Text
-                                    style={{
-                                      fontSize: 9,
-                                      fontWeight: '800',
-                                      color: '#D97706',
-                                    }}
-                                  >
-                                    PLANNING
-                                  </Text>
-                                </View>
-                              )}
-                            </View>
-                            <Text
-                              style={[
-                                modalStyles(theme).tripMeta,
-                                { color: theme.colors.textTertiary },
-                              ]}
-                            >
-                              {formattedDate} · {trip.members?.length || 1}{' '}
-                              member{trip.members?.length !== 1 ? 's' : ''}
-                            </Text>
-                          </View>
-                          <AppIcon
-                            name="chevron-right"
-                            size={16}
-                            color={theme.colors.textTertiary}
-                          />
-                        </View>
-                      </Pressable>
-                    );
-                  })
-                )}
-              </ScrollView>
+        <ScrollView
+          style={modalStyles(theme).scroll}
+          showsVerticalScrollIndicator={false}
+        >
+          {isTripsLoading ? (
+            <View style={{ padding: 24, alignItems: 'center' }}>
+              <GlobalLoader
+                variant="inline"
+                size="small"
+                color={theme.colors.primary}
+              />
             </View>
-          </Animated.View>
-        </View>
-      </Modal>
-
-      {/* Date Filter Modal */}
-      <Modal
-        visible={isDateModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => {
-          setIsDateModalVisible(false);
-          setPickerType(null);
-        }}
-      >
-        <View style={modalStyles(theme).overlay}>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={() => {
-              setIsDateModalVisible(false);
-              setPickerType(null);
-            }}
-          />
-
-          <Animated.View
-            entering={FadeInDown.duration(280).springify().damping(18)}
-            style={modalStyles(theme).animatedWrap}
-          >
-            <View
-              style={[
-                modalStyles(theme).content,
-                { backgroundColor: theme.colors.surface },
-              ]}
-            >
-              {/* Header */}
-              <View style={modalStyles(theme).header}>
-                <View style={modalStyles(theme).headerLeft}>
-                  <View
-                    style={[
-                      modalStyles(theme).headerIconAura,
-                      { backgroundColor: `${theme.colors.primary}15` },
-                    ]}
-                  >
-                    <AppIcon
-                      name="calendar"
-                      size={18}
-                      color={theme.colors.primary}
-                    />
-                  </View>
-                  <View>
-                    <Text
-                      style={[
-                        modalStyles(theme).modalTitle,
-                        { color: theme.colors.textPrimary },
-                      ]}
-                    >
-                      Filter by Date
-                    </Text>
-                    <Text
-                      style={[
-                        modalStyles(theme).modalSub,
-                        { color: theme.colors.textSecondary },
-                      ]}
-                    >
-                      Choose timeframe or specify a custom range
-                    </Text>
-                  </View>
-                </View>
-
-                <Pressable
-                  onPress={() => {
-                    haptics.light();
-                    setIsDateModalVisible(false);
-                    setPickerType(null);
-                  }}
-                  style={modalStyles(theme).closeBtn}
-                  hitSlop={8}
-                >
-                  <AppIcon
-                    name="x"
-                    size={16}
-                    color={theme.colors.textSecondary}
-                  />
-                </Pressable>
-              </View>
-
-              {/* Scroll Body */}
-              <ScrollView
-                style={modalStyles(theme).scroll}
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={modalStyles(theme).scrollContent}
+          ) : filteredTrips.length === 0 ? (
+            <View style={{ padding: 24, alignItems: 'center', gap: 10 }}>
+              <Text
+                style={{
+                  fontSize: 13,
+                  color: theme.colors.textTertiary,
+                  textAlign: 'center',
+                }}
+              >
+                {tripSearch
+                  ? 'No matching trips found.'
+                  : 'No trips available. Create a trip to start adding expenses.'}
+              </Text>
+              <Pressable
+                onPress={() => {
+                  setIsTripSelectorVisible(false);
+                  router.push('/(app)/create-trip');
+                }}
+                style={{
+                  marginTop: 4,
+                  paddingHorizontal: 14,
+                  paddingVertical: 8,
+                  borderRadius: 10,
+                  backgroundColor: theme.colors.primary,
+                }}
               >
                 <Text
-                  style={[
-                    modalStyles(theme).sectionLabel,
-                    { color: theme.colors.textTertiary },
-                  ]}
+                  style={{
+                    fontSize: 12,
+                    fontWeight: '700',
+                    color: '#FFF',
+                  }}
                 >
-                  QUICK TIMEFRAMES
+                  Create New Trip
                 </Text>
-
-                {/* 2-Column Bento Preset Grid */}
-                <View style={modalStyles(theme).presetsGrid}>
-                  {DATE_PRESETS.map(preset => {
-                    const isActive = datePreset === preset.key;
-                    const isCustom = preset.key === 'custom';
-
-                    return (
-                      <Pressable
-                        key={preset.key}
-                        style={({ pressed }) => [
-                          modalStyles(theme).presetCard,
-                          isCustom && modalStyles(theme).presetCardFull,
-                          {
-                            backgroundColor: isActive
-                              ? `${theme.colors.primary}12`
-                              : theme.colors.background,
-                            borderColor: isActive
-                              ? theme.colors.primary
-                              : theme.isDark
-                                ? 'rgba(255,255,255,0.06)'
-                                : 'rgba(15,23,42,0.05)',
-                          },
-                          pressed && {
-                            opacity: 0.85,
-                            transform: [{ scale: 0.985 }],
-                          },
-                        ]}
-                        onPress={() => {
-                          haptics.light();
-                          if (isCustom) {
-                            setDatePreset('custom');
-                            if (!tempStartDate) setTempStartDate(new Date());
-                            if (!tempEndDate) setTempEndDate(new Date());
-                          } else {
-                            setDatePreset(preset.key);
-                            setCustomStartDate(null);
-                            setCustomEndDate(null);
-                            setTempStartDate(null);
-                            setTempEndDate(null);
-                            setIsDateModalVisible(false);
-                          }
+              </Pressable>
+            </View>
+          ) : (
+            filteredTrips.map((trip: any) => {
+              const startD = safeDate(trip.startDate);
+              const formattedDate = startD
+                ? format(startD, 'MMM d, yyyy')
+                : 'Date TBD';
+              const isPlanning = trip.status === 'planning';
+              return (
+                <Pressable
+                  key={trip._id}
+                  onPress={() => {
+                    setIsTripSelectorVisible(false);
+                    router.push(`/(app)/trips/${trip._id}/add-expense`);
+                  }}
+                >
+                  <View
+                    style={[
+                      modalStyles(theme).tripOption,
+                      { backgroundColor: theme.colors.background },
+                    ]}
+                  >
+                    <Image
+                      source={{
+                        uri:
+                          trip.coverImage ||
+                          'https://images.unsplash.com/photo-1512343879784-a960bf40e7f2',
+                      }}
+                      style={modalStyles(theme).tripImage}
+                    />
+                    <View style={{ flex: 1 }}>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 6,
                         }}
-                      >
-                        <View style={modalStyles(theme).presetLeft}>
-                          <View
-                            style={[
-                              modalStyles(theme).presetIconWrap,
-                              {
-                                backgroundColor: isActive
-                                  ? theme.colors.primary
-                                  : theme.isDark
-                                    ? 'rgba(255,255,255,0.05)'
-                                    : 'rgba(0,0,0,0.04)',
-                              },
-                            ]}
-                          >
-                            <AppIcon
-                              name={preset.icon}
-                              size={14}
-                              color={
-                                isActive
-                                  ? '#FFFFFF'
-                                  : theme.colors.textSecondary
-                              }
-                            />
-                          </View>
-                          <Text
-                            style={[
-                              modalStyles(theme).presetLabel,
-                              {
-                                color: isActive
-                                  ? theme.colors.primary
-                                  : theme.colors.textPrimary,
-                                fontWeight: isActive ? '800' : '600',
-                              },
-                            ]}
-                          >
-                            {preset.label}
-                          </Text>
-                        </View>
-
-                        {isActive && (
-                          <View
-                            style={[
-                              modalStyles(theme).activeRadioDot,
-                              { backgroundColor: theme.colors.primary },
-                            ]}
-                          >
-                            <AppIcon name="check" size={10} color="#FFFFFF" />
-                          </View>
-                        )}
-                      </Pressable>
-                    );
-                  })}
-                </View>
-
-                {/* Custom Range Drawer */}
-                {datePreset === 'custom' && (
-                  <View style={modalStyles(theme).customSection}>
-                    <View style={modalStyles(theme).customHeader}>
-                      <Text
-                        style={[
-                          modalStyles(theme).sectionLabel,
-                          { color: theme.colors.textTertiary, marginBottom: 0 },
-                        ]}
-                      >
-                        SPECIFY DATE BOUNDARIES
-                      </Text>
-                      {tempStartDate && tempEndDate && (
-                        <View style={modalStyles(theme).durationBadge}>
-                          <Text style={modalStyles(theme).durationText}>
-                            {Math.max(
-                              1,
-                              Math.ceil(
-                                (tempEndDate.getTime() -
-                                  tempStartDate.getTime()) /
-                                  (1000 * 60 * 60 * 24),
-                              ) + 1,
-                            )}{' '}
-                            Days
-                          </Text>
-                        </View>
-                      )}
-                    </View>
-
-                    {/* Start / End Date Selectors */}
-                    <View style={modalStyles(theme).datePickerRow}>
-                      <Pressable
-                        onPress={() => {
-                          haptics.light();
-                          setPickerType('start');
-                        }}
-                        style={{ flex: 1 }}
-                      >
-                        <View
-                          style={[
-                            modalStyles(theme).dateCard,
-                            { backgroundColor: theme.colors.background },
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              modalStyles(theme).dateCardLabel,
-                              { color: theme.colors.textTertiary },
-                            ]}
-                          >
-                            START DATE
-                          </Text>
-                          <View style={modalStyles(theme).dateValueRow}>
-                            <AppIcon
-                              name="calendar"
-                              size={13}
-                              color={theme.colors.primary}
-                            />
-                            <Text
-                              style={[
-                                modalStyles(theme).dateValueText,
-                                { color: theme.colors.textPrimary },
-                              ]}
-                            >
-                              {tempStartDate
-                                ? format(tempStartDate, 'MMM d, yyyy')
-                                : 'Set Start'}
-                            </Text>
-                          </View>
-                        </View>
-                      </Pressable>
-
-                      <View style={modalStyles(theme).dateArrowWrap}>
-                        <AppIcon
-                          name="arrow-right"
-                          size={14}
-                          color={theme.colors.textTertiary}
-                        />
-                      </View>
-
-                      <Pressable
-                        onPress={() => {
-                          haptics.light();
-                          setPickerType('end');
-                        }}
-                        style={{ flex: 1 }}
-                      >
-                        <View
-                          style={[
-                            modalStyles(theme).dateCard,
-                            { backgroundColor: theme.colors.background },
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              modalStyles(theme).dateCardLabel,
-                              { color: theme.colors.textTertiary },
-                            ]}
-                          >
-                            END DATE
-                          </Text>
-                          <View style={modalStyles(theme).dateValueRow}>
-                            <AppIcon
-                              name="calendar"
-                              size={13}
-                              color={theme.colors.primary}
-                            />
-                            <Text
-                              style={[
-                                modalStyles(theme).dateValueText,
-                                { color: theme.colors.textPrimary },
-                              ]}
-                            >
-                              {tempEndDate
-                                ? format(tempEndDate, 'MMM d, yyyy')
-                                : 'Set End'}
-                            </Text>
-                          </View>
-                        </View>
-                      </Pressable>
-                    </View>
-
-                    {/* Action Buttons */}
-                    <View style={modalStyles(theme).customActionRow}>
-                      <Pressable
-                        onPress={() => {
-                          haptics.light();
-                          setDatePreset('all');
-                          setCustomStartDate(null);
-                          setCustomEndDate(null);
-                          setTempStartDate(null);
-                          setTempEndDate(null);
-                        }}
-                        style={[
-                          modalStyles(theme).resetBtn,
-                          { borderColor: theme.colors.borderLight },
-                        ]}
                       >
                         <Text
                           style={[
-                            modalStyles(theme).resetBtnText,
-                            { color: theme.colors.textSecondary },
+                            modalStyles(theme).tripTitle,
+                            { color: theme.colors.textPrimary, flex: 1 },
                           ]}
+                          numberOfLines={1}
                         >
-                          Reset
+                          {trip.title}
                         </Text>
-                      </Pressable>
-
-                      <Pressable
-                        onPress={applyCustomRange}
-                        disabled={!tempStartDate || !tempEndDate}
+                        {isPlanning && (
+                          <View
+                            style={{
+                              backgroundColor: theme.isDark
+                                ? 'rgba(245, 158, 11, 0.2)'
+                                : '#FEF3C7',
+                              paddingHorizontal: 6,
+                              paddingVertical: 2,
+                              borderRadius: 6,
+                            }}
+                          >
+                            <Text
+                              style={{
+                                fontSize: 9,
+                                fontWeight: '800',
+                                color: '#D97706',
+                              }}
+                            >
+                              PLANNING
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                      <Text
                         style={[
-                          modalStyles(theme).applyBtn,
-                          {
-                            backgroundColor:
-                              !tempStartDate || !tempEndDate
-                                ? `${theme.colors.primary}40`
-                                : theme.colors.primary,
-                          },
+                          modalStyles(theme).tripMeta,
+                          { color: theme.colors.textTertiary },
                         ]}
                       >
-                        <Text style={modalStyles(theme).applyBtnText}>
-                          Apply Custom Range
-                        </Text>
-                        <AppIcon name="check" size={14} color="#FFFFFF" />
-                      </Pressable>
+                        {formattedDate} · {trip.members?.length || 1} member
+                        {trip.members?.length !== 1 ? 's' : ''}
+                      </Text>
                     </View>
+                    <AppIcon
+                      name="chevron-right"
+                      size={16}
+                      color={theme.colors.textTertiary}
+                    />
+                  </View>
+                </Pressable>
+              );
+            })
+          )}
+        </ScrollView>
+      </BottomSheet>
+
+      {/* Date Filter BottomSheet */}
+      <BottomSheet
+        visible={isDateModalVisible}
+        onClose={() => {
+          setIsDateModalVisible(false);
+          setPickerType(null);
+        }}
+        title="Filter by Date"
+        subtitle="Choose timeframe or specify a custom range"
+        snapPoints={['72%', '92%']}
+        scrollable={false}
+        testID="expense-date-filter-sheet"
+      >
+        <ScrollView
+          style={modalStyles(theme).scroll}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={modalStyles(theme).scrollContent}
+        >
+          <Text
+            style={[
+              modalStyles(theme).sectionLabel,
+              { color: theme.colors.textTertiary },
+            ]}
+          >
+            QUICK TIMEFRAMES
+          </Text>
+
+          {/* 2-Column Bento Preset Grid */}
+          <View style={modalStyles(theme).presetsGrid}>
+            {DATE_PRESETS.map(preset => {
+              const isActive = datePreset === preset.key;
+              const isCustom = preset.key === 'custom';
+
+              return (
+                <Pressable
+                  key={preset.key}
+                  style={({ pressed }) => [
+                    modalStyles(theme).presetCard,
+                    isCustom && modalStyles(theme).presetCardFull,
+                    {
+                      backgroundColor: isActive
+                        ? `${theme.colors.primary}12`
+                        : theme.colors.background,
+                      borderColor: isActive
+                        ? theme.colors.primary
+                        : theme.isDark
+                          ? 'rgba(255,255,255,0.06)'
+                          : 'rgba(15,23,42,0.05)',
+                    },
+                    pressed && {
+                      opacity: 0.85,
+                      transform: [{ scale: 0.985 }],
+                    },
+                  ]}
+                  onPress={() => {
+                    haptics.light();
+                    if (isCustom) {
+                      setDatePreset('custom');
+                      if (!tempStartDate) setTempStartDate(new Date());
+                      if (!tempEndDate) setTempEndDate(new Date());
+                    } else {
+                      setDatePreset(preset.key);
+                      setCustomStartDate(null);
+                      setCustomEndDate(null);
+                      setTempStartDate(null);
+                      setTempEndDate(null);
+                      setIsDateModalVisible(false);
+                    }
+                  }}
+                >
+                  <View style={modalStyles(theme).presetLeft}>
+                    <View
+                      style={[
+                        modalStyles(theme).presetIconWrap,
+                        {
+                          backgroundColor: isActive
+                            ? theme.colors.primary
+                            : theme.isDark
+                              ? 'rgba(255,255,255,0.05)'
+                              : 'rgba(0,0,0,0.04)',
+                        },
+                      ]}
+                    >
+                      <AppIcon
+                        name={preset.icon}
+                        size={14}
+                        color={
+                          isActive ? '#FFFFFF' : theme.colors.textSecondary
+                        }
+                      />
+                    </View>
+                    <Text
+                      style={[
+                        modalStyles(theme).presetLabel,
+                        {
+                          color: isActive
+                            ? theme.colors.primary
+                            : theme.colors.textPrimary,
+                          fontWeight: isActive ? '800' : '600',
+                        },
+                      ]}
+                    >
+                      {preset.label}
+                    </Text>
+                  </View>
+
+                  {isActive && (
+                    <View
+                      style={[
+                        modalStyles(theme).activeRadioDot,
+                        { backgroundColor: theme.colors.primary },
+                      ]}
+                    >
+                      <AppIcon name="check" size={10} color="#FFFFFF" />
+                    </View>
+                  )}
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {/* Custom Range Drawer */}
+          {datePreset === 'custom' && (
+            <View style={modalStyles(theme).customSection}>
+              <View style={modalStyles(theme).customHeader}>
+                <Text
+                  style={[
+                    modalStyles(theme).sectionLabel,
+                    { color: theme.colors.textTertiary, marginBottom: 0 },
+                  ]}
+                >
+                  SPECIFY DATE BOUNDARIES
+                </Text>
+                {tempStartDate && tempEndDate && (
+                  <View style={modalStyles(theme).durationBadge}>
+                    <Text style={modalStyles(theme).durationText}>
+                      {Math.max(
+                        1,
+                        Math.ceil(
+                          (tempEndDate.getTime() - tempStartDate.getTime()) /
+                            (1000 * 60 * 60 * 24),
+                        ) + 1,
+                      )}{' '}
+                      Days
+                    </Text>
                   </View>
                 )}
-              </ScrollView>
+              </View>
+
+              {/* Start / End Date Selectors */}
+              <View style={modalStyles(theme).datePickerRow}>
+                <Pressable
+                  onPress={() => {
+                    haptics.light();
+                    setPickerType('start');
+                  }}
+                  style={{ flex: 1 }}
+                >
+                  <View
+                    style={[
+                      modalStyles(theme).dateCard,
+                      { backgroundColor: theme.colors.background },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        modalStyles(theme).dateCardLabel,
+                        { color: theme.colors.textTertiary },
+                      ]}
+                    >
+                      START DATE
+                    </Text>
+                    <View style={modalStyles(theme).dateValueRow}>
+                      <AppIcon
+                        name="calendar"
+                        size={13}
+                        color={theme.colors.primary}
+                      />
+                      <Text
+                        style={[
+                          modalStyles(theme).dateValueText,
+                          { color: theme.colors.textPrimary },
+                        ]}
+                      >
+                        {tempStartDate
+                          ? format(tempStartDate, 'MMM d, yyyy')
+                          : 'Set Start'}
+                      </Text>
+                    </View>
+                  </View>
+                </Pressable>
+
+                <View style={modalStyles(theme).dateArrowWrap}>
+                  <AppIcon
+                    name="arrow-right"
+                    size={14}
+                    color={theme.colors.textTertiary}
+                  />
+                </View>
+
+                <Pressable
+                  onPress={() => {
+                    haptics.light();
+                    setPickerType('end');
+                  }}
+                  style={{ flex: 1 }}
+                >
+                  <View
+                    style={[
+                      modalStyles(theme).dateCard,
+                      { backgroundColor: theme.colors.background },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        modalStyles(theme).dateCardLabel,
+                        { color: theme.colors.textTertiary },
+                      ]}
+                    >
+                      END DATE
+                    </Text>
+                    <View style={modalStyles(theme).dateValueRow}>
+                      <AppIcon
+                        name="calendar"
+                        size={13}
+                        color={theme.colors.primary}
+                      />
+                      <Text
+                        style={[
+                          modalStyles(theme).dateValueText,
+                          { color: theme.colors.textPrimary },
+                        ]}
+                      >
+                        {tempEndDate
+                          ? format(tempEndDate, 'MMM d, yyyy')
+                          : 'Set End'}
+                      </Text>
+                    </View>
+                  </View>
+                </Pressable>
+              </View>
+
+              {/* Action Buttons */}
+              <View style={modalStyles(theme).customActionRow}>
+                <Pressable
+                  onPress={() => {
+                    haptics.light();
+                    setDatePreset('all');
+                    setCustomStartDate(null);
+                    setCustomEndDate(null);
+                    setTempStartDate(null);
+                    setTempEndDate(null);
+                  }}
+                  style={[
+                    modalStyles(theme).resetBtn,
+                    { borderColor: theme.colors.borderLight },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      modalStyles(theme).resetBtnText,
+                      { color: theme.colors.textSecondary },
+                    ]}
+                  >
+                    Reset
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={applyCustomRange}
+                  disabled={!tempStartDate || !tempEndDate}
+                  style={[
+                    modalStyles(theme).applyBtn,
+                    {
+                      backgroundColor:
+                        !tempStartDate || !tempEndDate
+                          ? `${theme.colors.primary}40`
+                          : theme.colors.primary,
+                    },
+                  ]}
+                >
+                  <Text style={modalStyles(theme).applyBtnText}>
+                    Apply Custom Range
+                  </Text>
+                  <AppIcon name="check" size={14} color="#FFFFFF" />
+                </Pressable>
+              </View>
             </View>
-          </Animated.View>
-        </View>
-      </Modal>
+          )}
+        </ScrollView>
+      </BottomSheet>
 
       <CustomDatePickerModal
         visible={pickerType !== null}

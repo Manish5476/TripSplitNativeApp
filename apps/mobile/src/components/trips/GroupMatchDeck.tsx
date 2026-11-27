@@ -8,7 +8,6 @@ import {
   TouchableOpacity,
   Dimensions,
   Platform,
-  Modal,
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -23,6 +22,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../providers/ThemeProvider';
 import AppIcon from '../common/AppIcon';
 import { Card } from '../ui/Card';
+import { CenterDialog } from '../ui/CenterDialog';
 import { Typography } from '../ui/Typography';
 import { Badge } from '../ui/Badge';
 import { haptics } from '../../utils/haptics';
@@ -694,126 +694,68 @@ export function GroupMatchDeck({
         </TouchableOpacity>
       </View>
 
-      {/* GROUP MATCH CELEBRATION MODAL */}
-      <Modal visible={!!activeMatch} transparent animationType="fade">
-        <View style={styles.modalBackdrop}>
-          <Card variant="outlined" padding={0} style={styles.matchModalCard}>
-            <View
-              style={[
-                styles.matchModalContent,
-                { backgroundColor: theme.colors.surface },
-              ]}
-            >
-              {/* Confetti & Sparkles Header */}
-              <View style={styles.matchSparkleWrap}>
-                <Text style={{ fontSize: 48 }}>🎉</Text>
-              </View>
-
-              <Typography
-                variant="h2"
-                weight="bold"
-                style={[
-                  styles.matchHeaderTitle,
-                  { color: theme.colors.textPrimary },
-                ]}
-              >
-                IT'S A GROUP MATCH!
-              </Typography>
+      {/* GROUP MATCH CELEBRATION DIALOG */}
+      <CenterDialog
+        visible={!!activeMatch}
+        onClose={() => setActiveMatch(null)}
+        title="IT'S A GROUP MATCH!"
+        description={`${memberNames.slice(0, 2).join(' & ')} also voted for this spot!`}
+        tone="success"
+        primaryAction={{
+          label: 'Reserve & Split with Group',
+          variant: 'primary',
+          onPress: () => {
+            haptics.success();
+            const target = activeMatch;
+            setActiveMatch(null);
+            if (target) onReserve?.(target);
+          },
+        }}
+        secondaryAction={{
+          label: 'Keep Swiping Deck',
+          onPress: () => {
+            haptics.selection();
+            setActiveMatch(null);
+          },
+        }}
+        testID="group-match-dialog"
+      >
+        {activeMatch ? (
+          <View
+            style={[
+              styles.matchedVenueBox,
+              {
+                backgroundColor: theme.colors.surfaceElevated,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            <Image
+              source={{ uri: getBusinessImage(activeMatch) }}
+              style={styles.matchedVenueImg}
+              resizeMode="cover"
+            />
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Badge label={activeMatch.category} variant="accent" />
               <Typography
                 variant="body"
-                style={[
-                  styles.matchHeaderSubtitle,
-                  { color: theme.colors.textSecondary },
-                ]}
+                weight="bold"
+                style={{ color: theme.colors.textPrimary, marginTop: 4 }}
+                numberOfLines={1}
               >
-                {memberNames.slice(0, 2).join(' & ')} also voted for this spot!
+                {activeMatch.businessName}
               </Typography>
-
-              {/* Matched Venue Preview Card */}
-              {activeMatch && (
-                <View
-                  style={[
-                    styles.matchedVenueBox,
-                    {
-                      backgroundColor: theme.colors.surfaceElevated,
-                      borderColor: theme.colors.border,
-                    },
-                  ]}
-                >
-                  <Image
-                    source={{ uri: getBusinessImage(activeMatch) }}
-                    style={styles.matchedVenueImg}
-                    resizeMode="cover"
-                  />
-                  <View style={{ flex: 1, marginLeft: 12 }}>
-                    <Badge label={activeMatch.category} variant="accent" />
-                    <Typography
-                      variant="body"
-                      weight="bold"
-                      style={{ color: theme.colors.textPrimary, marginTop: 4 }}
-                      numberOfLines={1}
-                    >
-                      {activeMatch.businessName}
-                    </Typography>
-                    <Typography
-                      variant="caption"
-                      weight="bold"
-                      style={{ color: theme.colors.positive, marginTop: 2 }}
-                    >
-                      {formatAmount(splitPerPerson, currency)} / person
-                    </Typography>
-                  </View>
-                </View>
-              )}
-
-              {/* Action Buttons */}
-              <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={() => {
-                  haptics.success();
-                  const target = activeMatch;
-                  setActiveMatch(null);
-                  if (target) onReserve?.(target);
-                }}
-                style={[
-                  styles.reserveMatchBtn,
-                  { backgroundColor: theme.colors.accent },
-                ]}
+              <Typography
+                variant="caption"
+                weight="bold"
+                style={{ color: theme.colors.positive, marginTop: 2 }}
               >
-                <AppIcon
-                  name="calendar-check"
-                  size={18}
-                  color={theme.colors.accentOn}
-                />
-                <Typography
-                  variant="body"
-                  weight="bold"
-                  style={{ color: theme.colors.accentOn, marginLeft: 8 }}
-                >
-                  Reserve & Split with Group
-                </Typography>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={() => {
-                  haptics.selection();
-                  setActiveMatch(null);
-                }}
-                style={styles.keepSwipingBtn}
-              >
-                <Typography
-                  variant="caption"
-                  weight="bold"
-                  style={{ color: theme.colors.textSecondary }}
-                >
-                  Keep Swiping Deck
-                </Typography>
-              </TouchableOpacity>
+                {formatAmount(splitPerPerson, currency)} / person
+              </Typography>
             </View>
-          </Card>
-        </View>
-      </Modal>
+          </View>
+        ) : null}
+      </CenterDialog>
     </View>
   );
 }

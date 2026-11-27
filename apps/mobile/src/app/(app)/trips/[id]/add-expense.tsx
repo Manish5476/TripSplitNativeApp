@@ -8,7 +8,6 @@ import {
   StyleSheet,
   ScrollView,
   TextInput,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Modal,
@@ -21,6 +20,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as Location from 'expo-location';
 import { LinearGradient } from 'expo-linear-gradient';
 import { GlobalBackground } from '../../../../components/ui/GlobalBackground';
+import { BottomSheet } from '../../../../components/ui/BottomSheet';
 import Animated, {
   FadeInDown,
   FadeInRight,
@@ -2165,7 +2165,12 @@ export default function AddExpenseScreen() {
       </View>
 
       {/* Map Picker Modal */}
-      <Modal visible={showMapPicker} animationType="slide" transparent={false}>
+      <Modal
+        visible={showMapPicker}
+        animationType="slide"
+        transparent={false}
+        onRequestClose={() => setShowMapPicker(false)}
+      >
         <View
           style={[styles.mapModalContainer, { backgroundColor: 'transparent' }]}
         >
@@ -2264,179 +2269,128 @@ export default function AddExpenseScreen() {
         </View>
       </Modal>
 
-      {/* Scan Receipt Action Modal */}
-      <Modal
+      {/* Scan Receipt Action Sheet */}
+      <BottomSheet
         visible={showScanModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowScanModal(false)}
-      >
-        <Pressable
-          style={styles.scanModalBackdrop}
-          onPress={() => setShowScanModal(false)}
-        >
+        onClose={() => setShowScanModal(false)}
+        title="Scan Receipt"
+        subtitle="Take a photo or choose from gallery to automatically parse merchant, ₹ total, date & GST offline."
+        snapPoints={['48%']}
+        scrollable={false}
+        testID="add-expense-scan-sheet"
+        footer={
           <Pressable
-            style={{ width: '100%', maxWidth: 440 }}
-            onPress={e => e.stopPropagation()}
+            style={[
+              styles.scanModalCancelBtn,
+              { borderColor: theme.colors.border },
+            ]}
+            onPress={() => setShowScanModal(false)}
           >
-            <GlassCard
-              style={styles.scanModalContent}
-              intensity={theme.isDark ? 25 : 15}
+            <Text
+              style={[
+                styles.scanModalCancelText,
+                { color: theme.colors.textSecondary },
+              ]}
             >
-              <View style={styles.scanModalHeader}>
-                <View
-                  style={[
-                    styles.scanModalBadge,
-                    { backgroundColor: theme.colors.primaryBg },
-                  ]}
-                >
-                  <AppIcon
-                    name="camera"
-                    size={20}
-                    color={theme.colors.primary}
-                  />
-                </View>
-                <Text
-                  style={[
-                    styles.scanModalTitle,
-                    { color: theme.colors.textPrimary },
-                  ]}
-                >
-                  Scan Receipt
-                </Text>
-                <Text
-                  style={[
-                    styles.scanModalSubtitle,
-                    { color: theme.colors.textSecondary },
-                  ]}
-                >
-                  Take a photo or choose from gallery to automatically parse
-                  merchant, ₹ total, date & GST offline.
-                </Text>
-              </View>
-
-              <View style={styles.scanModalOptions}>
-                <Pressable
-                  style={({ hovered }: WebPressableState) => [
-                    styles.scanModalOption,
-                    {
-                      backgroundColor: theme.colors.surface,
-                      borderColor: theme.colors.borderLight,
-                    },
-                    Platform.OS === 'web' &&
-                      hovered &&
-                      ({ backgroundColor: theme.colors.primaryBg } as any),
-                  ]}
-                  onPress={handleCaptureReceipt}
-                >
-                  <View
-                    style={[
-                      styles.scanOptionIconWrap,
-                      { backgroundColor: theme.colors.primaryBg },
-                    ]}
-                  >
-                    <AppIcon
-                      name="camera"
-                      size={20}
-                      color={theme.colors.primary}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text
-                      style={[
-                        styles.scanOptionTitle,
-                        { color: theme.colors.textPrimary },
-                      ]}
-                    >
-                      Take Photo
-                    </Text>
-                    <Text
-                      style={[
-                        styles.scanOptionSub,
-                        { color: theme.colors.textSecondary },
-                      ]}
-                    >
-                      Capture receipt directly with camera
-                    </Text>
-                  </View>
-                  <AppIcon
-                    name="chevron-right"
-                    size={18}
-                    color={theme.colors.textTertiary}
-                  />
-                </Pressable>
-
-                <Pressable
-                  style={({ hovered }: WebPressableState) => [
-                    styles.scanModalOption,
-                    {
-                      backgroundColor: theme.colors.surface,
-                      borderColor: theme.colors.borderLight,
-                    },
-                    Platform.OS === 'web' &&
-                      hovered &&
-                      ({ backgroundColor: theme.colors.primaryBg } as any),
-                  ]}
-                  onPress={handlePickReceipt}
-                >
-                  <View
-                    style={[
-                      styles.scanOptionIconWrap,
-                      { backgroundColor: theme.colors.primaryBg },
-                    ]}
-                  >
-                    <AppIcon
-                      name="image"
-                      size={20}
-                      color={theme.colors.primary}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text
-                      style={[
-                        styles.scanOptionTitle,
-                        { color: theme.colors.textPrimary },
-                      ]}
-                    >
-                      Choose from Gallery
-                    </Text>
-                    <Text
-                      style={[
-                        styles.scanOptionSub,
-                        { color: theme.colors.textSecondary },
-                      ]}
-                    >
-                      Pick an image or screenshot from photos
-                    </Text>
-                  </View>
-                  <AppIcon
-                    name="chevron-right"
-                    size={18}
-                    color={theme.colors.textTertiary}
-                  />
-                </Pressable>
-              </View>
-
-              <Pressable
-                style={[
-                  styles.scanModalCancelBtn,
-                  { borderColor: theme.colors.borderLight },
-                ]}
-                onPress={() => setShowScanModal(false)}
-              >
-                <Text
-                  style={[
-                    styles.scanModalCancelText,
-                    { color: theme.colors.textSecondary },
-                  ]}
-                >
-                  Cancel
-                </Text>
-              </Pressable>
-            </GlassCard>
+              Cancel
+            </Text>
           </Pressable>
-        </Pressable>
-      </Modal>
+        }
+      >
+        <View style={styles.scanModalOptions}>
+          <Pressable
+            style={({ hovered }: WebPressableState) => [
+              styles.scanModalOption,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.borderLight,
+              },
+              Platform.OS === 'web' &&
+                hovered &&
+                ({ backgroundColor: theme.colors.primaryBg } as any),
+            ]}
+            onPress={handleCaptureReceipt}
+          >
+            <View
+              style={[
+                styles.scanOptionIconWrap,
+                { backgroundColor: theme.colors.primaryBg },
+              ]}
+            >
+              <AppIcon name="camera" size={20} color={theme.colors.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text
+                style={[
+                  styles.scanOptionTitle,
+                  { color: theme.colors.textPrimary },
+                ]}
+              >
+                Take Photo
+              </Text>
+              <Text
+                style={[
+                  styles.scanOptionSub,
+                  { color: theme.colors.textSecondary },
+                ]}
+              >
+                Capture receipt directly with camera
+              </Text>
+            </View>
+            <AppIcon
+              name="chevron-right"
+              size={18}
+              color={theme.colors.textTertiary}
+            />
+          </Pressable>
+
+          <Pressable
+            style={({ hovered }: WebPressableState) => [
+              styles.scanModalOption,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.borderLight,
+              },
+              Platform.OS === 'web' &&
+                hovered &&
+                ({ backgroundColor: theme.colors.primaryBg } as any),
+            ]}
+            onPress={handlePickReceipt}
+          >
+            <View
+              style={[
+                styles.scanOptionIconWrap,
+                { backgroundColor: theme.colors.primaryBg },
+              ]}
+            >
+              <AppIcon name="image" size={20} color={theme.colors.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text
+                style={[
+                  styles.scanOptionTitle,
+                  { color: theme.colors.textPrimary },
+                ]}
+              >
+                Choose from Gallery
+              </Text>
+              <Text
+                style={[
+                  styles.scanOptionSub,
+                  { color: theme.colors.textSecondary },
+                ]}
+              >
+                Pick an image or screenshot from photos
+              </Text>
+            </View>
+            <AppIcon
+              name="chevron-right"
+              size={18}
+              color={theme.colors.textTertiary}
+            />
+          </Pressable>
+        </View>
+      </BottomSheet>
     </KeyboardAvoidingView>
   );
 }

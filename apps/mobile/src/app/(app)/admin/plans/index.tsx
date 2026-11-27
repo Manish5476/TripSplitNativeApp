@@ -6,7 +6,6 @@ import {
   ScrollView,
   Pressable,
   Platform,
-  Alert,
   ActivityIndicator,
 } from 'react-native';
 import { router } from 'expo-router';
@@ -18,6 +17,7 @@ import { GlassCard } from '../../../../components/ui/GlassCard';
 import { GlobalBackground } from '../../../../components/ui/GlobalBackground';
 import { subscriptionApi } from '../../../../services/api/subscription.api';
 import { IPlan } from '../../../../types/subscription.types';
+import { appAlert, showConfirmDialog } from '../../../../utils/dialog';
 import { haptics } from '../../../../utils/haptics';
 
 export const ADMIN_PLANS_QUERY_KEY = ['admin', 'plans'];
@@ -49,35 +49,31 @@ export default function AdminPlansScreen() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ADMIN_PLANS_QUERY_KEY });
       haptics.success();
-      Alert.alert(
+      appAlert(
         'Plan Archived',
         'The plan is no longer available for new subscriptions.',
       );
     },
     onError: (err: any) => {
       haptics.error();
-      Alert.alert('Archive Failed', err?.message || 'Could not archive plan.');
+      appAlert('Archive Failed', err?.message || 'Could not archive plan.');
     },
   });
 
   const handleArchive = (plan: IPlan) => {
     if (plan.isDefault) {
-      Alert.alert('Action Prohibited', 'The default plan cannot be archived.');
+      appAlert('Action Prohibited', 'The default plan cannot be archived.');
       return;
     }
 
-    Alert.alert(
-      'Archive Plan',
-      `Are you sure you want to archive "${plan.name}"? New users will no longer be able to purchase this plan. Existing subscribers will retain their access.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Archive',
-          style: 'destructive',
-          onPress: () => archiveMutation.mutate(plan.id || plan._id!),
-        },
-      ],
-    );
+    showConfirmDialog({
+      title: 'Archive Plan',
+      message: `Are you sure you want to archive "${plan.name}"? New users will no longer be able to purchase this plan. Existing subscribers will retain their access.`,
+      cancelLabel: 'Cancel',
+      confirmLabel: 'Archive',
+      destructive: true,
+      onConfirm: () => archiveMutation.mutate(plan.id || plan._id!),
+    });
   };
 
   const totalSubscribers = plans.reduce(

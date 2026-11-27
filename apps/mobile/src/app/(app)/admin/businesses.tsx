@@ -5,7 +5,6 @@ import {
   ScrollView,
   RefreshControl,
   TouchableOpacity,
-  Alert,
   Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,6 +14,7 @@ import { Typography } from '../../../components/ui/Typography';
 import { Input } from '../../../components/ui/Input';
 import { GlobalBackground } from '../../../components/ui/GlobalBackground';
 import AppIcon from '../../../components/common/AppIcon';
+import { appAlert, showConfirmDialog } from '../../../utils/dialog';
 import {
   useAdminBusinesses,
   useAdminMediaQueue,
@@ -171,7 +171,7 @@ export default function AdminPortalScreen() {
   const handleVerify = useCallback(
     async (businessId: string, status: 'VERIFIED' | 'REJECTED') => {
       if (!businessId || businessId === 'undefined') {
-        Alert.alert('Verification Failed', 'Invalid business identifier.');
+        appAlert('Verification Failed', 'Invalid business identifier.');
         return;
       }
 
@@ -189,12 +189,12 @@ export default function AdminPortalScreen() {
           status: 'VERIFIED',
         });
         refetchBiz();
-        Alert.alert(
+        appAlert(
           'Listing Verified',
           'Business is now publicly active and bookable in the traveler Explorer.',
         );
       } catch (err: any) {
-        Alert.alert('Verification Failed', err.message || 'Unable to verify.');
+        appAlert('Verification Failed', err.message || 'Unable to verify.');
       } finally {
         setProcessingBizId(null);
       }
@@ -204,7 +204,7 @@ export default function AdminPortalScreen() {
 
   const handleConfirmReject = useCallback(async () => {
     if (!rejectBusinessId || rejectBusinessId === 'undefined') {
-      Alert.alert('Rejection Failed', 'Invalid business identifier.');
+      appAlert('Rejection Failed', 'Invalid business identifier.');
       return;
     }
     try {
@@ -219,15 +219,12 @@ export default function AdminPortalScreen() {
       setRejectBusinessId(null);
       setRejectReason('');
       refetchBiz();
-      Alert.alert(
+      appAlert(
         'Listing Rejected',
         'Audit status updated. Merchant can revise and re-submit.',
       );
     } catch (err: any) {
-      Alert.alert(
-        'Rejection Failed',
-        err.message || 'Unable to update status.',
-      );
+      appAlert('Rejection Failed', err.message || 'Unable to update status.');
     } finally {
       setProcessingBizId(null);
     }
@@ -244,7 +241,7 @@ export default function AdminPortalScreen() {
         });
         refetchMedia();
       } catch (err: any) {
-        Alert.alert(
+        appAlert(
           'Media Review Failed',
           err.message || 'Could not update photo.',
         );
@@ -258,35 +255,25 @@ export default function AdminPortalScreen() {
   // Vendor Suspension Handler
   const handleSuspendVendor = useCallback(
     (vendor: VendorProfile) => {
-      Alert.alert(
-        'Suspend Merchant Account',
-        `Are you sure you want to suspend "${vendor.name}" (${vendor.email})? All associated listings and bookings will be frozen.`,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Suspend Account',
-            style: 'destructive',
-            onPress: async () => {
-              try {
-                setProcessingVendorId(vendor.id);
-                await suspendVendorMutation.mutateAsync(vendor.id);
-                refetchVendors();
-                Alert.alert(
-                  'Account Suspended',
-                  `${vendor.name} has been suspended.`,
-                );
-              } catch (err: any) {
-                Alert.alert(
-                  'Error',
-                  err.message || 'Vendor suspension failed.',
-                );
-              } finally {
-                setProcessingVendorId(null);
-              }
-            },
-          },
-        ],
-      );
+      showConfirmDialog({
+        title: 'Suspend Merchant Account',
+        message: `Are you sure you want to suspend "${vendor.name}" (${vendor.email})? All associated listings and bookings will be frozen.`,
+        cancelLabel: 'Cancel',
+        confirmLabel: 'Suspend Account',
+        destructive: true,
+        onConfirm: async () => {
+          try {
+            setProcessingVendorId(vendor.id);
+            await suspendVendorMutation.mutateAsync(vendor.id);
+            refetchVendors();
+            appAlert('Account Suspended', `${vendor.name} has been suspended.`);
+          } catch (err: any) {
+            appAlert('Error', err.message || 'Vendor suspension failed.');
+          } finally {
+            setProcessingVendorId(null);
+          }
+        },
+      });
     },
     [suspendVendorMutation, refetchVendors],
   );

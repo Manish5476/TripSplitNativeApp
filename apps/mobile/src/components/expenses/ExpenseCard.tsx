@@ -7,8 +7,6 @@ import {
   Platform,
   PressableStateCallbackType,
   Linking,
-  ActionSheetIOS,
-  Alert,
 } from 'react-native';
 import Animated, {
   FadeInDown,
@@ -22,6 +20,11 @@ import AppIcon from '../common/AppIcon';
 import { Badge } from '../ui/Badge';
 import { useTheme } from '../../providers/ThemeProvider';
 import { Theme } from '../../theme';
+import {
+  appAlert,
+  showActionSheetDialog,
+  showConfirmDialog,
+} from '../../utils/dialog';
 import { haptics } from '../../utils/haptics';
 import { ExpensePresentationModel } from '../../models/presentation/expense.model';
 import {
@@ -69,18 +72,13 @@ export function ExpenseCard({
     if (type === 'archive') archiveExpense(expense.id);
     if (type === 'unarchive') unarchiveExpense(expense.id);
     if (type === 'delete') {
-      Alert.alert(
-        'Delete Expense',
-        'Are you sure you want to permanently delete this expense?',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Delete',
-            style: 'destructive',
-            onPress: () => deleteExpense(expense.id),
-          },
-        ],
-      );
+      showConfirmDialog({
+        title: 'Delete Expense',
+        message: 'Are you sure you want to permanently delete this expense?',
+        confirmLabel: 'Delete',
+        destructive: true,
+        onConfirm: () => deleteExpense(expense.id),
+      });
     }
   };
 
@@ -88,48 +86,33 @@ export function ExpenseCard({
     if (showInlineActions) return;
     haptics.medium();
     const isArchived = expense.rawExpense?.isArchived;
-    const options = ['Cancel', isArchived ? 'Unarchive' : 'Archive'];
-    let destructiveButtonIndex = -1;
+    const options: Array<{
+      label: string;
+      icon?: string;
+      destructive?: boolean;
+      onPress: () => void;
+    }> = [
+      {
+        label: isArchived ? 'Unarchive' : 'Archive',
+        icon: 'archive',
+        onPress: () => handleAction(isArchived ? 'unarchive' : 'archive'),
+      },
+    ];
 
     if (expense.isCreator) {
-      options.push('Delete');
-      destructiveButtonIndex = 2;
+      options.push({
+        label: 'Delete',
+        icon: 'trash-2',
+        destructive: true,
+        onPress: () => handleAction('delete'),
+      });
     }
 
-    if (Platform.OS === 'ios') {
-      ActionSheetIOS.showActionSheetWithOptions(
-        {
-          options,
-          cancelButtonIndex: 0,
-          destructiveButtonIndex:
-            destructiveButtonIndex > -1 ? destructiveButtonIndex : undefined,
-          title: 'Manage Expense',
-          message: expense.title,
-        },
-        buttonIndex => {
-          if (buttonIndex === 1)
-            handleAction(isArchived ? 'unarchive' : 'archive');
-          else if (buttonIndex === 2 && expense.isCreator)
-            handleAction('delete');
-        },
-      );
-    } else {
-      const buttons: import('react-native').AlertButton[] = [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: isArchived ? 'Unarchive' : 'Archive',
-          onPress: () => handleAction(isArchived ? 'unarchive' : 'archive'),
-        },
-      ];
-      if (expense.isCreator) {
-        buttons.push({
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => handleAction('delete'),
-        });
-      }
-      Alert.alert('Manage Expense', expense.title, buttons);
-    }
+    showActionSheetDialog({
+      title: 'Manage Expense',
+      message: expense.title,
+      options,
+    });
   };
 
   const handleOpenMap = () => {

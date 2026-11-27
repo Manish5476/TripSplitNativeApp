@@ -6,7 +6,6 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
-  Alert,
 } from 'react-native';
 import { useRouter, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,6 +14,7 @@ import Animated, { FadeInDown, Layout } from 'react-native-reanimated';
 import { useTheme } from '../../../providers/ThemeProvider';
 import { useResponsive } from '../../../hooks/useResponsive';
 import { useSetBudget, useFinanceDashboard } from '../../../hooks';
+import { appAlert } from '../../../utils/dialog';
 import { haptics } from '../../../utils/haptics';
 import { safeFormatCurrency } from '../../../utils/formatters';
 
@@ -602,10 +602,7 @@ export default function BudgetScreen() {
 
   const handleSave = useCallback(async () => {
     if (!totalBudget || parseFloat(totalBudget) <= 0) {
-      Alert.alert(
-        'Invalid Budget',
-        'Please enter a valid total budget amount.',
-      );
+      appAlert('Invalid Budget', 'Please enter a valid total budget amount.');
       return;
     }
 
@@ -621,7 +618,7 @@ export default function BudgetScreen() {
       0,
     );
     if (sumOfCategories > parseFloat(totalBudget)) {
-      Alert.alert(
+      appAlert(
         'Budget Exceeded',
         `Category budgets total ${safeFormatCurrency(sumOfCategories)}, exceeding your overall budget of ${safeFormatCurrency(parseFloat(totalBudget))}.`,
       );
@@ -635,12 +632,12 @@ export default function BudgetScreen() {
         totalBudget: parseFloat(totalBudget),
         categoryBudgets: categoryBudgetArray,
       });
-      Alert.alert('Success', 'Budget updated successfully', [
+      appAlert('Success', 'Budget updated successfully', [
         { text: 'OK', onPress: () => router.back() },
       ]);
       refetch();
     } catch (error: any) {
-      Alert.alert('Error', error?.message || 'Failed to update budget');
+      appAlert('Error', error?.message || 'Failed to update budget');
     }
   }, [
     totalBudget,

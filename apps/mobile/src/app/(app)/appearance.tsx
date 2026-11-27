@@ -9,7 +9,6 @@ import {
   ImageBackground,
   Platform,
   TextInput,
-  Alert,
   useWindowDimensions,
   Pressable,
 } from 'react-native';
@@ -30,6 +29,7 @@ import { AmountText } from '../../components/ui/AmountText';
 import { Chip } from '../../components/ui/Chip';
 import AppIcon from '../../components/common/AppIcon';
 import { haptics } from '../../utils/haptics';
+import { appAlert, showConfirmDialog } from '../../utils/dialog';
 import { fontFamilies, FontPreset, radius, type Theme } from '../../theme';
 import { ThemePreset } from '../../theme/presets';
 import { TripTabs } from '../../components/ui/TripTabs';
@@ -419,7 +419,7 @@ export default function AppearanceScreen() {
 
   const saveCustomColor = async (color: string) => {
     if (!/^#[0-9A-F]{6}$/i.test(color)) {
-      Alert.alert(
+      appAlert(
         'Invalid Format',
         'Please enter a valid 6-digit hex code (e.g., #2563EB)',
       );
@@ -473,21 +473,17 @@ export default function AppearanceScreen() {
 
   const handleResetToDefaults = () => {
     haptics.medium();
-    Alert.alert(
-      'Reset Appearance',
-      'Restore interface theme, fonts, card style, and wallpaper back to default settings?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Reset Defaults',
-          style: 'destructive',
-          onPress: () => {
-            resetToDefaults();
-            haptics.success();
-          },
-        },
-      ],
-    );
+    showConfirmDialog({
+      title: 'Reset Appearance',
+      message:
+        'Restore interface theme, fonts, card style, and solid black/white defaults?',
+      confirmLabel: 'Reset Defaults',
+      destructive: true,
+      onConfirm: () => {
+        resetToDefaults();
+        haptics.success();
+      },
+    });
   };
 
   // ─── Live Frame Mockup ──────────────────────────────────────
@@ -1162,15 +1158,11 @@ export default function AppearanceScreen() {
                       styles.paletteCard,
                       {
                         backgroundColor: isSelected
-                          ? theme.isDark
-                            ? 'rgba(255,255,255,0.08)'
-                            : 'rgba(15,23,42,0.05)'
-                          : theme.isDark
-                            ? 'rgba(255,255,255,0.03)'
-                            : 'rgba(0,0,0,0.02)',
+                          ? theme.colors.surfaceElevated
+                          : theme.colors.surface,
                         borderColor: isSelected
-                          ? theme.colors.primary
-                          : theme.colors.borderLight,
+                          ? theme.colors.accent
+                          : theme.colors.border,
                         borderWidth: isSelected ? 2 : 1,
                       },
                     ]}
@@ -1276,14 +1268,14 @@ export default function AppearanceScreen() {
               >
                 <AppIcon name="image" size={16} color={theme.colors.primary} />
               </View>
-              <View>
+              <View style={{ flex: 1 }}>
                 <Text
                   style={[
                     styles.panelTitle,
                     { color: theme.colors.textPrimary },
                   ]}
                 >
-                  Wallpaper Type
+                  Canvas Background (Optional)
                 </Text>
                 <Text
                   style={[
@@ -1291,7 +1283,8 @@ export default function AppearanceScreen() {
                     { color: theme.colors.textTertiary },
                   ]}
                 >
-                  Choose scenic photography or a clean solid color fill
+                  Pure solid #000000 / #FFFFFF is active by default — opt in to
+                  scenic wallpapers below
                 </Text>
               </View>
             </View>
@@ -1300,8 +1293,8 @@ export default function AppearanceScreen() {
               activeValue={backgroundType}
               onChange={setBackgroundType}
               options={[
-                { label: 'Photo Wallpaper', value: 'image', icon: 'image' },
                 { label: 'Solid Color', value: 'color', icon: 'palette' },
+                { label: 'Photo Wallpaper', value: 'image', icon: 'image' },
               ]}
             />
           </AppearancePanel>

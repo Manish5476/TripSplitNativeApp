@@ -1,6 +1,6 @@
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
-import { Alert, Platform } from 'react-native';
+import { appAlert } from '../../utils/dialog';
 
 export const dataExport = {
   /**
@@ -84,11 +84,11 @@ export const dataExport = {
         });
         return true;
       } else {
-        Alert.alert('Sharing not available', 'File saved to app cache.');
+        appAlert('Sharing not available', 'File saved to app cache.');
         return false;
       }
     } catch (error: any) {
-      Alert.alert('Export Failed', error.message || 'Could not export data');
+      appAlert('Export Failed', error.message || 'Could not export data');
       return false;
     }
   },
@@ -143,7 +143,7 @@ export const dataExport = {
       }
       return false;
     } catch (error: any) {
-      Alert.alert('Export Failed', error.message || 'Could not export CSV');
+      appAlert('Export Failed', error.message || 'Could not export CSV');
       return false;
     }
   },

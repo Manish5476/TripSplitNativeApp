@@ -1,7 +1,8 @@
 import { useEffect, useRef, useCallback } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { useQueryClient } from '@tanstack/react-query';
-import { Alert, Linking, Vibration } from 'react-native';
+import { Linking, Vibration } from 'react-native';
+import { appAlert, showConfirmDialog } from '../utils/dialog';
 import config from '../config';
 import { useAuthStore } from '../stores/auth.store';
 import { useThemeStore } from '../stores/theme.store';
@@ -264,7 +265,7 @@ export function useSocket() {
       queryClient.invalidateQueries({
         queryKey: queryKeys.settlements.detail(data.tripId),
       });
-      Alert.alert(
+      appAlert(
         'Settlement Request',
         `${data.fromName || 'Someone'} requests ${data.amount} ${data.currency}`,
       );
@@ -282,7 +283,7 @@ export function useSocket() {
 
       const role = (data as any).role;
       if (role === 'recipient') {
-        Alert.alert(
+        appAlert(
           'Payment Received!',
           `You received ${data.amount} ${data.currency}`,
         );
@@ -300,7 +301,7 @@ export function useSocket() {
         queryKey: queryKeys.notifications.unreadCount,
       });
 
-      Alert.alert(
+      appAlert(
         'Trip Invitation! 🎉',
         data.message ||
           `${data.inviterName || 'Someone'} invited you to "${data.tripTitle}"`,
@@ -310,7 +311,6 @@ export function useSocket() {
             text: 'View',
             onPress: () => {
               // Navigate to trip or invitations screen
-              // router.push('/(app)/notifications');
             },
           },
         ],
@@ -326,7 +326,7 @@ export function useSocket() {
         queryKey: queryKeys.trips.detail(data.tripId),
       });
 
-      Alert.alert(
+      appAlert(
         'Invitation Accepted ✅',
         `${data.userName || 'Someone'} accepted your invitation to "${data.tripTitle}"`,
       );
@@ -336,7 +336,7 @@ export function useSocket() {
       logSocket('📩 invitation:declined', data.userName);
       queryClient.invalidateQueries({ queryKey: ['invitations'] });
 
-      Alert.alert(
+      appAlert(
         'Invitation Declined ❌',
         `${data.userName || 'Someone'} declined your invitation to "${data.tripTitle}"`,
       );
@@ -424,22 +424,18 @@ export function useSocket() {
         queryKey: queryKeys.notifications.unreadCount,
       });
 
-      Alert.alert(
-        '🚀 New Update Available!',
-        'A new version of the app has been released. Please download it now for the best experience.',
-        [
-          { text: 'Later', style: 'cancel' },
-          {
-            text: 'Download',
-            style: 'default',
-            onPress: () => {
-              Linking.openURL(data.link).catch(err =>
-                console.error("Couldn't load page", err),
-              );
-            },
-          },
-        ],
-      );
+      showConfirmDialog({
+        title: 'New Update Available!',
+        message:
+          'A new version of the app has been released. Please download it now for the best experience.',
+        confirmLabel: 'Download',
+        cancelLabel: 'Later',
+        onConfirm: () => {
+          Linking.openURL(data.link).catch(err =>
+            console.error("Couldn't load page", err),
+          );
+        },
+      });
     });
 
     socket.on('reminder:ping', (data: any) => {
@@ -455,7 +451,7 @@ export function useSocket() {
 
       Vibration.vibrate([0, 500, 200, 500]); // Haptic/Vibration pattern
 
-      Alert.alert('🔔 Payment Reminder', data.message, [
+      appAlert('Payment Reminder', data.message, [
         { text: 'Okay', style: 'default' },
       ]);
     });

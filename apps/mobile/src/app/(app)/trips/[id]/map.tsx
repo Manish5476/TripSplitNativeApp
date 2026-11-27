@@ -7,7 +7,6 @@ import {
   Platform,
   useWindowDimensions,
   TextInput,
-  Alert,
   Pressable,
   Linking,
 } from 'react-native';
@@ -30,6 +29,7 @@ import {
 } from '../../../../components/map/LeafletMap';
 import { MapTravelSuggestions } from '../../../../components/map/MapTravelSuggestions';
 import { useTheme } from '../../../../providers/ThemeProvider';
+import { showConfirmDialog } from '../../../../utils/dialog';
 import {
   useTrip,
   useInfiniteTripExpenses,
@@ -432,18 +432,14 @@ export default function TripMapScreen() {
   };
 
   const handleDelete = (expId: string) => {
-    Alert.alert(
-      'Delete Expense',
-      'Are you sure you want to delete this expense?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => deleteExpense(expId),
-        },
-      ],
-    );
+    showConfirmDialog({
+      title: 'Delete Expense',
+      message: 'Are you sure you want to delete this expense?',
+      cancelLabel: 'Cancel',
+      confirmLabel: 'Delete',
+      destructive: true,
+      onConfirm: () => deleteExpense(expId),
+    });
   };
 
   return (

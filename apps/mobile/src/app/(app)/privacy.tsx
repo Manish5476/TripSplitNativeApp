@@ -5,7 +5,6 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  Alert,
   Platform,
   useWindowDimensions,
   Pressable,
@@ -26,6 +25,7 @@ import {
 } from '../../services/biometrics/biometricAuth';
 import { SecureStorage } from '../../core/storage';
 import { Button } from '../../components/ui/Button';
+import { appAlert } from '../../utils/dialog';
 import { showToast } from '../../utils/toast';
 import { GlobalBackground } from '../../components/ui/GlobalBackground';
 import { GlassCard } from '../../components/ui/GlassCard';
@@ -298,12 +298,12 @@ export default function PrivacyScreen() {
       const { queryClient } = await import('../../providers/QueryProvider');
       await storage.clearCachedData();
       queryClient.clear();
-      Alert.alert(
+      appAlert(
         'Local Cache Cleared',
         'Your local cache has been reset. Fresh telemetry and trip data will load as you use the app.',
       );
     } catch {
-      Alert.alert('Notice', 'Could not clear cache. Please try again.');
+      appAlert('Notice', 'Could not clear cache. Please try again.');
     }
   }, []);
 

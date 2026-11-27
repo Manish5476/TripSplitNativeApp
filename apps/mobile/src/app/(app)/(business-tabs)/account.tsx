@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, ScrollView, StyleSheet, Alert } from 'react-native';
+import { View, ScrollView, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../providers/ThemeProvider';
@@ -11,6 +11,7 @@ import { ModeSwitch } from '../../../components/navigation/ModeSwitch';
 import { useModeFlip } from '../../../components/navigation/ModeSwitchContext';
 import { VendorProfileCard } from '../vendor/components/VendorProfileCard';
 import { Card, ChecklistRow, SectionHeader } from '../../../components/ui';
+import { showConfirmDialog } from '../../../utils/dialog';
 import { formatAmount } from '../../../utils/formatters';
 
 export default function BusinessAccountTabScreen() {
@@ -42,16 +43,16 @@ export default function BusinessAccountTabScreen() {
   };
 
   const handleSignOut = () => {
-    Alert.alert('Sign Out', 'Sign out of Wakeru on this device?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Sign Out',
-        style: 'destructive',
-        onPress: () => {
-          logout().catch(() => {});
-        },
+    showConfirmDialog({
+      title: 'Sign Out',
+      message: 'Sign out of Wakeru on this device?',
+      cancelLabel: 'Cancel',
+      confirmLabel: 'Sign Out',
+      destructive: true,
+      onConfirm: () => {
+        logout().catch(() => {});
       },
-    ]);
+    });
   };
 
   return (

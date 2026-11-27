@@ -4,13 +4,13 @@ import {
   View,
   Text,
   StyleSheet,
-  Modal,
   Pressable,
   ScrollView,
   ActivityIndicator,
   Platform,
 } from 'react-native';
 import AppIcon from '../common/AppIcon';
+import { BottomSheet } from '../ui/BottomSheet';
 import { useTheme } from '../../providers/ThemeProvider';
 import { ledgerApi, BalanceBreakdown } from '../../services/api';
 
@@ -62,214 +62,232 @@ export function BalanceBreakdownModal({
   const isZero = netBalance === 0;
 
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      animationType="fade"
-      transparent
-      onRequestClose={onClose}
+      onClose={onClose}
+      title="Balance Calculation"
+      subtitle="Deterministic Canonical Ledger Engine"
+      snapPoints={['82%', '94%']}
+      scrollable={false}
+      testID="balance-breakdown-sheet"
     >
-      <View style={styles.overlay}>
-        <Pressable style={styles.backdrop} onPress={onClose} />
-        <View
-          style={[
-            styles.container,
-            {
-              backgroundColor: theme.colors.surface,
-              borderColor: theme.colors.border,
-            },
-          ]}
+      {/* Content Body */}
+      {loading ? (
+        <View style={styles.centerLoading}>
+          <ActivityIndicator size="large" color={theme.colors.accent} />
+          <Text
+            style={[styles.loadingText, { color: theme.colors.textSecondary }]}
+          >
+            Auditing ledger entries…
+          </Text>
+        </View>
+      ) : error || !data ? (
+        <View style={styles.centerLoading}>
+          <AppIcon
+            name="alert-circle"
+            size={32}
+            color={theme.colors.negative}
+          />
+          <Text style={[styles.errorText, { color: theme.colors.textPrimary }]}>
+            {error || 'Unable to load calculation data'}
+          </Text>
+          <Pressable
+            onPress={fetchBreakdown}
+            style={[styles.retryBtn, { backgroundColor: theme.colors.accent }]}
+          >
+            <Text
+              style={[styles.retryBtnText, { color: theme.colors.accentOn }]}
+            >
+              Retry
+            </Text>
+          </Pressable>
+        </View>
+      ) : (
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}
         >
-          {/* Header */}
-          <View style={styles.header}>
-            <View style={styles.headerLeft}>
-              <View
-                style={[
-                  styles.headerIconWrap,
-                  {
-                    backgroundColor: theme.colors.surfaceElevated,
-                    borderWidth: 1,
-                    borderColor: theme.colors.border,
-                  },
-                ]}
-              >
-                <AppIcon
-                  name="calculator"
-                  size={18}
-                  color={theme.colors.accent}
-                />
-              </View>
-              <View>
-                <Text
-                  style={[styles.title, { color: theme.colors.textPrimary }]}
-                >
-                  Balance Calculation
-                </Text>
-                <Text
-                  style={[
-                    styles.subtitle,
-                    { color: theme.colors.textSecondary },
-                  ]}
-                >
-                  Deterministic Canonical Ledger Engine
-                </Text>
-              </View>
-            </View>
-
-            <Pressable
-              onPress={onClose}
+          {/* Executive Net Banner */}
+          <View
+            style={[
+              styles.netBanner,
+              {
+                backgroundColor: isZero
+                  ? theme.isDark
+                    ? 'rgba(255,255,255,0.05)'
+                    : 'rgba(0,0,0,0.04)'
+                  : isPositive
+                    ? 'rgba(16,185,129,0.12)'
+                    : 'rgba(239,68,68,0.12)',
+                borderColor: isZero
+                  ? 'transparent'
+                  : isPositive
+                    ? 'rgba(16,185,129,0.25)'
+                    : 'rgba(239,68,68,0.25)',
+              },
+            ]}
+          >
+            <Text
               style={[
-                styles.closeButton,
+                styles.netBannerLabel,
+                { color: theme.colors.textSecondary },
+              ]}
+            >
+              YOUR NET POSITION
+            </Text>
+            <Text
+              style={[
+                styles.netBannerAmount,
                 {
-                  backgroundColor: theme.colors.surfaceElevated,
-                  borderWidth: 1,
-                  borderColor: theme.colors.border,
+                  color: isZero
+                    ? theme.colors.textPrimary
+                    : isPositive
+                      ? '#10B981'
+                      : '#EF4444',
                 },
               ]}
-              hitSlop={8}
             >
-              <AppIcon name="x" size={18} color={theme.colors.textSecondary} />
-            </Pressable>
+              {isZero ? '' : isPositive ? '+' : '−'}
+              {cs}
+              {Math.abs(netBalance).toLocaleString('en-IN', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
+            </Text>
+            <Text
+              style={[
+                styles.netBannerExplanation,
+                { color: theme.colors.textPrimary },
+              ]}
+            >
+              {isZero
+                ? 'All trip expenses and debts are completely settled up.'
+                : isPositive
+                  ? `You have paid ${cs}${Math.abs(netBalance).toLocaleString('en-IN')} more for group expenses than your personal share. Your friends owe this amount to you.`
+                  : `You have consumed ${cs}${Math.abs(netBalance).toLocaleString('en-IN')} more in shared expenses than you paid upfront. You owe this amount to your friends.`}
+            </Text>
           </View>
 
-          {/* Content Body */}
-          {loading ? (
-            <View style={styles.centerLoading}>
-              <ActivityIndicator size="large" color={theme.colors.accent} />
-              <Text
-                style={[
-                  styles.loadingText,
-                  { color: theme.colors.textSecondary },
-                ]}
-              >
-                Auditing ledger entries…
-              </Text>
-            </View>
-          ) : error || !data ? (
-            <View style={styles.centerLoading}>
-              <AppIcon
-                name="alert-circle"
-                size={32}
-                color={theme.colors.negative}
-              />
-              <Text
-                style={[styles.errorText, { color: theme.colors.textPrimary }]}
-              >
-                {error || 'Unable to load calculation data'}
-              </Text>
-              <Pressable
-                onPress={fetchBreakdown}
-                style={[
-                  styles.retryBtn,
-                  { backgroundColor: theme.colors.accent },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.retryBtnText,
-                    { color: theme.colors.accentOn },
-                  ]}
-                >
-                  Retry
-                </Text>
-              </Pressable>
-            </View>
-          ) : (
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.scrollContent}
+          {/* Four Pillars Formula Breakdown */}
+          <View style={styles.sectionBlock}>
+            <Text
+              style={[
+                styles.sectionHeading,
+                { color: theme.colors.textSecondary },
+              ]}
             >
-              {/* Executive Net Banner */}
-              <View
-                style={[
-                  styles.netBanner,
-                  {
-                    backgroundColor: isZero
-                      ? theme.isDark
-                        ? 'rgba(255,255,255,0.05)'
-                        : 'rgba(0,0,0,0.04)'
-                      : isPositive
-                        ? 'rgba(16,185,129,0.12)'
-                        : 'rgba(239,68,68,0.12)',
-                    borderColor: isZero
-                      ? 'transparent'
-                      : isPositive
-                        ? 'rgba(16,185,129,0.25)'
-                        : 'rgba(239,68,68,0.25)',
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.netBannerLabel,
-                    { color: theme.colors.textSecondary },
-                  ]}
-                >
-                  YOUR NET POSITION
-                </Text>
-                <Text
-                  style={[
-                    styles.netBannerAmount,
-                    {
-                      color: isZero
-                        ? theme.colors.textPrimary
-                        : isPositive
-                          ? '#10B981'
-                          : '#EF4444',
-                    },
-                  ]}
-                >
-                  {isZero ? '' : isPositive ? '+' : '−'}
-                  {cs}
-                  {Math.abs(netBalance).toLocaleString('en-IN', {
+              HOW THIS WAS CALCULATED
+            </Text>
+
+            <View
+              style={[
+                styles.cardList,
+                {
+                  backgroundColor: theme.isDark
+                    ? 'rgba(255,255,255,0.04)'
+                    : 'rgba(0,0,0,0.02)',
+                  borderColor: theme.isDark
+                    ? 'rgba(255,255,255,0.08)'
+                    : 'rgba(0,0,0,0.06)',
+                },
+              ]}
+            >
+              {/* Pillar 1: Total Paid by You */}
+              <View style={styles.calcRow}>
+                <View style={styles.calcRowLeft}>
+                  <View
+                    style={[styles.badgeDot, { backgroundColor: '#10B981' }]}
+                  />
+                  <View>
+                    <Text
+                      style={[
+                        styles.calcTitle,
+                        { color: theme.colors.textPrimary },
+                      ]}
+                    >
+                      Total Paid by You
+                    </Text>
+                    <Text
+                      style={[
+                        styles.calcSub,
+                        { color: theme.colors.textSecondary },
+                      ]}
+                    >
+                      Expenses you covered upfront
+                    </Text>
+                  </View>
+                </View>
+                <Text style={[styles.calcVal, { color: '#10B981' }]}>
+                  +{cs}
+                  {data.totalPaidByUser.toLocaleString('en-IN', {
                     minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
                   })}
-                </Text>
-                <Text
-                  style={[
-                    styles.netBannerExplanation,
-                    { color: theme.colors.textPrimary },
-                  ]}
-                >
-                  {isZero
-                    ? 'All trip expenses and debts are completely settled up.'
-                    : isPositive
-                      ? `You have paid ${cs}${Math.abs(netBalance).toLocaleString('en-IN')} more for group expenses than your personal share. Your friends owe this amount to you.`
-                      : `You have consumed ${cs}${Math.abs(netBalance).toLocaleString('en-IN')} more in shared expenses than you paid upfront. You owe this amount to your friends.`}
                 </Text>
               </View>
 
-              {/* Four Pillars Formula Breakdown */}
-              <View style={styles.sectionBlock}>
-                <Text
-                  style={[
-                    styles.sectionHeading,
-                    { color: theme.colors.textSecondary },
-                  ]}
-                >
-                  HOW THIS WAS CALCULATED
-                </Text>
+              <View
+                style={[
+                  styles.divider,
+                  {
+                    backgroundColor: theme.isDark
+                      ? 'rgba(255,255,255,0.06)'
+                      : 'rgba(0,0,0,0.05)',
+                  },
+                ]}
+              />
 
-                <View
-                  style={[
-                    styles.cardList,
-                    {
-                      backgroundColor: theme.isDark
-                        ? 'rgba(255,255,255,0.04)'
-                        : 'rgba(0,0,0,0.02)',
-                      borderColor: theme.isDark
-                        ? 'rgba(255,255,255,0.08)'
-                        : 'rgba(0,0,0,0.06)',
-                    },
-                  ]}
-                >
-                  {/* Pillar 1: Total Paid by You */}
+              {/* Pillar 2: Your Share of Consumption */}
+              <View style={styles.calcRow}>
+                <View style={styles.calcRowLeft}>
+                  <View
+                    style={[styles.badgeDot, { backgroundColor: '#EF4444' }]}
+                  />
+                  <View>
+                    <Text
+                      style={[
+                        styles.calcTitle,
+                        { color: theme.colors.textPrimary },
+                      ]}
+                    >
+                      Your Consumption Share
+                    </Text>
+                    <Text
+                      style={[
+                        styles.calcSub,
+                        { color: theme.colors.textSecondary },
+                      ]}
+                    >
+                      Your splits across all trip expenses
+                    </Text>
+                  </View>
+                </View>
+                <Text style={[styles.calcVal, { color: '#EF4444' }]}>
+                  −{cs}
+                  {data.userShareOfExpenses.toLocaleString('en-IN', {
+                    minimumFractionDigits: 2,
+                  })}
+                </Text>
+              </View>
+
+              {/* Pillar 3 & 4 (if settlements exist) */}
+              {(data.settledPaid > 0 || data.settledReceived > 0) && (
+                <>
+                  <View
+                    style={[
+                      styles.divider,
+                      {
+                        backgroundColor: theme.isDark
+                          ? 'rgba(255,255,255,0.06)'
+                          : 'rgba(0,0,0,0.05)',
+                      },
+                    ]}
+                  />
                   <View style={styles.calcRow}>
                     <View style={styles.calcRowLeft}>
                       <View
                         style={[
                           styles.badgeDot,
-                          { backgroundColor: '#10B981' },
+                          { backgroundColor: theme.colors.accent },
                         ]}
                       />
                       <View>
@@ -279,7 +297,7 @@ export function BalanceBreakdownModal({
                             { color: theme.colors.textPrimary },
                           ]}
                         >
-                          Total Paid by You
+                          Settlements Confirmed (Sent)
                         </Text>
                         <Text
                           style={[
@@ -287,13 +305,15 @@ export function BalanceBreakdownModal({
                             { color: theme.colors.textSecondary },
                           ]}
                         >
-                          Expenses you covered upfront
+                          Cash/UPI payments you already made
                         </Text>
                       </View>
                     </View>
-                    <Text style={[styles.calcVal, { color: '#10B981' }]}>
+                    <Text
+                      style={[styles.calcVal, { color: theme.colors.accent }]}
+                    >
                       +{cs}
-                      {data.totalPaidByUser.toLocaleString('en-IN', {
+                      {data.settledPaid.toLocaleString('en-IN', {
                         minimumFractionDigits: 2,
                       })}
                     </Text>
@@ -309,14 +329,12 @@ export function BalanceBreakdownModal({
                       },
                     ]}
                   />
-
-                  {/* Pillar 2: Your Share of Consumption */}
                   <View style={styles.calcRow}>
                     <View style={styles.calcRowLeft}>
                       <View
                         style={[
                           styles.badgeDot,
-                          { backgroundColor: '#EF4444' },
+                          { backgroundColor: '#F59E0B' },
                         ]}
                       />
                       <View>
@@ -326,7 +344,7 @@ export function BalanceBreakdownModal({
                             { color: theme.colors.textPrimary },
                           ]}
                         >
-                          Your Consumption Share
+                          Settlements Received
                         </Text>
                         <Text
                           style={[
@@ -334,285 +352,181 @@ export function BalanceBreakdownModal({
                             { color: theme.colors.textSecondary },
                           ]}
                         >
-                          Your splits across all trip expenses
+                          Payments friends already sent you
                         </Text>
                       </View>
                     </View>
-                    <Text style={[styles.calcVal, { color: '#EF4444' }]}>
+                    <Text style={[styles.calcVal, { color: '#F59E0B' }]}>
                       −{cs}
-                      {data.userShareOfExpenses.toLocaleString('en-IN', {
+                      {data.settledReceived.toLocaleString('en-IN', {
                         minimumFractionDigits: 2,
                       })}
                     </Text>
                   </View>
+                </>
+              )}
+            </View>
+          </View>
 
-                  {/* Pillar 3 & 4 (if settlements exist) */}
-                  {(data.settledPaid > 0 || data.settledReceived > 0) && (
-                    <>
-                      <View
-                        style={[
-                          styles.divider,
-                          {
-                            backgroundColor: theme.isDark
-                              ? 'rgba(255,255,255,0.06)'
-                              : 'rgba(0,0,0,0.05)',
-                          },
-                        ]}
-                      />
-                      <View style={styles.calcRow}>
-                        <View style={styles.calcRowLeft}>
-                          <View
-                            style={[
-                              styles.badgeDot,
-                              { backgroundColor: theme.colors.accent },
-                            ]}
-                          />
-                          <View>
-                            <Text
-                              style={[
-                                styles.calcTitle,
-                                { color: theme.colors.textPrimary },
-                              ]}
-                            >
-                              Settlements Confirmed (Sent)
-                            </Text>
-                            <Text
-                              style={[
-                                styles.calcSub,
-                                { color: theme.colors.textSecondary },
-                              ]}
-                            >
-                              Cash/UPI payments you already made
-                            </Text>
-                          </View>
-                        </View>
-                        <Text
-                          style={[
-                            styles.calcVal,
-                            { color: theme.colors.accent },
-                          ]}
-                        >
-                          +{cs}
-                          {data.settledPaid.toLocaleString('en-IN', {
-                            minimumFractionDigits: 2,
-                          })}
-                        </Text>
-                      </View>
+          {/* Mathematical Formula Footnote */}
+          <View
+            style={[
+              styles.formulaBox,
+              {
+                backgroundColor: theme.isDark
+                  ? 'rgba(255,255,255,0.03)'
+                  : 'rgba(0,0,0,0.02)',
+                borderColor: theme.isDark
+                  ? 'rgba(255,255,255,0.06)'
+                  : 'rgba(0,0,0,0.04)',
+              },
+            ]}
+          >
+            <AppIcon name="info" size={14} color={theme.colors.textTertiary} />
+            <Text
+              style={[
+                styles.formulaText,
+                { color: theme.colors.textSecondary },
+              ]}
+            >
+              Formula: {data.formula}
+            </Text>
+          </View>
 
-                      <View
-                        style={[
-                          styles.divider,
-                          {
-                            backgroundColor: theme.isDark
-                              ? 'rgba(255,255,255,0.06)'
-                              : 'rgba(0,0,0,0.05)',
-                          },
-                        ]}
-                      />
-                      <View style={styles.calcRow}>
-                        <View style={styles.calcRowLeft}>
-                          <View
-                            style={[
-                              styles.badgeDot,
-                              { backgroundColor: '#F59E0B' },
-                            ]}
-                          />
-                          <View>
-                            <Text
-                              style={[
-                                styles.calcTitle,
-                                { color: theme.colors.textPrimary },
-                              ]}
-                            >
-                              Settlements Received
-                            </Text>
-                            <Text
-                              style={[
-                                styles.calcSub,
-                                { color: theme.colors.textSecondary },
-                              ]}
-                            >
-                              Payments friends already sent you
-                            </Text>
-                          </View>
-                        </View>
-                        <Text style={[styles.calcVal, { color: '#F59E0B' }]}>
-                          −{cs}
-                          {data.settledReceived.toLocaleString('en-IN', {
-                            minimumFractionDigits: 2,
-                          })}
-                        </Text>
-                      </View>
-                    </>
-                  )}
-                </View>
-              </View>
-
-              {/* Mathematical Formula Footnote */}
-              <View
+          {/* Counterparty List */}
+          {data.counterparties && data.counterparties.length > 0 && (
+            <View style={styles.sectionBlock}>
+              <Text
                 style={[
-                  styles.formulaBox,
-                  {
-                    backgroundColor: theme.isDark
-                      ? 'rgba(255,255,255,0.03)'
-                      : 'rgba(0,0,0,0.02)',
-                    borderColor: theme.isDark
-                      ? 'rgba(255,255,255,0.06)'
-                      : 'rgba(0,0,0,0.04)',
-                  },
+                  styles.sectionHeading,
+                  { color: theme.colors.textSecondary },
                 ]}
               >
-                <AppIcon
-                  name="info"
-                  size={14}
-                  color={theme.colors.textTertiary}
-                />
-                <Text
-                  style={[
-                    styles.formulaText,
-                    { color: theme.colors.textSecondary },
-                  ]}
-                >
-                  Formula: {data.formula}
-                </Text>
-              </View>
+                COUNTERPARTY BREAKDOWN ({data.counterparties.length})
+              </Text>
 
-              {/* Counterparty List */}
-              {data.counterparties && data.counterparties.length > 0 && (
-                <View style={styles.sectionBlock}>
-                  <Text
-                    style={[
-                      styles.sectionHeading,
-                      { color: theme.colors.textSecondary },
-                    ]}
-                  >
-                    COUNTERPARTY BREAKDOWN ({data.counterparties.length})
-                  </Text>
-
-                  <View style={styles.counterpartyList}>
-                    {data.counterparties.map((cp, idx) => {
-                      const cpOwesYou = cp.direction === 'owes_you';
-                      const isSettled =
-                        cp.direction === 'settled' || cp.netAmount === 0;
-                      return (
-                        <View
-                          key={cp.counterpartyId || idx}
-                          style={[
-                            styles.cpCard,
-                            {
-                              backgroundColor: theme.isDark
-                                ? 'rgba(255,255,255,0.04)'
-                                : 'rgba(0,0,0,0.02)',
-                              borderColor: theme.isDark
-                                ? 'rgba(255,255,255,0.08)'
-                                : 'rgba(0,0,0,0.05)',
-                            },
-                          ]}
-                        >
-                          <View style={styles.cpTop}>
-                            <View style={styles.cpUser}>
-                              <View
-                                style={[
-                                  styles.avatar,
-                                  { backgroundColor: theme.colors.accent },
-                                ]}
-                              >
-                                <Text
-                                  style={[
-                                    styles.avatarText,
-                                    { color: theme.colors.accentOn },
-                                  ]}
-                                >
-                                  {(cp.counterpartyName || 'U')
-                                    .charAt(0)
-                                    .toUpperCase()}
-                                </Text>
-                              </View>
-                              <View>
-                                <Text
-                                  style={[
-                                    styles.cpName,
-                                    { color: theme.colors.textPrimary },
-                                  ]}
-                                >
-                                  {cp.counterpartyName}
-                                </Text>
-                                <Text
-                                  style={[
-                                    styles.cpStatus,
-                                    { color: theme.colors.textTertiary },
-                                  ]}
-                                >
-                                  {isSettled
-                                    ? 'Settled'
-                                    : cpOwesYou
-                                      ? 'Owes you'
-                                      : 'You owe'}
-                                </Text>
-                              </View>
-                            </View>
-
-                            <Text
-                              style={[
-                                styles.cpAmount,
-                                {
-                                  color: isSettled
-                                    ? theme.colors.textSecondary
-                                    : cpOwesYou
-                                      ? '#10B981'
-                                      : '#EF4444',
-                                },
-                              ]}
-                            >
-                              {isSettled ? '' : cpOwesYou ? '+' : '−'}
-                              {cs}
-                              {Math.abs(cp.netAmount).toLocaleString('en-IN', {
-                                minimumFractionDigits: 2,
-                              })}
-                            </Text>
-                          </View>
-
-                          {/* Bilateral Netting Breakdown Details */}
+              <View style={styles.counterpartyList}>
+                {data.counterparties.map((cp, idx) => {
+                  const cpOwesYou = cp.direction === 'owes_you';
+                  const isSettled =
+                    cp.direction === 'settled' || cp.netAmount === 0;
+                  return (
+                    <View
+                      key={cp.counterpartyId || idx}
+                      style={[
+                        styles.cpCard,
+                        {
+                          backgroundColor: theme.isDark
+                            ? 'rgba(255,255,255,0.04)'
+                            : 'rgba(0,0,0,0.02)',
+                          borderColor: theme.isDark
+                            ? 'rgba(255,255,255,0.08)'
+                            : 'rgba(0,0,0,0.05)',
+                        },
+                      ]}
+                    >
+                      <View style={styles.cpTop}>
+                        <View style={styles.cpUser}>
                           <View
                             style={[
-                              styles.cpDetailsRow,
-                              {
-                                backgroundColor: theme.isDark
-                                  ? 'rgba(255,255,255,0.03)'
-                                  : 'rgba(0,0,0,0.02)',
-                              },
+                              styles.avatar,
+                              { backgroundColor: theme.colors.accent },
                             ]}
                           >
                             <Text
                               style={[
-                                styles.cpDetailText,
-                                { color: theme.colors.textSecondary },
+                                styles.avatarText,
+                                { color: theme.colors.accentOn },
                               ]}
                             >
-                              You paid for them: {cs}
-                              {cp.grossTheyOwe.toFixed(2)}
+                              {(cp.counterpartyName || 'U')
+                                .charAt(0)
+                                .toUpperCase()}
+                            </Text>
+                          </View>
+                          <View>
+                            <Text
+                              style={[
+                                styles.cpName,
+                                { color: theme.colors.textPrimary },
+                              ]}
+                            >
+                              {cp.counterpartyName}
                             </Text>
                             <Text
                               style={[
-                                styles.cpDetailText,
-                                { color: theme.colors.textSecondary },
+                                styles.cpStatus,
+                                { color: theme.colors.textTertiary },
                               ]}
                             >
-                              They paid for you: {cs}
-                              {cp.grossYouOwe.toFixed(2)}
+                              {isSettled
+                                ? 'Settled'
+                                : cpOwesYou
+                                  ? 'Owes you'
+                                  : 'You owe'}
                             </Text>
                           </View>
                         </View>
-                      );
-                    })}
-                  </View>
-                </View>
-              )}
-            </ScrollView>
+
+                        <Text
+                          style={[
+                            styles.cpAmount,
+                            {
+                              color: isSettled
+                                ? theme.colors.textSecondary
+                                : cpOwesYou
+                                  ? '#10B981'
+                                  : '#EF4444',
+                            },
+                          ]}
+                        >
+                          {isSettled ? '' : cpOwesYou ? '+' : '−'}
+                          {cs}
+                          {Math.abs(cp.netAmount).toLocaleString('en-IN', {
+                            minimumFractionDigits: 2,
+                          })}
+                        </Text>
+                      </View>
+
+                      {/* Bilateral Netting Breakdown Details */}
+                      <View
+                        style={[
+                          styles.cpDetailsRow,
+                          {
+                            backgroundColor: theme.isDark
+                              ? 'rgba(255,255,255,0.03)'
+                              : 'rgba(0,0,0,0.02)',
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.cpDetailText,
+                            { color: theme.colors.textSecondary },
+                          ]}
+                        >
+                          You paid for them: {cs}
+                          {cp.grossTheyOwe.toFixed(2)}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.cpDetailText,
+                            { color: theme.colors.textSecondary },
+                          ]}
+                        >
+                          They paid for you: {cs}
+                          {cp.grossYouOwe.toFixed(2)}
+                        </Text>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            </View>
           )}
-        </View>
-      </View>
-    </Modal>
+        </ScrollView>
+      )}
+    </BottomSheet>
   );
 }
 
