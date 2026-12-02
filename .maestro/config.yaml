@@ -4,3 +4,4 @@ flows:
   - 02-trip-expense-offline-sync.yaml
   - 03-settlement.yaml
   - 04-vendor-switch.yaml
+  - 05-marketplace-booking-checkout.yaml

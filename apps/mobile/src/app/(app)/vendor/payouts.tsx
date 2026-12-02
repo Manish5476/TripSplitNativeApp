@@ -102,6 +102,11 @@ export default function VendorPayoutsScreen() {
   const [bankName, setBankName] = useState('');
   const [accountNumber, setAccountNumber] = useState('');
   const [ifscCode, setIfscCode] = useState('');
+  const [stripeConnectedAccountId, setStripeConnectedAccountId] = useState('');
+  const [iban, setIban] = useState('');
+  const [swiftCode, setSwiftCode] = useState('');
+  const [bankCountry, setBankCountry] = useState('');
+  const [payoutCurrency, setPayoutCurrency] = useState('INR');
   const [payoutSchedule, setPayoutSchedule] = useState<
     'daily' | 'weekly' | 'monthly'
   >('weekly');
@@ -113,6 +118,10 @@ export default function VendorPayoutsScreen() {
     setUpiId(existing.upiId || '');
     setBankName(existing.bankName || '');
     setIfscCode(existing.ifscCode || '');
+    setStripeConnectedAccountId(existing.stripeConnectedAccountId || '');
+    setSwiftCode(existing.swiftCode || '');
+    setBankCountry(existing.bankCountry || '');
+    setPayoutCurrency(existing.payoutCurrency || 'INR');
     const sched = existing.payoutSchedule;
     if (sched === 'daily' || sched === 'weekly' || sched === 'monthly') {
       setPayoutSchedule(sched);
@@ -129,17 +138,27 @@ export default function VendorPayoutsScreen() {
       bankName: bankName.trim() || undefined,
       accountNumber: accountNumber.trim() || undefined,
       ifscCode: ifscCode.trim() || undefined,
+      stripeConnectedAccountId: stripeConnectedAccountId.trim() || undefined,
+      iban: iban.trim() ? iban.replace(/\s+/g, '').toUpperCase() : undefined,
+      swiftCode: swiftCode.trim() ? swiftCode.trim().toUpperCase() : undefined,
+      bankCountry: bankCountry.trim()
+        ? bankCountry.trim().toUpperCase()
+        : undefined,
+      payoutCurrency: payoutCurrency.trim()
+        ? payoutCurrency.trim().toUpperCase()
+        : undefined,
       payoutSchedule,
     });
 
-    // Allow saving schedule/name/bank edits when a saved last4 already exists on server
+    // Allow saving schedule/name/bank edits when a saved last4 or masked IBAN already exists on server
     if (!parsed.success) {
       const errs = extractZodFieldErrors(parsed);
       const onlyMissingNewAcc =
         Object.keys(errs).length === 1 &&
         errs.upiId &&
-        Boolean(existing?.accountNumberLast4) &&
-        !accountNumber.trim();
+        Boolean(existing?.accountNumberLast4 || existing?.iban) &&
+        !accountNumber.trim() &&
+        !iban.trim();
       if (!onlyMissingNewAcc) {
         setFieldErrors(errs);
         return;
@@ -153,9 +172,21 @@ export default function VendorPayoutsScreen() {
         bankName: bankName.trim() || undefined,
         accountNumber: accountNumber.trim() || undefined,
         ifscCode: ifscCode.trim() ? ifscCode.trim().toUpperCase() : undefined,
+        stripeConnectedAccountId: stripeConnectedAccountId.trim() || undefined,
+        iban: iban.trim() ? iban.replace(/\s+/g, '').toUpperCase() : undefined,
+        swiftCode: swiftCode.trim()
+          ? swiftCode.trim().toUpperCase()
+          : undefined,
+        bankCountry: bankCountry.trim()
+          ? bankCountry.trim().toUpperCase()
+          : undefined,
+        payoutCurrency: payoutCurrency.trim()
+          ? payoutCurrency.trim().toUpperCase()
+          : undefined,
         payoutSchedule,
       });
       setAccountNumber('');
+      setIban('');
       haptics.success();
       showToast.success('Payout settings saved');
     } catch (err: any) {
@@ -464,6 +495,112 @@ export default function VendorPayoutsScreen() {
                     {fieldErrors.ifscCode}
                   </Text>
                 ) : null}
+              </View>
+            </View>
+
+            <View style={styles.fieldGroup}>
+              <Text
+                style={[styles.label, { color: theme.colors.textSecondary }]}
+              >
+                STRIPE CONNECT ACCOUNT ID (US / EU / SEA)
+              </Text>
+              <TextInput
+                style={inputStyle}
+                value={stripeConnectedAccountId}
+                onChangeText={setStripeConnectedAccountId}
+                autoCapitalize="none"
+                placeholder="acct_1..."
+                placeholderTextColor={theme.colors.textTertiary}
+              />
+              {fieldErrors.stripeConnectedAccountId ? (
+                <Text style={[styles.errMsg, { color: theme.colors.negative }]}>
+                  {fieldErrors.stripeConnectedAccountId}
+                </Text>
+              ) : null}
+            </View>
+
+            <View style={styles.twoCol}>
+              <View style={[styles.fieldGroup, { flex: 1 }]}>
+                <Text
+                  style={[styles.label, { color: theme.colors.textSecondary }]}
+                >
+                  IBAN (GLOBAL BANK)
+                </Text>
+                <TextInput
+                  style={inputStyle}
+                  value={iban}
+                  onChangeText={v => setIban(v.toUpperCase())}
+                  autoCapitalize="characters"
+                  placeholder={existing?.iban || 'DE89370400440532013000'}
+                  placeholderTextColor={theme.colors.textTertiary}
+                />
+                {fieldErrors.iban ? (
+                  <Text
+                    style={[styles.errMsg, { color: theme.colors.negative }]}
+                  >
+                    {fieldErrors.iban}
+                  </Text>
+                ) : null}
+              </View>
+
+              <View style={[styles.fieldGroup, { flex: 1 }]}>
+                <Text
+                  style={[styles.label, { color: theme.colors.textSecondary }]}
+                >
+                  SWIFT / BIC
+                </Text>
+                <TextInput
+                  style={inputStyle}
+                  value={swiftCode}
+                  onChangeText={v => setSwiftCode(v.toUpperCase())}
+                  autoCapitalize="characters"
+                  maxLength={11}
+                  placeholder="COBADEFFXXX"
+                  placeholderTextColor={theme.colors.textTertiary}
+                />
+                {fieldErrors.swiftCode ? (
+                  <Text
+                    style={[styles.errMsg, { color: theme.colors.negative }]}
+                  >
+                    {fieldErrors.swiftCode}
+                  </Text>
+                ) : null}
+              </View>
+            </View>
+
+            <View style={styles.twoCol}>
+              <View style={[styles.fieldGroup, { flex: 1 }]}>
+                <Text
+                  style={[styles.label, { color: theme.colors.textSecondary }]}
+                >
+                  BANK COUNTRY (ISO-2)
+                </Text>
+                <TextInput
+                  style={inputStyle}
+                  value={bankCountry}
+                  onChangeText={v => setBankCountry(v.toUpperCase())}
+                  autoCapitalize="characters"
+                  maxLength={2}
+                  placeholder="DE"
+                  placeholderTextColor={theme.colors.textTertiary}
+                />
+              </View>
+
+              <View style={[styles.fieldGroup, { flex: 1 }]}>
+                <Text
+                  style={[styles.label, { color: theme.colors.textSecondary }]}
+                >
+                  PAYOUT CURRENCY (ISO-3)
+                </Text>
+                <TextInput
+                  style={inputStyle}
+                  value={payoutCurrency}
+                  onChangeText={v => setPayoutCurrency(v.toUpperCase())}
+                  autoCapitalize="characters"
+                  maxLength={3}
+                  placeholder="INR"
+                  placeholderTextColor={theme.colors.textTertiary}
+                />
               </View>
             </View>
 

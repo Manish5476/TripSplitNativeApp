@@ -344,6 +344,11 @@ export const localVendorApi = {
     ifscCode?: string;
     payoutSchedule?: 'daily' | 'weekly' | 'monthly';
     razorpayLinkedAccountId?: string;
+    stripeConnectedAccountId?: string;
+    iban?: string;
+    swiftCode?: string;
+    bankCountry?: string;
+    payoutCurrency?: string;
   }) =>
     apiClient.put<{ success: boolean; data: VendorPayoutsResponse }>(
       '/vendor/payouts',

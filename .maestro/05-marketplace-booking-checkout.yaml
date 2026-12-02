@@ -1,0 +1,35 @@
+appId: com.wakeru.tripsplit
+name: Marketplace Discovery, Hold Lock, and Checkout Flow
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      text: 'Home'
+    timeout: 10000
+# Runs when Marketplace is enabled in the user's region via PlatformConfig/RegionRoutingTable
+- runFlow:
+    when:
+      visible: 'Explore'
+    commands:
+      - tapOn: 'Explore'
+      - waitForAnimationToEnd
+      - assertVisible:
+          text: '.*'
+      - runFlow:
+          when:
+            visible: 'Book'
+          commands:
+            - tapOn: 'Book'
+            - waitForAnimationToEnd
+            - runFlow:
+                when:
+                  visible: 'Review & Hold Inventory'
+                commands:
+                  - tapOn: 'Review & Hold Inventory'
+                  - extendedWaitUntil:
+                      visible:
+                        text: 'Inventory held for .*'
+                      timeout: 10000
+                  - assertVisible:
+                      text: 'Confirm & Pay'
+      - tapOn: 'Home'

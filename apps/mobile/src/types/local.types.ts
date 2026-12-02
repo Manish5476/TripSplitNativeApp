@@ -750,6 +750,12 @@ export interface VendorPayoutAccount {
   accountNumberLast4?: string | null;
   ifscCode?: string | null;
   razorpayLinkedAccountId?: string | null;
+  stripeConnectedAccountId?: string | null;
+  payoutsEnabled?: boolean;
+  iban?: string | null;
+  swiftCode?: string | null;
+  bankCountry?: string | null;
+  payoutCurrency?: string;
   kycStatus?: string;
   walletBalanceMinor?: string;
   pendingEscrowMinor?: string;

@@ -1,8 +1,31 @@
 import apiClient, { ApiResponse } from './client';
 
+export interface RegionLaunchConfig {
+  regionCode: string;
+  countryCodes: string[];
+  displayName: string;
+  defaultCurrency: string;
+  dbShardUrlEnvKey: string;
+  isActive: boolean;
+  readOnlyMode: boolean;
+  marketplaceEnabled: boolean;
+  checkoutEnabled: boolean;
+  updatedAt?: string;
+}
+
 export interface PlatformFlags {
   adsEnabled: boolean;
   marketplaceEnabled: boolean;
+  regions?: Record<
+    string,
+    {
+      isActive: boolean;
+      readOnlyMode: boolean;
+      marketplaceEnabled: boolean;
+      checkoutEnabled: boolean;
+      defaultCurrency: string;
+    }
+  >;
   updatedAt?: string;
 }
 
@@ -20,5 +43,24 @@ export const configApi = {
     marketplaceEnabled?: boolean;
   }): Promise<ApiResponse<PlatformFlags>> => {
     return apiClient.patch('/admin/flags', updates);
+  },
+
+  adminGetRegions: async (): Promise<ApiResponse<RegionLaunchConfig[]>> => {
+    return apiClient.get('/admin/regions');
+  },
+
+  adminUpdateRegionFlags: async (
+    regionCode: string,
+    updates: Partial<
+      Pick<
+        RegionLaunchConfig,
+        'marketplaceEnabled' | 'checkoutEnabled' | 'isActive' | 'readOnlyMode'
+      >
+    >,
+  ): Promise<ApiResponse<RegionLaunchConfig>> => {
+    return apiClient.patch(
+      `/admin/regions/${encodeURIComponent(regionCode)}`,
+      updates,
+    );
   },
 };

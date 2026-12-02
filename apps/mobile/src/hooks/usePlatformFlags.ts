@@ -1,9 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MMKVStorage } from '../core/storage/MMKVStorage';
-import { configApi, PlatformFlags } from '../services/api/config.api';
+import {
+  configApi,
+  PlatformFlags,
+  RegionLaunchConfig,
+} from '../services/api/config.api';
 import { showToast } from '../utils/toast';
 
 export const PLATFORM_FLAGS_QUERY_KEY = ['platform', 'flags'];
+export const ADMIN_REGIONS_QUERY_KEY = ['admin', 'regions'];
 const STORAGE_KEY = 'wakeru_platform_flags_v1';
 
 const DEFAULT_FLAGS: PlatformFlags = {
@@ -96,6 +101,57 @@ export function useAdminUpdatePlatformFlags() {
       showToast.error(
         'Update Failed',
         err?.message || 'Could not update platform flags.',
+      );
+    },
+  });
+}
+
+export function useAdminRegions() {
+  return useQuery({
+    queryKey: ADMIN_REGIONS_QUERY_KEY,
+    queryFn: async (): Promise<RegionLaunchConfig[]> => {
+      try {
+        const res = await configApi.adminGetRegions();
+        return Array.isArray(res?.data) ? res.data : [];
+      } catch {
+        return [];
+      }
+    },
+    staleTime: 30 * 1000,
+  });
+}
+
+export function useAdminUpdateRegionFlags() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (input: {
+      regionCode: string;
+      updates: Partial<
+        Pick<
+          RegionLaunchConfig,
+          'marketplaceEnabled' | 'checkoutEnabled' | 'isActive' | 'readOnlyMode'
+        >
+      >;
+    }) => {
+      const res = await configApi.adminUpdateRegionFlags(
+        input.regionCode,
+        input.updates,
+      );
+      return res.data;
+    },
+    onSuccess: updated => {
+      queryClient.invalidateQueries({ queryKey: ADMIN_REGIONS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: PLATFORM_FLAGS_QUERY_KEY });
+      showToast.success(
+        'Region Flags Updated',
+        `${updated?.regionCode || 'Region'} rollout state saved.`,
+      );
+    },
+    onError: (err: any) => {
+      showToast.error(
+        'Region Update Failed',
+        err?.message || 'Could not update regional launch flags.',
       );
     },
   });

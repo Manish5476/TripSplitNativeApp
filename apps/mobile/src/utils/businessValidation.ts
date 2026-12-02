@@ -164,16 +164,64 @@ export const vendorPayoutSettingsSchema = z
       .refine(v => !v || /^[A-Za-z]{4}0[A-Za-z0-9]{6}$/.test(v), {
         message: 'Enter a valid 11-character IFSC code (e.g. HDFC0001234)',
       }),
+    stripeConnectedAccountId: z
+      .string()
+      .trim()
+      .max(64)
+      .optional()
+      .refine(v => !v || /^acct_[A-Za-z0-9_]+$/.test(v), {
+        message: 'Enter a valid Stripe Connect account ID (e.g. acct_...)',
+      }),
+    iban: z
+      .string()
+      .trim()
+      .max(40)
+      .optional()
+      .refine(v => !v || /^[A-Za-z]{2}\d{2}[A-Za-z0-9\s]{8,30}$/.test(v), {
+        message: 'Enter a valid IBAN (e.g. DE89370400440532013000)',
+      }),
+    swiftCode: z
+      .string()
+      .trim()
+      .max(11)
+      .optional()
+      .refine(
+        v =>
+          !v ||
+          /^[A-Za-z]{4}[A-Za-z]{2}[A-Za-z0-9]{2}([A-Za-z0-9]{3})?$/.test(v),
+        {
+          message: 'Enter a valid 8 or 11-character SWIFT/BIC code',
+        },
+      ),
+    bankCountry: z
+      .string()
+      .trim()
+      .max(2)
+      .optional()
+      .refine(v => !v || /^[A-Za-z]{2}$/.test(v), {
+        message: 'Bank country must be a 2-letter ISO code',
+      }),
+    payoutCurrency: z
+      .string()
+      .trim()
+      .max(3)
+      .optional()
+      .refine(v => !v || /^[A-Za-z]{3}$/.test(v), {
+        message: 'Payout currency must be a 3-letter ISO code',
+      }),
     payoutSchedule: z.enum(['daily', 'weekly', 'monthly']).default('weekly'),
   })
   .refine(
     val =>
       Boolean(
         val.upiId?.trim() ||
-        (val.accountNumber?.trim() && val.ifscCode?.trim()),
+        (val.accountNumber?.trim() && val.ifscCode?.trim()) ||
+        (val.iban?.trim() && val.swiftCode?.trim()) ||
+        val.stripeConnectedAccountId?.trim(),
       ),
     {
-      message: 'Provide either a UPI ID or bank account & IFSC code',
+      message:
+        'Provide UPI ID, domestic bank & IFSC, IBAN & SWIFT, or Stripe Connect ID',
       path: ['upiId'],
     },
   );

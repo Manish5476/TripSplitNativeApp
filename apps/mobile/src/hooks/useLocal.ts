@@ -1497,14 +1497,9 @@ export function useVendorPayouts(enabled = true) {
 export function useUpdateVendorPayouts() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (payload: {
-      accountHolderName: string;
-      upiId?: string;
-      bankName?: string;
-      accountNumber?: string;
-      ifscCode?: string;
-      payoutSchedule?: 'daily' | 'weekly' | 'monthly';
-    }) => localVendorApi.updatePayoutSettings(payload),
+    mutationFn: (
+      payload: Parameters<typeof localVendorApi.updatePayoutSettings>[0],
+    ) => localVendorApi.updatePayoutSettings(payload),
     onSuccess: (res: any) => {
       if (res?.data) {
         queryClient.setQueryData(['local', 'vendor', 'payouts'], res.data);

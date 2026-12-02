@@ -20,6 +20,8 @@ import { subscriptionApi } from '../../../../services/api/subscription.api';
 import {
   usePlatformFlags,
   useAdminUpdatePlatformFlags,
+  useAdminRegions,
+  useAdminUpdateRegionFlags,
 } from '../../../../hooks/usePlatformFlags';
 import { IPlan } from '../../../../types/subscription.types';
 import { appAlert, showConfirmDialog } from '../../../../utils/dialog';
@@ -33,6 +35,8 @@ export default function AdminPlansScreen() {
   const queryClient = useQueryClient();
   const { adsEnabled, marketplaceEnabled } = usePlatformFlags();
   const updateFlagsMutation = useAdminUpdatePlatformFlags();
+  const { data: regions = [] } = useAdminRegions();
+  const updateRegionMutation = useAdminUpdateRegionFlags();
 
   const {
     data: plans = [],
@@ -256,6 +260,110 @@ export default function AdminPlansScreen() {
               }}
             />
           </View>
+
+          {regions.length > 0 && (
+            <>
+              <View
+                style={{
+                  height: 1,
+                  backgroundColor: theme.colors.borderLight,
+                  marginVertical: 10,
+                }}
+              />
+              <Text
+                style={[
+                  styles.metricLabel,
+                  { color: theme.colors.textSecondary, marginBottom: 6 },
+                ]}
+              >
+                PER-REGION COMMERCIAL LAUNCH CONTROLS
+              </Text>
+              {regions.map(region => (
+                <View
+                  key={region.regionCode}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    paddingVertical: 6,
+                  }}
+                >
+                  <View style={{ flex: 1, paddingRight: 10 }}>
+                    <Text
+                      style={{
+                        fontSize: 13,
+                        fontWeight: '700',
+                        color: theme.colors.textPrimary,
+                      }}
+                    >
+                      {region.displayName} ({region.regionCode}) ·{' '}
+                      {region.defaultCurrency}
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        color: theme.colors.textSecondary,
+                      }}
+                    >
+                      Marketplace: {region.marketplaceEnabled ? 'LIVE' : 'OFF'}{' '}
+                      · Checkout: {region.checkoutEnabled ? 'LIVE' : 'OFF'}
+                      {region.readOnlyMode ? ' · READ-ONLY' : ''}
+                    </Text>
+                  </View>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 10,
+                    }}
+                  >
+                    <View style={{ alignItems: 'center' }}>
+                      <Text
+                        style={{
+                          fontSize: 9.5,
+                          color: theme.colors.textSecondary,
+                        }}
+                      >
+                        MKT
+                      </Text>
+                      <Switch
+                        value={region.marketplaceEnabled}
+                        disabled={updateRegionMutation.isPending}
+                        onValueChange={val => {
+                          haptics.light();
+                          updateRegionMutation.mutate({
+                            regionCode: region.regionCode,
+                            updates: { marketplaceEnabled: val },
+                          });
+                        }}
+                      />
+                    </View>
+                    <View style={{ alignItems: 'center' }}>
+                      <Text
+                        style={{
+                          fontSize: 9.5,
+                          color: theme.colors.textSecondary,
+                        }}
+                      >
+                        CHK
+                      </Text>
+                      <Switch
+                        value={region.checkoutEnabled}
+                        disabled={updateRegionMutation.isPending}
+                        onValueChange={val => {
+                          haptics.light();
+                          updateRegionMutation.mutate({
+                            regionCode: region.regionCode,
+                            updates: { checkoutEnabled: val },
+                          });
+                        }}
+                      />
+                    </View>
+                  </View>
+                </View>
+              ))}
+            </>
+          )}
         </GlassCard>
 
         {/* KPI Metrics Strip */}
