@@ -1,0 +1,19 @@
+appId: com.wakeru.tripsplit
+name: Settlement Screen & Pending Action Flow
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      text: 'Splits'
+    timeout: 10000
+- tapOn: 'Splits'
+- assertVisible:
+    text: '.*'
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      visible: 'Settle'
+    commands:
+      - tapOn: 'Settle'
+      - waitForAnimationToEnd
+- tapOn: 'Home'

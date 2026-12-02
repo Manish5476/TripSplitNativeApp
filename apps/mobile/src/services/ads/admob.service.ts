@@ -2,10 +2,19 @@
 // Production AdMob Service with promise-based initialization, non-blocking requests,
 // automated fallback to test IDs, and comprehensive diagnostics.
 
-import { Platform } from 'react-native';
+import { NativeModules, Platform } from 'react-native';
 import { AD_UNIT_IDS, AdPlacementId } from './adConfig';
 import { adFrequencyManager } from './adFrequencyManager';
 import { logAdDiagnostic, trackAdEvent } from './adDiagnostics';
+import { getCachedPlatformFlags } from '../../hooks/usePlatformFlags';
+
+function getGoogleMobileAdsModule(): any | null {
+  if (Platform.OS === 'web') return null;
+  if (!(NativeModules as Record<string, any>)?.RNGoogleMobileAdsModule) {
+    return null;
+  }
+  return (globalThis as any).__WAKERU_ADMOB_SDK__ ?? null;
+}
 
 export { AD_UNIT_IDS };
 
@@ -62,13 +71,12 @@ export async function ensureAdMobInitialized(): Promise<boolean> {
  * Gathers user consent via Google User Messaging Platform (UMP) on supported platforms.
  */
 export async function gatherConsentIfRequired(): Promise<void> {
-  if (Platform.OS === 'web') return;
+  if (Platform.OS === 'web' || !getCachedPlatformFlags().adsEnabled) return;
 
   try {
-    const {
-      AdsConsent,
-      AdsConsentStatus,
-    } = require('react-native-google-mobile-ads');
+    const gma = getGoogleMobileAdsModule();
+    if (!gma) return;
+    const { AdsConsent, AdsConsentStatus } = gma;
     const consentInfo = await AdsConsent.requestInfoUpdate();
 
     if (
@@ -92,13 +100,21 @@ export async function initializeAdMob(): Promise<boolean> {
     isInitialized = true;
     return true;
   }
+  if (!getCachedPlatformFlags().adsEnabled) {
+    isInitialized = false;
+    return false;
+  }
   if (isInitialized) return true;
   if (initPromise) return await initPromise;
 
   initPromise = (async () => {
     try {
-      const mobileAds = require('react-native-google-mobile-ads').default;
-      await mobileAds().initialize();
+      const gma = getGoogleMobileAdsModule();
+      if (!gma?.default) {
+        isInitialized = false;
+        return false;
+      }
+      await gma.default().initialize();
       isInitialized = true;
       console.log('[AdMobService] AdMob SDK initialized successfully.');
 
@@ -124,14 +140,20 @@ export async function initializeAdMob(): Promise<boolean> {
  * Preloads an interstitial ad in the background.
  */
 export function preloadInterstitial(): void {
-  if (Platform.OS === 'web' || isPreloading || isInterstitialLoaded) return;
+  if (
+    Platform.OS === 'web' ||
+    !getCachedPlatformFlags().adsEnabled ||
+    isPreloading ||
+    isInterstitialLoaded
+  ) {
+    return;
+  }
 
   try {
+    const gma = getGoogleMobileAdsModule();
+    if (!gma) return;
     isPreloading = true;
-    const {
-      InterstitialAd,
-      AdEventType,
-    } = require('react-native-google-mobile-ads');
+    const { InterstitialAd, AdEventType } = gma;
     const adUnitId = getInterstitialAdUnitId();
 
     trackAdEvent('ad_request', {
@@ -304,7 +326,12 @@ export async function showInterstitialIfAllowed(
     const isReady = await new Promise<boolean>(resolve => {
       let resolved = false;
       try {
-        const { AdEventType } = require('react-native-google-mobile-ads');
+        const gma = getGoogleMobileAdsModule();
+        if (!gma) {
+          resolve(false);
+          return;
+        }
+        const { AdEventType } = gma;
         const unsubLoaded = interstitialInstance.addAdEventListener(
           AdEventType.LOADED,
           () => {
@@ -384,15 +411,16 @@ export async function showInterstitialIfAllowed(
 export async function showRewardedAd(
   onEarnedReward?: () => void,
 ): Promise<boolean> {
-  if (Platform.OS === 'web') return false;
+  if (Platform.OS === 'web' || !getCachedPlatformFlags().adsEnabled) {
+    return false;
+  }
 
   await ensureAdMobInitialized();
 
   try {
-    const {
-      RewardedAd,
-      RewardedAdEventType,
-    } = require('react-native-google-mobile-ads');
+    const gma = getGoogleMobileAdsModule();
+    if (!gma) return false;
+    const { RewardedAd, RewardedAdEventType } = gma;
     const adUnitId = getRewardedAdUnitId();
 
     return await new Promise<boolean>(resolve => {

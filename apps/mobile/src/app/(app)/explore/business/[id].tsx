@@ -37,10 +37,15 @@ import {
 } from './components';
 
 export default function BusinessDetailScreen() {
-  const { id, preview } = useLocalSearchParams<{
-    id: string;
-    preview?: string;
-  }>();
+  const { id, preview, tripId, checkIn, checkOut, guests } =
+    useLocalSearchParams<{
+      id: string;
+      preview?: string;
+      tripId?: string;
+      checkIn?: string;
+      checkOut?: string;
+      guests?: string;
+    }>();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const recordInteraction = useRecordInteraction();
@@ -353,6 +358,10 @@ export default function BusinessDetailScreen() {
         }}
         business={business}
         services={services}
+        initialTripId={tripId}
+        initialCheckIn={checkIn}
+        initialCheckOut={checkOut}
+        initialGuestCount={guests}
         initialServiceId={selectedServiceForBooking?.id}
         isOwnListing={isOwnListing}
       />

@@ -3,6 +3,7 @@ import {
   MasterCategory,
   MasterItem,
   MasterDestination,
+  ServiceBlueprint,
 } from '../../../types/local.types';
 
 export const localMasterApi = {
@@ -32,6 +33,16 @@ export const localMasterApi = {
   getDestinations: () =>
     apiClient.get<{ success: boolean; data: MasterDestination[] }>(
       '/master/destinations',
+    ),
+
+  getBlueprints: () =>
+    apiClient.get<{ success: boolean; data: ServiceBlueprint[] }>(
+      '/master/blueprints',
+    ),
+
+  getBlueprintBySlug: (slug: string) =>
+    apiClient.get<{ success: boolean; data: ServiceBlueprint }>(
+      `/master/blueprints/${encodeURIComponent(slug)}`,
     ),
 };
 

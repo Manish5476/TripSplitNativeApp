@@ -27,6 +27,7 @@ import {
   useDestinationBusinesses,
   useMasterDestinations,
 } from '../../../hooks/useLocal';
+import { useMyTrips } from '../../../hooks/useTrips';
 import { Business } from '../../../types/local.types';
 import { appAlert } from '../../../utils/dialog';
 import { haptics } from '../../../utils/haptics';
@@ -102,9 +103,55 @@ async function fetchUserLocation(): Promise<{
   return null;
 }
 
+export interface TripPrefillContext {
+  tripId: string;
+  title: string;
+  city?: string;
+  checkIn?: string;
+  checkOut?: string;
+  guests?: string;
+}
+
+export function extractTripPrefillParams(trip: any): TripPrefillContext | null {
+  if (!trip) return null;
+  const tripId = trip._id || trip.id;
+  if (!tripId) return null;
+  const rawCity =
+    trip.destination?.city ||
+    trip.destination?.name ||
+    trip.city ||
+    (typeof trip.destination === 'string'
+      ? trip.destination.split(',')[0].trim()
+      : undefined);
+  const startRaw = trip.startDate || trip.dates?.startDate;
+  const endRaw = trip.endDate || trip.dates?.endDate;
+  const membersCount = Array.isArray(trip.members)
+    ? trip.members.length
+    : trip.memberCount || trip.guestsCount;
+
+  return {
+    tripId: String(tripId),
+    title: trip.title || trip.name || 'Trip',
+    city: rawCity ? String(rawCity).trim() : undefined,
+    checkIn: startRaw ? String(startRaw).slice(0, 10) : undefined,
+    checkOut: endRaw ? String(endRaw).slice(0, 10) : undefined,
+    guests: membersCount ? String(membersCount) : undefined,
+  };
+}
+
 export default function ExploreScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const { data: myTripsData } = useMyTrips();
+  const userTrips = useMemo(() => {
+    const raw =
+      myTripsData?.pages?.flatMap((p: any) => p?.trips || []) ||
+      (myTripsData as any)?.trips ||
+      [];
+    return Array.isArray(raw) ? raw.slice(0, 8) : [];
+  }, [myTripsData]);
+  const [activeTripContext, setActiveTripContext] =
+    useState<TripPrefillContext | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
@@ -345,6 +392,23 @@ export default function ExploreScreen() {
     return item?.id || `biz-${index}`;
   }, []);
 
+  const buildBusinessRoute = useCallback(
+    (businessId: string) => {
+      if (!activeTripContext) {
+        return `/(app)/explore/business/${businessId}`;
+      }
+      const qp = new URLSearchParams();
+      qp.set('tripId', activeTripContext.tripId);
+      if (activeTripContext.checkIn)
+        qp.set('checkIn', activeTripContext.checkIn);
+      if (activeTripContext.checkOut)
+        qp.set('checkOut', activeTripContext.checkOut);
+      if (activeTripContext.guests) qp.set('guests', activeTripContext.guests);
+      return `/(app)/explore/business/${businessId}?${qp.toString()}`;
+    },
+    [activeTripContext],
+  );
+
   // Card render item
   const renderBusinessItem: ListRenderItem<Business> = useCallback(
     ({ item }) => {
@@ -355,14 +419,14 @@ export default function ExploreScreen() {
             business={item}
             onPress={() => {
               haptics.light();
-              router.push(`/(app)/explore/business/${item.id}` as any);
+              router.push(buildBusinessRoute(item.id) as any);
             }}
             showDistance={activeMode === 'nearby'}
           />
         </View>
       );
     },
-    [activeMode],
+    [activeMode, buildBusinessRoute],
   );
 
   // List Header Component
@@ -432,7 +496,7 @@ export default function ExploreScreen() {
                     activeOpacity={0.9}
                     onPress={() => {
                       haptics.light();
-                      router.push(`/(app)/explore/business/${spot.id}` as any);
+                      router.push(buildBusinessRoute(spot.id) as any);
                     }}
                     style={[
                       styles.spotlightCard,
@@ -611,6 +675,80 @@ export default function ExploreScreen() {
           onCalibrateLocation={handleRequestGPS}
           isLocating={isLocating}
         />
+
+        {/* ── 2b. Plan for Trip Quick Selector ── */}
+        {userTrips.length > 0 ? (
+          <View style={styles.planForTripWrap}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.planForTripScroll}
+            >
+              <View style={styles.planLabelPill}>
+                <AppIcon
+                  name="briefcase"
+                  size={12}
+                  color={theme.colors.accent}
+                />
+                <Typography
+                  variant="caption"
+                  weight="bold"
+                  style={{ color: theme.colors.accent, fontSize: 11 }}
+                >
+                  Plan for Trip
+                </Typography>
+              </View>
+              {userTrips.map((trip: any) => {
+                const prefill = extractTripPrefillParams(trip);
+                if (!prefill) return null;
+                const isSelected = activeTripContext?.tripId === prefill.tripId;
+                return (
+                  <TouchableOpacity
+                    key={prefill.tripId}
+                    activeOpacity={0.8}
+                    onPress={() => {
+                      haptics.selection();
+                      if (isSelected) {
+                        setActiveTripContext(null);
+                      } else {
+                        setActiveTripContext(prefill);
+                        if (prefill.city) {
+                          setSelectedCity(prefill.city);
+                          setActiveMode('destination');
+                        }
+                      }
+                    }}
+                    style={[
+                      styles.planTripChip,
+                      {
+                        backgroundColor: isSelected
+                          ? theme.colors.accent
+                          : theme.colors.surface,
+                        borderColor: isSelected
+                          ? theme.colors.accent
+                          : theme.colors.border,
+                      },
+                    ]}
+                  >
+                    <Typography
+                      variant="caption"
+                      weight={isSelected ? 'bold' : 'medium'}
+                      style={{
+                        color: isSelected
+                          ? theme.colors.accentOn
+                          : theme.colors.textPrimary,
+                        fontSize: 11,
+                      }}
+                    >
+                      {prefill.title}
+                      {prefill.city ? ` · ${prefill.city}` : ''}
+                    </Typography>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        ) : null}
 
         {/* ── 3. Virtualized Feed (60 FPS FlatList) ── */}
         <FlatList<Business>
@@ -817,5 +955,26 @@ const styles = StyleSheet.create({
         elevation: 6,
       },
     }),
+  },
+  planForTripWrap: {
+    paddingVertical: 6,
+  },
+  planForTripScroll: {
+    paddingHorizontal: 16,
+    gap: 8,
+    alignItems: 'center',
+  },
+  planLabelPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  planTripChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
   },
 });

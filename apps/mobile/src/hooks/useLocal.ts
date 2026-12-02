@@ -1591,3 +1591,215 @@ export function useDeleteAvailabilityOverride() {
     },
   });
 }
+
+// ============================================================
+// Phase 3A: ServiceBlueprint, Organization, Holds, Checkout & Wallet Hooks
+// ============================================================
+
+export function useServiceBlueprints() {
+  return useQuery({
+    queryKey: queryKeys.local.blueprints,
+    queryFn: async () => {
+      const res = await localMasterApi.getBlueprints();
+      return (res as any)?.data || [];
+    },
+    staleTime: 10 * 60 * 1000,
+  });
+}
+
+export function useServiceBlueprint(slug?: string) {
+  return useQuery({
+    queryKey: queryKeys.local.blueprint(slug || 'hotel'),
+    queryFn: async () => {
+      if (!slug) return null;
+      const res = await localMasterApi.getBlueprintBySlug(slug);
+      return (res as any)?.data || null;
+    },
+    enabled: Boolean(slug),
+    staleTime: 10 * 60 * 1000,
+  });
+}
+
+export function useOrganizationPortfolio(slug?: string) {
+  return useQuery({
+    queryKey: queryKeys.local.organization(slug || ''),
+    queryFn: async () => {
+      if (!slug) return null;
+      const res = await localDiscoverApi.getOrganizationPortfolio(slug);
+      return (res as any)?.data || null;
+    },
+    enabled: Boolean(slug),
+    staleTime: 2 * 60 * 1000,
+  });
+}
+
+export function useServiceTimeSlots(
+  serviceId?: string,
+  params?: { from?: string; to?: string },
+) {
+  return useQuery({
+    queryKey: [
+      ...queryKeys.local.serviceTimeSlots(serviceId || ''),
+      params?.from || '',
+      params?.to || '',
+    ],
+    queryFn: async () => {
+      if (!serviceId) return [];
+      const res = await localDiscoverApi.getServiceTimeSlots(serviceId, params);
+      return (res as any)?.data || [];
+    },
+    enabled: Boolean(serviceId),
+    staleTime: 30 * 1000,
+  });
+}
+
+export function useCreateServiceHold() {
+  return useMutation({
+    mutationFn: ({
+      serviceId,
+      payload,
+    }: {
+      serviceId: string;
+      payload: {
+        businessId?: string;
+        schedulingMode?: string;
+        startAt: string;
+        endAt: string;
+        slotId?: string;
+        quantity?: number;
+        ttlMinutes?: number;
+        idempotencyKey?: string;
+      };
+    }) => localDiscoverApi.createServiceHold(serviceId, payload),
+  });
+}
+
+export function useReleaseServiceHold() {
+  return useMutation({
+    mutationFn: (holdId: string) => localDiscoverApi.releaseServiceHold(holdId),
+  });
+}
+
+export function useCheckoutBooking() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      bookingRequestId,
+      paymentMode,
+      idempotencyKey,
+    }: {
+      bookingRequestId: string;
+      paymentMode: 'ONLINE_ESCROW' | 'PAY_AT_HOST';
+      idempotencyKey?: string;
+    }) =>
+      localDiscoverApi.checkoutBooking(bookingRequestId, {
+        paymentMode,
+        idempotencyKey,
+      }),
+    onSuccess: (_res, vars) => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.travelerBookings,
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.travelerBookingDetail(vars.bookingRequestId),
+      });
+    },
+  });
+}
+
+export function useVendorOrganization() {
+  return useQuery({
+    queryKey: queryKeys.local.vendorOrganization,
+    queryFn: async () => {
+      const res = await localVendorApi.getOrganization();
+      return (res as any)?.data || null;
+    },
+    staleTime: 60 * 1000,
+  });
+}
+
+export function useVendorWallet() {
+  return useQuery({
+    queryKey: queryKeys.local.vendorWallet,
+    queryFn: async () => {
+      const res = await localVendorApi.getWallet();
+      return (res as any)?.data || null;
+    },
+    staleTime: 20 * 1000,
+  });
+}
+
+export function useVendorLedger(page = 1, limit = 25) {
+  return useQuery({
+    queryKey: queryKeys.local.vendorLedger(page),
+    queryFn: async () => {
+      const res = await localVendorApi.getLedger(page, limit);
+      return (
+        (res as any)?.data || {
+          items: [],
+          pagination: { page, limit, total: 0, totalPages: 1 },
+        }
+      );
+    },
+    staleTime: 20 * 1000,
+  });
+}
+
+export function useCreateVendorPayoutBatch() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (amountMinor?: string | number) =>
+      localVendorApi.createPayoutBatch(amountMinor),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.local.vendorWallet });
+      queryClient.invalidateQueries({
+        queryKey: ['local', 'vendor', 'ledger'],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['local', 'vendor', 'payouts'],
+      });
+    },
+  });
+}
+
+export function useVendorGstStatements(params?: {
+  from?: string;
+  to?: string;
+}) {
+  return useQuery({
+    queryKey: [
+      ...queryKeys.local.vendorGstStatements,
+      params?.from || '',
+      params?.to || '',
+    ],
+    queryFn: async () => {
+      const res = await localVendorApi.getGstStatements(params);
+      return (res as any)?.data || null;
+    },
+    staleTime: 60 * 1000,
+  });
+}
+
+export function useUpsertVendorTimeSlots() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      serviceId,
+      slots,
+    }: {
+      serviceId: string;
+      slots: Array<{
+        slotDate: string;
+        startTime: string;
+        endTime?: string;
+        totalSeats: number;
+        isBlocked?: boolean;
+      }>;
+    }) => localVendorApi.upsertTimeSlots(serviceId, slots),
+    onSuccess: (_res, vars) => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.serviceTimeSlots(vars.serviceId),
+      });
+    },
+  });
+}

@@ -841,7 +841,7 @@ export function normalizeExplicitFontStyle(
     };
   }
   const normalized = explicitFamily.trim().toLowerCase();
-  const baseOnly = normalized.split('-')[0];
+  const baseOnly = normalized.split('-')[0] || normalized;
   const mappedKey = LEGACY_FAMILY_MAP[normalized] || LEGACY_FAMILY_MAP[baseOnly];
   if (mappedKey) {
     // If caller explicitly passed a suffix like Inter-SemiBold with no overriding weight, honor its weight

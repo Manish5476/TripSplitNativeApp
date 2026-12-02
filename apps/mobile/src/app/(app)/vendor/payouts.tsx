@@ -13,8 +13,12 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../providers/ThemeProvider';
 import {
+  useCreateVendorPayoutBatch,
   useUpdateVendorPayouts,
+  useVendorGstStatements,
+  useVendorLedger,
   useVendorPayouts,
+  useVendorWallet,
 } from '../../../hooks/useLocal';
 import {
   Card,
@@ -35,7 +39,21 @@ import {
 } from '../../../utils/businessValidation';
 import { haptics } from '../../../utils/haptics';
 import { showToast } from '../../../utils/toast';
-import { VendorPayoutSettlementItem } from '../../../types/local.types';
+import {
+  VendorPayoutSettlementItem,
+  VendorWalletLedgerEntry,
+} from '../../../types/local.types';
+
+/** Converts a stringified minor-unit BigInt (paise/cents) into major currency units cleanly. */
+export function minorStringToMajor(val?: string | number | null): number {
+  if (val === undefined || val === null || val === '') return 0;
+  try {
+    return Number(BigInt(String(val))) / 100;
+  } catch {
+    const parsed = Number(val);
+    return Number.isNaN(parsed) ? 0 : parsed / 100;
+  }
+}
 
 const SCHEDULES: Array<{ key: 'daily' | 'weekly' | 'monthly'; label: string }> =
   [
@@ -55,9 +73,24 @@ export default function VendorPayoutsScreen() {
     refetch,
   } = useVendorPayouts();
   const updateMutation = useUpdateVendorPayouts();
+  const { data: walletData } = useVendorWallet();
+  const { data: ledgerData } = useVendorLedger(1, 15);
+  const { data: gstData } = useVendorGstStatements();
+  const createPayoutBatchMutation = useCreateVendorPayoutBatch();
 
   const existing = payoutsData?.payoutAccount;
   const summary = payoutsData?.summary;
+  const walletAvailableMajor = minorStringToMajor(
+    walletData?.walletBalanceMinor ?? summary?.walletBalanceMinor ?? '0',
+  );
+  const escrowPendingMajor = minorStringToMajor(
+    walletData?.pendingEscrowMinor ?? summary?.pendingEscrowMinor ?? '0',
+  );
+  const walletLedgerItems: VendorWalletLedgerEntry[] = Array.isArray(
+    ledgerData?.items,
+  )
+    ? ledgerData.items
+    : [];
   const settlements: VendorPayoutSettlementItem[] = Array.isArray(
     payoutsData?.recentSettlements,
   )
@@ -240,6 +273,23 @@ export default function VendorPayoutsScreen() {
           <View style={styles.kpiRow}>
             <StatCard
               icon="wallet"
+              title="Available Wallet"
+              amount={formatAmount(walletAvailableMajor, currency)}
+              subtitle="Ready to withdraw"
+              style={{ flex: 1 }}
+            />
+            <StatCard
+              icon="clock"
+              title="Pending Escrow"
+              amount={formatAmount(escrowPendingMajor, currency)}
+              subtitle="Releases T+24h post check-in"
+              style={{ flex: 1 }}
+            />
+          </View>
+
+          <View style={styles.kpiRow}>
+            <StatCard
+              icon="check-circle"
               title="Completed Payouts"
               amount={formatAmount(
                 summary?.completedEarningsMinor ?? 0,
@@ -259,6 +309,48 @@ export default function VendorPayoutsScreen() {
               style={{ flex: 1 }}
             />
           </View>
+
+          {walletAvailableMajor > 0 ? (
+            <Pressable
+              onPress={async () => {
+                try {
+                  haptics.medium();
+                  await createPayoutBatchMutation.mutateAsync(undefined);
+                  showToast.success(
+                    'Payout batch triggered to your linked bank/UPI',
+                  );
+                } catch (batchErr: any) {
+                  appAlert(
+                    'Payout Batch Failed',
+                    normalizeApiError(batchErr).message,
+                  );
+                }
+              }}
+              disabled={createPayoutBatchMutation.isPending}
+              style={({ pressed }) => [
+                styles.saveBtn,
+                { backgroundColor: theme.colors.businessAccent },
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              {createPayoutBatchMutation.isPending ? (
+                <ActivityIndicator
+                  size="small"
+                  color={theme.colors.businessAccentOn}
+                />
+              ) : (
+                <Text
+                  style={[
+                    styles.saveBtnText,
+                    { color: theme.colors.businessAccentOn },
+                  ]}
+                >
+                  Withdraw Available (
+                  {formatAmount(walletAvailableMajor, currency)})
+                </Text>
+              )}
+            </Pressable>
+          ) : null}
 
           <Card variant="outlined" padding={16}>
             <SectionHeader
@@ -522,6 +614,142 @@ export default function VendorPayoutsScreen() {
               })
             )}
           </Card>
+
+          {/* Double-Entry Wallet Ledger */}
+          <Card variant="outlined" padding={16}>
+            <SectionHeader
+              title="Double-Entry Wallet Ledger"
+              subtitle="Escrow holds, releases, fees & payouts"
+            />
+            {walletLedgerItems.length === 0 ? (
+              <EmptyState
+                icon="file-text"
+                title="No ledger entries yet"
+                description="Captured escrow payments, releases, and batch withdrawals appear here."
+              />
+            ) : (
+              walletLedgerItems.slice(0, 10).map((entry, idx) => (
+                <View
+                  key={entry.id}
+                  style={[
+                    styles.ledgerRow,
+                    idx < Math.min(walletLedgerItems.length, 10) - 1 && {
+                      borderBottomWidth: 1,
+                      borderBottomColor: theme.colors.border,
+                    },
+                  ]}
+                >
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text
+                      style={[
+                        styles.ledgerTitle,
+                        { color: theme.colors.textPrimary },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {entry.entryType} · {entry.bucket}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.ledgerSub,
+                        { color: theme.colors.textSecondary },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {formatDate(entry.createdAt)} · Bal:{' '}
+                      {formatAmount(
+                        minorStringToMajor(entry.balanceAfterMinor),
+                        entry.currency || currency,
+                      )}
+                    </Text>
+                  </View>
+                  <Text
+                    style={[
+                      styles.ledgerAmount,
+                      { color: theme.colors.textPrimary },
+                    ]}
+                  >
+                    {formatAmount(
+                      minorStringToMajor(entry.amountMinor),
+                      entry.currency || currency,
+                    )}
+                  </Text>
+                </View>
+              ))
+            )}
+          </Card>
+
+          {/* Monthly GST & SAC Tax Statement */}
+          {gstData?.totals ? (
+            <Card variant="outlined" padding={16}>
+              <SectionHeader
+                title="GST & SAC Tax Statement"
+                subtitle={`${gstData.totals.bookingsCount} captured payment(s)`}
+              />
+              <View style={styles.kpiRow}>
+                <StatCard
+                  icon="trending-up"
+                  title="Gross Volume"
+                  amount={formatAmount(
+                    minorStringToMajor(gstData.totals.grossVolumeMinor),
+                    gstData.currency || currency,
+                  )}
+                  subtitle="Captured total"
+                  style={{ flex: 1 }}
+                />
+                <StatCard
+                  icon="shield"
+                  title="GST / Taxes"
+                  amount={formatAmount(
+                    minorStringToMajor(gstData.totals.taxTotalMinor),
+                    gstData.currency || currency,
+                  )}
+                  subtitle={`Fee ${formatAmount(minorStringToMajor(gstData.totals.platformFeeTotalMinor), gstData.currency || currency)}`}
+                  style={{ flex: 1 }}
+                />
+              </View>
+              {Array.isArray(gstData.sacSummary) &&
+              gstData.sacSummary.length > 0
+                ? gstData.sacSummary.map((sac: any) => (
+                    <View key={sac.sacHsnCode} style={styles.ledgerRow}>
+                      <View style={{ flex: 1 }}>
+                        <Text
+                          style={[
+                            styles.ledgerTitle,
+                            { color: theme.colors.textPrimary },
+                          ]}
+                        >
+                          SAC {sac.sacHsnCode} ({sac.count} bookings)
+                        </Text>
+                        <Text
+                          style={[
+                            styles.ledgerSub,
+                            { color: theme.colors.textSecondary },
+                          ]}
+                        >
+                          Tax{' '}
+                          {formatAmount(
+                            minorStringToMajor(sac.taxMinor),
+                            gstData.currency || currency,
+                          )}
+                        </Text>
+                      </View>
+                      <Text
+                        style={[
+                          styles.ledgerAmount,
+                          { color: theme.colors.textPrimary },
+                        ]}
+                      >
+                        {formatAmount(
+                          minorStringToMajor(sac.hostNetMinor),
+                          gstData.currency || currency,
+                        )}
+                      </Text>
+                    </View>
+                  ))
+                : null}
+            </Card>
+          ) : null}
         </ScrollView>
       )}
     </View>

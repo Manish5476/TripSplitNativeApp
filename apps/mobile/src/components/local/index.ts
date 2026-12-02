@@ -9,3 +9,5 @@ export * from './VoucherQRCode';
 export * from './ArrivalConciergeCard';
 export * from './VenueLocationMapCard';
 export * from './RejectBookingModal';
+export * from './DynamicSchemaForm';
+export * from './SectionRenderer';

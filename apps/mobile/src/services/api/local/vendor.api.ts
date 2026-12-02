@@ -19,6 +19,11 @@ import {
   BusinessMessage,
   VendorPayoutsResponse,
   ServiceAvailabilityOverride,
+  ServiceTimeSlot,
+  VendorOrganizationPortfolio,
+  VendorWalletSummary,
+  VendorWalletLedgerEntry,
+  VendorGstStatement,
 } from '../../../types/local.types';
 
 export const localVendorApi = {
@@ -338,10 +343,74 @@ export const localVendorApi = {
     accountNumber?: string;
     ifscCode?: string;
     payoutSchedule?: 'daily' | 'weekly' | 'monthly';
+    razorpayLinkedAccountId?: string;
   }) =>
     apiClient.put<{ success: boolean; data: VendorPayoutsResponse }>(
       '/vendor/payouts',
       data,
+    ),
+
+  getOrganization: () =>
+    apiClient.get<{ success: boolean; data: VendorOrganizationPortfolio }>(
+      '/vendor/organization',
+    ),
+
+  updateOrganization: (data: Partial<VendorOrganizationPortfolio>) =>
+    apiClient.patch<{ success: boolean; data: VendorOrganizationPortfolio }>(
+      '/vendor/organization',
+      data,
+    ),
+
+  getTimeSlots: (serviceId: string, params?: { from?: string; to?: string }) =>
+    apiClient.get<{ success: boolean; data: ServiceTimeSlot[] }>(
+      `/vendor/services/${serviceId}/time-slots`,
+      params ? { params } : undefined,
+    ),
+
+  upsertTimeSlots: (
+    serviceId: string,
+    slots: Array<{
+      slotDate: string;
+      startTime: string;
+      endTime?: string;
+      totalSeats: number;
+      isBlocked?: boolean;
+    }>,
+  ) =>
+    apiClient.post<{ success: boolean; data: ServiceTimeSlot[] }>(
+      `/vendor/services/${serviceId}/time-slots`,
+      { slots },
+    ),
+
+  getWallet: () =>
+    apiClient.get<{ success: boolean; data: VendorWalletSummary }>(
+      '/vendor/wallet',
+    ),
+
+  getLedger: (page = 1, limit = 25) =>
+    apiClient.get<{
+      success: boolean;
+      data: {
+        items: VendorWalletLedgerEntry[];
+        pagination: {
+          page: number;
+          limit: number;
+          total: number;
+          totalPages: number;
+        };
+      };
+    }>('/vendor/ledger', { params: { page, limit } }),
+
+  createPayoutBatch: (amountMinor?: string | number) =>
+    apiClient.post<{ success: boolean; data: any }>(
+      '/vendor/payouts/batch',
+      amountMinor !== undefined ? { amountMinor: String(amountMinor) } : {},
+    ),
+
+  getGstStatements: (params?: { from?: string; to?: string }) =>
+    apiClient.get<{ success: boolean; data: VendorGstStatement }>(
+      '/vendor/gst-statements',
+      params ? { params } : undefined,
     ),
 
   getAvailabilityOverrides: (

@@ -62,86 +62,18 @@ const dateStr = now.toLocaleDateString('en-US', {
   year: 'numeric',
 });
 
-// Helper for temporary upload mirror
-async function uploadToLitterbox() {
-  try {
-    console.log('[Mirror] Uploading to Litterbox (Catbox) mirror for 1-click download...');
-    const blob = await fs.openAsBlob(apkPath);
-    const form = new FormData();
-    form.append('reqtype', 'fileupload');
-    form.append('time', '72h');
-    form.append('fileToUpload', blob, 'TripSplit-Release-v1.1.0.apk');
-
-    const res = await fetch('https://litterbox.catbox.moe/resources/internals/api.php', {
-      method: 'POST',
-      body: form,
-      signal: AbortSignal.timeout(60000),
-    });
-    if (res.ok) {
-      const text = (await res.text()).trim();
-      if (text.startsWith('http')) {
-        console.log(`✅ [Mirror URL]: ${text}`);
-        return text;
-      }
-    }
-  } catch (err) {
-    console.log(`[Mirror] Litterbox mirror upload skipped/failed: ${err.message}`);
-  }
-  return null;
-}
-
-async function uploadToTmpfiles() {
-  try {
-    console.log('[Mirror] Uploading to tmpfiles mirror...');
-    const blob = await fs.openAsBlob(apkPath);
-    const form = new FormData();
-    form.append('file', blob, 'TripSplit-Release-v1.1.0.apk');
-
-    const res = await fetch('https://tmpfiles.org/api/v1/upload', {
-      method: 'POST',
-      body: form,
-      signal: AbortSignal.timeout(60000),
-    });
-    if (res.ok) {
-      const json = await res.json();
-      if (json.status === 'success' && json.data?.url) {
-        const dlUrl = json.data.url.replace('https://tmpfiles.org/', 'https://tmpfiles.org/dl/');
-        console.log(`✅ [Tmpfiles URL]: ${dlUrl}`);
-        return dlUrl;
-      }
-    }
-  } catch (err) {
-    console.log(`[Mirror] tmpfiles mirror upload skipped/failed: ${err.message}`);
-  }
-  return null;
-}
-
 async function main() {
-  // 1. Try public 1-click mirrors in parallel
-  const [litterboxUrl, tmpUrl] = await Promise.all([uploadToLitterbox(), uploadToTmpfiles()]);
-  const primaryMirror = litterboxUrl || tmpUrl || '';
-
   const caption = `🚀 <b>Wakeru / TripSplit Android Release v1.1.0</b>
 ━━━━━━━━━━━━━━━━━━━━━
 📱 <b>Package:</b> <code>com.wakeru.tripsplit</code>
 📦 <b>File:</b> <code>TripSplit-Release-v1.1.0.apk</code> (${sizeMb} MB)
 🕒 <b>Built:</b> ${dateStr} at ${timeStr}
-⚡ <b>Architecture:</b> <code>arm64-v8a</code> (Release Signed)
-🌿 <b>Git Commit:</b> <code>05f28a0</code> (main)
+⚡ <b>Architecture:</b> <code>arm64-v8a</code>
+🛡️ <b>Delivery:</b> Direct Telegram document (no external tmp mirrors)
 
-✨ <b>Key Updates in this Build:</b>
-• 🏨 <b>Stay Completion Fixed:</b> Resolved 'invalid input' issue when marking stays as completed. Bridges booking requests and reservations seamlessly.
-• 🗺️ <b>Map Bottom Sheet Dragging Fixed:</b> Smooth vertical drag upward/downward on itinerary bottom sheet + tap handle to toggle.
-• 🎫 <b>Itinerary Reservation Sync Fixed:</b> Defensive coordinate sanitization preventing schema CastError when syncing bookings to travel plans.
-• 🏢 <b>Full Vendor Ecosystem:</b> Vendor dashboard, business inspection modal, booking approvals/declines, and live lead tracking.
-• 🎨 <b>Appearance & Themes:</b> Curated luxury palettes (Travo, Tide, Eco) with guaranteed AAA contrast ratio and font safety.
-• 📱 <b>Offline Voucher Vault:</b> Offline-first QR vouchers and reservation wallet.
-${primaryMirror ? `\n📥 <b>Direct 1-Click Download:</b>\n${primaryMirror}` : ''}
-${litterboxUrl && tmpUrl ? `\n🔗 <b>Backup Download Mirror:</b>\n${tmpUrl}` : ''}
+<i>APK attached directly in next message.</i>`;
 
-<i>Ready for direct installation on Android smartphone!</i>`;
-
-  // 2. Send status message to Telegram first
+  // 1. Send status message to Telegram first
   console.log(`[Telegram] Sending notification message...`);
   try {
     const msgRes = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
@@ -165,10 +97,8 @@ ${litterboxUrl && tmpUrl ? `\n🔗 <b>Backup Download Mirror:</b>\n${tmpUrl}` : 
     console.error(`⚠️ [Telegram] Notification send error:`, err.message);
   }
 
-  // 3. Upload APK document directly to Telegram using Node native fetch (OpenSSL)
-  console.log(
-    `[Telegram] Uploading APK document file (${sizeMb} MB) to Telegram via Node OpenSSL...`,
-  );
+  // 2. Upload APK document directly to Telegram using Node native fetch (OpenSSL)
+  console.log(`[Telegram] Uploading APK document file (${sizeMb} MB) directly to Telegram...`);
   try {
     const blob = await fs.openAsBlob(apkPath);
     const form = new FormData();
@@ -176,7 +106,7 @@ ${litterboxUrl && tmpUrl ? `\n🔗 <b>Backup Download Mirror:</b>\n${tmpUrl}` : 
     form.append('document', blob, 'TripSplit-Release-v1.1.0.apk');
     form.append(
       'caption',
-      `TripSplit Release v1.1.0 (${dateStr} ${timeStr}) - Stay Completion & Map Fixes`,
+      `TripSplit Release v1.1.0 (${dateStr} ${timeStr}) - Core v1.0 + Admin Flags`,
     );
 
     const docRes = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendDocument`, {
@@ -192,15 +122,11 @@ ${litterboxUrl && tmpUrl ? `\n🔗 <b>Backup Download Mirror:</b>\n${tmpUrl}` : 
       );
     } else {
       console.error(`❌ [Telegram] API Error: ${docJson.description} (Code ${docJson.error_code})`);
-      if (primaryMirror) {
-        console.log(`ℹ️ [Telegram] User can still download via mirror: ${primaryMirror}`);
-      }
+      process.exitCode = 1;
     }
   } catch (err) {
     console.error(`❌ [Telegram] Document upload error:`, err.message);
-    if (primaryMirror) {
-      console.log(`ℹ️ [Telegram] User can download via mirror: ${primaryMirror}`);
-    }
+    process.exitCode = 1;
   }
 }
 

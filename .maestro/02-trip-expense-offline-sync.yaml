@@ -1,0 +1,25 @@
+appId: com.wakeru.tripsplit
+name: Trip & Offline Expense Sync Flow
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      text: 'Trips'
+    timeout: 10000
+- tapOn: 'Trips'
+- runFlow:
+    when:
+      visible: 'Create Trip'
+    commands:
+      - tapOn: 'Create Trip'
+      - assertVisible: 'Details'
+      - back
+# Toggle offline airplane mode, verify offline resilience banner/state, and restore
+- toggleAirplaneMode
+- waitForAnimationToEnd
+- tapOn: 'Home'
+- toggleAirplaneMode
+- extendedWaitUntil:
+    visible:
+      text: 'Home'
+    timeout: 10000

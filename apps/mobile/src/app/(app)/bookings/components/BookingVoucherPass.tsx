@@ -23,6 +23,11 @@ import { formatCurrency, formatAmount } from '../../../../utils/formatters';
 import { haptics } from '../../../../utils/haptics';
 import { showToast } from '../../../../utils/toast';
 
+export function isFulfillmentUnlocked(status?: string): boolean {
+  const s = (status || '').toUpperCase();
+  return s === 'CONFIRMED' || s === 'COMPLETED';
+}
+
 interface BookingVoucherPassProps {
   booking: BookingRequest;
 }
@@ -808,84 +813,285 @@ export function BookingVoucherPass({ booking }: BookingVoucherPassProps) {
 
               {/* Conditional Content: Unlocked vs Locked Vault */}
               {isKeyUnlocked || isCompleted ? (
-                <>
-                  {/* Smart Lock Door Code */}
-                  <View style={styles.vaultKeyBox}>
-                    <Typography
-                      variant="caption"
-                      weight="bold"
-                      style={{ color: '#94A3B8' }}
-                    >
-                      KEYLESS SMART LOCK ACCESS PIN
-                    </Typography>
-                    <View style={styles.vaultCodeRow}>
-                      <Typography
-                        variant="h2"
-                        weight="bold"
-                        style={{ color: '#34D399', letterSpacing: 4 }}
-                      >
-                        #8492
-                      </Typography>
-                      <TouchableOpacity
-                        activeOpacity={0.8}
-                        onPress={() => copyCredential('Door PIN', '#8492')}
-                        style={styles.copySmallBtn}
-                      >
-                        <AppIcon name="copy" size={13} color="#fff" />
+                (() => {
+                  const fp = booking.fulfillmentPayload;
+                  if (fp?.mode === 'OTP_START_END') {
+                    return (
+                      <>
+                        <View style={styles.vaultKeyBox}>
+                          <Typography
+                            variant="caption"
+                            weight="bold"
+                            style={{ color: '#94A3B8' }}
+                          >
+                            4-DIGIT RIDE START OTP
+                          </Typography>
+                          <View style={styles.vaultCodeRow}>
+                            <Typography
+                              variant="h2"
+                              weight="bold"
+                              style={{ color: '#34D399', letterSpacing: 6 }}
+                            >
+                              {fp.rideStartOtp || '—'}
+                            </Typography>
+                            {fp.rideStartOtp ? (
+                              <TouchableOpacity
+                                activeOpacity={0.8}
+                                onPress={() =>
+                                  copyCredential(
+                                    'Ride Start OTP',
+                                    fp.rideStartOtp!,
+                                  )
+                                }
+                                style={styles.copySmallBtn}
+                              >
+                                <AppIcon name="copy" size={13} color="#fff" />
+                                <Typography
+                                  variant="caption"
+                                  weight="bold"
+                                  style={{ color: '#fff', marginLeft: 4 }}
+                                >
+                                  Copy
+                                </Typography>
+                              </TouchableOpacity>
+                            ) : null}
+                          </View>
+                        </View>
+
+                        <View style={styles.wifiBox}>
+                          <Typography
+                            variant="caption"
+                            style={{ color: '#94A3B8' }}
+                          >
+                            DISPATCHED VEHICLE & DRIVER
+                          </Typography>
+                          <Typography
+                            variant="body"
+                            weight="bold"
+                            style={{ color: '#fff', marginTop: 2 }}
+                          >
+                            {[fp.vehicleModel, fp.vehiclePlate]
+                              .filter(Boolean)
+                              .join(' · ') || 'Driver Assigned'}
+                          </Typography>
+                          {fp.driverName ? (
+                            <Typography
+                              variant="caption"
+                              style={{ color: '#CBD5E1', marginTop: 2 }}
+                            >
+                              Driver: {fp.driverName}
+                              {fp.driverPhone ? ` (${fp.driverPhone})` : ''}
+                            </Typography>
+                          ) : null}
+                        </View>
+                      </>
+                    );
+                  }
+
+                  if (fp?.mode === 'QR_CHECKIN') {
+                    return (
+                      <>
+                        <View style={styles.vaultKeyBox}>
+                          <Typography
+                            variant="caption"
+                            weight="bold"
+                            style={{ color: '#94A3B8' }}
+                          >
+                            QR CHECK-IN REFERENCE
+                          </Typography>
+                          <View style={styles.vaultCodeRow}>
+                            <Typography
+                              variant="h2"
+                              weight="bold"
+                              style={{ color: '#38BDF8', letterSpacing: 2 }}
+                            >
+                              {fp.qrReference || booking.bookingReference}
+                            </Typography>
+                            <TouchableOpacity
+                              activeOpacity={0.8}
+                              onPress={() =>
+                                copyCredential(
+                                  'QR Reference',
+                                  fp.qrReference || booking.bookingReference,
+                                )
+                              }
+                              style={styles.copySmallBtn}
+                            >
+                              <AppIcon name="copy" size={13} color="#fff" />
+                              <Typography
+                                variant="caption"
+                                weight="bold"
+                                style={{ color: '#fff', marginLeft: 4 }}
+                              >
+                                Copy
+                              </Typography>
+                            </TouchableOpacity>
+                          </View>
+                        </View>
+
+                        <View style={styles.wifiBox}>
+                          <Typography
+                            variant="caption"
+                            style={{ color: '#94A3B8' }}
+                          >
+                            MEETING POINT & CHECK-IN WINDOW
+                          </Typography>
+                          <Typography
+                            variant="body"
+                            weight="bold"
+                            style={{ color: '#fff', marginTop: 2 }}
+                          >
+                            {fp.meetingPoint || booking.businessName}
+                          </Typography>
+                          {fp.checkInWindow ? (
+                            <Typography
+                              variant="caption"
+                              style={{ color: '#CBD5E1', marginTop: 2 }}
+                            >
+                              Window: {fp.checkInWindow}
+                            </Typography>
+                          ) : null}
+                        </View>
+                      </>
+                    );
+                  }
+
+                  if (fp?.mode === 'DELIVERY_PROOF') {
+                    return (
+                      <View style={styles.vaultKeyBox}>
                         <Typography
                           variant="caption"
                           weight="bold"
-                          style={{ color: '#fff', marginLeft: 4 }}
-                        >
-                          Copy
-                        </Typography>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-
-                  {/* High Speed Wi-Fi Credentials */}
-                  <View style={styles.wifiBox}>
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                      }}
-                    >
-                      <View>
-                        <Typography
-                          variant="caption"
                           style={{ color: '#94A3B8' }}
                         >
-                          GUEST WI-FI NETWORK
+                          HANDOFF REFERENCE
                         </Typography>
                         <Typography
-                          variant="body"
+                          variant="h2"
                           weight="bold"
-                          style={{ color: '#fff' }}
+                          style={{ color: '#34D399', marginTop: 4 }}
                         >
-                          {booking.businessCategory || 'Resort'}_Guest_HighSpeed
+                          {fp.reference || booking.bookingReference}
                         </Typography>
+                        {fp.instructions ? (
+                          <Typography
+                            variant="caption"
+                            style={{ color: '#CBD5E1', marginTop: 4 }}
+                          >
+                            {fp.instructions}
+                          </Typography>
+                        ) : null}
                       </View>
-                      <TouchableOpacity
-                        activeOpacity={0.8}
-                        onPress={() =>
-                          copyCredential('Wi-Fi Password', 'paradise2026')
-                        }
-                        style={styles.copySmallBtn}
-                      >
-                        <AppIcon name="wifi" size={13} color="#38BDF8" />
+                    );
+                  }
+
+                  const doorPin = fp?.vaultPin;
+                  const wifiSsid = fp?.wifiSsid;
+                  const wifiPassword = fp?.wifiPassword;
+                  return (
+                    <>
+                      {/* Smart Lock Door Code */}
+                      <View style={styles.vaultKeyBox}>
                         <Typography
                           variant="caption"
                           weight="bold"
-                          style={{ color: '#38BDF8', marginLeft: 4 }}
+                          style={{ color: '#94A3B8' }}
                         >
-                          Copy Key
+                          KEYLESS SMART LOCK ACCESS PIN
                         </Typography>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                </>
+                        <View style={styles.vaultCodeRow}>
+                          <Typography
+                            variant="h2"
+                            weight="bold"
+                            style={{ color: '#34D399', letterSpacing: 4 }}
+                          >
+                            {doorPin ? `#${doorPin}` : booking.bookingReference}
+                          </Typography>
+                          {doorPin ? (
+                            <TouchableOpacity
+                              activeOpacity={0.8}
+                              onPress={() =>
+                                copyCredential('Door PIN', doorPin)
+                              }
+                              style={styles.copySmallBtn}
+                            >
+                              <AppIcon name="copy" size={13} color="#fff" />
+                              <Typography
+                                variant="caption"
+                                weight="bold"
+                                style={{ color: '#fff', marginLeft: 4 }}
+                              >
+                                Copy
+                              </Typography>
+                            </TouchableOpacity>
+                          ) : null}
+                        </View>
+                        {fp?.exactAddress ? (
+                          <Typography
+                            variant="caption"
+                            style={{ color: '#CBD5E1', marginTop: 4 }}
+                          >
+                            {fp.exactAddress}
+                          </Typography>
+                        ) : null}
+                      </View>
+
+                      {/* High Speed Wi-Fi Credentials */}
+                      <View style={styles.wifiBox}>
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                          }}
+                        >
+                          <View style={{ flex: 1 }}>
+                            <Typography
+                              variant="caption"
+                              style={{ color: '#94A3B8' }}
+                            >
+                              GUEST WI-FI NETWORK
+                            </Typography>
+                            <Typography
+                              variant="body"
+                              weight="bold"
+                              style={{ color: '#fff' }}
+                            >
+                              {wifiSsid ||
+                                `${booking.businessCategory || 'Host'}_Guest_WiFi`}
+                            </Typography>
+                            {fp?.checkInInstructions ? (
+                              <Typography
+                                variant="caption"
+                                style={{ color: '#CBD5E1', marginTop: 3 }}
+                              >
+                                {fp.checkInInstructions}
+                              </Typography>
+                            ) : null}
+                          </View>
+                          {wifiPassword ? (
+                            <TouchableOpacity
+                              activeOpacity={0.8}
+                              onPress={() =>
+                                copyCredential('Wi-Fi Password', wifiPassword)
+                              }
+                              style={styles.copySmallBtn}
+                            >
+                              <AppIcon name="wifi" size={13} color="#38BDF8" />
+                              <Typography
+                                variant="caption"
+                                weight="bold"
+                                style={{ color: '#38BDF8', marginLeft: 4 }}
+                              >
+                                Copy Key
+                              </Typography>
+                            </TouchableOpacity>
+                          ) : null}
+                        </View>
+                      </View>
+                    </>
+                  );
+                })()
               ) : (
                 /* LOCKED LUXURY VAULT FOR PENDING RESERVATIONS */
                 <View style={styles.lockedVaultContainer}>

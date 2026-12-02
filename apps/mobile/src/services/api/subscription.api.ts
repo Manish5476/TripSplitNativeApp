@@ -78,6 +78,6 @@ export const subscriptionApi = {
   },
 
   adminGetAuditLogs: async (limit = 25): Promise<ApiResponse<any[]>> => {
-    return apiClient.get('/admin/audit-logs', { params: { limit } });
+    return apiClient.get('/admin/plans/audit-logs', { params: { limit } });
   },
 };

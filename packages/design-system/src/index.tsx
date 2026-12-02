@@ -1,7 +1,6 @@
 import React, { createContext, useContext, useMemo, type PropsWithChildren } from 'react';
 import {
   useColorScheme,
-  Platform,
   Pressable,
   Text,
   View,

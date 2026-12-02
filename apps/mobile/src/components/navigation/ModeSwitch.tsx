@@ -13,6 +13,7 @@ import { useTheme } from '../../providers/ThemeProvider';
 import { useModeFlip } from './ModeSwitchContext';
 import AppIcon from '../common/AppIcon';
 import { haptics } from '../../utils/haptics';
+import { usePlatformFlags } from '../../hooks/usePlatformFlags';
 
 export interface ModeSwitchProps {
   compact?: boolean;
@@ -25,8 +26,13 @@ export interface ModeSwitchProps {
  */
 export function ModeSwitch({ compact = false, style }: ModeSwitchProps) {
   const theme = useTheme();
+  const { marketplaceEnabled } = usePlatformFlags();
   const { activeMode, hasVendorRole, isFlipping, switchModeWithFlip } =
     useModeFlip();
+
+  if (!marketplaceEnabled) {
+    return null;
+  }
 
   if (!hasVendorRole) {
     return (

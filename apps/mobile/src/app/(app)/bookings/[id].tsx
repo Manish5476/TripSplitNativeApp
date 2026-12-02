@@ -435,6 +435,46 @@ export default function BookingDetailScreen() {
               }
             />
 
+            {booking.tripId ? (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 8,
+                  paddingHorizontal: 12,
+                  paddingVertical: 9,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  backgroundColor: theme.colors.successBg,
+                  borderColor: theme.colors.successBorder,
+                  marginBottom: 12,
+                }}
+              >
+                <AppIcon
+                  name="check-circle"
+                  size={14}
+                  color={theme.colors.success}
+                />
+                <Typography
+                  variant="caption"
+                  weight="bold"
+                  style={{ color: theme.colors.success, flex: 1 }}
+                >
+                  Synced to TripSplit Itinerary
+                </Typography>
+                <Typography
+                  variant="caption"
+                  weight="bold"
+                  onPress={() =>
+                    router.push(`/(app)/trips/${booking.tripId}` as any)
+                  }
+                  style={{ color: theme.colors.primary }}
+                >
+                  View Trip →
+                </Typography>
+              </View>
+            ) : null}
+
             {/* 4. Luxury Boarding Pass & Itinerary Voucher */}
             <BookingVoucherPass booking={booking} />
 

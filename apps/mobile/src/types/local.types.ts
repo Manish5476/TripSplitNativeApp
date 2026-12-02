@@ -97,6 +97,8 @@ export interface BusinessService {
   totalInventory?: number;
   unit?: string;
   priceUnit?: string;
+  blueprintId?: string | null;
+  instantBook?: boolean;
   status?: ServiceStatus;
   isAvailable?: boolean;
   archivedAt?: string | null;
@@ -251,6 +253,205 @@ export interface Business {
   distanceKm?: number;
   priceMinor?: number;
   currency?: string;
+  blueprintId?: string | null;
+  kycState?: string | null;
+  organizationId?: string | null;
+  organization?: VendorOrganizationSummary | null;
+}
+
+export interface BlueprintFieldDef {
+  key: string;
+  label: string;
+  type: 'string' | 'number' | 'boolean' | 'enum' | 'date';
+  required?: boolean;
+  options?: string[];
+  min?: number;
+  max?: number;
+  unit?: string;
+}
+
+export interface BlueprintFormSchema {
+  fields: BlueprintFieldDef[];
+}
+
+export interface ServiceBlueprint {
+  id: string;
+  masterItemId: string;
+  masterItemSlug: string;
+  schedulingMode:
+    | 'DATE_RANGE'
+    | 'TIME_SLOT'
+    | 'ROUTE_DISPATCH'
+    | 'QUANTITY_ORDER'
+    | 'QUOTE_MILESTONE';
+  pricingModel:
+    | 'PER_DURATION'
+    | 'PER_PERSON_OR_UNIT'
+    | 'BASE_PLUS_DISTANCE'
+    | 'FLAT_PACKAGE'
+    | 'VENDOR_QUOTE';
+  fulfillmentMode:
+    'QR_CHECKIN' | 'OTP_START_END' | 'VAULT_UNLOCK' | 'DELIVERY_PROOF';
+  bookingFlowMode: 'INSTANT_BOOK' | 'REQUEST_TO_BOOK' | 'QUOTE_FIRST';
+  requiredKycDocs: string[];
+  vendorFormSchema: BlueprintFormSchema;
+  travelerFormSchema: BlueprintFormSchema;
+  cancellationDefault: string;
+  version: number;
+  isActive: boolean;
+}
+
+export interface VendorOrganizationSummary {
+  id: string;
+  slug: string;
+  displayName: string;
+  legalName?: string;
+  legalStatus: string;
+  aggregateRating: number;
+  totalVerifiedReviews: number;
+  yearsActive: number;
+}
+
+export interface VendorOrganizationPortfolio extends VendorOrganizationSummary {
+  regionCode: string;
+  logoUrl?: string | null;
+  bio?: string | null;
+  businessesCount: number;
+  businesses: Business[];
+}
+
+export interface ServiceTimeSlot {
+  id: string;
+  regionCode: string;
+  serviceId: string;
+  slotDate: string;
+  startTime: string;
+  endTime?: string | null;
+  totalSeats: number;
+  heldSeats: number;
+  bookedSeats: number;
+  availableSeats: number;
+  isBlocked: boolean;
+}
+
+export interface InventoryHold {
+  id: string;
+  regionCode: string;
+  businessId: string;
+  serviceId: string;
+  travelerUserId: string;
+  schedulingMode: string;
+  startAt: string;
+  endAt: string;
+  slotId?: string | null;
+  quantity: number;
+  status: 'ACTIVE' | 'COMMITTED' | 'EXPIRED' | 'RELEASED' | string;
+  expiresAt: string;
+}
+
+export interface FulfillmentPayload {
+  mode: 'VAULT_UNLOCK' | 'OTP_START_END' | 'QR_CHECKIN' | 'DELIVERY_PROOF';
+  vaultPin?: string;
+  wifiSsid?: string | null;
+  wifiPassword?: string | null;
+  exactAddress?: string | null;
+  checkInInstructions?: string;
+  rideStartOtp?: string;
+  vehiclePlate?: string | null;
+  vehicleModel?: string | null;
+  driverName?: string | null;
+  driverPhone?: string | null;
+  qrReference?: string;
+  meetingPoint?: string | null;
+  checkInWindow?: string;
+  reference?: string;
+  instructions?: string;
+}
+
+export interface BookingCheckoutResult {
+  bookingPayment: {
+    id: string;
+    paymentMode: 'ONLINE_ESCROW' | 'PAY_AT_HOST';
+    provider: string;
+    providerOrderId?: string | null;
+    grossAmountMinor: number;
+    currency: string;
+    status: string;
+  };
+  reservation?: Reservation | null;
+  orderId?: string | null;
+  transferId?: string | null;
+  keyId?: string;
+  amountMinor?: number;
+  currency?: string;
+  paymentMode: 'ONLINE_ESCROW' | 'PAY_AT_HOST';
+  requiresGatewayCheckout: boolean;
+  deduplicated?: boolean;
+}
+
+export interface VendorWalletSummary {
+  vendorAccountId: string;
+  currency: string;
+  walletBalanceMinor: string;
+  pendingEscrowMinor: string;
+  razorpayLinkedAccountId?: string | null;
+  kycStatus?: string;
+  isVerified: boolean;
+  recentPayoutBatches: Array<{
+    id: string;
+    totalAmountMinor: string;
+    currency: string;
+    status: string;
+    processedAt?: string | null;
+    createdAt: string;
+  }>;
+}
+
+export interface VendorWalletLedgerEntry {
+  id: string;
+  entryType: string;
+  bucket: string;
+  amountMinor: string;
+  balanceAfterMinor: string;
+  currency: string;
+  bookingPaymentId?: string | null;
+  reservationId?: string | null;
+  metadata?: Record<string, any> | null;
+  createdAt: string;
+}
+
+export interface VendorGstStatement {
+  vendorAccountId: string;
+  currency: string;
+  totals: {
+    bookingsCount: number;
+    grossVolumeMinor: string;
+    platformFeeTotalMinor: string;
+    taxTotalMinor: string;
+    hostNetTotalMinor: string;
+  };
+  sacSummary: Array<{
+    sacHsnCode: string;
+    count: number;
+    grossMinor: string;
+    platformFeeMinor: string;
+    taxMinor: string;
+    hostNetMinor: string;
+  }>;
+  lineItems: Array<{
+    bookingPaymentId: string;
+    bookingReference?: string | null;
+    businessId: string;
+    businessName?: string | null;
+    sacHsnCode: string;
+    paymentMode: string;
+    currency: string;
+    grossAmountMinor: string;
+    platformFeeMinor: string;
+    taxMinor: string;
+    hostReceivesMinor: string;
+    capturedAt: string;
+  }>;
 }
 
 export interface BookingPriceBreakdown {
@@ -264,6 +465,14 @@ export interface BookingPriceBreakdown {
   discountMinor: number;
   totalMinor: number;
   currency: string;
+  platformFeeMinor?: number;
+  commissionMinor?: number;
+  convenienceFeeMinor?: number;
+  gatewayFeeMinor?: number;
+  hostReceivesMinor?: number;
+  travelerPaysMinor?: number;
+  feeRuleId?: string;
+  sacHsnCode?: string;
 }
 
 export interface BookingStatusHistoryEntry {
@@ -332,6 +541,13 @@ export interface BookingRequest {
     tripId?: string;
   };
   reservation?: Reservation;
+  holdId?: string | null;
+  tripId?: string | null;
+  paymentMode?: 'ONLINE_ESCROW' | 'PAY_AT_HOST' | string;
+  fulfillmentMode?: string | null;
+  fulfillmentPayload?: FulfillmentPayload | null;
+  customInputs?: Record<string, any> | null;
+  blueprintSnapshot?: Partial<ServiceBlueprint> | null;
   rejectionReason?: string;
   reason?: string;
   confirmedAt?: string;
@@ -533,6 +749,10 @@ export interface VendorPayoutAccount {
   bankName?: string | null;
   accountNumberLast4?: string | null;
   ifscCode?: string | null;
+  razorpayLinkedAccountId?: string | null;
+  kycStatus?: string;
+  walletBalanceMinor?: string;
+  pendingEscrowMinor?: string;
   payoutSchedule: 'daily' | 'weekly' | 'monthly' | string;
   isVerified: boolean;
   createdAt?: string;
@@ -561,6 +781,8 @@ export interface VendorPayoutsResponse {
     upcomingConfirmedMinor: number;
     upcomingCount: number;
     monthEarningsMinor: number;
+    walletBalanceMinor?: string;
+    pendingEscrowMinor?: string;
   };
   recentSettlements: VendorPayoutSettlementItem[];
 }

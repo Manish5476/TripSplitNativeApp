@@ -109,7 +109,17 @@ export default function PlansScreen() {
         return;
       }
 
-      // 3. Sandbox / Mock / Dev auto-completion
+      // 3. Sandbox / Mock / Dev auto-completion (disabled in release builds)
+      if (!__DEV__) {
+        setIsProcessingCheckout(false);
+        setCheckoutPlan(null);
+        appAlert(
+          'Checkout Unavailable',
+          'Live payment gateway is not configured for this build yet.',
+        );
+        return;
+      }
+
       await subscriptionApi.simulatePurchase(checkoutPlan.key);
       await refetchEntitlements();
       haptics.success();

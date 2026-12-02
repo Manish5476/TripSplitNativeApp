@@ -1,0 +1,6 @@
+appId: com.wakeru.tripsplit
+flows:
+  - 01-login.yaml
+  - 02-trip-expense-offline-sync.yaml
+  - 03-settlement.yaml
+  - 04-vendor-switch.yaml

@@ -30,7 +30,7 @@ loadEnv();
 
 const BOT_TOKEN =
   process.env.TELEGRAM_BOT_TOKEN || '8916221005:AAHD_hZiXtRe3Oo99BnXLkkOGSQPYV7e2y4';
-let CHAT_ID = process.env.TELEGRAM_CHAT_ID;
+let CHAT_ID = process.env.TELEGRAM_CHANNEL_ID || process.env.TELEGRAM_CHAT_ID || '895863447';
 
 // Parse CLI Arguments
 const args = process.argv.slice(2);
@@ -260,7 +260,8 @@ async function main() {
   // Generate or Resolve File Path
   let reportPath = customFile;
   const isDocx = reportPath && reportPath.toLowerCase().endsWith('.docx');
-  const ext = isDocx ? 'docx' : fileFormat === 'md' ? 'md' : 'txt';
+  const isMd = reportPath && reportPath.toLowerCase().endsWith('.md');
+  const ext = isDocx ? 'docx' : isMd || fileFormat === 'md' ? 'md' : 'txt';
   const mimeType = isDocx
     ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
     : ext === 'md'
@@ -301,17 +302,21 @@ async function main() {
     ? 'Microsoft Word Specification Document (.docx)'
     : `Notion-styled report file (.${ext})`;
 
-  let caption = `${icon} <b>TripSplit Vendor Module Specification</b>\n`;
+  let caption = `${icon} <b>${escapeHtml(title)}</b>\n`;
   caption += `━━━━━━━━━━━━━━━━━━━━━\n`;
-  caption += `📋 <b>Document:</b> ${escapeHtml(title)}\n`;
+  caption += `📋 <b>File:</b> ${escapeHtml(path.basename(reportPath))}\n`;
   caption += `⚡ <b>Status:</b> <b>${escapeHtml(status)}</b>\n`;
   caption += `🕒 <b>Time:</b> ${date} at ${time}\n`;
-  caption += `📁 <b>Changes:</b> ${gitData.lines.length} files (${gitData.modified.length} mod, ${gitData.added.length} new)\n`;
+  if (sendGitChanges) {
+    caption += `📁 <b>Changes:</b> ${gitData.lines.length} files (${gitData.modified.length} mod, ${gitData.added.length} new)\n`;
+  }
   caption += `📄 <i>Attached ${docTypeName}</i>`;
 
   console.log(`[Telegram] Sending ${docTypeName} to chat ${CHAT_ID}...`);
-  await sendTelegramDocument(reportPath, caption, mimeType);
-  console.log(`[Telegram] ${docTypeName} delivered successfully to your Telegram!`);
+  const sent = await sendTelegramDocument(reportPath, caption, mimeType);
+  console.log(
+    `[Telegram] ${docTypeName} delivered successfully! Message ID: ${sent?.result?.message_id}`,
+  );
 }
 
 main().catch((err) => {

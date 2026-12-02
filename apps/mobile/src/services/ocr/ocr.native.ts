@@ -1,4 +1,5 @@
 // src/services/ocr/ocr.native.ts
+import { NativeModules } from 'react-native';
 import axios from 'axios';
 import RNFS from 'react-native-fs';
 import { IOcrService } from './ocr.interface';
@@ -21,19 +22,16 @@ export class NativeOcrService implements IOcrService {
       };
     }
 
-    // 1. Attempt on-device ML Kit OCR if native binary is present
+    // 1. Attempt on-device ML Kit OCR only when native module is registered
     try {
-      // Dynamic require to prevent bundling failure if not installed
-      // eslint-disable-next-line @typescript-eslint/no-var-requires
-      const mlkitOcr = require('rn-mlkit-ocr');
-      const recognizeFn =
-        mlkitOcr.recognizeText || mlkitOcr.default?.recognizeText;
+      const mlkitOcr = (NativeModules as Record<string, any>)?.MlkitOcr;
+      const recognizeFn = mlkitOcr?.recognizeText || mlkitOcr?.detectFromUri;
 
       if (typeof recognizeFn === 'function') {
         const nativeResult = await recognizeFn(imageUri, 'latin');
         const processingTimeMs = Date.now() - startTime;
 
-        const blocks: OcrBlock[] = (nativeResult.blocks || []).map(
+        const blocks: OcrBlock[] = (nativeResult?.blocks || []).map(
           (b: any) => ({
             text: b.text || '',
             frame: b.frame
@@ -70,7 +68,7 @@ export class NativeOcrService implements IOcrService {
         );
 
         const fullText =
-          nativeResult.text || blocks.map(b => b.text).join('\n');
+          nativeResult?.text || blocks.map(b => b.text).join('\n');
         if (fullText.trim().length > 0) {
           return {
             text: fullText,
@@ -82,25 +80,28 @@ export class NativeOcrService implements IOcrService {
         }
       }
     } catch {
-      // ML Kit native module not bundled; proceed directly to free OCR cloud engine
+      // ML Kit native module not linked; fall back cleanly
     }
 
-    // 2. Free OCR Engine (OCR Space free tier with on-device base64 encoding)
+    // 2. Optional OCR.space cloud fallback only when explicit API key is configured via env
     try {
+      const configuredOcrKey = process.env.EXPO_PUBLIC_OCR_SPACE_API_KEY;
       let base64Data = '';
-      if (imageUri.startsWith('data:image')) {
-        base64Data = imageUri;
-      } else {
-        const filePath = imageUri.replace(/^file:\/\//, '');
-        const exists = await RNFS.exists(filePath).catch(() => false);
-        if (exists) {
-          const rawBase64 = await RNFS.readFile(filePath, 'base64');
-          base64Data = `data:image/jpeg;base64,${rawBase64}`;
+      if (configuredOcrKey) {
+        if (imageUri.startsWith('data:image')) {
+          base64Data = imageUri;
+        } else {
+          const filePath = imageUri.replace(/^file:\/\//, '');
+          const exists = await RNFS.exists(filePath).catch(() => false);
+          if (exists) {
+            const rawBase64 = await RNFS.readFile(filePath, 'base64');
+            base64Data = `data:image/jpeg;base64,${rawBase64}`;
+          }
         }
       }
 
-      if (base64Data) {
-        const apiKeys = ['K88726224388957', 'helloworld'];
+      if (base64Data && configuredOcrKey) {
+        const apiKeys = [configuredOcrKey];
         for (const apiKey of apiKeys) {
           try {
             const params = new URLSearchParams();

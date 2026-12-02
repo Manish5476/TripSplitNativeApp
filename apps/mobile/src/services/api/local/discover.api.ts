@@ -9,6 +9,10 @@ import {
   Reservation,
   BusinessConversation,
   BusinessMessage,
+  VendorOrganizationPortfolio,
+  ServiceTimeSlot,
+  InventoryHold,
+  BookingCheckoutResult,
 } from '../../../types/local.types';
 
 export const localDiscoverApi = {
@@ -53,6 +57,61 @@ export const localDiscoverApi = {
   getBusinessDetail: (id: string) =>
     apiClient.get<{ success: boolean; data: Business }>(
       `/discover/businesses/${id}`,
+    ),
+
+  getOrganizationPortfolio: (slug: string) =>
+    apiClient.get<{ success: boolean; data: VendorOrganizationPortfolio }>(
+      `/discover/org/${encodeURIComponent(slug)}`,
+    ),
+
+  getServiceTimeSlots: (
+    serviceId: string,
+    params?: { from?: string; to?: string },
+  ) =>
+    apiClient.get<{ success: boolean; data: ServiceTimeSlot[] }>(
+      `/discover/services/${serviceId}/time-slots`,
+      params ? { params } : undefined,
+    ),
+
+  createServiceHold: (
+    serviceId: string,
+    payload: {
+      businessId?: string;
+      schedulingMode?: string;
+      startAt: string;
+      endAt: string;
+      slotId?: string;
+      quantity?: number;
+      ttlMinutes?: number;
+      idempotencyKey?: string;
+    },
+  ) =>
+    apiClient.post<{ success: boolean; data: InventoryHold }>(
+      `/discover/services/${serviceId}/holds`,
+      payload,
+      payload.idempotencyKey
+        ? { headers: { 'Idempotency-Key': payload.idempotencyKey } }
+        : undefined,
+    ),
+
+  releaseServiceHold: (holdId: string) =>
+    apiClient.delete<{ success: boolean; data?: InventoryHold }>(
+      `/discover/holds/${holdId}`,
+    ),
+
+  checkoutBooking: (
+    bookingRequestId: string,
+    payload: {
+      paymentMode: 'ONLINE_ESCROW' | 'PAY_AT_HOST';
+      idempotencyKey?: string;
+    },
+  ) =>
+    apiClient.post<{ success: boolean; data: BookingCheckoutResult }>(
+      `/discover/bookings/${bookingRequestId}/checkout`,
+      payload,
+      payload.idempotencyKey
+        ? { headers: { 'Idempotency-Key': payload.idempotencyKey } }
+        : undefined,
     ),
 
   getBusinessServices: (id: string) =>
@@ -126,6 +185,10 @@ export const localDiscoverApi = {
       tripId?: string;
       notes?: string;
       idempotencyKey?: string;
+      holdId?: string;
+      blueprintId?: string;
+      paymentMode?: 'ONLINE_ESCROW' | 'PAY_AT_HOST';
+      customInputs?: Record<string, unknown>;
     },
   ) => {
     const cleanBody: Record<string, any> = {
@@ -138,6 +201,10 @@ export const localDiscoverApi = {
     if (payload.checkOutDate) cleanBody.checkOutDate = payload.checkOutDate;
     if (payload.tripId) cleanBody.tripId = payload.tripId;
     if (payload.notes) cleanBody.notes = payload.notes;
+    if (payload.holdId) cleanBody.holdId = payload.holdId;
+    if (payload.blueprintId) cleanBody.blueprintId = payload.blueprintId;
+    if (payload.paymentMode) cleanBody.paymentMode = payload.paymentMode;
+    if (payload.customInputs) cleanBody.customInputs = payload.customInputs;
     if (payload.idempotencyKey)
       cleanBody.idempotencyKey = payload.idempotencyKey;
 
@@ -197,10 +264,32 @@ export const localDiscoverApi = {
       { reason },
     ),
 
-  recordAdEvent: (campaignId: string, type: 'impression' | 'click') =>
+  recordAdEvent: (
+    campaignId: string,
+    type: 'impression' | 'click' | 'view' | 'business_view',
+    meta?: {
+      businessId?: string;
+      placement?:
+        | 'trip_local_feed'
+        | 'trip_local_map'
+        | 'trip_destination_page'
+        | 'sponsored_business_card'
+        | 'analytics_sponsor'
+        | 'discovery_page'
+        | 'organic';
+      sessionId?: string;
+      servingToken?: string;
+      tripContext?: string;
+    },
+  ) =>
     apiClient.post<{ success: boolean }>('/discover/events', {
+      eventType: type,
+      placement: meta?.placement || 'discovery_page',
+      businessId: meta?.businessId || campaignId,
       campaignId,
-      type,
+      sessionId: meta?.sessionId,
+      servingToken: meta?.servingToken,
+      tripContext: meta?.tripContext,
     }),
 
   getEligibleCampaigns: (category?: string, city?: string) =>

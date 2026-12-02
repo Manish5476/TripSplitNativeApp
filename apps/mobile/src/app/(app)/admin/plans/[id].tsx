@@ -22,6 +22,111 @@ import { IPlanInput, ILimitConfig } from '../../../../types/subscription.types';
 import { appAlert, showConfirmDialog } from '../../../../utils/dialog';
 import { haptics } from '../../../../utils/haptics';
 
+interface CapabilityCatalogItem {
+  key: string;
+  label: string;
+  unit?: string;
+  description: string;
+  enforced: boolean;
+}
+
+export const ENFORCED_LIMIT_CATALOG: CapabilityCatalogItem[] = [
+  {
+    key: 'trips',
+    label: 'Active Trips Limit',
+    unit: 'trips per account',
+    description: 'Live enforced on Trip Creation',
+    enforced: true,
+  },
+  {
+    key: 'peoplePerTrip',
+    label: 'Members Per Trip',
+    unit: 'travelers per trip',
+    description: 'Live enforced on Invites, Join & Member Add',
+    enforced: true,
+  },
+  {
+    key: 'stopsPerTrip',
+    label: 'Itinerary Stops Per Trip',
+    unit: 'stops per itinerary',
+    description: 'Live enforced when adding Trip Stops',
+    enforced: true,
+  },
+  {
+    key: 'expensesPerTrip',
+    label: 'Expenses Per Trip',
+    unit: 'expenses per trip',
+    description: 'Live enforced when creating Trip Expenses',
+    enforced: true,
+  },
+  {
+    key: 'monthlyReceiptOCR',
+    label: 'Monthly Receipt Scans',
+    unit: 'scans per month',
+    description: 'Live enforced on Receipt OCR Uploads',
+    enforced: true,
+  },
+  {
+    key: 'monthlyExports',
+    label: 'Monthly Data Exports',
+    unit: 'exports per month',
+    description: 'Live enforced on CSV/JSON Exports',
+    enforced: true,
+  },
+];
+
+export const ENFORCED_FEATURE_CATALOG: CapabilityCatalogItem[] = [
+  {
+    key: 'trip_creation',
+    label: 'Allow Trip Creation',
+    description: 'Live enforced on Trip Creation',
+    enforced: true,
+  },
+  {
+    key: 'advanced_analytics',
+    label: 'Trip & Spend Analytics',
+    description: 'Live enforced on Analytics Routes',
+    enforced: true,
+  },
+  {
+    key: 'receipt_ocr',
+    label: 'Receipt OCR Scanning',
+    description: 'Live enforced on Receipt OCR Uploads',
+    enforced: true,
+  },
+  {
+    key: 'expense_export',
+    label: 'CSV / Data Export',
+    description: 'Live enforced on Data Export',
+    enforced: true,
+  },
+  {
+    key: 'recurring_expenses',
+    label: 'Recurring Expenses',
+    description: 'Live enforced on Repeating Trip Expenses',
+    enforced: true,
+  },
+  {
+    key: 'custom_trip_cover',
+    label: 'Custom Trip Cover (Tag)',
+    description: 'Tier display badge (not route-gated)',
+    enforced: false,
+  },
+  {
+    key: 'priority_support',
+    label: 'Priority Support (Tag)',
+    description: 'Tier display badge (not route-gated)',
+    enforced: false,
+  },
+];
+
+const LIMIT_CATALOG_MAP = new Map(
+  ENFORCED_LIMIT_CATALOG.map(item => [item.key, item]),
+);
+const FEATURE_CATALOG_MAP = new Map(
+  ENFORCED_FEATURE_CATALOG.map(item => [item.key, item]),
+);
+
 export default function AdminPlanEditorScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const isNew = id === 'new';
@@ -129,9 +234,32 @@ export default function AdminPlanEditorScreen() {
     },
   });
 
+  const availableLimits = ENFORCED_LIMIT_CATALOG.filter(
+    item => !Object.prototype.hasOwnProperty.call(limits, item.key),
+  );
+  const availableFeatures = ENFORCED_FEATURE_CATALOG.filter(
+    item =>
+      item.enforced &&
+      !Object.prototype.hasOwnProperty.call(features, item.key),
+  );
+
   const handleSave = () => {
     if (!key.trim() || !name.trim()) {
       appAlert('Validation Error', 'Plan key and name are required.');
+      return;
+    }
+
+    const unsupportedLimits = Object.keys(limits).filter(
+      k => !LIMIT_CATALOG_MAP.has(k),
+    );
+    const unsupportedFeatures = Object.keys(features).filter(
+      k => !FEATURE_CATALOG_MAP.has(k),
+    );
+    if (unsupportedLimits.length > 0 || unsupportedFeatures.length > 0) {
+      appAlert(
+        'Remove Inert Keys First',
+        `Unrecognized keys do not enforce anything (${[...unsupportedLimits, ...unsupportedFeatures].join(', ')}). Please delete them before saving.`,
+      );
       return;
     }
 
@@ -195,14 +323,15 @@ export default function AdminPlanEditorScreen() {
   };
 
   const handleAddCustomLimit = () => {
-    if (!newLimitKey.trim()) return;
-    const sanitized = newLimitKey.trim();
+    const selectedKey = newLimitKey || availableLimits[0]?.key || '';
+    const catalogItem = LIMIT_CATALOG_MAP.get(selectedKey);
+    if (!catalogItem) return;
     setLimits(prev => ({
       ...prev,
-      [sanitized]: {
+      [catalogItem.key]: {
         value: parseInt(newLimitVal) || 0,
         unlimited: false,
-        unit: 'units',
+        unit: catalogItem.unit || 'units',
       },
     }));
     setNewLimitKey('');
@@ -227,11 +356,12 @@ export default function AdminPlanEditorScreen() {
   };
 
   const handleAddCustomFeature = () => {
-    if (!newFeatureKey.trim()) return;
-    const sanitized = newFeatureKey.trim().toLowerCase().replace(/\s+/g, '_');
+    const selectedKey = newFeatureKey || availableFeatures[0]?.key || '';
+    const catalogItem = FEATURE_CATALOG_MAP.get(selectedKey);
+    if (!catalogItem) return;
     setFeatures(prev => ({
       ...prev,
-      [sanitized]: true,
+      [catalogItem.key]: true,
     }));
     setNewFeatureKey('');
     setShowAddFeature(false);
@@ -520,129 +650,181 @@ export default function AdminPlanEditorScreen() {
             </Pressable>
           </View>
 
-          {/* Add Limit Mini-form */}
+          {/* Add Enforced Trip Limit Picker */}
           {showAddLimit && (
             <View
               style={[
-                styles.addInlineBox,
+                styles.pickerPanel,
                 { backgroundColor: 'rgba(150,150,150,0.08)' },
               ]}
             >
-              <TextInput
-                value={newLimitKey}
-                onChangeText={setNewLimitKey}
-                placeholder="Limit key (e.g. storageMb)"
-                placeholderTextColor={theme.colors.textTertiary}
-                style={[styles.inputSmall, { color: theme.colors.textPrimary }]}
-              />
-              <TextInput
-                value={newLimitVal}
-                onChangeText={setNewLimitVal}
-                keyboardType="numeric"
-                placeholder="Amount"
-                placeholderTextColor={theme.colors.textTertiary}
-                style={[
-                  styles.inputSmall,
-                  { width: 80, color: theme.colors.textPrimary },
-                ]}
-              />
-              <Pressable
-                onPress={handleAddCustomLimit}
-                style={[
-                  styles.confirmBtnSmall,
-                  { backgroundColor: theme.colors.primary },
-                ]}
-              >
-                <Text style={styles.confirmBtnSmallText}>Add</Text>
-              </Pressable>
+              {availableLimits.length === 0 ? (
+                <Text
+                  style={[
+                    styles.limitUnitText,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  All 6 live-enforced trip limits are already configured on this
+                  plan.
+                </Text>
+              ) : (
+                <>
+                  <View style={styles.chipPickerWrap}>
+                    {availableLimits.map(item => {
+                      const active =
+                        (newLimitKey || availableLimits[0]?.key) === item.key;
+                      return (
+                        <Pressable
+                          key={item.key}
+                          onPress={() => setNewLimitKey(item.key)}
+                          style={[
+                            styles.catalogChip,
+                            {
+                              borderColor: active
+                                ? theme.colors.primary
+                                : theme.colors.borderLight,
+                              backgroundColor: active
+                                ? `${theme.colors.primary}22`
+                                : 'transparent',
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.catalogChipText,
+                              {
+                                color: active
+                                  ? theme.colors.primary
+                                  : theme.colors.textPrimary,
+                              },
+                            ]}
+                          >
+                            {item.label} ({item.key})
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  <View style={styles.addInlineBox}>
+                    <TextInput
+                      value={newLimitVal}
+                      onChangeText={setNewLimitVal}
+                      keyboardType="numeric"
+                      placeholder="Amount"
+                      placeholderTextColor={theme.colors.textTertiary}
+                      style={[
+                        styles.inputSmall,
+                        { flex: 1, color: theme.colors.textPrimary },
+                      ]}
+                    />
+                    <Pressable
+                      onPress={handleAddCustomLimit}
+                      style={[
+                        styles.confirmBtnSmall,
+                        { backgroundColor: theme.colors.primary },
+                      ]}
+                    >
+                      <Text style={styles.confirmBtnSmallText}>Add Limit</Text>
+                    </Pressable>
+                  </View>
+                </>
+              )}
             </View>
           )}
 
           <View style={styles.limitsList}>
-            {Object.entries(limits).map(([limitKey, cfg]) => (
-              <View
-                key={limitKey}
-                style={[
-                  styles.limitRow,
-                  { borderBottomColor: theme.colors.borderLight },
-                ]}
-              >
-                <View style={styles.limitInfo}>
-                  <Text
-                    style={[
-                      styles.limitKeyText,
-                      { color: theme.colors.textPrimary },
-                    ]}
-                  >
-                    {limitKey}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.limitUnitText,
-                      { color: theme.colors.textTertiary },
-                    ]}
-                  >
-                    {cfg.unlimited
-                      ? 'Explicitly Unlimited'
-                      : `${cfg.value} allowance`}
-                  </Text>
-                </View>
-
-                <View style={styles.limitControls}>
-                  {!cfg.unlimited && (
-                    <TextInput
-                      value={String(cfg.value ?? 0)}
-                      onChangeText={val =>
-                        handleUpdateLimitValue(limitKey, val)
-                      }
-                      keyboardType="numeric"
-                      style={[
-                        styles.limitInput,
-                        {
-                          color: theme.colors.textPrimary,
-                          borderColor: theme.colors.borderLight,
-                        },
-                      ]}
-                    />
-                  )}
-
-                  <Pressable
-                    onPress={() => handleToggleUnlimited(limitKey)}
-                    style={[
-                      styles.unlimitedChip,
-                      cfg.unlimited && {
-                        backgroundColor: theme.colors.success,
-                      },
-                      { borderColor: theme.colors.borderLight },
-                    ]}
-                  >
+            {Object.entries(limits).map(([limitKey, cfg]) => {
+              const meta = LIMIT_CATALOG_MAP.get(limitKey);
+              return (
+                <View
+                  key={limitKey}
+                  style={[
+                    styles.limitRow,
+                    { borderBottomColor: theme.colors.borderLight },
+                  ]}
+                >
+                  <View style={styles.limitInfo}>
                     <Text
                       style={[
-                        styles.unlimitedChipText,
+                        styles.limitKeyText,
+                        { color: theme.colors.textPrimary },
+                      ]}
+                    >
+                      {meta ? `${meta.label} (${limitKey})` : limitKey}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.limitUnitText,
                         {
-                          color: cfg.unlimited
-                            ? '#FFF'
-                            : theme.colors.textSecondary,
+                          color: meta
+                            ? theme.colors.success
+                            : theme.colors.danger,
                         },
                       ]}
                     >
-                      {cfg.unlimited ? '∞ Unlimited' : 'Capped'}
+                      {meta
+                        ? `${meta.description} • ${cfg.unlimited ? 'Unlimited' : `${cfg.value} ${meta.unit || ''}`}`
+                        : 'Not enforced (unknown key — delete before saving)'}
                     </Text>
-                  </Pressable>
+                  </View>
 
-                  <Pressable
-                    onPress={() => handleDeleteLimit(limitKey)}
-                    hitSlop={10}
-                  >
-                    <AppIcon
-                      name="trash-2"
-                      size={15}
-                      color={theme.colors.danger}
-                    />
-                  </Pressable>
+                  <View style={styles.limitControls}>
+                    {!cfg.unlimited && (
+                      <TextInput
+                        value={String(cfg.value ?? 0)}
+                        onChangeText={val =>
+                          handleUpdateLimitValue(limitKey, val)
+                        }
+                        keyboardType="numeric"
+                        style={[
+                          styles.limitInput,
+                          {
+                            color: theme.colors.textPrimary,
+                            borderColor: theme.colors.borderLight,
+                          },
+                        ]}
+                      />
+                    )}
+
+                    <Pressable
+                      onPress={() => handleToggleUnlimited(limitKey)}
+                      style={[
+                        styles.unlimitedChip,
+                        cfg.unlimited && {
+                          backgroundColor: theme.colors.success,
+                        },
+                        { borderColor: theme.colors.borderLight },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.unlimitedChipText,
+                          {
+                            color: cfg.unlimited
+                              ? '#FFF'
+                              : theme.colors.textSecondary,
+                          },
+                        ]}
+                      >
+                        {cfg.unlimited ? '∞ Unlimited' : 'Capped'}
+                      </Text>
+                    </Pressable>
+
+                    <Pressable
+                      onPress={() => handleDeleteLimit(limitKey)}
+                      hitSlop={10}
+                    >
+                      <AppIcon
+                        name="trash-2"
+                        size={15}
+                        color={theme.colors.danger}
+                      />
+                    </Pressable>
+                  </View>
                 </View>
-              </View>
-            ))}
+              );
+            })}
           </View>
         </GlassCard>
 
@@ -689,92 +871,141 @@ export default function AdminPlanEditorScreen() {
             </Pressable>
           </View>
 
-          {/* Add Feature Mini-form */}
+          {/* Add Enforced Feature Picker */}
           {showAddFeature && (
             <View
               style={[
-                styles.addInlineBox,
+                styles.pickerPanel,
                 { backgroundColor: 'rgba(150,150,150,0.08)' },
               ]}
             >
-              <TextInput
-                value={newFeatureKey}
-                onChangeText={setNewFeatureKey}
-                placeholder="Feature key (e.g. offline_mode)"
-                placeholderTextColor={theme.colors.textTertiary}
-                style={[
-                  styles.inputSmall,
-                  { flex: 1, color: theme.colors.textPrimary },
-                ]}
-              />
-              <Pressable
-                onPress={handleAddCustomFeature}
-                style={[
-                  styles.confirmBtnSmall,
-                  { backgroundColor: theme.colors.primary },
-                ]}
-              >
-                <Text style={styles.confirmBtnSmallText}>Add</Text>
-              </Pressable>
+              {availableFeatures.length === 0 ? (
+                <Text
+                  style={[
+                    styles.limitUnitText,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  All live-enforced features are already configured on this
+                  plan.
+                </Text>
+              ) : (
+                <>
+                  <View style={styles.chipPickerWrap}>
+                    {availableFeatures.map(item => {
+                      const active =
+                        (newFeatureKey || availableFeatures[0]?.key) ===
+                        item.key;
+                      return (
+                        <Pressable
+                          key={item.key}
+                          onPress={() => setNewFeatureKey(item.key)}
+                          style={[
+                            styles.catalogChip,
+                            {
+                              borderColor: active
+                                ? theme.colors.primary
+                                : theme.colors.borderLight,
+                              backgroundColor: active
+                                ? `${theme.colors.primary}22`
+                                : 'transparent',
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.catalogChipText,
+                              {
+                                color: active
+                                  ? theme.colors.primary
+                                  : theme.colors.textPrimary,
+                              },
+                            ]}
+                          >
+                            {item.label} ({item.key})
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  <Pressable
+                    onPress={handleAddCustomFeature}
+                    style={[
+                      styles.confirmBtnSmall,
+                      {
+                        backgroundColor: theme.colors.primary,
+                        alignSelf: 'flex-end',
+                      },
+                    ]}
+                  >
+                    <Text style={styles.confirmBtnSmallText}>Add Feature</Text>
+                  </Pressable>
+                </>
+              )}
             </View>
           )}
 
           <View style={styles.featuresList}>
-            {Object.entries(features).map(([featKey, isEnabled]) => (
-              <View
-                key={featKey}
-                style={[
-                  styles.featureRow,
-                  { borderBottomColor: theme.colors.borderLight },
-                ]}
-              >
-                <View style={styles.featureInfo}>
-                  <Text
-                    style={[
-                      styles.featureKeyText,
-                      { color: theme.colors.textPrimary },
-                    ]}
-                  >
-                    {featKey}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.featureStatusText,
-                      {
-                        color: isEnabled
-                          ? theme.colors.success
-                          : theme.colors.textTertiary,
-                      },
-                    ]}
-                  >
-                    {isEnabled
-                      ? 'Enabled for subscribers'
-                      : 'Disabled / locked'}
-                  </Text>
-                </View>
+            {Object.entries(features).map(([featKey, isEnabled]) => {
+              const meta = FEATURE_CATALOG_MAP.get(featKey);
+              return (
+                <View
+                  key={featKey}
+                  style={[
+                    styles.featureRow,
+                    { borderBottomColor: theme.colors.borderLight },
+                  ]}
+                >
+                  <View style={styles.featureInfo}>
+                    <Text
+                      style={[
+                        styles.featureKeyText,
+                        { color: theme.colors.textPrimary },
+                      ]}
+                    >
+                      {meta ? `${meta.label} (${featKey})` : featKey}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.featureStatusText,
+                        {
+                          color: !meta
+                            ? theme.colors.danger
+                            : isEnabled
+                              ? theme.colors.success
+                              : theme.colors.textTertiary,
+                        },
+                      ]}
+                    >
+                      {!meta
+                        ? 'Not enforced (unknown key — delete before saving)'
+                        : `${meta.description} • ${isEnabled ? 'Enabled' : 'Locked'}`}
+                    </Text>
+                  </View>
 
-                <View style={styles.featureControls}>
-                  <Switch
-                    value={isEnabled}
-                    onValueChange={() => handleToggleFeature(featKey)}
-                    trackColor={{
-                      false: '#767577',
-                      true: theme.colors.primary,
-                    }}
-                  />
-                  <Pressable
-                    onPress={() => handleDeleteFeature(featKey)}
-                    hitSlop={10}
-                  >
-                    <AppIcon
-                      name="trash-2"
-                      size={15}
-                      color={theme.colors.danger}
+                  <View style={styles.featureControls}>
+                    <Switch
+                      value={isEnabled}
+                      onValueChange={() => handleToggleFeature(featKey)}
+                      trackColor={{
+                        false: '#767577',
+                        true: theme.colors.primary,
+                      }}
                     />
-                  </Pressable>
+                    <Pressable
+                      onPress={() => handleDeleteFeature(featKey)}
+                      hitSlop={10}
+                    >
+                      <AppIcon
+                        name="trash-2"
+                        size={15}
+                        color={theme.colors.danger}
+                      />
+                    </Pressable>
+                  </View>
                 </View>
-              </View>
-            ))}
+              );
+            })}
           </View>
         </GlassCard>
       </ScrollView>
@@ -914,6 +1145,26 @@ const styles = StyleSheet.create({
     gap: 8,
     padding: 10,
     borderRadius: 12,
+  },
+  pickerPanel: {
+    padding: 10,
+    borderRadius: 12,
+    gap: 10,
+  },
+  chipPickerWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  catalogChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  catalogChipText: {
+    fontSize: 11.5,
+    fontWeight: '700',
   },
   inputSmall: {
     borderRadius: 8,

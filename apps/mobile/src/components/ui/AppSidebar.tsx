@@ -22,6 +22,7 @@ import {
 import { useUnreadCount } from '../../hooks';
 import { useUserJourneyState } from '../../hooks/useUserJourneyState';
 import { useModeFlip } from '../navigation/ModeSwitchContext';
+import { usePlatformFlags } from '../../hooks/usePlatformFlags';
 import AppIcon from '../common/AppIcon';
 import { radius, typeScale } from '@tripsplit/design-system';
 
@@ -1168,16 +1169,31 @@ export function AppSidebar({
   const activeMode = getUserActiveMode(user);
   const hasVendorRole = roles.includes('vendor');
   const isAdmin = isAdminUser(user);
+  const { marketplaceEnabled } = usePlatformFlags();
   const lowerPath = pathname.toLowerCase();
   const isBusinessMode =
-    activeMode === 'vendor' ||
-    lowerPath.includes('vendor') ||
-    lowerPath.includes('business');
+    marketplaceEnabled &&
+    (activeMode === 'vendor' ||
+      lowerPath.includes('vendor') ||
+      lowerPath.includes('business'));
   const primaryItems = isBusinessMode ? BUSINESS_PRIMARY : PRIMARY;
   const activeSectionsSource = isBusinessMode ? BUSINESS_SECTIONS : SECTIONS;
   const visibleSections = React.useMemo(
-    () => activeSectionsSource.filter(s => s.id !== 'management' || isAdmin),
-    [activeSectionsSource, isAdmin],
+    () =>
+      activeSectionsSource
+        .filter(s => s.id !== 'management' || isAdmin)
+        .map(s =>
+          marketplaceEnabled
+            ? s
+            : {
+                ...s,
+                items: s.items.filter(
+                  i => i.id !== 'explore' && i.id !== 'bookings',
+                ),
+              },
+        )
+        .filter(s => s.items.length > 0),
+    [activeSectionsSource, isAdmin, marketplaceEnabled],
   );
 
   // Animation values

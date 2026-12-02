@@ -1,0 +1,20 @@
+appId: com.wakeru.tripsplit
+name: Traveler and Business Mode Switch Flow
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      text: 'Home'
+    timeout: 10000
+# Only runs Business switch when admin enabled marketplaceEnabled flag
+- runFlow:
+    when:
+      visible: 'Business'
+    commands:
+      - tapOn: 'Business'
+      - waitForAnimationToEnd
+      - tapOn: 'Traveler'
+      - extendedWaitUntil:
+          visible:
+            text: 'Home'
+          timeout: 10000

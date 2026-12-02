@@ -2,6 +2,7 @@
 import { useCallback, useMemo } from 'react';
 import { useAuthStore } from '../stores/auth.store';
 import { useEntitlements } from './useEntitlements';
+import { usePlatformFlags, getCachedPlatformFlags } from './usePlatformFlags';
 import {
   showInterstitialIfAllowed,
   showRewardedAd,
@@ -19,6 +20,7 @@ import type { AdPlacementId } from '../services/ads/adConfig';
  * Guaranteed: An ordinary/free user evaluates to true.
  */
 export function shouldShowAds(user: any, entitlements: any): boolean {
+  if (!getCachedPlatformFlags().adsEnabled) return false;
   const userType = resolveUserType(user, entitlements);
   return userType !== 'paid';
 }
@@ -26,12 +28,13 @@ export function shouldShowAds(user: any, entitlements: any): boolean {
 export function useAds() {
   const user = useAuthStore(s => s.user);
   const { entitlements } = useEntitlements();
+  const { adsEnabled } = usePlatformFlags();
 
   const userType: UserType = useMemo(() => {
     return resolveUserType(user, entitlements);
   }, [user, entitlements]);
 
-  const showAds = userType !== 'paid';
+  const showAds = adsEnabled && userType !== 'paid';
   const isAdFree = !showAds;
 
   /**

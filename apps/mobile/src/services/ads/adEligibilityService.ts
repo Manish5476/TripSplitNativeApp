@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 import { ADS_CONFIG, AdPlacementId } from './adConfig';
 import { adFrequencyManager } from './adFrequencyManager';
 import { isAdMobReady } from './admob.service';
+import { getCachedPlatformFlags } from '../../hooks/usePlatformFlags';
 
 export type AdBlockReason =
   | 'NO_USER'
@@ -80,13 +81,13 @@ export function canShowAd({
   isDismissed = false,
   ignoreCooldown = false,
 }: AdEligibilityOptions): AdEligibilityResult {
-  // 1. Global killswitch
-  if (!ADS_CONFIG.enabled) {
+  // 1. Global killswitch (static config + live Admin platform flag)
+  if (!ADS_CONFIG.enabled || !getCachedPlatformFlags().adsEnabled) {
     return {
       eligible: false,
       userType: 'free',
       reason: 'AD_DISABLED',
-      details: 'Global ads configuration is disabled in ADS_CONFIG',
+      details: 'Global ads disabled in ADS_CONFIG or admin platform flags',
     };
   }
 

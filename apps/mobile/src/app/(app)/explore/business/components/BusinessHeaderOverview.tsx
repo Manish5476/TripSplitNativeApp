@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { router } from 'expo-router';
 import { useTheme } from '../../../../../providers/ThemeProvider';
 import { Typography } from '../../../../../components/ui/Typography';
 import AppIcon from '../../../../../components/common/AppIcon';
@@ -187,6 +188,37 @@ export function BusinessHeaderOverview({
       >
         {business.businessName || 'Business'}
       </Text>
+
+      {/* Operated by Organization Portfolio Link */}
+      {business.organization?.slug ? (
+        <TouchableOpacity
+          activeOpacity={0.75}
+          onPress={() =>
+            router.push(
+              `/(app)/explore/org/${business.organization?.slug}` as any,
+            )
+          }
+          style={[
+            styles.orgLinkRow,
+            {
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.border,
+            },
+          ]}
+        >
+          <AppIcon name="building-2" size={14} color={theme.colors.accent} />
+          <Text
+            style={[styles.orgLinkText, { color: theme.colors.textSecondary }]}
+            numberOfLines={1}
+          >
+            Operated by{' '}
+            <Text style={{ color: theme.colors.accent, fontWeight: '700' }}>
+              {business.organization.displayName}
+            </Text>
+          </Text>
+          <AppIcon name="chevron-right" size={14} color={theme.colors.accent} />
+        </TouchableOpacity>
+      ) : null}
 
       {/* Ixigo-style Rating + Location Row */}
       <View style={styles.metaRow}>
@@ -400,5 +432,20 @@ const styles = StyleSheet.create({
     marginTop: 12,
     fontSize: 13.5,
     lineHeight: 20,
+  },
+  orgLinkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    marginTop: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  orgLinkText: {
+    fontSize: 12,
+    fontWeight: '500',
   },
 });

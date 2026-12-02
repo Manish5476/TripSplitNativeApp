@@ -124,11 +124,22 @@ export const queryKeys = {
     masterAmenities: (category?: string) =>
       ['local', 'master', 'amenities', category] as const,
     masterDestinations: ['local', 'master', 'destinations'] as const,
+    blueprints: ['local', 'master', 'blueprints'] as const,
+    blueprint: (slug: string) =>
+      ['local', 'master', 'blueprint', slug] as const,
+    organization: (slug: string) => ['local', 'org', slug] as const,
+    serviceTimeSlots: (serviceId: string) =>
+      ['local', 'services', serviceId, 'time-slots'] as const,
     serviceTypes: (category: string) =>
       ['local', 'services', 'types', category] as const,
 
     // Vendor Portal
     vendorProfile: ['local', 'vendor', 'me'] as const,
+    vendorOrganization: ['local', 'vendor', 'organization'] as const,
+    vendorWallet: ['local', 'vendor', 'wallet'] as const,
+    vendorLedger: (page?: number) =>
+      ['local', 'vendor', 'ledger', page] as const,
+    vendorGstStatements: ['local', 'vendor', 'gst-statements'] as const,
     vendorBusinesses: ['local', 'vendor', 'businesses'] as const,
     vendorBusiness: (id: string) =>
       ['local', 'vendor', 'business', id] as const,

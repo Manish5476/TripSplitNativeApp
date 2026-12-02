@@ -11,6 +11,8 @@ import { BottomSheet } from '../../../../../components/ui/BottomSheet';
 import { Typography } from '../../../../../components/ui/Typography';
 import { Button } from '../../../../../components/ui/Button';
 import { ServiceFacilityForm } from '../../../../../components/vendor/ServiceFacilityForm';
+import { DynamicSchemaForm } from '../../../../../components/local';
+import { useServiceBlueprint } from '../../../../../hooks/useLocal';
 import type { ServiceStatus } from '../../../../../types/local.types';
 
 export interface ServiceFormModalProps {
@@ -94,6 +96,11 @@ export const ServiceFormModal: React.FC<ServiceFormModalProps> = ({
   loading,
 }) => {
   const theme = useTheme();
+  const blueprintSlug =
+    serviceType === 'room' ? 'hotel' : serviceType || 'hotel';
+  const { data: blueprint } = useServiceBlueprint(
+    visible ? blueprintSlug : undefined,
+  );
 
   return (
     <BottomSheet
@@ -193,6 +200,17 @@ export const ServiceFormModal: React.FC<ServiceFormModalProps> = ({
           }}
           businessMedia={businessMedia}
         />
+
+        {blueprint?.vendorFormSchema?.fields?.length ? (
+          <View style={{ marginTop: 14 }}>
+            <DynamicSchemaForm
+              title="Universal Category Fields"
+              schema={blueprint.vendorFormSchema}
+              values={serviceAttributes}
+              onChange={setServiceAttributes}
+            />
+          </View>
+        ) : null}
 
         {/* Price and Unit Row */}
         <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>

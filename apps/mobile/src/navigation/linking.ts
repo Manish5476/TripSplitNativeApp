@@ -6,20 +6,21 @@ export const linking: LinkingOptions<ReactNavigation.RootParamList> = {
     screens: {
       Tabs: {
         screens: {
-          Dashboard: 'dashboard',
-          Trips: 'trips',
-          Friends: 'friends',
-          Profile: 'profile',
+          Home: 'home',
+          TripsTab: 'trips',
+          ExpensesTab: 'expenses',
+          FinanceTab: 'finance',
+          NotificationsTab: 'notifications',
+          ProfileTab: 'profile',
         },
       },
       TripDetails: 'trip/:id',
       ExpenseDetails: 'expense/:id',
-      TripJoin: 'join/:tripId',
+      TripJoin: 'join/:code',
       Explore: 'explore',
       Bookings: 'bookings',
       VendorBookings: 'vendor/bookings',
       VendorHub: 'vendor',
-      NotFound: '*',
     },
   },
 };

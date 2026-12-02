@@ -14,6 +14,8 @@ const getTripRepository = () =>
   require('../repositories/trip.repository').tripRepository;
 const getExpenseRepository = () =>
   require('../repositories/expense.repository').expenseRepository;
+const getSettlementsApi = () =>
+  require('../services/api/settlements.api').settlementsApi;
 
 export interface SyncResult {
   pushedCount: number;
@@ -313,6 +315,61 @@ export class SyncEngine {
             );
             pushedCount++;
           }
+        } else if (op.entityType === 'settlement') {
+          let tripId = op.parentId || payload.tripId || op.entityId;
+          if (tripId) {
+            const canonicalTrip =
+              (await this.db.getCanonicalTripId(tripId)) || idMap.get(tripId);
+            if (canonicalTrip) tripId = canonicalTrip;
+          }
+
+          const settlementsApi = getSettlementsApi();
+          const txId = payload.transactionId || op.entityId;
+          const action = String(
+            payload.action || op.operationType || 'settle',
+          ).toLowerCase();
+
+          if (tripId) {
+            if (action === 'confirm' && txId) {
+              await settlementsApi.confirmTransaction(
+                tripId,
+                txId,
+                payload.notes,
+              );
+            } else if (action === 'dispute' && txId) {
+              await settlementsApi.disputePayment(tripId, txId);
+            } else if (action === 'reject' && txId) {
+              await settlementsApi.rejectPayment(
+                tripId,
+                txId,
+                payload.reason || 'Rejected offline',
+              );
+            } else if (action === 'settle_all') {
+              await settlementsApi.settleAll(tripId);
+            } else if (action === 'calculate') {
+              await settlementsApi.calculateSettlement(tripId);
+            } else if (txId) {
+              await settlementsApi.settleSingle(tripId, txId);
+            } else {
+              await settlementsApi.calculateSettlement(tripId);
+            }
+
+            queryClient.invalidateQueries({
+              queryKey: queryKeys.settlements.detail(tripId),
+            });
+            queryClient.invalidateQueries({
+              queryKey: queryKeys.settlements.summary(tripId),
+            });
+            queryClient.invalidateQueries({
+              queryKey: queryKeys.trips.summary(tripId),
+            });
+          }
+
+          await syncQueue.markSuccess(op.id);
+          console.log(
+            `[QUEUE_STATUS_UPDATE] [OPERATION_ID]: ${op.id} entityType: settlement status: SUCCESS`,
+          );
+          pushedCount++;
         }
       } catch (opErr: any) {
         const httpStatus = opErr?.statusCode || opErr?.response?.status || 0;

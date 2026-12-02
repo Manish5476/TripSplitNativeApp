@@ -128,14 +128,21 @@ jobs:
       # ==========================================
       - name: Create .env.production
         run: |
-          touch .env.production
-
-          # Add production secrets here when required:
-          #
-          # echo "API_URL=${{ secrets.API_URL }}" >> .env.production
-          #
-          # Example:
-          # echo "EXAMPLE_KEY=${{ secrets.EXAMPLE_KEY }}" >> .env.production
+          : > .env.production
+          echo "ENVIRONMENT=production" >> .env.production
+          echo "NODE_ENV=production" >> .env.production
+          [ -n "${{ secrets.API_URL }}" ] && echo "API_URL=${{ secrets.API_URL }}" >> .env.production
+          [ -n "${{ secrets.API_URL }}" ] && echo "EXPO_PUBLIC_API_URL=${{ secrets.API_URL }}" >> .env.production
+          [ -n "${{ secrets.GOOGLE_WEB_CLIENT_ID }}" ] && echo "GOOGLE_WEB_CLIENT_ID=${{ secrets.GOOGLE_WEB_CLIENT_ID }}" >> .env.production
+          [ -n "${{ secrets.FIREBASE_API_KEY }}" ] && echo "FIREBASE_API_KEY=${{ secrets.FIREBASE_API_KEY }}" >> .env.production
+          [ -n "${{ secrets.FIREBASE_AUTH_DOMAIN }}" ] && echo "FIREBASE_AUTH_DOMAIN=${{ secrets.FIREBASE_AUTH_DOMAIN }}" >> .env.production
+          [ -n "${{ secrets.FIREBASE_PROJECT_ID }}" ] && echo "FIREBASE_PROJECT_ID=${{ secrets.FIREBASE_PROJECT_ID }}" >> .env.production
+          [ -n "${{ secrets.FIREBASE_STORAGE_BUCKET }}" ] && echo "FIREBASE_STORAGE_BUCKET=${{ secrets.FIREBASE_STORAGE_BUCKET }}" >> .env.production
+          [ -n "${{ secrets.FIREBASE_MESSAGING_SENDER_ID }}" ] && echo "FIREBASE_MESSAGING_SENDER_ID=${{ secrets.FIREBASE_MESSAGING_SENDER_ID }}" >> .env.production
+          [ -n "${{ secrets.FIREBASE_APP_ID }}" ] && echo "FIREBASE_APP_ID=${{ secrets.FIREBASE_APP_ID }}" >> .env.production
+          if [ -n "${{ secrets.MYAPP_UPLOAD_KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.MYAPP_UPLOAD_KEYSTORE_BASE64 }}" | base64 -d > apps/mobile/android/app/release.keystore
+          fi
 
       # ==========================================
       # Gradle Permission
@@ -152,6 +159,10 @@ jobs:
           GRADLE_OPTS: >-
             -Dorg.gradle.jvmargs=-Xmx3072m
             -XX:+UseG1GC
+          MYAPP_UPLOAD_STORE_FILE: ${{ secrets.MYAPP_UPLOAD_KEYSTORE_BASE64 != '' && 'release.keystore' || '' }}
+          MYAPP_UPLOAD_KEY_ALIAS: ${{ secrets.MYAPP_UPLOAD_KEY_ALIAS }}
+          MYAPP_UPLOAD_STORE_PASSWORD: ${{ secrets.MYAPP_UPLOAD_STORE_PASSWORD }}
+          MYAPP_UPLOAD_KEY_PASSWORD: ${{ secrets.MYAPP_UPLOAD_KEY_PASSWORD }}
         run: |
           ./gradlew clean assembleRelease \
             --no-daemon \

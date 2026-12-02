@@ -33,6 +33,7 @@ import {
 } from '../components/navigation/ModeSwitchContext';
 import { useAuthStore } from '../stores/auth.store';
 import { getUserActiveMode } from '../utils/roleHelpers';
+import { getCachedPlatformFlags } from '../hooks/usePlatformFlags';
 import { useBiometricLock } from '../hooks/useBiometricLock';
 import {
   biometricAuth,
@@ -373,6 +374,8 @@ export function AuthenticatedNavigator() {
 
   const initialModeRoute = useMemo<keyof RootStackParamList>(() => {
     try {
+      const { marketplaceEnabled } = getCachedPlatformFlags();
+      if (!marketplaceEnabled) return 'Tabs';
       const user = useAuthStore.getState().user;
       return getUserActiveMode(user) === 'vendor' ? 'BusinessTabs' : 'Tabs';
     } catch {

@@ -7,6 +7,7 @@ import {
   Pressable,
   Platform,
   ActivityIndicator,
+  Switch,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,6 +17,10 @@ import AppIcon from '../../../../components/common/AppIcon';
 import { GlassCard } from '../../../../components/ui/GlassCard';
 import { GlobalBackground } from '../../../../components/ui/GlobalBackground';
 import { subscriptionApi } from '../../../../services/api/subscription.api';
+import {
+  usePlatformFlags,
+  useAdminUpdatePlatformFlags,
+} from '../../../../hooks/usePlatformFlags';
 import { IPlan } from '../../../../types/subscription.types';
 import { appAlert, showConfirmDialog } from '../../../../utils/dialog';
 import { haptics } from '../../../../utils/haptics';
@@ -26,6 +31,8 @@ export default function AdminPlansScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const queryClient = useQueryClient();
+  const { adsEnabled, marketplaceEnabled } = usePlatformFlags();
+  const updateFlagsMutation = useAdminUpdatePlatformFlags();
 
   const {
     data: plans = [],
@@ -149,6 +156,108 @@ export default function AdminPlansScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
+        {/* Platform Runtime Controls (Admin Master Flags) */}
+        <GlassCard
+          style={[
+            styles.planCard,
+            { borderColor: theme.colors.borderLight, marginBottom: 14 },
+          ]}
+          intensity={theme.isDark ? 26 : 45}
+          variant="medium"
+        >
+          <Text
+            style={[
+              styles.metricLabel,
+              { color: theme.colors.textSecondary, marginBottom: 10 },
+            ]}
+          >
+            PLATFORM CONTROLS (LIVE ADMIN FLAGS)
+          </Text>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingVertical: 6,
+            }}
+          >
+            <View style={{ flex: 1, paddingRight: 12 }}>
+              <Text
+                style={{
+                  fontSize: 14,
+                  fontWeight: '700',
+                  color: theme.colors.textPrimary,
+                }}
+              >
+                Show Ads Globally
+              </Text>
+              <Text
+                style={{
+                  fontSize: 11.5,
+                  color: theme.colors.textSecondary,
+                  marginTop: 2,
+                }}
+              >
+                Enable or completely disable all banners, interstitials & promo
+                cards
+              </Text>
+            </View>
+            <Switch
+              value={adsEnabled}
+              disabled={updateFlagsMutation.isPending}
+              onValueChange={val => {
+                haptics.light();
+                updateFlagsMutation.mutate({ adsEnabled: val });
+              }}
+            />
+          </View>
+          <View
+            style={{
+              height: 1,
+              backgroundColor: theme.colors.borderLight,
+              marginVertical: 8,
+            }}
+          />
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingVertical: 6,
+            }}
+          >
+            <View style={{ flex: 1, paddingRight: 12 }}>
+              <Text
+                style={{
+                  fontSize: 14,
+                  fontWeight: '700',
+                  color: theme.colors.textPrimary,
+                }}
+              >
+                Local Marketplace & Business Mode
+              </Text>
+              <Text
+                style={{
+                  fontSize: 11.5,
+                  color: theme.colors.textSecondary,
+                  marginTop: 2,
+                }}
+              >
+                Expose Explore, Bookings & Vendor Mode (turn OFF for Core
+                TripSplit only)
+              </Text>
+            </View>
+            <Switch
+              value={marketplaceEnabled}
+              disabled={updateFlagsMutation.isPending}
+              onValueChange={val => {
+                haptics.light();
+                updateFlagsMutation.mutate({ marketplaceEnabled: val });
+              }}
+            />
+          </View>
+        </GlassCard>
+
         {/* KPI Metrics Strip */}
         <View style={styles.metricsRow}>
           <GlassCard

@@ -129,7 +129,7 @@ export const localAdminApi = {
 
   getAuditLogs: (page = 1) =>
     apiClient.get<{ success: boolean; data: AuditLog[]; pagination?: any }>(
-      '/admin/audit-logs',
+      '/admin/local/audit-logs',
       {
         params: { page },
       },

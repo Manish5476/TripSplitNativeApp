@@ -201,6 +201,15 @@ class ApiClient {
   private client: AxiosInstance;
   private refreshPromise: Promise<string> | null = null;
   private readonly maxTransientRetries = 2;
+  private activeRegionCode: 'IN' | 'EU' | 'US' | 'SEA' = 'IN';
+
+  public setRegionCode(regionCode: 'IN' | 'EU' | 'US' | 'SEA'): void {
+    this.activeRegionCode = regionCode;
+  }
+
+  public getRegionCode(): 'IN' | 'EU' | 'US' | 'SEA' {
+    return this.activeRegionCode;
+  }
 
   constructor() {
     const isJest =
@@ -297,6 +306,14 @@ class ApiClient {
         (axiosConfig as any)._reqStartedAt = Date.now();
         (axiosConfig as any)._requestId = requestId;
         axiosConfig.headers['X-Request-Id'] = requestId;
+
+        // Safeguard 4: Only attach default X-Region-Code if caller did not explicitly specify one
+        if (
+          !axiosConfig.headers['X-Region-Code'] &&
+          !axiosConfig.headers['x-region-code']
+        ) {
+          axiosConfig.headers['X-Region-Code'] = this.activeRegionCode;
+        }
 
         // Guard against undefined/null path parameters leaked into URLs (e.g. /users/undefined)
         if (url.includes('/undefined') || url.includes('/null')) {

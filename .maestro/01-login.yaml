@@ -1,0 +1,18 @@
+appId: com.wakeru.tripsplit
+name: Core Login Flow
+env:
+  TEST_EMAIL: ${MAESTRO_TEST_EMAIL:-test@wakeru.app}
+  TEST_PASSWORD: ${MAESTRO_TEST_PASSWORD:-ChangeMe123!}
+---
+- launchApp:
+    clearState: true
+- assertVisible: 'EMAIL ADDRESS'
+- tapOn: 'name@company.com'
+- inputText: ${TEST_EMAIL}
+- tapOn: '••••••••'
+- inputText: ${TEST_PASSWORD}
+- tapOn: 'Log In'
+- extendedWaitUntil:
+    visible:
+      text: 'Home'
+    timeout: 15000

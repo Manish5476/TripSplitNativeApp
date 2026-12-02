@@ -2,7 +2,7 @@
 // Production AdMob Banner Component with automatic sizing, error handling, and silent affiliate fallback
 
 import React, { useState, useEffect } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { NativeModules, View, StyleSheet } from 'react-native';
 import { getBannerAdUnitId } from '../../services/ads/admob.service';
 import { useAds } from '../../hooks/useAds';
 import { TravelAffiliateCard } from './TravelAffiliateCard';
@@ -17,13 +17,18 @@ let BannerAdComponent: any = null;
 let bannerSizes: any = { ANCHORED_ADAPTIVE_BANNER: 'ANCHORED_ADAPTIVE_BANNER' };
 let defaultTestIds: any = { BANNER: 'ca-app-pub-3940256099942544/6300978111' };
 
-try {
-  const gma = require('react-native-google-mobile-ads');
-  BannerAdComponent = gma.BannerAd;
-  if (gma.BannerAdSize) bannerSizes = gma.BannerAdSize;
-  if (gma.TestIds) defaultTestIds = gma.TestIds;
-} catch {
-  // Mobile ads not linked or available
+const injectedAdMobSdk = (globalThis as any).__WAKERU_ADMOB_SDK__;
+if (
+  (NativeModules as Record<string, any>)?.RNGoogleMobileAdsModule &&
+  injectedAdMobSdk?.BannerAd
+) {
+  BannerAdComponent = injectedAdMobSdk.BannerAd;
+  if (injectedAdMobSdk.BannerAdSize) {
+    bannerSizes = injectedAdMobSdk.BannerAdSize;
+  }
+  if (injectedAdMobSdk.TestIds) {
+    defaultTestIds = injectedAdMobSdk.TestIds;
+  }
 }
 
 interface AdMobBannerProps {
