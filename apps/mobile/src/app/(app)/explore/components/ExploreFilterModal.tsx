@@ -14,6 +14,7 @@ import { Button } from '../../../../components/ui/Button';
 import AppIcon from '../../../../components/common/AppIcon';
 import { haptics } from '../../../../utils/haptics';
 import { CATEGORY_GROUPS } from './categoryMatching';
+import { useDiscoverFilters } from '../../../../hooks/useLocal';
 
 export type SortOption =
   'recommended' | 'rating' | 'distance' | 'price_asc' | 'price_desc';
@@ -41,29 +42,6 @@ interface ExploreFilterModalProps {
   resultsCount: number;
 }
 
-const RADIUS_OPTIONS = [5, 15, 25, 50, 100];
-
-const SORT_OPTIONS: { id: SortOption; label: string; icon: string }[] = [
-  { id: 'recommended', label: 'Recommended', icon: 'sparkles' },
-  { id: 'rating', label: 'Highest Rated', icon: 'star' },
-  { id: 'distance', label: 'Nearest First', icon: 'navigation' },
-  { id: 'price_asc', label: 'Price: Low to High', icon: 'arrow-down' },
-  { id: 'price_desc', label: 'Price: High to Low', icon: 'arrow-up' },
-];
-
-const RATING_OPTIONS: { id: RatingOption; label: string }[] = [
-  { id: 'all', label: 'All Ratings' },
-  { id: '4.0', label: '★ 4.0 & above' },
-  { id: '4.5', label: '★ 4.5 & above' },
-];
-
-const PRICE_OPTIONS: { id: PriceRangeOption; label: string; sub: string }[] = [
-  { id: 'all', label: 'Any', sub: 'All budgets' },
-  { id: 'budget', label: 'Budget', sub: '< ₹2,000' },
-  { id: 'mid', label: 'Standard', sub: '₹2,000 - ₹5,000' },
-  { id: 'luxury', label: 'Luxury', sub: '₹5,000+' },
-];
-
 export function ExploreFilterModal({
   visible,
   onClose,
@@ -74,6 +52,13 @@ export function ExploreFilterModal({
   resultsCount,
 }: ExploreFilterModalProps) {
   const theme = useTheme();
+  const {
+    priceBuckets,
+    ratingThresholds,
+    sortOptions,
+    radiusOptionsKm,
+    resolveLabel,
+  } = useDiscoverFilters();
 
   const handleSelectCategory = (catId: string) => {
     haptics.selection();
@@ -232,7 +217,7 @@ export function ExploreFilterModal({
             </View>
 
             <View style={styles.segmentedRow}>
-              {RADIUS_OPTIONS.map(r => {
+              {radiusOptionsKm.map(r => {
                 const isSelected = filters.radiusKm === r;
                 return (
                   <TouchableOpacity
@@ -280,70 +265,70 @@ export function ExploreFilterModal({
           </Typography>
 
           <View style={styles.sortList}>
-            {SORT_OPTIONS.filter(s =>
-              isNearbyMode ? true : s.id !== 'distance',
-            ).map(s => {
-              const isSelected = filters.sortBy === s.id;
-              return (
-                <TouchableOpacity
-                  key={s.id}
-                  activeOpacity={0.8}
-                  onPress={() => handleSelectSort(s.id)}
-                  style={[
-                    styles.sortOptionRow,
-                    {
-                      backgroundColor: isSelected
-                        ? `${theme.colors.primary}12`
-                        : theme.colors.surface,
-                      borderColor: isSelected
-                        ? theme.colors.primary
-                        : theme.colors.borderLight,
-                    },
-                  ]}
-                >
-                  <View style={styles.sortLeft}>
-                    <AppIcon
-                      name={s.icon as any}
-                      size={15}
-                      color={
-                        isSelected
-                          ? theme.colors.primary
-                          : theme.colors.textSecondary
-                      }
-                    />
-                    <Typography
-                      variant="body"
-                      weight={isSelected ? 'bold' : 'normal'}
-                      style={{
-                        color: isSelected
-                          ? theme.colors.primary
-                          : theme.colors.textPrimary,
-                        fontSize: 14,
-                        marginLeft: 10,
-                      }}
-                    >
-                      {s.label}
-                    </Typography>
-                  </View>
-
-                  <View
+            {sortOptions
+              .filter(s => (isNearbyMode ? true : s.id !== 'distance'))
+              .map(s => {
+                const isSelected = filters.sortBy === s.id;
+                return (
+                  <TouchableOpacity
+                    key={s.id}
+                    activeOpacity={0.8}
+                    onPress={() => handleSelectSort(s.id as SortOption)}
                     style={[
-                      styles.radioCircle,
+                      styles.sortOptionRow,
                       {
+                        backgroundColor: isSelected
+                          ? `${theme.colors.primary}12`
+                          : theme.colors.surface,
                         borderColor: isSelected
                           ? theme.colors.primary
-                          : theme.colors.border,
-                        backgroundColor: isSelected
-                          ? theme.colors.primary
-                          : 'transparent',
+                          : theme.colors.borderLight,
                       },
                     ]}
                   >
-                    {isSelected && <View style={styles.radioInnerDot} />}
-                  </View>
-                </TouchableOpacity>
-              );
-            })}
+                    <View style={styles.sortLeft}>
+                      <AppIcon
+                        name={(s.icon || 'sparkles') as any}
+                        size={15}
+                        color={
+                          isSelected
+                            ? theme.colors.primary
+                            : theme.colors.textSecondary
+                        }
+                      />
+                      <Typography
+                        variant="body"
+                        weight={isSelected ? 'bold' : 'normal'}
+                        style={{
+                          color: isSelected
+                            ? theme.colors.primary
+                            : theme.colors.textPrimary,
+                          fontSize: 14,
+                          marginLeft: 10,
+                        }}
+                      >
+                        {resolveLabel(s)}
+                      </Typography>
+                    </View>
+
+                    <View
+                      style={[
+                        styles.radioCircle,
+                        {
+                          borderColor: isSelected
+                            ? theme.colors.primary
+                            : theme.colors.border,
+                          backgroundColor: isSelected
+                            ? theme.colors.primary
+                            : 'transparent',
+                        },
+                      ]}
+                    >
+                      {isSelected && <View style={styles.radioInnerDot} />}
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
           </View>
         </View>
 
@@ -358,13 +343,13 @@ export function ExploreFilterModal({
           </Typography>
 
           <View style={styles.priceGrid}>
-            {PRICE_OPTIONS.map(p => {
+            {priceBuckets.map(p => {
               const isSelected = filters.priceRange === p.id;
               return (
                 <TouchableOpacity
                   key={p.id}
                   activeOpacity={0.8}
-                  onPress={() => handleSelectPrice(p.id)}
+                  onPress={() => handleSelectPrice(p.id as PriceRangeOption)}
                   style={[
                     styles.priceCard,
                     {
@@ -387,7 +372,7 @@ export function ExploreFilterModal({
                       fontSize: 13,
                     }}
                   >
-                    {p.label}
+                    {resolveLabel(p)}
                   </Typography>
                   <Typography
                     variant="caption"
@@ -399,7 +384,7 @@ export function ExploreFilterModal({
                       marginTop: 2,
                     }}
                   >
-                    {p.sub}
+                    {p.sub || ''}
                   </Typography>
                 </TouchableOpacity>
               );
@@ -418,12 +403,12 @@ export function ExploreFilterModal({
           </Typography>
 
           <View style={styles.segmentedRow}>
-            {RATING_OPTIONS.map(r => {
+            {ratingThresholds.map(r => {
               const isSelected = filters.rating === r.id;
               return (
                 <TouchableOpacity
                   key={r.id}
-                  onPress={() => handleSelectRating(r.id)}
+                  onPress={() => handleSelectRating(r.id as RatingOption)}
                   style={[
                     styles.segmentButton,
                     {
@@ -446,7 +431,7 @@ export function ExploreFilterModal({
                       fontSize: 12,
                     }}
                   >
-                    {r.label}
+                    {resolveLabel(r)}
                   </Typography>
                 </TouchableOpacity>
               );

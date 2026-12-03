@@ -6,12 +6,17 @@ import {
   Image,
   Platform,
 } from 'react-native';
+import { tabularNumbersStyle } from '@tripsplit/design-system';
 import { useTheme } from '../../providers/ThemeProvider';
 import { Typography } from '../ui/Typography';
 import { Card } from '../ui/Card';
 import AppIcon from '../common/AppIcon';
 import { BookingRequest } from '../../types/local.types';
-import { formatCurrency, formatAmount } from '../../utils/formatters';
+import {
+  formatCurrency,
+  formatAmount,
+  resolveMediaUri,
+} from '../../utils/formatters';
 import { haptics } from '../../utils/haptics';
 
 interface BookingCardProps {
@@ -19,7 +24,9 @@ interface BookingCardProps {
   onPress: () => void;
   onCancel?: () => void;
   onAccept?: () => void;
+  onMessage?: () => void;
   isVendor?: boolean;
+  variant?: 'traveler' | 'vendor';
 }
 
 const CATEGORY_META: Record<
@@ -117,9 +124,13 @@ export function BookingCard({
   onPress,
   onCancel,
   onAccept,
+  onMessage,
   isVendor = false,
+  variant,
 }: BookingCardProps) {
   const theme = useTheme();
+  const isVendorVariant =
+    (variant ?? (isVendor ? 'vendor' : 'traveler')) === 'vendor';
 
   const normalizedStatus = (booking?.status || '').toUpperCase();
 
@@ -287,9 +298,47 @@ export function BookingCard({
     'Standard Reservation';
 
   const coverUrl =
-    (booking as any)?.business?.media?.[0]?.url ||
-    (booking as any)?.service?.images?.[0]?.url ||
-    categoryMeta.fallbackImage;
+    resolveMediaUri(
+      (booking as any)?.business?.media?.[0]?.url ||
+        (booking as any)?.service?.images?.[0]?.url,
+    ) || categoryMeta.fallbackImage;
+
+  const netHostPayoutMinor =
+    booking?.priceBreakdown?.hostReceivesMinor ??
+    (booking as any)?.hostReceivesMinor ??
+    resolvedPriceMinor;
+
+  const formattedHostPayout = useMemo(() => {
+    const amount = netHostPayoutMinor / 100;
+    try {
+      return formatCurrency(amount, booking?.currency || 'INR');
+    } catch {
+      return formatAmount(amount, booking?.currency || 'INR');
+    }
+  }, [netHostPayoutMinor, booking?.currency]);
+
+  const guestCount =
+    (booking as any)?.guestCount ||
+    (booking as any)?.requestedDates?.partySize ||
+    (booking as any)?.requestedDates?.quantity ||
+    1;
+  const guestDisplayName = booking.travelerName || 'Traveler Guest';
+  const guestInitials =
+    guestDisplayName
+      .split(/\s+/)
+      .slice(0, 2)
+      .map(part => part[0]?.toUpperCase() ?? '')
+      .join('') || 'TG';
+  const hasVerifiedTrip = Boolean(
+    booking.tripId || booking.requestedDates?.tripId,
+  );
+  const paymentModeLabel =
+    booking.paymentMode === 'PAY_AT_HOST' ? 'PAY_AT_HOST' : 'ESCROW';
+  const slotOrDateLabel = booking.requestedDates?.time
+    ? `${formattedDate} · ${booking.requestedDates.time}`
+    : formattedDate;
+  const isPendingVendorAction =
+    normalizedStatus === 'REQUESTED' || normalizedStatus === 'PENDING';
 
   const handleCardPress = () => {
     haptics.light();
@@ -305,6 +354,388 @@ export function BookingCard({
     haptics.medium();
     onAccept?.();
   };
+
+  const handleMessagePress = () => {
+    haptics.light();
+    if (onMessage) {
+      onMessage();
+    } else {
+      onPress();
+    }
+  };
+
+  if (isVendorVariant) {
+    return (
+      <TouchableOpacity
+        activeOpacity={0.92}
+        onPress={handleCardPress}
+        style={styles.touchable}
+        testID={`vendor-booking-card-${booking.id || booking.bookingReference}`}
+      >
+        <View
+          style={[
+            styles.vendorCard,
+            {
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.border,
+              shadowColor: theme.colors.textPrimary,
+            },
+          ]}
+        >
+          {/* 4px Semantic Left Status Accent */}
+          <View
+            style={[
+              styles.vendorStatusAccent,
+              { backgroundColor: statusConfig.glowDot },
+            ]}
+          />
+
+          <View style={styles.vendorCardInner}>
+            {/* Header Row: Guest Avatar + Verified Trip + Status Pill + Service Thumbnail */}
+            <View style={styles.vendorHeaderRow}>
+              <View
+                style={[
+                  styles.vendorGuestAvatar,
+                  {
+                    backgroundColor: theme.colors.primaryBg,
+                    borderColor: theme.colors.primaryBorder,
+                  },
+                ]}
+              >
+                <Typography
+                  variant="caption"
+                  weight="bold"
+                  style={{ color: theme.colors.primary, fontSize: 13 }}
+                >
+                  {guestInitials}
+                </Typography>
+              </View>
+
+              <View style={styles.vendorHeaderMeta}>
+                <View style={styles.vendorGuestNameRow}>
+                  <Typography
+                    variant="title"
+                    weight="bold"
+                    numberOfLines={1}
+                    style={[
+                      styles.vendorGuestName,
+                      { color: theme.colors.textPrimary },
+                    ]}
+                  >
+                    {guestDisplayName}
+                  </Typography>
+                  {hasVerifiedTrip ? (
+                    <View
+                      style={[
+                        styles.verifiedTripBadge,
+                        { backgroundColor: theme.colors.successBg },
+                      ]}
+                    >
+                      <AppIcon
+                        name="shield"
+                        size={10}
+                        color={theme.colors.success}
+                      />
+                      <Typography
+                        variant="caption"
+                        weight="bold"
+                        style={{ color: theme.colors.success, fontSize: 10 }}
+                      >
+                        Verified Trip
+                      </Typography>
+                    </View>
+                  ) : null}
+                </View>
+
+                <Typography
+                  variant="caption"
+                  numberOfLines={1}
+                  style={{ color: theme.colors.textSecondary, fontSize: 12 }}
+                >
+                  {resolvedServiceName} • #{booking.bookingReference || 'REQ'}
+                </Typography>
+              </View>
+
+              <Image
+                source={{ uri: coverUrl }}
+                style={[
+                  styles.vendorServiceThumb,
+                  { backgroundColor: theme.colors.surfaceMuted },
+                ]}
+                resizeMode="cover"
+              />
+            </View>
+
+            {/* Status Strip */}
+            <View style={styles.vendorStatusRow}>
+              <View
+                style={[
+                  styles.statusPill,
+                  {
+                    backgroundColor: statusConfig.bg,
+                    borderColor: statusConfig.border,
+                  },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.statusDot,
+                    { backgroundColor: statusConfig.glowDot },
+                  ]}
+                />
+                <Typography
+                  variant="caption"
+                  weight="bold"
+                  style={[styles.statusText, { color: statusConfig.color }]}
+                >
+                  {statusConfig.label}
+                </Typography>
+              </View>
+
+              {isPendingVendorAction && onCancel ? (
+                <TouchableOpacity
+                  onPress={handleCancelPress}
+                  hitSlop={8}
+                  style={[
+                    styles.vendorQuickDeclinePill,
+                    {
+                      backgroundColor: theme.colors.dangerBg,
+                      borderColor: theme.colors.dangerLight,
+                    },
+                  ]}
+                >
+                  <AppIcon name="x" size={11} color={theme.colors.danger} />
+                  <Typography
+                    variant="caption"
+                    weight="bold"
+                    style={{ color: theme.colors.danger, fontSize: 11 }}
+                  >
+                    Decline
+                  </Typography>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+
+            {/* 2x2 Icon Spec Grid */}
+            <View
+              style={[
+                styles.vendorSpecGrid,
+                {
+                  backgroundColor: theme.colors.surfaceMuted,
+                  borderColor: theme.colors.borderLight,
+                },
+              ]}
+            >
+              <View style={styles.vendorSpecCell}>
+                <AppIcon
+                  name="calendar"
+                  size={13}
+                  color={theme.colors.textSecondary}
+                />
+                <View style={styles.vendorSpecTextCol}>
+                  <Typography
+                    variant="caption"
+                    style={{ color: theme.colors.textTertiary, fontSize: 10 }}
+                  >
+                    DATE / SLOT
+                  </Typography>
+                  <Typography
+                    variant="caption"
+                    weight="bold"
+                    numberOfLines={1}
+                    style={{ color: theme.colors.textPrimary, fontSize: 12 }}
+                  >
+                    {slotOrDateLabel}
+                  </Typography>
+                </View>
+              </View>
+
+              <View style={styles.vendorSpecCell}>
+                <AppIcon
+                  name="users"
+                  size={13}
+                  color={theme.colors.textSecondary}
+                />
+                <View style={styles.vendorSpecTextCol}>
+                  <Typography
+                    variant="caption"
+                    style={{ color: theme.colors.textTertiary, fontSize: 10 }}
+                  >
+                    GUESTS / SEATS
+                  </Typography>
+                  <Typography
+                    variant="caption"
+                    weight="bold"
+                    numberOfLines={1}
+                    style={{ color: theme.colors.textPrimary, fontSize: 12 }}
+                  >
+                    {guestCount} {guestCount === 1 ? 'Guest' : 'Guests'}
+                  </Typography>
+                </View>
+              </View>
+
+              <View style={styles.vendorSpecCell}>
+                <AppIcon
+                  name="shield"
+                  size={13}
+                  color={theme.colors.textSecondary}
+                />
+                <View style={styles.vendorSpecTextCol}>
+                  <Typography
+                    variant="caption"
+                    style={{ color: theme.colors.textTertiary, fontSize: 10 }}
+                  >
+                    PAYMENT MODE
+                  </Typography>
+                  <Typography
+                    variant="caption"
+                    weight="bold"
+                    numberOfLines={1}
+                    style={{ color: theme.colors.textPrimary, fontSize: 12 }}
+                  >
+                    {paymentModeLabel}
+                  </Typography>
+                </View>
+              </View>
+
+              <View style={styles.vendorSpecCell}>
+                <AppIcon name="wallet" size={13} color={theme.colors.success} />
+                <View style={styles.vendorSpecTextCol}>
+                  <Typography
+                    variant="caption"
+                    style={{ color: theme.colors.textTertiary, fontSize: 10 }}
+                  >
+                    NET PAYOUT
+                  </Typography>
+                  <Typography
+                    variant="caption"
+                    weight="bold"
+                    numberOfLines={1}
+                    style={[
+                      tabularNumbersStyle,
+                      { color: theme.colors.success, fontSize: 13 },
+                    ]}
+                  >
+                    {formattedHostPayout}
+                  </Typography>
+                </View>
+              </View>
+            </View>
+
+            {/* Optional Note */}
+            {booking?.notes ||
+            (booking as any)?.travelerNote ||
+            (booking as any)?.requestedDates?.notes ? (
+              <View
+                style={[
+                  styles.noteBanner,
+                  {
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderColor: theme.colors.borderLight,
+                  },
+                ]}
+              >
+                <AppIcon
+                  name="file-text"
+                  size={11}
+                  color={theme.colors.textSecondary}
+                />
+                <Typography
+                  variant="caption"
+                  style={[
+                    styles.noteText,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {booking?.notes ||
+                    (booking as any)?.travelerNote ||
+                    (booking as any)?.requestedDates?.notes}
+                </Typography>
+              </View>
+            ) : null}
+
+            {/* Single Row of Balanced Pill CTAs */}
+            <View style={styles.vendorActionBar}>
+              {isPendingVendorAction && onAccept ? (
+                <TouchableOpacity
+                  onPress={handleAcceptPress}
+                  style={[
+                    styles.vendorPillBtn,
+                    {
+                      backgroundColor: theme.colors.success,
+                      borderColor: theme.colors.success,
+                    },
+                  ]}
+                >
+                  <AppIcon
+                    name="check"
+                    size={13}
+                    color={theme.colors.accentOn}
+                  />
+                  <Typography
+                    variant="caption"
+                    weight="bold"
+                    style={{ color: theme.colors.accentOn, fontSize: 12 }}
+                  >
+                    Confirm
+                  </Typography>
+                </TouchableOpacity>
+              ) : null}
+
+              <TouchableOpacity
+                onPress={handleMessagePress}
+                style={[
+                  styles.vendorPillBtn,
+                  {
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderColor: theme.colors.border,
+                  },
+                ]}
+              >
+                <AppIcon
+                  name="message-square"
+                  size={13}
+                  color={theme.colors.textPrimary}
+                />
+                <Typography
+                  variant="caption"
+                  weight="bold"
+                  style={{ color: theme.colors.textPrimary, fontSize: 12 }}
+                >
+                  Message
+                </Typography>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={handleCardPress}
+                style={[
+                  styles.vendorPillBtn,
+                  {
+                    backgroundColor: theme.colors.primaryBg,
+                    borderColor: theme.colors.primaryBorder,
+                  },
+                ]}
+              >
+                <Typography
+                  variant="caption"
+                  weight="bold"
+                  style={{ color: theme.colors.primary, fontSize: 12 }}
+                >
+                  Details
+                </Typography>
+                <AppIcon
+                  name="arrow-right"
+                  size={12}
+                  color={theme.colors.primary}
+                />
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </TouchableOpacity>
+    );
+  }
 
   return (
     <TouchableOpacity
@@ -1137,5 +1568,122 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderWidth: 1,
     marginTop: 6,
+  },
+  vendorCard: {
+    flexDirection: 'row',
+    borderRadius: 20,
+    borderWidth: 1,
+    overflow: 'hidden',
+    ...Platform.select({
+      ios: {
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.08,
+        shadowRadius: 12,
+      },
+      android: {
+        elevation: 2,
+      },
+      default: {},
+    }),
+  },
+  vendorStatusAccent: {
+    width: 4,
+  },
+  vendorCardInner: {
+    flex: 1,
+    padding: 16,
+    gap: 12,
+  },
+  vendorHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  vendorGuestAvatar: {
+    width: 42,
+    height: 42,
+    borderRadius: 999,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  vendorHeaderMeta: {
+    flex: 1,
+    minWidth: 0,
+    gap: 3,
+  },
+  vendorGuestNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexWrap: 'wrap',
+  },
+  vendorGuestName: {
+    fontSize: 15,
+    flexShrink: 1,
+  },
+  verifiedTripBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  vendorServiceThumb: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+  },
+  vendorStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  vendorQuickDeclinePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  vendorSpecGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 10,
+    rowGap: 10,
+    columnGap: 8,
+  },
+  vendorSpecCell: {
+    width: '48%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  vendorSpecTextCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  vendorActionBar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+  },
+  vendorPillBtn: {
+    flex: 1,
+    minHeight: 38,
+    borderRadius: 9999,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
   },
 });

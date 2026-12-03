@@ -624,29 +624,148 @@ export interface BusinessLead {
   createdAt: string;
 }
 
+export type MasterTranslationMap = Record<string, string>;
+
 export interface MasterCategory {
+  id?: string;
   slug: string;
   name: string;
   icon?: string;
   description?: string;
   order?: number;
+  sortOrder?: number;
+  isActive?: boolean;
+  translations?: MasterTranslationMap;
 }
 
 export interface MasterItem {
   id: string;
-  categorySlug: string;
+  categorySlug?: string;
+  masterCategorySlug?: string;
+  masterCategoryId?: string;
   name: string;
   slug: string;
-  icon?: string;
+  description?: string | null;
+  icon?: string | null;
+  metadata?: Record<string, any> | null;
+  translations?: MasterTranslationMap;
+  isActive?: boolean;
+  sortOrder?: number;
   type?: 'AMENITY' | 'FEATURE' | 'RULE';
 }
 
 export interface MasterDestination {
+  id?: string;
+  slug?: string;
   city: string;
   state?: string;
   country: string;
+  regionCode?: string;
+  popular?: boolean;
   coverImage?: string;
   businessCount?: number;
+  translations?: MasterTranslationMap;
+  isActive?: boolean;
+  sortOrder?: number;
+}
+
+export interface DiscoverFilterOption {
+  id: string;
+  slug: string;
+  label: string;
+  sub?: string;
+  icon?: string;
+  emoji?: string;
+  minMinor?: number;
+  maxMinor?: number;
+  translations?: MasterTranslationMap;
+  isActive: boolean;
+  sortOrder: number;
+  metadata?: Record<string, any> | null;
+}
+
+export interface RegionalKycDocType {
+  key: string;
+  label: string;
+  hint: string;
+  regionCodes?: string[];
+  translations?: MasterTranslationMap;
+  isActive: boolean;
+  sortOrder: number;
+}
+
+export interface CancellationPolicyRuleDTO {
+  id: string;
+  policyKey: string;
+  displayName: string;
+  tiersJson: Array<{ minHoursBeforeStart: number; refundPct: number }>;
+  summary: string;
+  hostCancelPenaltyScore: number;
+  translations?: MasterTranslationMap;
+  isActive: boolean;
+  sortOrder: number;
+}
+
+export interface MasterLookupEntry {
+  id: string;
+  kind: string;
+  slug: string;
+  label: string;
+  sub?: string;
+  icon?: string;
+  emoji?: string;
+  isActive: boolean;
+  sortOrder: number;
+  translations?: MasterTranslationMap;
+  metadata?: Record<string, any> | null;
+}
+
+export interface DiscoverFiltersPayload {
+  regionCode: string;
+  currency: string;
+  priceBuckets: DiscoverFilterOption[];
+  categoryFilters: {
+    DATE_RANGE: DiscoverFilterOption[];
+    ROUTE_DISPATCH: DiscoverFilterOption[];
+    TIME_SLOT: {
+      timeWindows: DiscoverFilterOption[];
+      guideLanguages: DiscoverFilterOption[];
+    };
+    bySchedulingMode: Record<string, DiscoverFilterOption[]>;
+  };
+  ratingThresholds: DiscoverFilterOption[];
+  sortOptions: DiscoverFilterOption[];
+  quickFilters: DiscoverFilterOption[];
+  radiusOptionsKm: number[];
+  allOptionsById: Record<string, DiscoverFilterOption>;
+}
+
+export interface MasterBootstrapPayload {
+  version: string;
+  regionCode: string;
+  regionMeta: {
+    regionCode: string;
+    displayName: string;
+    defaultCurrency: string;
+    countryCodes: string[];
+    marketplaceEnabled: boolean;
+    checkoutEnabled: boolean;
+  };
+  generatedAt: string;
+  categories: MasterCategory[];
+  businessCategories: MasterItem[];
+  serviceTypes: MasterItem[];
+  priceUnits: MasterItem[];
+  amenities: MasterItem[];
+  vehicleTypes: MasterItem[];
+  languages: MasterItem[];
+  cuisines: MasterItem[];
+  destinations: MasterDestination[];
+  blueprints: ServiceBlueprint[];
+  cancellationPolicies: CancellationPolicyRuleDTO[];
+  kycDocumentTypes: RegionalKycDocType[];
+  discoverFilters: DiscoverFiltersPayload;
+  allOptionsById: Record<string, MasterLookupEntry>;
 }
 
 export interface VendorProfile {

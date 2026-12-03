@@ -18,6 +18,7 @@ interface BusinessBottomBarProps {
   currency?: string;
   isOwnListing?: boolean;
   isPreviewAsCustomer?: boolean;
+  isVendorPreview?: boolean;
   onCall: () => void;
   onWhatsApp: () => void;
   onMessage?: () => void;
@@ -33,6 +34,7 @@ export function BusinessBottomBar({
   currency = 'INR',
   isOwnListing = false,
   isPreviewAsCustomer = false,
+  isVendorPreview = false,
   onCall,
   onWhatsApp,
   onMessage,
@@ -167,7 +169,31 @@ export function BusinessBottomBar({
           </View>
         )}
 
-        {isOwnListing ? (
+        {isVendorPreview ? (
+          <View
+            accessibilityRole="button"
+            accessibilityState={{ disabled: true }}
+            testID="business-preview-only-cta"
+            style={[
+              styles.reserveCtaBtn,
+              styles.previewOnlyBtn,
+              {
+                backgroundColor: theme.colors.surfaceMuted,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            <AppIcon name="eye" size={14} color={theme.colors.textSecondary} />
+            <Text
+              style={[
+                styles.reserveCtaText,
+                { color: theme.colors.textSecondary },
+              ]}
+            >
+              Preview Only
+            </Text>
+          </View>
+        ) : isOwnListing ? (
           <View style={styles.ownerActionsRow}>
             {isPreviewAsCustomer && onManageListing ? (
               <TouchableOpacity
@@ -263,6 +289,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
+  },
+  previewOnlyBtn: {
+    borderWidth: 1,
+    gap: 6,
+    opacity: 0.9,
   },
   ctaWrap: {
     flex: 1,

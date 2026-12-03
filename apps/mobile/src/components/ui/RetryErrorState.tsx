@@ -29,16 +29,25 @@ export function RetryErrorState({
   const theme = useTheme();
 
   return (
-    <Card variant="outlined" padding={24} style={[styles.card, style]}>
+    <Card
+      variant="outlined"
+      padding={24}
+      style={[
+        styles.card,
+        {
+          backgroundColor: theme.colors.surface,
+          borderColor: theme.colors.border,
+        },
+        style,
+      ]}
+    >
       <View style={styles.content}>
         <View
           style={[
             styles.iconCircle,
             {
-              backgroundColor: theme.isDark
-                ? theme.colors.surfaceElevated
-                : theme.colors.surfaceMuted,
-              borderColor: `${theme.colors.negative}45`,
+              backgroundColor: theme.colors.surfaceMuted,
+              borderColor: theme.colors.borderLight,
             },
           ]}
         >
@@ -64,7 +73,7 @@ export function RetryErrorState({
             size="md"
             loading={isRetrying}
             onPress={onRetry}
-            style={{ marginTop: 6, minWidth: 140 }}
+            style={{ marginTop: 8, minWidth: 160, borderRadius: 9999 }}
           />
         ) : null}
       </View>
@@ -75,15 +84,16 @@ export function RetryErrorState({
 const styles = StyleSheet.create({
   card: {
     width: '100%',
+    borderRadius: 24,
   },
   content: {
     alignItems: 'center',
     gap: 10,
   },
   iconCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 60,
+    height: 60,
+    borderRadius: 999,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

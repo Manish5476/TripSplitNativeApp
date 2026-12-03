@@ -775,7 +775,11 @@ export function BookingRequestModal({
           </View>
         </View>
 
-        <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          style={styles.body}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
           {step === 'checkout' ? (
             <View style={{ gap: 14, paddingBottom: 20 }}>
               {activeHold ? (

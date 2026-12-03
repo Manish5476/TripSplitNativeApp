@@ -1,5 +1,11 @@
 // app/(app)/trips/[id]/map.tsx
-import React, { useMemo, useState, useRef, useEffect } from 'react';
+import React, {
+  useMemo,
+  useState,
+  useRef,
+  useEffect,
+  useCallback,
+} from 'react';
 import {
   View,
   Text,
@@ -10,11 +16,17 @@ import {
   TextInput,
   Pressable,
   Linking,
+  PanResponder,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import BottomSheet, { BottomSheetScrollView } from '@gorhom/bottom-sheet';
-import Animated, { FadeInDown, Layout } from 'react-native-reanimated';
+import Animated, {
+  FadeInDown,
+  Layout,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
 
 import {
   LeafletMap,
@@ -134,26 +146,117 @@ export default function TripMapScreen() {
     durationMins?: number;
   } | null>(null);
 
-  // Bottom Sheet (@gorhom/bottom-sheet) for Mobile
-  const bottomSheetRef = useRef<BottomSheet>(null);
-  const snapPoints = useMemo(() => ['15%', '48%', '88%'], []);
+  // Interactive Snap Sheet (PanResponder + Reanimated for smooth Android/iOS/Web dragging)
+  const [containerHeight, setContainerHeight] = useState(() =>
+    Math.max(520, height),
+  );
+  const snapHeights = useMemo<[number, number, number]>(() => {
+    const h = Math.max(480, containerHeight);
+    return [
+      Math.max(128, Math.round(h * 0.16)),
+      Math.round(h * 0.48),
+      Math.round(h * 0.88),
+    ];
+  }, [containerHeight]);
+  const snapHeightsRef = useRef<[number, number, number]>(snapHeights);
+  snapHeightsRef.current = snapHeights;
+
   const [sheetIndex, setSheetIndex] = useState(1);
+  const sheetIndexRef = useRef(1);
+  const sheetHeight = useSharedValue(snapHeights[1]);
+  const currentHeightRef = useRef(snapHeights[1]);
+  const dragStartHeightRef = useRef(snapHeights[1]);
+
+  useEffect(() => {
+    const target = snapHeights[sheetIndexRef.current];
+    currentHeightRef.current = target;
+    sheetHeight.value = withSpring(target, {
+      damping: 24,
+      stiffness: 240,
+      mass: 0.9,
+    });
+  }, [snapHeights, sheetHeight]);
+
+  const snapToIndex = useCallback(
+    (nextIndex: number) => {
+      const clampedIdx = Math.max(0, Math.min(2, nextIndex));
+      sheetIndexRef.current = clampedIdx;
+      setSheetIndex(clampedIdx);
+      const target = snapHeightsRef.current[clampedIdx];
+      currentHeightRef.current = target;
+      sheetHeight.value = withSpring(target, {
+        damping: 24,
+        stiffness: 240,
+        mass: 0.9,
+      });
+    },
+    [sheetHeight],
+  );
+
+  const sheetPanResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponder: (_, gesture) =>
+        Math.abs(gesture.dy) > 4 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
+      onMoveShouldSetPanResponderCapture: (_, gesture) =>
+        Math.abs(gesture.dy) > 8 &&
+        Math.abs(gesture.dy) > Math.abs(gesture.dx) * 1.2,
+      onPanResponderGrant: () => {
+        dragStartHeightRef.current = currentHeightRef.current;
+      },
+      onPanResponderMove: (_, gesture) => {
+        const [minH, , maxH] = snapHeightsRef.current;
+        const clamped = Math.min(
+          maxH,
+          Math.max(minH, dragStartHeightRef.current - gesture.dy),
+        );
+        currentHeightRef.current = clamped;
+        sheetHeight.value = clamped;
+      },
+      onPanResponderRelease: (_, gesture) => {
+        const heights = snapHeightsRef.current;
+        const projected = currentHeightRef.current - gesture.vy * 140;
+        let bestIdx = 1;
+        let bestDist = Infinity;
+        for (let i = 0; i < heights.length; i++) {
+          const d = Math.abs(projected - heights[i]);
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = i;
+          }
+        }
+        if (gesture.vy < -0.55) {
+          bestIdx = Math.min(2, sheetIndexRef.current + 1);
+        } else if (gesture.vy > 0.55) {
+          bestIdx = Math.max(0, sheetIndexRef.current - 1);
+        }
+        snapToIndex(bestIdx);
+      },
+      onPanResponderTerminate: () => {
+        snapToIndex(sheetIndexRef.current);
+      },
+    }),
+  ).current;
+
+  const animatedSheetStyle = useAnimatedStyle(() => ({
+    height: sheetHeight.value,
+  }));
 
   const handleToggleExpand = () => {
     haptics.light();
     if (sheetIndex >= 2) {
-      bottomSheetRef.current?.snapToIndex(1);
+      snapToIndex(1);
     } else {
-      bottomSheetRef.current?.snapToIndex(2);
+      snapToIndex(2);
     }
   };
 
   const handleCollapseToPeek = () => {
     haptics.light();
     if (sheetIndex === 0) {
-      bottomSheetRef.current?.snapToIndex(1);
+      snapToIndex(1);
     } else {
-      bottomSheetRef.current?.snapToIndex(0);
+      snapToIndex(0);
     }
   };
 
@@ -444,7 +547,7 @@ export default function TripMapScreen() {
     }
     // Reveal map if sheet is currently covering it
     if (!(isWebDesktop || isWebTablet) && sheetIndex >= 2) {
-      bottomSheetRef.current?.snapToIndex(1);
+      snapToIndex(1);
     }
   };
 
@@ -453,7 +556,7 @@ export default function TripMapScreen() {
     mapRef.current?.fitToMarkers(0.2);
     // Reveal map if sheet is currently covering it
     if (!(isWebDesktop || isWebTablet) && sheetIndex >= 2) {
-      bottomSheetRef.current?.snapToIndex(1);
+      snapToIndex(1);
     }
   };
 
@@ -473,6 +576,12 @@ export default function TripMapScreen() {
       style={[styles.container, { backgroundColor: theme.colors.background }]}
     >
       <View
+        onLayout={e => {
+          const nextH = e.nativeEvent.layout.height;
+          if (nextH > 200 && Math.abs(nextH - containerHeight) > 4) {
+            setContainerHeight(nextH);
+          }
+        }}
         style={[
           styles.mainLayout,
           (isWebDesktop || isWebTablet) && styles.webMainLayout,
@@ -758,109 +867,120 @@ export default function TripMapScreen() {
           )}
         </View>
 
-        {/* ── SIDEBAR / BOTTOM SHEET PANEL ── */}
+        {/* ── SIDEBAR / DRAGGABLE SNAP SHEET PANEL ── */}
         {!(isWebDesktop || isWebTablet) ? (
-          <BottomSheet
-            ref={bottomSheetRef}
-            index={1}
-            snapPoints={snapPoints}
-            onChange={setSheetIndex}
-            enablePanDownToClose={false}
-            enableDynamicSizing={false}
-            backgroundStyle={{
-              backgroundColor: theme.colors.card,
-              borderTopLeftRadius: 24,
-              borderTopRightRadius: 24,
-              borderTopWidth: 1,
-              borderColor: theme.colors.border,
-            }}
-            handleIndicatorStyle={{
-              backgroundColor: theme.colors.border,
-              width: 48,
-              height: 5,
-            }}
+          <Animated.View
+            testID="expense-map-bottom-sheet"
+            style={[
+              styles.mobileSnapSheet,
+              {
+                backgroundColor: theme.colors.card,
+                borderColor: theme.colors.border,
+              },
+              animatedSheetStyle,
+            ]}
           >
-            <BottomSheetScrollView
+            {/* Dedicated Draggable Handle + Modal Header (Outside ScrollView so dragging always works) */}
+            <View
+              {...sheetPanResponder.panHandlers}
+              collapsable={false}
+              testID="expense-map-sheet-drag-header"
+              style={[
+                styles.panelHeader,
+                {
+                  borderBottomColor: theme.colors.borderLight,
+                  paddingTop: 0,
+                  gap: 0,
+                },
+              ]}
+            >
+              <View style={styles.dragHandleContainer}>
+                <View
+                  style={[
+                    styles.dragHandle,
+                    { backgroundColor: theme.colors.border },
+                  ]}
+                />
+              </View>
+              <View style={styles.panelTitleRow}>
+                <View style={{ flex: 1 }}>
+                  <Typography
+                    variant="h2"
+                    weight="extrabold"
+                    color="textPrimary"
+                    style={{ letterSpacing: -0.5 }}
+                  >
+                    {trip?.title || 'Trip Map'}
+                  </Typography>
+                  <Typography
+                    variant="caption"
+                    color="textSecondary"
+                    style={{ marginTop: 2 }}
+                  >
+                    {stops.length} stop{stops.length === 1 ? '' : 's'} •{' '}
+                    {expenses.length} expenses
+                    {osrmRoute?.distanceKm
+                      ? ` • ${osrmRoute.distanceKm} km`
+                      : ''}
+                    {osrmRoute?.durationMins
+                      ? ` (${Math.floor(osrmRoute.durationMins / 60)}h ${osrmRoute.durationMins % 60}m)`
+                      : ''}
+                  </Typography>
+                </View>
+
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <Pressable
+                    onPress={handleCollapseToPeek}
+                    hitSlop={8}
+                    style={({ pressed }) => [
+                      styles.sheetActionBtn,
+                      pressed && { opacity: 0.6 },
+                    ]}
+                  >
+                    <Typography
+                      variant="caption"
+                      style={{
+                        fontSize: 10,
+                        fontWeight: '700',
+                        color: theme.colors.textSecondary,
+                      }}
+                    >
+                      {sheetIndex === 0 ? 'Show Sheet' : 'Peek Map'}
+                    </Typography>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={handleToggleExpand}
+                    hitSlop={8}
+                    style={({ pressed }) => [
+                      styles.sheetToggleBtn,
+                      pressed && { opacity: 0.7 },
+                    ]}
+                  >
+                    <AppIcon
+                      name={sheetIndex >= 2 ? 'chevron-down' : 'chevron-up'}
+                      size={18}
+                      color={theme.colors.textPrimary}
+                    />
+                  </Pressable>
+                </View>
+              </View>
+            </View>
+
+            <ScrollView
+              style={{ flex: 1 }}
+              nestedScrollEnabled
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
             >
-              <View
-                style={[
-                  styles.panelHeader,
-                  { borderBottomColor: theme.colors.borderLight },
-                ]}
-              >
-                <View style={styles.panelTitleRow}>
-                  <View style={{ flex: 1 }}>
-                    <Typography
-                      variant="h2"
-                      weight="extrabold"
-                      color="textPrimary"
-                      style={{ letterSpacing: -0.5 }}
-                    >
-                      {trip?.title || 'Trip Map'}
-                    </Typography>
-                    <Typography
-                      variant="caption"
-                      color="textSecondary"
-                      style={{ marginTop: 2 }}
-                    >
-                      {stops.length} stop{stops.length === 1 ? '' : 's'} •{' '}
-                      {expenses.length} expenses
-                      {osrmRoute?.distanceKm
-                        ? ` • ${osrmRoute.distanceKm} km`
-                        : ''}
-                      {osrmRoute?.durationMins
-                        ? ` (${Math.floor(osrmRoute.durationMins / 60)}h ${osrmRoute.durationMins % 60}m)`
-                        : ''}
-                    </Typography>
-                  </View>
-
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 6,
-                    }}
-                  >
-                    <Pressable
-                      onPress={handleCollapseToPeek}
-                      hitSlop={8}
-                      style={({ pressed }) => [
-                        styles.sheetActionBtn,
-                        pressed && { opacity: 0.6 },
-                      ]}
-                    >
-                      <Typography
-                        variant="caption"
-                        style={{
-                          fontSize: 10,
-                          fontWeight: '700',
-                          color: theme.colors.textSecondary,
-                        }}
-                      >
-                        {sheetIndex === 0 ? 'Show Sheet' : 'Peek Map'}
-                      </Typography>
-                    </Pressable>
-
-                    <Pressable
-                      onPress={handleToggleExpand}
-                      hitSlop={8}
-                      style={({ pressed }) => [
-                        styles.sheetToggleBtn,
-                        pressed && { opacity: 0.7 },
-                      ]}
-                    >
-                      <AppIcon
-                        name={sheetIndex >= 2 ? 'chevron-down' : 'chevron-up'}
-                        size={18}
-                        color={theme.colors.textPrimary}
-                      />
-                    </Pressable>
-                  </View>
-                </View>
-
+              <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
                 {/* Stats Grid */}
                 <View style={styles.statsGrid}>
                   <GlassCard
@@ -985,7 +1105,7 @@ export default function TripMapScreen() {
                           13,
                         );
                         if (!(isWebDesktop || isWebTablet) && sheetIndex >= 2) {
-                          bottomSheetRef.current?.snapToIndex(1);
+                          snapToIndex(1);
                         }
                       }}
                       style={[
@@ -1342,8 +1462,8 @@ export default function TripMapScreen() {
                   );
                 })}
               </View>
-            </BottomSheetScrollView>
-          </BottomSheet>
+            </ScrollView>
+          </Animated.View>
         ) : null}
       </View>
     </View>
@@ -1616,6 +1736,20 @@ const useStyles = () => {
           right: 0,
           top: 0,
           bottom: 0,
+        },
+        mobileSnapSheet: {
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          bottom: 0,
+          borderTopLeftRadius: 24,
+          borderTopRightRadius: 24,
+          borderTopWidth: 1,
+          borderLeftWidth: 1,
+          borderRightWidth: 1,
+          overflow: 'hidden',
+          zIndex: 25,
+          elevation: 16,
         },
         panelGlass: {
           flex: 1,

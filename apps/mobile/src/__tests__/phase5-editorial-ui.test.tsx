@@ -188,6 +188,14 @@ jest.mock('../providers/ThemeProvider', () => ({
       warningBg: '#FFFBEB',
       warningLight: '#FDE68A',
       danger: '#DC2626',
+      dangerBg: '#FEF2F2',
+      dangerLight: '#FECACA',
+      info: '#0284C7',
+      infoBg: '#F0F9FF',
+      infoLight: '#BAE6FD',
+      black: '#000000',
+      negative: '#DC2626',
+      positive: '#059669',
     },
   }),
 }));
@@ -252,6 +260,12 @@ jest.mock('../services/api/users.api', () => ({
   usersApi: { uploadAvatar: jest.fn() },
 }));
 
+jest.mock('../services/api/local/master.api', () => ({
+  localMasterApi: {
+    getPriceUnits: jest.fn().mockResolvedValue({ data: [] }),
+  },
+}));
+
 const mockUpsertSlots = jest.fn().mockResolvedValue({});
 const mockUpdateOrg = jest.fn().mockResolvedValue({});
 
@@ -296,6 +310,41 @@ jest.mock('../hooks/useLocal', () => ({
     mutateAsync: mockUpdateOrg,
     isPending: false,
   }),
+  useMasterBootstrap: () => {
+    const {
+      getOfflineMasterBootstrapFallback,
+      filterActiveSorted,
+      resolveMasterLabel,
+    } = require('../constants/masterFallback');
+    const bootstrap = getOfflineMasterBootstrapFallback('IN');
+    return {
+      bootstrap,
+      discoverFilters: bootstrap.discoverFilters,
+      allOptionsById: bootstrap.allOptionsById,
+      activeBusinessCategories: filterActiveSorted(
+        bootstrap.businessCategories,
+      ),
+      activePriceUnits: filterActiveSorted(bootstrap.priceUnits),
+      activeDestinations: filterActiveSorted(bootstrap.destinations),
+      blueprintsBySlug: {},
+      cancellationPolicies: filterActiveSorted(bootstrap.cancellationPolicies),
+      kycDocTypesForRegion: filterActiveSorted(bootstrap.kycDocumentTypes),
+      resolveLabel: (entry: any, locale?: string, fb?: string) =>
+        typeof entry === 'string'
+          ? resolveMasterLabel(
+              bootstrap.allOptionsById[entry],
+              locale,
+              fb || entry,
+            )
+          : resolveMasterLabel(entry, locale, fb),
+      getOptionById: (id: string, kind?: string) =>
+        (kind && bootstrap.allOptionsById[`${kind}:${id}`]) ||
+        bootstrap.allOptionsById[id],
+      isLoading: false,
+      isFetching: false,
+      refetch: jest.fn(),
+    };
+  },
 }));
 
 import { UniversalServiceCard } from '../components/local/UniversalServiceCard';
@@ -307,6 +356,13 @@ import { useWishlistStore } from '../stores/wishlist.store';
 import { getRegionMeta, useRegionStore } from '../stores/region.store';
 import { TimeSlotManagerSection } from '../app/(app)/vendor/business/components/TimeSlotManagerSection';
 import VendorOrganizationScreen from '../app/(app)/vendor/organization';
+import { ServiceFacilityForm } from '../components/vendor/ServiceFacilityForm';
+import { MasterUnitDropdown } from '../components/vendor/MasterUnitDropdown';
+import { VendorHomeCockpit } from '../components/vendor/VendorHomeCockpit';
+import { LiveListingPreviewBanner } from '../components/vendor/LiveListingPreviewBanner';
+import { BookingCard } from '../components/local/BookingCard';
+import { getServiceTypeOptionsForCategory } from '../constants/serviceCatalog';
+import { resolveMediaUri } from '../utils/formatters';
 import { normalizeApiError, stripInternalErrorTraces } from '../utils/error';
 import type { ServiceBlueprint } from '../types/local.types';
 
@@ -628,5 +684,237 @@ describe('Phase 5 Editorial UI, Offline Vault & Vendor Controls', () => {
         'Error saving listing\n    at VendorService (/src/vendor.ts:10:2)',
       ),
     ).toBe('Service temporarily unavailable. Please try again.');
+  });
+
+  it('filters service types by business category, avoids dining fields on resort packages, and resolves relative upload URIs', () => {
+    const resortTypes = getServiceTypeOptionsForCategory('resort').map(
+      o => o.value,
+    );
+    expect(resortTypes).toEqual([
+      'room',
+      'package',
+      'activity',
+      'tour',
+      'other',
+    ]);
+    expect(resortTypes).not.toContain('menu_item');
+    expect(resortTypes).not.toContain('table');
+    expect(resortTypes).not.toContain('rental_unit');
+
+    const cabTypes = getServiceTypeOptionsForCategory('cab');
+    expect(cabTypes[0].value).toBe('rental_unit');
+    expect(cabTypes[0].label).toBe('Cab / Ride');
+
+    expect(
+      resolveMediaUri(
+        '/uploads/profiles/test.webp',
+        'https://wakeru.onrender.com/api/v1',
+      ),
+    ).toBe('https://wakeru.onrender.com/uploads/profiles/test.webp');
+
+    const resortPackageTree = render(
+      <ServiceFacilityForm
+        serviceType="package"
+        businessCategory="resort"
+        attributes={{}}
+        onChangeAttributes={jest.fn()}
+      />,
+    );
+    expect(
+      resortPackageTree.queryByText('CUISINE & DIETARY DETAILS'),
+    ).toBeNull();
+
+    const diningPackageTree = render(
+      <ServiceFacilityForm
+        serviceType="package"
+        businessCategory="restaurant"
+        attributes={{}}
+        onChangeAttributes={jest.fn()}
+      />,
+    );
+    expect(
+      diningPackageTree.getByText('CUISINE & DIETARY DETAILS'),
+    ).toBeTruthy();
+  });
+
+  it('uses MasterUnitDropdown instead of free-text input and selects standardized Master Units', () => {
+    const onChangeUnit = jest.fn();
+    const { getByLabelText, getByText } = render(
+      <MasterUnitDropdown
+        value="per night"
+        onChange={onChangeUnit}
+        serviceType="room"
+        businessCategory="resort"
+      />,
+    );
+
+    fireEvent.press(getByLabelText('Select master billing unit'));
+    expect(getByText('Select Standardized Billing Unit')).toBeTruthy();
+    fireEvent.press(getByText('per stay'));
+    expect(onChangeUnit).toHaveBeenCalledWith('per stay');
+  });
+
+  it('renders VendorHomeCockpit Bento KPIs with safe BigInt wallet parsing and Live Listing preview', () => {
+    const onAcceptBooking = jest.fn();
+    const cockpitTree = render(
+      <VendorHomeCockpit
+        organization={{
+          displayName: 'Kayon Hospitality',
+          slug: 'kayon-hosp',
+        }}
+        businesses={[
+          {
+            id: 'biz-new-1',
+            businessName: 'Kayon Forest Villa',
+            category: 'resort',
+            city: 'Ubud',
+            kycState: 'APPROVED_LIVE',
+            reviewCount: 0,
+            isVerified: true,
+          },
+        ]}
+        dashboardStats={{
+          activeBookingsCount: 4,
+          totalViews: 312,
+        }}
+        walletSummary={{
+          vendorAccountId: 'va-1',
+          currency: 'INR',
+          walletBalanceMinor: '1250000',
+          pendingEscrowMinor: '450000',
+          isVerified: true,
+          recentPayoutBatches: [],
+        }}
+        pendingBookings={[
+          {
+            id: 'bk-p1',
+            bookingReference: 'TS-9001',
+            businessId: 'biz-new-1',
+            travelerHash: 'th-1',
+            travelerName: 'Aarav Mehta',
+            serviceName: 'Canopy Suite',
+            bookingDate: '2026-12-20',
+            status: 'REQUESTED',
+            priceSnapshotMinor: 850000,
+            currency: 'INR',
+            createdAt: '2026-12-03T10:00:00Z',
+          },
+        ]}
+        onAcceptBooking={onAcceptBooking}
+      />,
+    );
+
+    expect(cockpitTree.getByTestId('vendor-cockpit-bento-grid')).toBeTruthy();
+    expect(
+      cockpitTree.getByTestId('vendor-kpi-available-payout').props.children,
+    ).toContain('12,500');
+    expect(
+      cockpitTree.getByTestId('vendor-kpi-escrow-held').props.children,
+    ).toContain('4,500');
+    expect(
+      cockpitTree.getByTestId('vendor-kpi-active-bookings').props.children,
+    ).toBe('4');
+    expect(cockpitTree.getByText('APPROVED_LIVE')).toBeTruthy();
+    expect(cockpitTree.getByText('Aarav Mehta')).toBeTruthy();
+
+    fireEvent.press(cockpitTree.getByText('Accept'));
+    expect(onAcceptBooking).toHaveBeenCalledTimes(1);
+
+    fireEvent.press(cockpitTree.getByTestId('vendor-cockpit-preview-btn'));
+    expect(cockpitTree.getByText('Live Traveler Card Preview')).toBeTruthy();
+    expect(cockpitTree.getByText('New Listing')).toBeTruthy();
+  });
+
+  it('updates LiveListingPreviewBanner dynamically and shows New Listing draft badge when reviewCount === 0', () => {
+    const previewTree = render(
+      <LiveListingPreviewBanner
+        businessName="Mountain Hearth Retreat"
+        category="homestay"
+        city="Manali"
+        reviewCount={0}
+        serviceName="Pinewood Attic Room"
+        basePriceMajor="4200"
+        priceUnit="per night"
+      />,
+    );
+
+    expect(previewTree.getByText('Live Traveler Card Preview')).toBeTruthy();
+    expect(previewTree.getByText('Pinewood Attic Room')).toBeTruthy();
+    expect(previewTree.getByText('New Listing')).toBeTruthy();
+    expect(previewTree.getByText('/per night')).toBeTruthy();
+  });
+
+  it('isolates BookingCard variant="vendor" with 2x2 spec grid, net payout, action pills, and no rideStartOtp', () => {
+    const onAccept = jest.fn();
+    const onMessage = jest.fn();
+    const onPress = jest.fn();
+
+    const vendorCardTree = render(
+      <BookingCard
+        variant="vendor"
+        booking={{
+          id: 'bk-vendor-1',
+          bookingReference: 'WKR-8821',
+          businessId: 'biz-1',
+          businessCategory: 'stay',
+          travelerHash: 'hash-1',
+          travelerName: 'Riya Sharma',
+          serviceName: 'Lakeview Cottage',
+          bookingDate: '2026-12-24',
+          guestCount: 2,
+          paymentMode: 'ONLINE_ESCROW',
+          tripId: 'trip-99',
+          status: 'REQUESTED',
+          priceSnapshotMinor: 1000000,
+          currency: 'INR',
+          priceBreakdown: {
+            hostReceivesMinor: 920000,
+          } as any,
+          fulfillmentPayload: {
+            rideStartOtp: '4829',
+          } as any,
+          createdAt: '2026-12-03T11:00:00Z',
+        }}
+        onAccept={onAccept}
+        onMessage={onMessage}
+        onPress={onPress}
+      />,
+    );
+
+    expect(vendorCardTree.getByText('Riya Sharma')).toBeTruthy();
+    expect(vendorCardTree.getByText('Verified Trip')).toBeTruthy();
+    expect(vendorCardTree.getByText('ESCROW')).toBeTruthy();
+    expect(vendorCardTree.getByText('NET PAYOUT')).toBeTruthy();
+    expect(vendorCardTree.getByText(/9,200/)).toBeTruthy();
+    expect(vendorCardTree.queryByText('4829')).toBeNull();
+    expect(vendorCardTree.queryByText('rideStartOtp')).toBeNull();
+
+    fireEvent.press(vendorCardTree.getByText('Confirm'));
+    expect(onAccept).toHaveBeenCalledTimes(1);
+    fireEvent.press(vendorCardTree.getByText('Message'));
+    expect(onMessage).toHaveBeenCalledTimes(1);
+    fireEvent.press(vendorCardTree.getByText('Details'));
+    expect(onPress).toHaveBeenCalledTimes(1);
+
+    const travelerCardTree = render(
+      <BookingCard
+        variant="traveler"
+        booking={{
+          id: 'bk-traveler-1',
+          bookingReference: 'WKR-1111',
+          businessId: 'biz-1',
+          businessName: 'Kayon Resort',
+          status: 'ACCEPTED',
+          travelerHash: 'hash-2',
+          bookingDate: '2026-12-25',
+          priceSnapshotMinor: 500000,
+          currency: 'INR',
+          createdAt: '2026-12-03T11:00:00Z',
+        }}
+        onPress={jest.fn()}
+      />,
+    );
+    expect(travelerCardTree.getByText('Kayon Resort')).toBeTruthy();
+    expect(travelerCardTree.getByText('Voucher')).toBeTruthy();
   });
 });

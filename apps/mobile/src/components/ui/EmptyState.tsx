@@ -39,15 +39,27 @@ export function EmptyState({
 
   return (
     <View style={styles.outerContainer}>
-      <Card variant="outlined" padding={28} style={styles.card}>
+      <Card
+        variant="outlined"
+        padding={28}
+        style={[
+          styles.card,
+          {
+            backgroundColor: theme.colors.surface,
+            borderColor: theme.colors.border,
+          },
+        ]}
+      >
         <View style={styles.content}>
-          {/* Icon Bubble */}
+          {/* Icon Halo */}
           <View
             style={[
               styles.iconContainer,
               {
-                backgroundColor: theme.colors.surfaceElevated,
-                borderColor: iconColor ? `${color}40` : theme.colors.border,
+                backgroundColor: theme.colors.surfaceMuted,
+                borderColor: iconColor
+                  ? `${color}35`
+                  : theme.colors.borderLight,
               },
             ]}
           >
@@ -92,6 +104,7 @@ export function EmptyState({
                   variant="primary"
                   size="md"
                   onPress={onAction}
+                  style={{ minWidth: 160, borderRadius: 9999 }}
                 />
               )}
 
@@ -101,6 +114,7 @@ export function EmptyState({
                   variant="secondary"
                   size="md"
                   onPress={onSecondaryAction}
+                  style={{ minWidth: 140, borderRadius: 9999 }}
                 />
               )}
             </View>
@@ -119,12 +133,11 @@ const styles = StyleSheet.create({
   },
   card: {
     borderRadius: 24,
-    padding: 32,
+    padding: 28,
     alignItems: 'center',
     justifyContent: 'center',
     width: '100%',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   content: {
     alignItems: 'center',
@@ -132,9 +145,9 @@ const styles = StyleSheet.create({
     maxWidth: 420,
   },
   iconContainer: {
-    width: 80,
-    height: 80,
-    borderRadius: 24,
+    width: 72,
+    height: 72,
+    borderRadius: 999,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

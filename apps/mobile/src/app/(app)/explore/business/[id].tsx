@@ -14,6 +14,7 @@ import { tabularNumbersStyle } from '@tripsplit/design-system';
 import { useTheme } from '../../../../providers/ThemeProvider';
 import GlobalLoader from '../../../../components/common/GlobalLoader';
 import AppIcon from '../../../../components/common/AppIcon';
+import { RetryErrorState } from '../../../../components/ui/RetryErrorState';
 import { appAlert } from '../../../../utils/dialog';
 import { haptics } from '../../../../utils/haptics';
 import {
@@ -32,6 +33,8 @@ import {
   useRecordInteraction,
   useVendorSession,
   useVendorBusinesses,
+  useVendorBusinessDetail,
+  useVendorServices,
   useStartTravelerConversation,
 } from '../../../../hooks/useLocal';
 import { normalizeApiError } from '../../../../utils/error';
@@ -64,7 +67,8 @@ export default function BusinessDetailScreen() {
   const insets = useSafeAreaInsets();
   const recordInteraction = useRecordInteraction();
   const startConversationMutation = useStartTravelerConversation();
-  const isPreviewAsCustomer = preview === 'customer';
+  const isVendorPreview = preview === 'vendor';
+  const isPreviewAsCustomer = preview === 'customer' || isVendorPreview;
 
   // Modal & Selection States
   const [bookingModalVisible, setBookingModalVisible] = useState(false);
@@ -79,14 +83,38 @@ export default function BusinessDetailScreen() {
   const [selectedServiceForBooking, setSelectedServiceForBooking] =
     useState<BusinessService | null>(null);
 
-  // Server Queries
-  const { data: business, isLoading: isLoadingBusiness } =
-    useBusinessDetail(id);
-  const { data: services = [] } = useBusinessServices(id);
+  // Server Queries (public discover + vendor preview fallback for draft/pending listings)
   const { data: vendorSession } = useVendorSession();
   const hasVendorAccount = Boolean(
     vendorSession?.hasVendorAccount && vendorSession?.vendor,
   );
+  const {
+    data: publicBusiness,
+    isLoading: isLoadingPublicBusiness,
+    error: publicBusinessError,
+    refetch: refetchPublicBusiness,
+  } = useBusinessDetail(id);
+  const {
+    data: vendorFallbackBusiness,
+    isLoading: isLoadingVendorBusiness,
+    error: vendorBusinessError,
+    refetch: refetchVendorBusiness,
+  } = useVendorBusinessDetail(
+    id,
+    Boolean(id) &&
+      (isVendorPreview ||
+        (hasVendorAccount && !isLoadingPublicBusiness && !publicBusiness)),
+  );
+  const business = publicBusiness || vendorFallbackBusiness;
+
+  const { data: publicServices = [] } = useBusinessServices(id);
+  const { data: vendorFallbackServices = [] } = useVendorServices(
+    id,
+    Boolean(id) &&
+      (isVendorPreview || (hasVendorAccount && publicServices.length === 0)),
+  );
+  const services: BusinessService[] =
+    publicServices.length > 0 ? publicServices : vendorFallbackServices;
   const { data: vendorBusinessesRaw = [] } =
     useVendorBusinesses(hasVendorAccount);
   const vendorBusinesses = Array.isArray(vendorBusinessesRaw)
@@ -273,8 +301,65 @@ export default function BusinessDetailScreen() {
     business?.currency,
   ]);
 
-  if (isLoadingBusiness || !business) {
+  const isStillLoadingBusiness =
+    !business &&
+    (isLoadingPublicBusiness ||
+      ((isVendorPreview || hasVendorAccount) && isLoadingVendorBusiness));
+
+  if (isStillLoadingBusiness) {
     return <GlobalLoader message="Loading business details..." />;
+  }
+
+  if (!business) {
+    const activeError = vendorBusinessError || publicBusinessError;
+    return (
+      <View
+        style={[
+          styles.container,
+          styles.errorScreenWrap,
+          {
+            backgroundColor: theme.colors.background,
+            paddingTop: Math.max(insets.top, 12),
+            paddingBottom: insets.bottom + 24,
+          },
+        ]}
+      >
+        <View style={styles.errorHeaderBar}>
+          <TouchableOpacity
+            onPress={() => router.back()}
+            style={[
+              styles.errorBackBtn,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            <AppIcon
+              name="arrow-left"
+              size={18}
+              color={theme.colors.textPrimary}
+            />
+          </TouchableOpacity>
+        </View>
+        <View style={styles.errorStateCenter}>
+          <RetryErrorState
+            title="Could not load business preview"
+            message={
+              activeError
+                ? normalizeApiError(activeError).message
+                : 'This storefront may still be pending approval or unavailable.'
+            }
+            onRetry={() => {
+              refetchPublicBusiness();
+              if (isVendorPreview || hasVendorAccount) {
+                refetchVendorBusiness();
+              }
+            }}
+          />
+        </View>
+      </View>
+    );
   }
 
   // Concierge & Navigation Handlers
@@ -397,6 +482,31 @@ export default function BusinessDetailScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
+        {/* Vendor Preview Mode Banner */}
+        {isVendorPreview ? (
+          <View
+            testID="vendor-preview-mode-banner"
+            style={[
+              styles.vendorPreviewBanner,
+              {
+                backgroundColor: theme.colors.primaryBg,
+                borderColor: theme.colors.primaryBorder,
+              },
+            ]}
+          >
+            <AppIcon name="eye" size={14} color={theme.colors.primary} />
+            <Text
+              style={[
+                styles.vendorPreviewBannerText,
+                { color: theme.colors.primary },
+              ]}
+              numberOfLines={1}
+            >
+              Vendor Preview — Traveler View
+            </Text>
+          </View>
+        ) : null}
+
         {/* 1. Swipeable Hero Photo Carousel */}
         <BusinessHeroGallery
           business={business}
@@ -645,6 +755,7 @@ export default function BusinessDetailScreen() {
         currency={previewBreakdown.currency || business.currency || 'INR'}
         isOwnListing={isOwnListing}
         isPreviewAsCustomer={isPreviewAsCustomer}
+        isVendorPreview={isVendorPreview}
         onCall={handleCall}
         onWhatsApp={handleWhatsApp}
         onMessage={handleMessageHost}
@@ -801,5 +912,42 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     textAlign: 'center',
     lineHeight: 14,
+  },
+  errorScreenWrap: {
+    paddingHorizontal: 16,
+  },
+  errorHeaderBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  errorBackBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  errorStateCenter: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  vendorPreviewBanner: {
+    marginHorizontal: 16,
+    marginTop: 12,
+    marginBottom: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  vendorPreviewBannerText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
 });

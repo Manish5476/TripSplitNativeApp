@@ -15,6 +15,7 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import AppIcon from '../common/AppIcon';
 import { getServiceFallbackImage } from '../../constants/serviceCatalog';
+import { useMasterBootstrap } from '../../hooks/useLocal';
 
 export interface ServiceCardProps {
   service: any;
@@ -44,6 +45,8 @@ export function ServiceCard({
   onWriteReview,
 }: ServiceCardProps) {
   const theme = useTheme();
+  const { cancellationPolicies, getOptionById, resolveLabel } =
+    useMasterBootstrap();
   const [imageFailed, setImageFailed] = useState(false);
   const [showAllReviews, setShowAllReviews] = useState(false);
 
@@ -127,15 +130,31 @@ export function ServiceCard({
   const isTour =
     service.serviceType === 'tour' || service.serviceType === 'activity';
 
+  const resolvedPolicyKey =
+    attrs.cancellationPolicy === 'flexible'
+      ? 'flexible_24h'
+      : attrs.cancellationPolicy;
+  const matchedPolicy = resolvedPolicyKey
+    ? cancellationPolicies.find(p => p.policyKey === resolvedPolicyKey) ||
+      getOptionById(resolvedPolicyKey, 'policy')
+    : undefined;
+  const cancellationInclusionLabel = matchedPolicy
+    ? resolveLabel(
+        matchedPolicy as any,
+        undefined,
+        (matchedPolicy as any).summary || (matchedPolicy as any).displayName,
+      )
+    : attrs.cancellationPolicy === 'flexible'
+      ? 'Free Cancellation (before 24h)'
+      : undefined;
+
   // Inclusions: only explicit attributes or configured flags (never fabricated)
   const rawInclusions: string[] =
     Array.isArray(attrs.inclusions) && attrs.inclusions.length > 0
       ? attrs.inclusions
       : [
           ...(attrs.breakfastIncluded ? ['Breakfast included'] : []),
-          ...(attrs.cancellationPolicy === 'flexible'
-            ? ['Free Cancellation (before 24h)']
-            : []),
+          ...(cancellationInclusionLabel ? [cancellationInclusionLabel] : []),
         ];
 
   const rawAmenities: string[] = Array.isArray(attrs.amenities)

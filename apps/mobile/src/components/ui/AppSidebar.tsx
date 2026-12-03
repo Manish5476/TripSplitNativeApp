@@ -77,15 +77,9 @@ const SECTIONS: NavSection[] = [
   {
     id: 'travel',
     title: 'Travel & Local',
-    count: 3,
+    count: 2,
     defaultOpen: true,
     items: [
-      {
-        id: 'explore',
-        label: 'Explore Local',
-        icon: 'compass',
-        route: '/explore',
-      },
       {
         id: 'bookings',
         label: 'My Bookings',
@@ -202,62 +196,66 @@ const SECTIONS: NavSection[] = [
 
 const BUSINESS_PRIMARY: NavItem[] = [
   {
-    id: 'business-home',
-    label: 'Business Home',
+    id: 'business-cockpit',
+    label: 'Business Cockpit',
     icon: 'grid',
     route: '/(app)/(business-tabs)/home',
-    match: ['/BusinessHome'],
+    match: ['/(business-tabs)/home', '/BusinessHome'],
   },
   {
     id: 'business-bookings',
-    label: 'Bookings',
+    label: 'Bookings & Requests',
     icon: 'calendar',
     route: '/(app)/(business-tabs)/bookings',
-    match: ['/BusinessBookings', '/vendor/bookings'],
+    match: [
+      '/(business-tabs)/bookings',
+      '/BusinessBookings',
+      '/vendor/bookings',
+    ],
   },
   {
     id: 'business-list',
-    label: 'My Businesses',
+    label: 'Businesses & Services',
     icon: 'store',
     route: '/(app)/(business-tabs)/businesses',
-    match: ['/BusinessBusinesses'],
+    match: ['/(business-tabs)/businesses', '/BusinessBusinesses'],
   },
   {
-    id: 'business-inbox',
-    label: 'Inbox',
-    icon: 'mail',
-    route: '/(app)/(business-tabs)/inbox',
-    match: ['/BusinessInbox'],
+    id: 'business-org',
+    label: 'Organization Portfolio',
+    icon: 'award',
+    route: '/(app)/vendor/organization',
+    match: ['/vendor/organization', '/VendorOrganization'],
   },
 ];
 
 const BUSINESS_SECTIONS: NavSection[] = [
   {
     id: 'business-ops',
-    title: 'Operations',
+    title: 'Operations & Finance',
     count: 3,
     defaultOpen: true,
     items: [
       {
-        id: 'business-payouts',
-        label: 'Payouts & Ledger',
-        icon: 'banknote',
-        route: '/(app)/vendor/payouts',
-        match: ['/VendorPayouts'],
+        id: 'business-inbox',
+        label: 'Customer Inbox',
+        icon: 'mail',
+        route: '/(app)/(business-tabs)/inbox',
+        match: ['/(business-tabs)/inbox', '/BusinessInbox'],
       },
       {
-        id: 'business-create',
-        label: 'Add Business',
-        icon: 'plus-circle',
-        route: '/(app)/vendor/business/create',
-        match: ['/VendorBusinessCreate'],
+        id: 'business-payouts',
+        label: 'Wallet, Payouts & GST',
+        icon: 'wallet',
+        route: '/(app)/vendor/payouts',
+        match: ['/vendor/payouts', '/VendorPayouts'],
       },
       {
         id: 'business-account',
-        label: 'Business Account',
-        icon: 'user',
+        label: 'Business Account & KYC',
+        icon: 'shield',
         route: '/(app)/(business-tabs)/account',
-        match: ['/BusinessAccount'],
+        match: ['/(business-tabs)/account', '/BusinessAccount'],
       },
     ],
   },
@@ -1047,12 +1045,22 @@ function CreateFAB({
   collapsed,
   theme,
   onPress,
+  isBusinessMode = false,
 }: {
   collapsed: boolean;
   theme: any;
   onPress: () => void;
+  isBusinessMode?: boolean;
 }) {
   const scaleAnim = useRef(new Animated.Value(1)).current;
+  const bg = isBusinessMode ? theme.colors.businessAccent : theme.colors.accent;
+  const fg = isBusinessMode
+    ? theme.colors.businessAccentOn
+    : theme.colors.accentOn;
+  const fabTitle = isBusinessMode ? 'Add Business' : 'Create new';
+  const fabSubtitle = isBusinessMode
+    ? 'Launch storefront'
+    : 'Trip or invite link';
 
   const onPressIn = () =>
     Animated.spring(scaleAnim, {
@@ -1082,29 +1090,20 @@ function CreateFAB({
         onPress={onPress}
         onPressIn={onPressIn}
         onPressOut={onPressOut}
-        accessibilityLabel="Create new"
-        {...(Platform.OS === 'web' ? ({ title: 'Create new' } as any) : {})}
+        accessibilityLabel={fabTitle}
+        {...(Platform.OS === 'web' ? ({ title: fabTitle } as any) : {})}
         style={[
           collapsed ? fabStyles.collapsedBtn : fabStyles.btn,
-          { backgroundColor: theme.colors.accent },
+          { backgroundColor: bg },
           Platform.OS === 'web' && ({ cursor: 'pointer' } as any),
         ]}
       >
-        <AppIcon name="plus" size={20} color={theme.colors.accentOn} />
+        <AppIcon name="plus" size={20} color={fg} />
         {!collapsed && (
           <View>
-            <Text
-              style={[fabStyles.fabLabel, { color: theme.colors.accentOn }]}
-            >
-              Create new
-            </Text>
-            <Text
-              style={[
-                fabStyles.fabSub,
-                { color: theme.colors.accentOn, opacity: 0.78 },
-              ]}
-            >
-              Trip or invite link
+            <Text style={[fabStyles.fabLabel, { color: fg }]}>{fabTitle}</Text>
+            <Text style={[fabStyles.fabSub, { color: fg, opacity: 0.82 }]}>
+              {fabSubtitle}
             </Text>
           </View>
         )}
@@ -1170,12 +1169,14 @@ export function AppSidebar({
   const hasVendorRole = roles.includes('vendor');
   const isAdmin = isAdminUser(user);
   const { marketplaceEnabled } = usePlatformFlags();
-  const lowerPath = pathname.toLowerCase();
+  const lowerPath = (pathname || '').toLowerCase();
   const isBusinessMode =
-    marketplaceEnabled &&
-    (activeMode === 'vendor' ||
-      lowerPath.includes('vendor') ||
-      lowerPath.includes('business'));
+    activeMode === 'vendor' ||
+    lowerPath.startsWith('/(app)/(business-tabs)') ||
+    lowerPath.startsWith('/(business-tabs)') ||
+    lowerPath.startsWith('/(app)/vendor') ||
+    lowerPath.startsWith('/vendor') ||
+    lowerPath.includes('business-tabs');
   const primaryItems = isBusinessMode ? BUSINESS_PRIMARY : PRIMARY;
   const activeSectionsSource = isBusinessMode ? BUSINESS_SECTIONS : SECTIONS;
   const visibleSections = React.useMemo(
@@ -1183,17 +1184,17 @@ export function AppSidebar({
       activeSectionsSource
         .filter(s => s.id !== 'management' || isAdmin)
         .map(s =>
-          marketplaceEnabled
+          isBusinessMode || marketplaceEnabled
             ? s
             : {
                 ...s,
                 items: s.items.filter(
-                  i => i.id !== 'explore' && i.id !== 'bookings',
+                  i => i.id !== 'bookings' && i.id !== 'vendor',
                 ),
               },
         )
         .filter(s => s.items.length > 0),
-    [activeSectionsSource, isAdmin, marketplaceEnabled],
+    [activeSectionsSource, isAdmin, isBusinessMode, marketplaceEnabled],
   );
 
   // Animation values
@@ -1311,7 +1312,9 @@ export function AppSidebar({
         >
           <ScrollView
             style={{ flex: 1, minHeight: 0 }}
-            contentContainerStyle={{ paddingBottom: 80 }}
+            contentContainerStyle={{
+              paddingBottom: Math.max(insets.bottom + 84, 92),
+            }}
             showsVerticalScrollIndicator={false}
           >
             {/* User Hero */}
@@ -1447,22 +1450,31 @@ export function AppSidebar({
             <Divider theme={theme} />
 
             {/* Settings */}
-            <SectionLabel
-              label="Settings"
-              count={SETTINGS_ITEMS.length}
-              collapsed={collapsed}
-              theme={theme}
-            />
-            {SETTINGS_ITEMS.map(item => (
-              <NavRow
-                key={item.id}
-                item={item}
-                active={isActive(pathname, item)}
-                collapsed={collapsed}
-                onPress={() => navigate(item.route)}
-                theme={theme}
-              />
-            ))}
+            {(() => {
+              const settingsList = isBusinessMode
+                ? SETTINGS_ITEMS.filter(i => i.id !== 'profile')
+                : SETTINGS_ITEMS;
+              return (
+                <>
+                  <SectionLabel
+                    label="Settings"
+                    count={settingsList.length}
+                    collapsed={collapsed}
+                    theme={theme}
+                  />
+                  {settingsList.map(item => (
+                    <NavRow
+                      key={item.id}
+                      item={item}
+                      active={isActive(pathname, item)}
+                      collapsed={collapsed}
+                      onPress={() => navigate(item.route)}
+                      theme={theme}
+                    />
+                  ))}
+                </>
+              );
+            })()}
           </ScrollView>
 
           {/* Bottom Fixed FAB Area - Positioned absolutely over the ScrollView */}
@@ -1480,6 +1492,7 @@ export function AppSidebar({
             <CreateFAB
               collapsed={collapsed}
               theme={theme}
+              isBusinessMode={isBusinessMode}
               onPress={() =>
                 navigate(
                   isBusinessMode

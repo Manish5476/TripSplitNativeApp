@@ -142,6 +142,8 @@ export function BusinessBottomTabBar({ state, navigation }: BottomTabBarProps) {
       }}
       onMenuPress={onMenuPress}
       accentColor={theme.colors.businessAccent}
+      activePillBg={theme.colors.primaryBg}
+      hairlineBorder
       testID="business-bottom-tab-bar"
     />
   );

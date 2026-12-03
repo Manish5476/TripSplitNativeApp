@@ -51,6 +51,17 @@ const TABULAR_NUMS = tabularNumbersStyle ?? {
   fontWeight: '700' as const,
 };
 
+function formatCompactDateRange(start: Date, end: Date): string {
+  const startMonth = format(start, 'MMM');
+  const endMonth = format(end, 'MMM');
+  const startDay = format(start, 'd');
+  const endDay = format(end, 'd');
+  if (startMonth === endMonth) {
+    return `${startMonth} ${startDay}–${endDay}`;
+  }
+  return `${startMonth} ${startDay}–${endMonth} ${endDay}`;
+}
+
 export function BentoSearchCard({
   searchQuery,
   onSearchChange,
@@ -85,10 +96,10 @@ export function BentoSearchCard({
     return 'STAY';
   }, [selectedCategory]);
 
-  const dateShortLabel = `${format(searchState.checkInDate, 'MMM d')} – ${format(
+  const dateShortLabel = formatCompactDateRange(
+    searchState.checkInDate,
     searchState.checkOutDate,
-    'MMM d',
-  )}`;
+  );
 
   const slotOptions = ['Morning', 'Afternoon', 'Evening', 'Anytime'];
 
@@ -211,7 +222,10 @@ export function BentoSearchCard({
     >
       {/* Header Row: Title + Region Pill + Active Trip + Filter */}
       <View style={styles.headerRow}>
-        <Text style={[styles.heading, { color: theme.colors.textPrimary }]}>
+        <Text
+          style={[styles.heading, { color: theme.colors.textPrimary }]}
+          numberOfLines={1}
+        >
           Where to?
         </Text>
 
@@ -357,6 +371,8 @@ export function BentoSearchCard({
                 { color: theme.colors.textPrimary },
               ]}
               numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
             >
               {tile.value}
             </Text>
@@ -444,6 +460,7 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '700',
     letterSpacing: -0.4,
+    flexShrink: 1,
   },
   headerRight: {
     flexDirection: 'row',

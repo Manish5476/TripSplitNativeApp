@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useMemo } from 'react';
 import { View, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { useTheme } from '../../providers/ThemeProvider';
 import { Typography } from '../ui/Typography';
 import { BusinessCategory } from '../../types/local.types';
-import { localMasterApi } from '../../services/api/local/master.api';
+import { useMasterBootstrap } from '../../hooks/useLocal';
 import { haptics } from '../../utils/haptics';
 
 interface CategoryFilterBarProps {
@@ -42,68 +42,32 @@ const CATEGORY_EMOJIS: Record<string, string> = {
   activity: '🏄',
 };
 
-const DEFAULT_CATEGORIES: FilterCategory[] = [
-  { label: 'All Places', value: undefined, emoji: '✨' },
-  { label: 'Hotels', value: 'hotel', emoji: '🏨' },
-  { label: 'Resorts', value: 'resort', emoji: '🌴' },
-  { label: 'Homestays', value: 'homestay', emoji: '🏡' },
-  { label: 'Dining', value: 'restaurant', emoji: '🍽️' },
-  { label: 'Cafes', value: 'cafe', emoji: '☕' },
-  { label: 'Scooters & Bikes', value: 'bike_rental', emoji: '🛵' },
-  { label: 'Cars', value: 'car_rental', emoji: '🚙' },
-  { label: 'Cabs', value: 'cab', emoji: '🚕' },
-  { label: 'Tours', value: 'tour_operator', emoji: '🧭' },
-  { label: 'Activities', value: 'activity_provider', emoji: '🏄' },
-  { label: 'Shops', value: 'shop', emoji: '🛍️' },
-  { label: 'Photos', value: 'photographer', emoji: '📸' },
-];
-
 function CategoryFilterBarComponent({
   selectedCategory,
   onSelectCategory,
 }: CategoryFilterBarProps) {
   const theme = useTheme();
-  const [categories, setCategories] =
-    useState<FilterCategory[]>(DEFAULT_CATEGORIES);
+  const { activeBusinessCategories, resolveLabel } = useMasterBootstrap();
 
-  useEffect(() => {
-    let isMounted = true;
-    localMasterApi
-      .getBusinessCategories()
-      .then(res => {
-        if (!isMounted) return;
-        const items =
-          (res.data as any)?.data ||
-          (res as any)?.data ||
-          (Array.isArray(res.data) ? res.data : []);
-        if (Array.isArray(items) && items.length > 0) {
-          const mapped: FilterCategory[] = [
-            { label: 'All Places', value: undefined, emoji: '✨' },
-            ...items.map((item: any) => {
-              const val = (
-                item.slug ||
-                item.code ||
-                item.id ||
-                ''
-              ).toLowerCase() as BusinessCategory;
-              return {
-                label: item.name || item.title || item.slug,
-                value: val,
-                emoji: CATEGORY_EMOJIS[val] || '📍',
-              };
-            }),
-          ];
-          setCategories(mapped);
-        }
-      })
-      .catch(() => {
-        // Fallback to DEFAULT_CATEGORIES
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+  const categories = useMemo<FilterCategory[]>(() => {
+    const mapped = activeBusinessCategories.map(item => {
+      const val = (
+        item.slug ||
+        item.id ||
+        ''
+      ).toLowerCase() as BusinessCategory;
+      const emoji =
+        typeof item.metadata?.emoji === 'string'
+          ? item.metadata.emoji
+          : CATEGORY_EMOJIS[val] || '📍';
+      return {
+        label: resolveLabel(item, undefined, item.name || item.slug),
+        value: val,
+        emoji,
+      };
+    });
+    return [{ label: 'All Places', value: undefined, emoji: '✨' }, ...mapped];
+  }, [activeBusinessCategories, resolveLabel]);
 
   const handleSelect = (val?: BusinessCategory) => {
     haptics.selection();

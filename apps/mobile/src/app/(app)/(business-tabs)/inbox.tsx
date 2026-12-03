@@ -205,11 +205,16 @@ export default function BusinessInboxTabScreen() {
       <BusinessShellHeader title="Inbox" subtitle="Messages & Traveler Leads" />
 
       <View
-        style={[styles.tabsWrap, { borderBottomColor: theme.colors.border }]}
+        style={[
+          styles.tabsWrap,
+          { borderBottomColor: theme.colors.borderLight },
+        ]}
       >
         <SegmentedTabs<InboxSectionKey>
           activeKey={section}
           onChange={setSection}
+          variant="elevated-pill"
+          accentColor={theme.colors.businessAccent}
           tabs={[
             {
               key: 'MESSAGES',
@@ -397,8 +402,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   tabsWrap: {
-    paddingVertical: 8,
-    borderBottomWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   filterChipsRow: {
     paddingHorizontal: 16,
@@ -431,7 +437,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   convCard: {
-    marginBottom: 2,
+    marginBottom: 4,
+    borderRadius: 20,
   },
   convRow: {
     flexDirection: 'row',
@@ -439,9 +446,9 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   avatarCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 46,
+    height: 46,
+    borderRadius: 14,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

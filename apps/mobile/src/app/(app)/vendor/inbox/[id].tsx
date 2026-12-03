@@ -306,7 +306,7 @@ export default function BusinessConversationThreadScreen() {
             style={[
               styles.input,
               {
-                backgroundColor: theme.colors.surface,
+                backgroundColor: theme.colors.surfaceMuted,
                 borderColor: theme.colors.border,
                 color: theme.colors.textPrimary,
               },
@@ -414,7 +414,7 @@ const styles = StyleSheet.create({
   },
   bubble: {
     maxWidth: '82%',
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -454,7 +454,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 44,
     maxHeight: 116,
-    borderRadius: 22,
+    borderRadius: 16,
     borderWidth: 1,
     paddingHorizontal: 16,
     paddingVertical: 10,

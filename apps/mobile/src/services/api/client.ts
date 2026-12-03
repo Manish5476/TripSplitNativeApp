@@ -95,7 +95,12 @@ async function reactNativeFetchAdapter(
       request: null,
     };
 
-    if (res.status < 200 || res.status >= 300) {
+    const isValidStatus =
+      typeof reqConfig.validateStatus === 'function'
+        ? reqConfig.validateStatus(res.status)
+        : res.status >= 200 && res.status < 300;
+
+    if (!isValidStatus) {
       throw new AxiosError(
         `Request failed with status code ${res.status}`,
         res.status >= 500
@@ -597,6 +602,13 @@ class ApiClient {
   async get<T = any>(url: string, config?: AxiosRequestConfig): Promise<T> {
     const response = await this.client.get<T>(url, config);
     return response.data;
+  }
+
+  async getRaw<T = any>(
+    url: string,
+    config?: AxiosRequestConfig,
+  ): Promise<AxiosResponse<T>> {
+    return this.client.get<T>(url, config);
   }
 
   async post<T = any>(

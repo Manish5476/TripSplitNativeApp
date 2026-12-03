@@ -282,13 +282,15 @@ export function VendorBookingsContent({
       <View
         style={[
           styles.tabsStripWrap,
-          { borderBottomColor: theme.colors.border },
+          { borderBottomColor: theme.colors.borderLight },
         ]}
       >
         <SegmentedTabs<VendorInboxFilterGroup>
           tabs={tabs}
           activeKey={activeGroup}
           onChange={setActiveGroup}
+          variant="elevated-pill"
+          accentColor={theme.colors.businessAccent}
         />
       </View>
 
@@ -354,10 +356,20 @@ export function VendorBookingsContent({
           renderItem={({ item }) => (
             <BookingCard
               booking={item}
+              variant="vendor"
               isVendor={true}
               onPress={() => {
                 haptics.light();
                 setSelectedBooking(item);
+              }}
+              onMessage={() => {
+                haptics.light();
+                const convId = (item as any)?.conversationId;
+                if (convId) {
+                  router.push(`/vendor/inbox/${convId}` as any);
+                } else {
+                  router.push('/(business-tabs)/inbox' as any);
+                }
               }}
               onAccept={() => handleStatusTransition(item, 'ACCEPTED')}
               onCancel={() => {
@@ -432,8 +444,9 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
   },
   tabsStripWrap: {
-    paddingVertical: 8,
-    borderBottomWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   loadingWrap: {
     padding: 16,

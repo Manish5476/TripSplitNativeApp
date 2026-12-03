@@ -25,6 +25,7 @@ import {
   BusinessService,
 } from '../../../../../types/local.types';
 import { haptics } from '../../../../../utils/haptics';
+import { useMasterBootstrap } from '../../../../../hooks/useLocal';
 
 interface ServiceDetailModalProps {
   visible: boolean;
@@ -58,6 +59,8 @@ export function ServiceDetailModal({
 }: ServiceDetailModalProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const { cancellationPolicies, getOptionById, resolveLabel } =
+    useMasterBootstrap();
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
   const heroScrollRef = useRef<ScrollView>(null);
@@ -264,11 +267,22 @@ export function ServiceDetailModal({
       inclusions.push('Breakfast included for registered guests');
     }
     if (attrs.cancellationPolicy) {
-      inclusions.push(
+      const normalizedKey =
         attrs.cancellationPolicy === 'flexible'
-          ? 'Flexible 24h cancellation prior to arrival'
-          : `Cancellation policy: ${attrs.cancellationPolicy}`,
-      );
+          ? 'flexible_24h'
+          : attrs.cancellationPolicy;
+      const matchedPolicy =
+        cancellationPolicies.find(p => p.policyKey === normalizedKey) ||
+        getOptionById(normalizedKey, 'policy');
+      const resolvedText = matchedPolicy
+        ? resolveLabel(
+            matchedPolicy as any,
+            undefined,
+            (matchedPolicy as any).summary ||
+              (matchedPolicy as any).displayName,
+          )
+        : `Cancellation policy: ${attrs.cancellationPolicy}`;
+      inclusions.push(resolvedText);
     }
   }
 

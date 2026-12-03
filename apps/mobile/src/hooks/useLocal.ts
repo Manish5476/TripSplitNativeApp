@@ -1,3 +1,4 @@
+import { useMemo, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from './queryKeys';
 import {
@@ -13,9 +14,20 @@ import type {
   BusinessOffer,
   BusinessReview,
   BookingRequest,
+  MasterBootstrapPayload,
+  MasterLookupEntry,
 } from '../types/local.types';
 import { offlineVoucherVault } from '../services/local/offlineVoucherVault';
 import { useAuthStore } from '../stores/auth.store';
+import { useRegionStore } from '../stores/region.store';
+import { storage } from '../core/storage';
+import {
+  buildMasterLookupIndex,
+  filterActiveSorted,
+  getOfflineMasterBootstrapFallback,
+  resolveMasterLabel,
+  type TranslatableMasterEntry,
+} from '../constants/masterFallback';
 import {
   applyOptimisticBookingStatusUpdate,
   type VendorStatusActionInput,
@@ -75,7 +87,7 @@ export function useDestinationBusinesses(
   });
 }
 
-export function useBusinessDetail(id?: string) {
+export function useBusinessDetail(id?: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.local.business(id || ''),
     queryFn: async () => {
@@ -83,8 +95,9 @@ export function useBusinessDetail(id?: string) {
       const res = await localDiscoverApi.getBusinessDetail(id);
       return res.data;
     },
-    enabled: !!id,
+    enabled: Boolean(id) && enabled,
     staleTime: 2 * 60 * 1000,
+    retry: 1,
   });
 }
 
@@ -384,32 +397,266 @@ export function useRecordInteraction() {
 }
 
 // ============================================================
-// Master Data Hooks
+// Master Data Hooks (Unified Versioned Bootstrap + MMKV Cache)
 // ============================================================
 
+const MASTER_BOOTSTRAP_STORAGE_PREFIX = 'wakeru:master_bootstrap:';
+const MASTER_STALE_TIME_MS = 1000 * 60 * 60 * 12; // 12 hours
+const MASTER_GC_TIME_MS = 1000 * 60 * 60 * 24; // 24 hours
+
+interface StoredMasterBootstrapEnvelope {
+  etag?: string;
+  updatedAt: number;
+  payload: MasterBootstrapPayload;
+}
+
+function readStoredMasterBootstrap(
+  regionCode: string,
+): StoredMasterBootstrapEnvelope | undefined {
+  try {
+    const raw = storage.getObject<StoredMasterBootstrapEnvelope>(
+      `${MASTER_BOOTSTRAP_STORAGE_PREFIX}${regionCode}`,
+    );
+    if (raw && raw.payload && typeof raw.payload === 'object') {
+      return raw;
+    }
+  } catch {
+    // Corrupted/unavailable MMKV entry -> fall back cleanly
+  }
+  return undefined;
+}
+
+function writeStoredMasterBootstrap(
+  regionCode: string,
+  payload: MasterBootstrapPayload,
+  etag?: string,
+): void {
+  try {
+    const envelope: StoredMasterBootstrapEnvelope = {
+      etag,
+      updatedAt: Date.now(),
+      payload,
+    };
+    storage.setObject(
+      `${MASTER_BOOTSTRAP_STORAGE_PREFIX}${regionCode}`,
+      envelope,
+    );
+  } catch {
+    // Best-effort MMKV persistence
+  }
+}
+
+export function useMasterBootstrap(explicitRegion?: string) {
+  const storeRegion = useRegionStore(s => s.regionCode);
+  const regionCode = (explicitRegion || storeRegion || 'IN').toUpperCase();
+
+  const cachedEnvelope = useMemo(
+    () => readStoredMasterBootstrap(regionCode),
+    [regionCode],
+  );
+  const fallbackPayload = useMemo(
+    () =>
+      cachedEnvelope?.payload || getOfflineMasterBootstrapFallback(regionCode),
+    [cachedEnvelope, regionCode],
+  );
+
+  const query = useQuery<MasterBootstrapPayload>({
+    queryKey: queryKeys.local.masterBootstrap(regionCode),
+    queryFn: async () => {
+      const latestStored = readStoredMasterBootstrap(regionCode);
+      const ifNoneMatch =
+        latestStored?.etag ||
+        (latestStored?.payload?.version
+          ? `"master-${regionCode}-${latestStored.payload.version}"`
+          : undefined);
+      try {
+        const res = await localMasterApi.getBootstrap(regionCode, ifNoneMatch);
+        if (res.status === 304 && latestStored?.payload) {
+          writeStoredMasterBootstrap(
+            regionCode,
+            latestStored.payload,
+            ifNoneMatch,
+          );
+          return latestStored.payload;
+        }
+        const incoming = (res.data as any)?.data || (res as any)?.data;
+        if (incoming && typeof incoming === 'object' && incoming.regionCode) {
+          const responseEtag =
+            (res.headers as any)?.etag ||
+            (res.headers as any)?.ETag ||
+            (incoming.version
+              ? `"master-${regionCode}-${incoming.version}"`
+              : undefined);
+          writeStoredMasterBootstrap(regionCode, incoming, responseEtag);
+          return incoming as MasterBootstrapPayload;
+        }
+      } catch {
+        // Offline / network fallback handled smoothly below
+      }
+      return (
+        latestStored?.payload || getOfflineMasterBootstrapFallback(regionCode)
+      );
+    },
+    placeholderData: fallbackPayload,
+    staleTime: MASTER_STALE_TIME_MS,
+    gcTime: MASTER_GC_TIME_MS,
+  });
+
+  const bootstrap = query.data || fallbackPayload;
+
+  const allOptionsById = useMemo(
+    () => buildMasterLookupIndex(bootstrap),
+    [bootstrap],
+  );
+
+  const activeBusinessCategories = useMemo(
+    () => filterActiveSorted(bootstrap.businessCategories),
+    [bootstrap.businessCategories],
+  );
+
+  const activePriceUnits = useMemo(
+    () => filterActiveSorted(bootstrap.priceUnits),
+    [bootstrap.priceUnits],
+  );
+
+  const activeDestinations = useMemo(
+    () => filterActiveSorted(bootstrap.destinations),
+    [bootstrap.destinations],
+  );
+
+  const blueprintsBySlug = useMemo(() => {
+    const map: Record<string, (typeof bootstrap.blueprints)[number]> = {};
+    for (const bp of bootstrap.blueprints || []) {
+      if (bp?.masterItemSlug) {
+        map[bp.masterItemSlug.toLowerCase()] = bp;
+      }
+    }
+    return map;
+  }, [bootstrap.blueprints]);
+
+  const cancellationPolicies = useMemo(
+    () => filterActiveSorted(bootstrap.cancellationPolicies),
+    [bootstrap.cancellationPolicies],
+  );
+
+  const kycDocTypesForRegion = useMemo(
+    () => filterActiveSorted(bootstrap.kycDocumentTypes),
+    [bootstrap.kycDocumentTypes],
+  );
+
+  const resolveLabel = useCallback(
+    (
+      entryOrKey?: TranslatableMasterEntry | string | null,
+      activeLocale?: string,
+      fallbackLabel?: string,
+    ) => {
+      if (typeof entryOrKey === 'string') {
+        const lookup =
+          allOptionsById[entryOrKey] ||
+          allOptionsById[`price_units:${entryOrKey}`] ||
+          allOptionsById[`business_categories:${entryOrKey}`] ||
+          allOptionsById[`amenities:${entryOrKey}`] ||
+          allOptionsById[`vehicle_types:${entryOrKey}`] ||
+          allOptionsById[`kyc:${entryOrKey}`] ||
+          allOptionsById[`policy:${entryOrKey}`] ||
+          allOptionsById[`filter:${entryOrKey}`];
+        return resolveMasterLabel(
+          lookup,
+          activeLocale,
+          fallbackLabel || entryOrKey,
+        );
+      }
+      return resolveMasterLabel(entryOrKey, activeLocale, fallbackLabel);
+    },
+    [allOptionsById],
+  );
+
+  const getOptionById = useCallback(
+    (idOrSlug: string, kind?: string): MasterLookupEntry | undefined => {
+      if (kind && allOptionsById[`${kind}:${idOrSlug}`]) {
+        return allOptionsById[`${kind}:${idOrSlug}`];
+      }
+      return allOptionsById[idOrSlug];
+    },
+    [allOptionsById],
+  );
+
+  return {
+    ...query,
+    bootstrap,
+    version: bootstrap.version,
+    regionCode: bootstrap.regionCode || regionCode,
+    regionMeta: bootstrap.regionMeta,
+    discoverFilters: bootstrap.discoverFilters,
+    allOptionsById,
+    activeBusinessCategories,
+    activePriceUnits,
+    activeDestinations,
+    blueprintsBySlug,
+    cancellationPolicies,
+    kycDocTypesForRegion,
+    resolveLabel,
+    getOptionById,
+  };
+}
+
+export function useDiscoverFilters(explicitRegion?: string) {
+  const {
+    discoverFilters,
+    allOptionsById,
+    resolveLabel,
+    getOptionById,
+    isLoading,
+    isFetching,
+    refetch,
+  } = useMasterBootstrap(explicitRegion);
+
+  return {
+    filters: discoverFilters,
+    priceBuckets: filterActiveSorted(discoverFilters?.priceBuckets),
+    categoryFilters: discoverFilters?.categoryFilters,
+    ratingThresholds: filterActiveSorted(discoverFilters?.ratingThresholds),
+    sortOptions: filterActiveSorted(discoverFilters?.sortOptions),
+    quickFilters: filterActiveSorted(discoverFilters?.quickFilters),
+    radiusOptionsKm: discoverFilters?.radiusOptionsKm || [5, 15, 25, 50, 100],
+    allOptionsById,
+    resolveLabel,
+    getOptionById,
+    isLoading,
+    isFetching,
+    refetch,
+  };
+}
+
 export function useMasterCategories() {
+  const { bootstrap } = useMasterBootstrap();
   return useQuery({
     queryKey: queryKeys.local.masterCategories,
     queryFn: async () => {
       const res = await localMasterApi.getCategories();
       return res.data || [];
     },
-    staleTime: 60 * 60 * 1000,
+    placeholderData: bootstrap.categories,
+    staleTime: MASTER_STALE_TIME_MS,
   });
 }
 
 export function useMasterAmenities(category?: string) {
+  const { bootstrap } = useMasterBootstrap();
   return useQuery({
     queryKey: queryKeys.local.masterAmenities(category),
     queryFn: async () => {
       const res = await localMasterApi.getAmenities(category);
       return res.data || [];
     },
-    staleTime: 60 * 60 * 1000,
+    placeholderData:
+      !category || category === 'amenities' ? bootstrap.amenities : undefined,
+    staleTime: MASTER_STALE_TIME_MS,
   });
 }
 
 export function useMasterDestinations() {
+  const { activeDestinations } = useMasterBootstrap();
   return useQuery({
     queryKey: queryKeys.local.masterDestinations,
     queryFn: async () => {
@@ -417,9 +664,10 @@ export function useMasterDestinations() {
       const raw = res as any;
       if (Array.isArray(raw)) return raw;
       if (Array.isArray(raw?.data)) return raw.data;
-      return [];
+      return activeDestinations;
     },
-    staleTime: 60 * 60 * 1000,
+    placeholderData: activeDestinations,
+    staleTime: MASTER_STALE_TIME_MS,
   });
 }
 
@@ -499,7 +747,7 @@ export function useVendorBusinesses(enabled: boolean = true) {
   });
 }
 
-export function useVendorBusinessDetail(id?: string) {
+export function useVendorBusinessDetail(id?: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.local.vendorBusiness(id || ''),
     queryFn: async () => {
@@ -507,7 +755,8 @@ export function useVendorBusinessDetail(id?: string) {
       const res = await localVendorApi.getBusinessById(id);
       return res.data;
     },
-    enabled: !!id,
+    enabled: Boolean(id) && enabled,
+    retry: 1,
   });
 }
 
@@ -569,7 +818,7 @@ export function useVendorOffers(businessId?: string) {
   });
 }
 
-export function useVendorServices(businessId?: string) {
+export function useVendorServices(businessId?: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.local.vendorServices(businessId || ''),
     queryFn: async () => {
@@ -582,7 +831,7 @@ export function useVendorServices(businessId?: string) {
       if (Array.isArray(raw?.data?.services)) return raw.data.services;
       return [];
     },
-    enabled: !!businessId,
+    enabled: Boolean(businessId) && enabled,
   });
 }
 
@@ -1598,26 +1847,31 @@ export function useDeleteAvailabilityOverride() {
 // ============================================================
 
 export function useServiceBlueprints() {
+  const { bootstrap } = useMasterBootstrap();
   return useQuery({
     queryKey: queryKeys.local.blueprints,
     queryFn: async () => {
       const res = await localMasterApi.getBlueprints();
-      return (res as any)?.data || [];
+      return (res as any)?.data || bootstrap.blueprints || [];
     },
-    staleTime: 10 * 60 * 1000,
+    placeholderData: bootstrap.blueprints,
+    staleTime: MASTER_STALE_TIME_MS,
   });
 }
 
 export function useServiceBlueprint(slug?: string) {
+  const { blueprintsBySlug } = useMasterBootstrap();
+  const cachedBp = slug ? blueprintsBySlug[slug.toLowerCase()] : undefined;
   return useQuery({
     queryKey: queryKeys.local.blueprint(slug || 'hotel'),
     queryFn: async () => {
       if (!slug) return null;
       const res = await localMasterApi.getBlueprintBySlug(slug);
-      return (res as any)?.data || null;
+      return (res as any)?.data || cachedBp || null;
     },
+    placeholderData: cachedBp,
     enabled: Boolean(slug),
-    staleTime: 10 * 60 * 1000,
+    staleTime: MASTER_STALE_TIME_MS,
   });
 }
 

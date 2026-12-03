@@ -110,6 +110,36 @@ export function minorStringToMajor(val?: string | number | null): number {
   }
 }
 
+/** Resolves relative `/uploads/...` API paths to full origin URLs while leaving remote and local URIs intact. */
+export function resolveMediaUri(
+  uri?: string | null,
+  explicitApiUrl?: string,
+): string {
+  const raw = String(uri || '').trim();
+  if (!raw) return '';
+  if (
+    raw.startsWith('http://') ||
+    raw.startsWith('https://') ||
+    raw.startsWith('file://') ||
+    raw.startsWith('content://') ||
+    raw.startsWith('data:')
+  ) {
+    return raw;
+  }
+  let baseApi = explicitApiUrl || '';
+  if (!baseApi) {
+    try {
+      const cfg = require('../config').default;
+      baseApi = cfg?.API_URL || '';
+    } catch {
+      baseApi = '';
+    }
+  }
+  const origin = baseApi.replace(/\/api\/v\d+\/?$/i, '').replace(/\/+$/, '');
+  if (!origin) return raw;
+  return raw.startsWith('/') ? `${origin}${raw}` : `${origin}/${raw}`;
+}
+
 /**
  * Exported as safeFormatCurrency to fix missing imports globally.
  * This directly uses the abbreviation logic so all cards in the app truncate large numbers automatically.

@@ -42,6 +42,8 @@ export interface UniversalServiceCardProps {
   cardWidth?: number;
   showDistance?: boolean;
   distanceKm?: number | null;
+  splitCount?: number;
+  showPerPerson?: boolean;
   style?: ViewStyle;
 }
 
@@ -222,6 +224,8 @@ export function UniversalServiceCard({
   cardWidth = 286,
   showDistance = false,
   distanceKm = null,
+  splitCount = 1,
+  showPerPerson = false,
   style,
 }: UniversalServiceCardProps) {
   const theme = useTheme();
@@ -270,9 +274,15 @@ export function UniversalServiceCard({
     business?.services?.find(s => (s.basePriceMinor ?? s.priceMinor ?? 0) > 0)
       ?.basePriceMinor ??
     0;
+  const effectiveSplitDivisor =
+    showPerPerson && splitCount > 1 ? splitCount : 1;
+  const displayPriceMinor =
+    effectiveSplitDivisor > 1
+      ? Math.round(rawPriceMinor / effectiveSplitDivisor)
+      : rawPriceMinor;
   const priceText =
-    rawPriceMinor > 0
-      ? formatAmount(Math.round(rawPriceMinor / 100), currency)
+    displayPriceMinor > 0
+      ? formatAmount(Math.round(displayPriceMinor / 100), currency)
       : 'Quote';
   const priceUnit =
     service?.priceUnit ||
@@ -283,7 +293,13 @@ export function UniversalServiceCard({
         : vertical === 'RENTAL'
           ? '/day'
           : '/person');
-  const formattedUnit = priceUnit.startsWith('/') ? priceUnit : `/${priceUnit}`;
+  const baseFormattedUnit = priceUnit.startsWith('/')
+    ? priceUnit
+    : `/${priceUnit}`;
+  const formattedUnit =
+    effectiveSplitDivisor > 1
+      ? `/person · split ${effectiveSplitDivisor} ways`
+      : baseFormattedUnit;
 
   const rating = typeof business?.rating === 'number' ? business.rating : 4.8;
   const reviewCount = business?.reviewCount ?? 0;
@@ -389,27 +405,50 @@ export function UniversalServiceCard({
                   {formattedUnit}
                 </Text>
               </View>
-              <View style={styles.ratingRow}>
-                <AppIcon name="star" size={12} color={theme.colors.warning} />
-                <Text
+              {reviewCount === 0 ? (
+                <View
                   style={[
-                    styles.immersiveRating,
-                    TABULAR_NUMS,
-                    { color: theme.colors.white },
+                    styles.newListingPill,
+                    { backgroundColor: 'rgba(255,255,255,0.22)' },
                   ]}
                 >
-                  {rating.toFixed(1)}
-                </Text>
-                <Text
-                  style={[
-                    styles.immersiveReviews,
-                    TABULAR_NUMS,
-                    { color: 'rgba(255,255,255,0.78)' },
-                  ]}
-                >
-                  ({reviewCount})
-                </Text>
-              </View>
+                  <AppIcon
+                    name="sparkles"
+                    size={11}
+                    color={theme.colors.white}
+                  />
+                  <Text
+                    style={[
+                      styles.newListingPillText,
+                      { color: theme.colors.white },
+                    ]}
+                  >
+                    New Listing
+                  </Text>
+                </View>
+              ) : (
+                <View style={styles.ratingRow}>
+                  <AppIcon name="star" size={12} color={theme.colors.warning} />
+                  <Text
+                    style={[
+                      styles.immersiveRating,
+                      TABULAR_NUMS,
+                      { color: theme.colors.white },
+                    ]}
+                  >
+                    {rating.toFixed(1)}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.immersiveReviews,
+                      TABULAR_NUMS,
+                      { color: 'rgba(255,255,255,0.78)' },
+                    ]}
+                  >
+                    ({reviewCount})
+                  </Text>
+                </View>
+              )}
             </View>
 
             <TouchableOpacity
@@ -573,27 +612,50 @@ export function UniversalServiceCard({
           </Text>
 
           <View style={styles.editorialMetaRow}>
-            <View style={styles.ratingRow}>
-              <AppIcon name="star" size={13} color={theme.colors.warning} />
-              <Text
+            {reviewCount === 0 ? (
+              <View
                 style={[
-                  styles.editorialRatingScore,
-                  TABULAR_NUMS,
-                  { color: theme.colors.textPrimary },
+                  styles.newListingPill,
+                  { backgroundColor: theme.colors.primaryBg },
                 ]}
               >
-                {rating.toFixed(1)}
-              </Text>
-              <Text
-                style={[
-                  styles.editorialReviewsCount,
-                  TABULAR_NUMS,
-                  { color: theme.colors.textSecondary },
-                ]}
-              >
-                ({reviewCount})
-              </Text>
-            </View>
+                <AppIcon
+                  name="sparkles"
+                  size={11}
+                  color={theme.colors.primary}
+                />
+                <Text
+                  style={[
+                    styles.newListingPillText,
+                    { color: theme.colors.primary },
+                  ]}
+                >
+                  New Listing
+                </Text>
+              </View>
+            ) : (
+              <View style={styles.ratingRow}>
+                <AppIcon name="star" size={13} color={theme.colors.warning} />
+                <Text
+                  style={[
+                    styles.editorialRatingScore,
+                    TABULAR_NUMS,
+                    { color: theme.colors.textPrimary },
+                  ]}
+                >
+                  {rating.toFixed(1)}
+                </Text>
+                <Text
+                  style={[
+                    styles.editorialReviewsCount,
+                    TABULAR_NUMS,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  ({reviewCount})
+                </Text>
+              </View>
+            )}
             {business?.city ? (
               <Text
                 style={[
@@ -749,9 +811,11 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '700',
     letterSpacing: -0.3,
+    flexShrink: 1,
   },
   editorialMetaRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 6,
   },
@@ -759,6 +823,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
+  },
+  newListingPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  newListingPillText: {
+    fontSize: 11,
+    fontWeight: '700',
   },
   editorialRatingScore: {
     fontSize: 13,
@@ -795,11 +871,14 @@ const styles = StyleSheet.create({
   },
   footerRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
+    gap: 10,
   },
   priceBlock: {
+    flex: 1,
+    minWidth: 0,
     gap: 1,
   },
   editorialPrice: {

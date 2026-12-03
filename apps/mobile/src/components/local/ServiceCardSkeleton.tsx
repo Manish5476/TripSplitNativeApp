@@ -49,6 +49,14 @@ export function ServiceCardSkeleton({
           },
         ]}
       >
+        <View style={styles.bentoHeaderSkeleton}>
+          <Animated.View
+            style={[styles.bentoHeadingSkeleton, blockStyle, pulseStyle]}
+          />
+          <Animated.View
+            style={[styles.bentoRegionSkeleton, blockStyle, pulseStyle]}
+          />
+        </View>
         <Animated.View style={[styles.bentoInput, blockStyle, pulseStyle]} />
         <View style={styles.bentoRow}>
           <Animated.View style={[styles.bentoTile, blockStyle, pulseStyle]} />
@@ -122,8 +130,24 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 12,
   },
+  bentoHeaderSkeleton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    height: 30,
+  },
+  bentoHeadingSkeleton: {
+    height: 22,
+    width: 112,
+    borderRadius: 8,
+  },
+  bentoRegionSkeleton: {
+    height: 28,
+    width: 78,
+    borderRadius: 999,
+  },
   bentoInput: {
-    height: 44,
+    height: 46,
     borderRadius: 14,
   },
   bentoRow: {
@@ -132,12 +156,12 @@ const styles = StyleSheet.create({
   },
   bentoTile: {
     flex: 1,
-    height: 62,
+    height: 64,
     borderRadius: 14,
   },
   bentoSearchTile: {
-    width: 62,
-    height: 62,
+    width: 66,
+    height: 64,
     borderRadius: 14,
   },
   editorialCard: {

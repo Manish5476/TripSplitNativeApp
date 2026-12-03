@@ -29,6 +29,8 @@ export interface BottomTabBarProps<K extends string = string> {
   onSelect: (key: K) => void;
   onMenuPress?: () => void;
   accentColor?: string;
+  activePillBg?: string;
+  hairlineBorder?: boolean;
   floating?: boolean;
   style?: StyleProp<ViewStyle>;
   testID?: string;
@@ -45,6 +47,8 @@ export function BottomTabBar<K extends string = string>({
   onSelect,
   onMenuPress,
   accentColor,
+  activePillBg,
+  hairlineBorder = false,
   floating = false,
   style,
   testID = 'bottom-tab-bar',
@@ -63,7 +67,10 @@ export function BottomTabBar<K extends string = string>({
         floating && styles.floatingWrapper,
         {
           backgroundColor: theme.colors.background,
-          borderTopColor: theme.colors.border,
+          borderTopColor: hairlineBorder
+            ? theme.colors.borderLight
+            : theme.colors.border,
+          borderTopWidth: hairlineBorder ? StyleSheet.hairlineWidth : 1,
           paddingBottom: bottomInset,
         },
         style,
@@ -114,7 +121,17 @@ export function BottomTabBar<K extends string = string>({
                 }
                 testID={`${testID}-tab-${String(item.key)}`}
               >
-                <View style={styles.iconWrap}>
+                <View
+                  style={[
+                    styles.iconWrap,
+                    isFocused && activePillBg
+                      ? [
+                          styles.activeIconPill,
+                          { backgroundColor: activePillBg },
+                        ]
+                      : null,
+                  ]}
+                >
                   <AppIcon name={item.icon as any} size={21} color={tint} />
                   {typeof item.badge === 'number' && item.badge > 0 ? (
                     <View
@@ -127,7 +144,12 @@ export function BottomTabBar<K extends string = string>({
                       ]}
                       testID={`${testID}-badge-${String(item.key)}`}
                     >
-                      <Text style={styles.badgeText}>
+                      <Text
+                        style={[
+                          styles.badgeText,
+                          { color: theme.colors.white },
+                        ]}
+                      >
                         {item.badge > 99 ? '99+' : String(item.badge)}
                       </Text>
                     </View>
@@ -212,6 +234,11 @@ const styles = StyleSheet.create({
     position: 'relative',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  activeIconPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 3,
+    borderRadius: 999,
   },
   tabText: {
     fontSize: 11.5,

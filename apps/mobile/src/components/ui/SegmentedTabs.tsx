@@ -28,7 +28,7 @@ export interface SegmentedTabsProps<K extends string = string> {
   onChange: (key: K) => void;
   moreLabel?: string;
   onMorePress?: () => void;
-  variant?: 'pill' | 'underline';
+  variant?: 'pill' | 'underline' | 'elevated-pill';
   size?: 'sm' | 'md' | 'lg';
   accentColor?: string;
   hapticFeedback?: boolean;
@@ -70,7 +70,7 @@ export function SegmentedTabs<K extends string = string>({
         onChange={onChange}
         moreLabel={moreLabel}
         onMorePress={onMorePress}
-        variant={variant}
+        variant={variant === 'underline' ? 'underline' : 'pill'}
         size={size}
         accentColor={resolvedAccent}
         hapticFeedback={hapticFeedback}
@@ -82,6 +82,7 @@ export function SegmentedTabs<K extends string = string>({
   }
 
   const isUnderline = variant === 'underline';
+  const isElevatedPill = variant === 'elevated-pill';
   const minHeight = size === 'lg' ? 48 : 44;
   const fontSize = size === 'sm' ? 12.5 : size === 'lg' ? 14.5 : 13;
 
@@ -99,13 +100,21 @@ export function SegmentedTabs<K extends string = string>({
               borderRadius: 0,
               padding: 0,
             }
-          : {
-              backgroundColor: theme.colors.surface,
-              borderColor: theme.colors.border,
-              borderWidth: 1,
-              borderRadius: 16,
-              padding: 4,
-            },
+          : isElevatedPill
+            ? {
+                backgroundColor: theme.colors.surfaceMuted,
+                borderColor: theme.colors.borderLight,
+                borderWidth: 1,
+                borderRadius: 18,
+                padding: 4,
+              }
+            : {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.border,
+                borderWidth: 1,
+                borderRadius: 16,
+                padding: 4,
+              },
         style,
         contentContainerStyle,
       ]}
@@ -118,7 +127,9 @@ export function SegmentedTabs<K extends string = string>({
             : null;
         const activeTextColor = isUnderline
           ? resolvedAccent
-          : theme.colors.accentOn;
+          : isElevatedPill
+            ? theme.colors.textPrimary
+            : theme.colors.accentOn;
         const inactiveTextColor = theme.colors.textSecondary;
 
         return (
@@ -138,16 +149,19 @@ export function SegmentedTabs<K extends string = string>({
               styles.segment,
               {
                 minHeight,
-                borderRadius: isUnderline ? 0 : 12,
+                borderRadius: isUnderline ? 0 : isElevatedPill ? 14 : 12,
                 backgroundColor: isUnderline
                   ? 'transparent'
                   : isActive
-                    ? resolvedAccent
+                    ? isElevatedPill
+                      ? theme.colors.surface
+                      : resolvedAccent
                     : 'transparent',
                 borderBottomWidth: isUnderline && isActive ? 2.5 : 0,
                 borderBottomColor:
                   isUnderline && isActive ? resolvedAccent : 'transparent',
               },
+              isElevatedPill && isActive ? styles.elevatedActivePill : null,
               Platform.OS === 'web' &&
                 hovered &&
                 !isActive && {
@@ -196,9 +210,13 @@ export function SegmentedTabs<K extends string = string>({
                   {
                     backgroundColor: isUnderline
                       ? theme.colors.surfaceElevated
-                      : isActive
-                        ? theme.colors.surface
-                        : theme.colors.surfaceElevated,
+                      : isElevatedPill
+                        ? isActive
+                          ? theme.colors.primaryBg
+                          : theme.colors.surface
+                        : isActive
+                          ? theme.colors.surface
+                          : theme.colors.surfaceElevated,
                     borderColor: theme.colors.border,
                     borderWidth: isActive && !isUnderline ? 0 : 1,
                   },
@@ -262,6 +280,12 @@ const styles = StyleSheet.create({
   countText: {
     fontSize: 10,
     fontWeight: '800',
+  },
+  elevatedActivePill: {
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
   },
 });
 

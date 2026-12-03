@@ -10,8 +10,19 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../providers/ThemeProvider';
 import { useAuthStore } from '../../../stores/auth.store';
-import { getRegionMeta, useRegionStore } from '../../../stores/region.store';
-import { useVendorDashboard, useVendorSession } from '../../../hooks/useLocal';
+import {
+  useAllVendorBookingRequests,
+  useUpdateBookingRequestStatus,
+  useVendorDashboard,
+  useVendorOrganization,
+  useVendorPayouts,
+  useVendorSession,
+  useVendorWallet,
+} from '../../../hooks/useLocal';
+import { classifyVendorInboxBookings } from '../../../utils/bookingHelpers';
+import { VendorHomeCockpit } from '../../../components/vendor/VendorHomeCockpit';
+import { showToast } from '../../../utils/toast';
+import { normalizeApiError } from '../../../utils/error';
 import { BusinessShellHeader } from '../../../components/navigation/BusinessShellHeader';
 import {
   Card,
@@ -20,7 +31,6 @@ import {
   RetryErrorState,
   SectionHeader,
   Skeleton,
-  StatCard,
   StatusChip,
 } from '../../../components/ui';
 import {
@@ -35,7 +45,6 @@ export default function BusinessHomeTabScreen() {
   const insets = useSafeAreaInsets();
   const user = useAuthStore(s => s.user);
   const firstName = user?.displayName?.split(' ')[0] || 'Partner';
-  const regionMeta = getRegionMeta(useRegionStore(s => s.regionCode));
 
   const {
     data: sessionData,
@@ -52,25 +61,35 @@ export default function BusinessHomeTabScreen() {
     refetch: refetchDashboard,
   } = useVendorDashboard(hasVendor);
 
+  const { data: organization, refetch: refetchOrg } = useVendorOrganization();
+  const { data: walletSummary, refetch: refetchWallet } = useVendorWallet();
+  const { data: payoutsData, refetch: refetchPayouts } =
+    useVendorPayouts(hasVendor);
+  const { data: rawBookings = [], refetch: refetchBookings } =
+    useAllVendorBookingRequests({ statusGroup: 'new', enabled: hasVendor });
+  const updateStatusMutation = useUpdateBookingRequestStatus();
+
   const businesses: Business[] = useMemo(
     () => (Array.isArray(dashboard?.businesses) ? dashboard.businesses : []),
     [dashboard],
+  );
+
+  const pendingBookings = useMemo(
+    () => classifyVendorInboxBookings(rawBookings, 'new'),
+    [rawBookings],
   );
 
   const handleRefresh = () => {
     refetchSession();
     if (hasVendor) {
       refetchDashboard();
+      refetchOrg();
+      refetchWallet();
+      refetchPayouts();
+      refetchBookings();
     }
   };
 
-  const monthEarningsMajor = Math.round(
-    (dashboard?.monthEarningsMinor ?? 0) / 100,
-  );
-  const ratingText =
-    dashboard?.averageRating != null
-      ? `${dashboard.averageRating.toFixed(1)} ★`
-      : 'New';
   const attentionItems = dashboard?.needsAttention ?? [];
   const isLoading = isSessionLoading || (hasVendor && isDashLoading);
 
@@ -103,7 +122,7 @@ export default function BusinessHomeTabScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: Math.max(insets.bottom, 20) + 90 },
+          { paddingBottom: Math.max(insets.bottom, 16) + 92 },
         ]}
         refreshControl={
           <RefreshControl
@@ -156,55 +175,72 @@ export default function BusinessHomeTabScreen() {
               }
             />
 
-            <View style={styles.kpiRow}>
-              <StatCard
-                title="Today Requests"
-                amount={dashboard?.todayNewRequests ?? 0}
-                currency=""
-                subtitle={`${dashboard?.pendingRequestsTotal ?? 0} pending total`}
-                icon="bell"
-                variant={
-                  (dashboard?.pendingRequestsTotal ?? 0) > 0
-                    ? 'warning'
-                    : 'default'
+            <VendorHomeCockpit
+              vendorProfile={sessionData?.vendor}
+              organization={organization}
+              businesses={businesses}
+              dashboardStats={dashboard}
+              walletSummary={walletSummary}
+              payoutsData={payoutsData}
+              pendingBookings={pendingBookings}
+              onAddBusiness={() =>
+                router.push('/(app)/vendor/business/create' as any)
+              }
+              onOpenServices={bizId =>
+                router.push(
+                  bizId
+                    ? (`/(app)/vendor/business/${bizId}?tab=services` as any)
+                    : ('/(app)/vendor/business/create' as any),
+                )
+              }
+              onOpenAvailability={bizId =>
+                router.push(
+                  bizId
+                    ? (`/(app)/vendor/business/${bizId}?tab=availability` as any)
+                    : ('/(app)/vendor/business/create' as any),
+                )
+              }
+              onOpenKyc={bizId =>
+                router.push(
+                  bizId
+                    ? (`/(app)/vendor/business/${bizId}?tab=settings` as any)
+                    : ('/(app)/vendor/organization' as any),
+                )
+              }
+              onOpenPayouts={() =>
+                router.navigate('/(app)/vendor/payouts' as any)
+              }
+              onOpenBookings={() =>
+                router.navigate('/(app)/(business-tabs)/bookings' as any)
+              }
+              onInspectBooking={() =>
+                router.navigate('/(app)/(business-tabs)/bookings' as any)
+              }
+              onAcceptBooking={async booking => {
+                try {
+                  await updateStatusMutation.mutateAsync({
+                    requestId: booking.id || (booking as any)._id,
+                    status: 'ACCEPTED',
+                  });
+                  showToast.success('Booking accepted');
+                  refetchBookings();
+                } catch (err) {
+                  showToast.error(normalizeApiError(err).message);
                 }
-                onPress={() =>
-                  router.navigate('/(app)/(business-tabs)/bookings' as any)
+              }}
+              onDeclineBooking={async booking => {
+                try {
+                  await updateStatusMutation.mutateAsync({
+                    requestId: booking.id || (booking as any)._id,
+                    status: 'DECLINED',
+                  });
+                  showToast.success('Booking declined');
+                  refetchBookings();
+                } catch (err) {
+                  showToast.error(normalizeApiError(err).message);
                 }
-              />
-              <StatCard
-                title="Upcoming"
-                amount={dashboard?.upcomingBookings ?? 0}
-                currency=""
-                subtitle="Confirmed bookings"
-                icon="calendar"
-                variant="success"
-                onPress={() =>
-                  router.navigate('/(app)/(business-tabs)/bookings' as any)
-                }
-              />
-            </View>
-
-            <View style={styles.kpiRow}>
-              <StatCard
-                title="Month Earnings"
-                amount={monthEarningsMajor}
-                currency={regionMeta.currency}
-                subtitle="Confirmed & completed"
-                icon="wallet"
-                onPress={() => router.navigate('/(app)/vendor/payouts' as any)}
-              />
-              <StatCard
-                title="Avg Rating"
-                amount={ratingText}
-                currency=""
-                subtitle={`${dashboard?.totalReviews ?? 0} review${dashboard?.totalReviews === 1 ? '' : 's'}`}
-                icon="star"
-                onPress={() =>
-                  router.navigate('/(app)/(business-tabs)/businesses' as any)
-                }
-              />
-            </View>
+              }}
+            />
 
             <View style={styles.sectionBlock}>
               <SectionHeader

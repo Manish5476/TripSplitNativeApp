@@ -120,6 +120,10 @@ export const queryKeys = {
       ['local', 'traveler', 'reservation', id] as const,
     eligibleCampaigns: (params?: Record<string, any>) =>
       ['local', 'campaigns', 'eligible', params] as const,
+    masterBootstrap: (region?: string) =>
+      ['local', 'master', 'bootstrap', region || 'IN'] as const,
+    discoverFilters: (region?: string) =>
+      ['local', 'master', 'discover-filters', region || 'IN'] as const,
     masterCategories: ['local', 'master', 'categories'] as const,
     masterAmenities: (category?: string) =>
       ['local', 'master', 'amenities', category] as const,

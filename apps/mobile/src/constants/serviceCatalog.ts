@@ -1,15 +1,348 @@
 // src/constants/serviceCatalog.ts
 
-export const SERVICE_TYPE_OPTIONS = [
+export interface ServiceTypeOption {
+  label: string;
+  value: string;
+  defaultUnit: string;
+}
+
+export const SERVICE_TYPE_OPTIONS: ServiceTypeOption[] = [
   { label: 'Room / Stay', value: 'room', defaultUnit: 'per night' },
-  { label: 'Dining / Meal Plan', value: 'table', defaultUnit: 'per person' },
-  { label: 'Cuisine / Dish', value: 'menu_item', defaultUnit: 'per plate' },
-  { label: 'Buffet / Package', value: 'package', defaultUnit: 'per person' },
+  { label: 'Dining / Table', value: 'table', defaultUnit: 'per person' },
+  { label: 'Dish / Item', value: 'menu_item', defaultUnit: 'per plate' },
+  { label: 'Package', value: 'package', defaultUnit: 'per person' },
   { label: 'Activity', value: 'activity', defaultUnit: 'per person' },
   { label: 'Tour', value: 'tour', defaultUnit: 'per person' },
   { label: 'Rental Vehicle', value: 'rental_unit', defaultUnit: 'per day' },
-  { label: 'Other Service', value: 'other', defaultUnit: 'per item' },
+  { label: 'Other', value: 'other', defaultUnit: 'per item' },
 ];
+
+const CATEGORY_TO_SERVICE_TYPE_VALUES: Record<string, string[]> = {
+  hotel: ['room', 'package', 'activity', 'other'],
+  resort: ['room', 'package', 'activity', 'tour', 'other'],
+  homestay: ['room', 'package', 'activity', 'other'],
+  hostel: ['room', 'package', 'other'],
+  stay: ['room', 'package', 'other'],
+  restaurant: ['table', 'menu_item', 'package', 'other'],
+  cafe: ['table', 'menu_item', 'package', 'other'],
+  bakery: ['menu_item', 'package', 'other'],
+  dining: ['table', 'menu_item', 'package', 'other'],
+  cab: ['rental_unit', 'tour', 'package', 'other'],
+  taxi: ['rental_unit', 'tour', 'package', 'other'],
+  bike_rental: ['rental_unit', 'package', 'other'],
+  car_rental: ['rental_unit', 'package', 'other'],
+  rental: ['rental_unit', 'package', 'other'],
+  transport: ['rental_unit', 'tour', 'package', 'other'],
+  tour_guide: ['tour', 'activity', 'package', 'other'],
+  tour_operator: ['tour', 'activity', 'package', 'other'],
+  activity_provider: ['activity', 'tour', 'package', 'other'],
+  activity: ['activity', 'tour', 'package', 'other'],
+  attraction: ['activity', 'tour', 'package', 'other'],
+  photographer: ['package', 'activity', 'other'],
+  travel_agent: ['package', 'tour', 'other'],
+  shop: ['package', 'other'],
+};
+
+const CATEGORY_LABEL_OVERRIDES: Record<
+  string,
+  Partial<Record<string, Partial<ServiceTypeOption>>>
+> = {
+  cab: {
+    rental_unit: { label: 'Cab / Ride', defaultUnit: 'per trip' },
+    tour: { label: 'Outstation / Transfer', defaultUnit: 'per trip' },
+    package: { label: 'Hourly Package', defaultUnit: 'per package' },
+  },
+  taxi: {
+    rental_unit: { label: 'Taxi / Ride', defaultUnit: 'per trip' },
+    tour: { label: 'Airport / City Transfer', defaultUnit: 'per trip' },
+    package: { label: 'Full-Day Cab Package', defaultUnit: 'per day' },
+  },
+  resort: {
+    package: { label: 'Stay Package', defaultUnit: 'per night' },
+    activity: { label: 'Resort Activity', defaultUnit: 'per person' },
+  },
+  hotel: {
+    package: { label: 'Stay Package', defaultUnit: 'per night' },
+  },
+  homestay: {
+    package: { label: 'Entire Home Package', defaultUnit: 'per night' },
+  },
+};
+
+export function isDiningBusinessCategory(category?: string): boolean {
+  const cat = String(category || '')
+    .trim()
+    .toLowerCase();
+  return ['restaurant', 'cafe', 'bakery', 'dining'].includes(cat);
+}
+
+export function getServiceTypeOptionsForCategory(
+  category?: string,
+  backendTypeValues?: string[],
+): ServiceTypeOption[] {
+  const cat = String(category || '')
+    .trim()
+    .toLowerCase();
+  const baseValues =
+    Array.isArray(backendTypeValues) && backendTypeValues.length > 0
+      ? backendTypeValues
+      : CATEGORY_TO_SERVICE_TYPE_VALUES[cat] ||
+        SERVICE_TYPE_OPTIONS.map(o => o.value);
+
+  const overrides = CATEGORY_LABEL_OVERRIDES[cat] || {};
+  const mapped: ServiceTypeOption[] = [];
+
+  for (const val of baseValues) {
+    const base = SERVICE_TYPE_OPTIONS.find(o => o.value === val);
+    if (!base) continue;
+    mapped.push({ ...base, ...(overrides[val] || {}) });
+  }
+
+  return mapped.length > 0 ? mapped : SERVICE_TYPE_OPTIONS;
+}
+
+export interface MasterUnitOption {
+  slug: string;
+  name: string;
+  description: string;
+  serviceTypes: string[];
+  categories?: string[];
+}
+
+export const MASTER_PRICE_UNITS: MasterUnitOption[] = [
+  {
+    slug: 'per_night',
+    name: 'per night',
+    description: 'Overnight stay rate',
+    serviceTypes: ['room', 'package'],
+    categories: ['hotel', 'resort', 'homestay', 'hostel', 'stay'],
+  },
+  {
+    slug: 'per_stay',
+    name: 'per stay',
+    description: 'Flat entire-stay rate',
+    serviceTypes: ['room', 'package'],
+    categories: ['hotel', 'resort', 'homestay', 'hostel', 'stay'],
+  },
+  {
+    slug: 'per_bed',
+    name: 'per bed',
+    description: 'Individual bunk or bed rate',
+    serviceTypes: ['room'],
+    categories: ['hostel', 'homestay', 'stay'],
+  },
+  {
+    slug: 'per_hour',
+    name: 'per hour',
+    description: 'Hourly booking rate',
+    serviceTypes: [
+      'room',
+      'rental_unit',
+      'activity',
+      'tour',
+      'package',
+      'other',
+    ],
+  },
+  {
+    slug: 'per_day',
+    name: 'per day',
+    description: 'Full-day access or rental rate',
+    serviceTypes: [
+      'room',
+      'rental_unit',
+      'tour',
+      'activity',
+      'package',
+      'other',
+    ],
+  },
+  {
+    slug: 'per_week',
+    name: 'per week',
+    description: 'Weekly stay or rental rate',
+    serviceTypes: ['room', 'rental_unit', 'package'],
+  },
+  {
+    slug: 'per_month',
+    name: 'per month',
+    description: 'Monthly lease or rental rate',
+    serviceTypes: ['room', 'rental_unit', 'package'],
+  },
+  {
+    slug: 'per_person',
+    name: 'per person',
+    description: 'Per-guest pricing',
+    serviceTypes: ['table', 'package', 'activity', 'tour', 'other'],
+  },
+  {
+    slug: 'per_table',
+    name: 'per table',
+    description: 'Reserved dining table rate',
+    serviceTypes: ['table', 'package'],
+    categories: ['restaurant', 'cafe', 'dining'],
+  },
+  {
+    slug: 'per_plate',
+    name: 'per plate',
+    description: 'Individual dish / plate rate',
+    serviceTypes: ['menu_item'],
+    categories: ['restaurant', 'cafe', 'bakery', 'dining'],
+  },
+  {
+    slug: 'per_serving',
+    name: 'per serving',
+    description: 'Single portion / serving',
+    serviceTypes: ['menu_item', 'table'],
+    categories: ['restaurant', 'cafe', 'bakery', 'dining'],
+  },
+  {
+    slug: 'per_meal',
+    name: 'per meal',
+    description: 'Fixed meal plan rate',
+    serviceTypes: ['table', 'menu_item', 'package'],
+    categories: ['restaurant', 'cafe', 'dining', 'hotel', 'resort'],
+  },
+  {
+    slug: 'per_box',
+    name: 'per box',
+    description: 'Packaged food or gift box',
+    serviceTypes: ['menu_item', 'package', 'other'],
+  },
+  {
+    slug: 'per_trip',
+    name: 'per trip',
+    description: 'Point-to-point ride or transfer',
+    serviceTypes: ['rental_unit', 'tour', 'package'],
+    categories: ['cab', 'taxi', 'transport', 'tour_operator', 'travel_agent'],
+  },
+  {
+    slug: 'per_km',
+    name: 'per km',
+    description: 'Distance-based fare rate',
+    serviceTypes: ['rental_unit'],
+    categories: ['cab', 'taxi', 'transport', 'car_rental'],
+  },
+  {
+    slug: 'per_vehicle',
+    name: 'per vehicle',
+    description: 'Entire vehicle charter rate',
+    serviceTypes: ['rental_unit', 'tour', 'package'],
+  },
+  {
+    slug: 'per_group',
+    name: 'per group',
+    description: 'Private group package rate',
+    serviceTypes: ['tour', 'activity', 'package'],
+  },
+  {
+    slug: 'per_ticket',
+    name: 'per ticket',
+    description: 'Entry ticket or pass',
+    serviceTypes: ['tour', 'activity', 'other'],
+  },
+  {
+    slug: 'per_pass',
+    name: 'per pass',
+    description: 'Day / multi-attraction pass',
+    serviceTypes: ['tour', 'activity', 'package'],
+  },
+  {
+    slug: 'per_session',
+    name: 'per session',
+    description: 'Fixed-duration session or shoot',
+    serviceTypes: ['activity', 'package', 'other'],
+  },
+  {
+    slug: 'per_event',
+    name: 'per event',
+    description: 'Full-event coverage or booking',
+    serviceTypes: ['package', 'other'],
+  },
+  {
+    slug: 'per_package',
+    name: 'per package',
+    description: 'Bundled package rate',
+    serviceTypes: ['package', 'tour', 'other'],
+  },
+  {
+    slug: 'per_item',
+    name: 'per item',
+    description: 'Standard per-item unit',
+    serviceTypes: ['menu_item', 'package', 'other'],
+  },
+  {
+    slug: 'per_piece',
+    name: 'per piece',
+    description: 'Single piece or craft unit',
+    serviceTypes: ['menu_item', 'package', 'other'],
+  },
+  {
+    slug: 'per_unit',
+    name: 'per unit',
+    description: 'Generic standardized unit',
+    serviceTypes: ['room', 'rental_unit', 'package', 'other'],
+  },
+  {
+    slug: 'per_pair',
+    name: 'per pair',
+    description: 'Paired gear or item unit',
+    serviceTypes: ['rental_unit', 'other'],
+  },
+  {
+    slug: 'per_set',
+    name: 'per set',
+    description: 'Complete equipment or item set',
+    serviceTypes: ['package', 'other'],
+  },
+  {
+    slug: 'per_kg',
+    name: 'per kg',
+    description: 'Weight-based unit (kilogram)',
+    serviceTypes: ['menu_item', 'other'],
+  },
+  {
+    slug: 'per_gram',
+    name: 'per gram',
+    description: 'Weight-based unit (gram)',
+    serviceTypes: ['menu_item', 'other'],
+  },
+  {
+    slug: 'per_liter',
+    name: 'per liter',
+    description: 'Volume-based unit (liter)',
+    serviceTypes: ['menu_item', 'other'],
+  },
+];
+
+export function getPriceUnitsForServiceType(
+  serviceType?: string,
+  businessCategory?: string,
+  backendUnits?: MasterUnitOption[],
+): MasterUnitOption[] {
+  const pool =
+    Array.isArray(backendUnits) && backendUnits.length > 0
+      ? backendUnits
+      : MASTER_PRICE_UNITS;
+  const svc = String(serviceType || '')
+    .trim()
+    .toLowerCase();
+  const cat = String(businessCategory || '')
+    .trim()
+    .toLowerCase();
+
+  if (!svc && !cat) return pool;
+
+  const filtered = pool.filter(u => {
+    const matchesSvc =
+      !svc || !Array.isArray(u.serviceTypes) || u.serviceTypes.includes(svc);
+    const matchesCat =
+      !cat || !Array.isArray(u.categories) || u.categories.includes(cat);
+    return matchesSvc && matchesCat;
+  });
+
+  return filtered.length > 0 ? filtered : pool;
+}
 
 // Room & Stay Presets
 export const ROOM_TYPE_PRESETS = [

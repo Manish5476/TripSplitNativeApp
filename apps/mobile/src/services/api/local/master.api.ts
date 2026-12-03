@@ -3,10 +3,32 @@ import {
   MasterCategory,
   MasterItem,
   MasterDestination,
+  MasterBootstrapPayload,
+  DiscoverFiltersPayload,
   ServiceBlueprint,
 } from '../../../types/local.types';
 
 export const localMasterApi = {
+  getBootstrap: (region?: string, etag?: string) =>
+    apiClient.getRaw<{
+      success: boolean;
+      version?: string;
+      data: MasterBootstrapPayload;
+    }>('/master/bootstrap', {
+      params: region ? { region } : undefined,
+      headers: etag ? { 'If-None-Match': etag } : undefined,
+      validateStatus: status =>
+        (status >= 200 && status < 300) || status === 304,
+    }),
+
+  getDiscoverFilters: (region?: string) =>
+    apiClient.get<{ success: boolean; data: DiscoverFiltersPayload }>(
+      '/master/discover-filters',
+      {
+        params: region ? { region } : undefined,
+      },
+    ),
+
   getCategories: () =>
     apiClient.get<{ success: boolean; data: MasterCategory[] }>(
       '/master/categories',
@@ -29,6 +51,11 @@ export const localMasterApi = {
         params: { category },
       },
     ),
+
+  getPriceUnits: (serviceType?: string, category?: string) =>
+    apiClient.get<{ success: boolean; data: MasterItem[] }>('/master/units', {
+      params: { serviceType, category },
+    }),
 
   getDestinations: () =>
     apiClient.get<{ success: boolean; data: MasterDestination[] }>(

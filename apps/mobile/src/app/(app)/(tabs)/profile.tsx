@@ -1027,14 +1027,17 @@ const getStyles = (theme: any) =>
     },
     tileHeader: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       justifyContent: 'space-between',
       alignItems: 'center',
+      gap: 8,
       marginBottom: 16,
     },
     tileTitle: {
       fontSize: 15,
       fontWeight: '800',
       letterSpacing: -0.3,
+      flexShrink: 1,
     },
     tileActionLink: {
       fontSize: 12,
@@ -1248,6 +1251,8 @@ const getStyles = (theme: any) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
+      flexShrink: 1,
+      minWidth: 0,
     },
     planCardContent: {
       gap: 12,

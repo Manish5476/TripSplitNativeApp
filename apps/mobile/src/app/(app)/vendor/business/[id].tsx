@@ -321,6 +321,9 @@ function VendorBusinessManageInner() {
           visible={c.isAddServiceModalOpen}
           onClose={() => c.setIsAddServiceModalOpen(false)}
           isEdit={false}
+          businessCategory={c.business?.category}
+          businessName={c.business?.businessName || (c.business as any)?.name}
+          businessCity={c.business?.city}
           serviceName={c.serviceName}
           setServiceName={c.setServiceName}
           serviceType={c.serviceType}
@@ -346,6 +349,9 @@ function VendorBusinessManageInner() {
             c.setIsEditServiceModalOpen(false);
           }}
           isEdit={true}
+          businessCategory={c.business?.category}
+          businessName={c.business?.businessName || (c.business as any)?.name}
+          businessCity={c.business?.city}
           serviceName={c.editServiceName}
           setServiceName={c.setEditServiceName}
           serviceType={c.editServiceType}

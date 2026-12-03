@@ -18,12 +18,19 @@ import * as ImagePicker from 'expo-image-picker';
 import { BusinessThemeScope } from '@tripsplit/design-system';
 import { useTheme } from '../../../../providers/ThemeProvider';
 import { appAlert, showConfirmDialog } from '../../../../utils/dialog';
-import { useCreateVendorBusiness } from '../../../../hooks/useLocal';
+import {
+  useCreateVendorBusiness,
+  useMasterBootstrap,
+} from '../../../../hooks/useLocal';
 import { LeafletMap } from '../../../../components/map/LeafletMap';
-import { localMasterApi } from '../../../../services/api/local/master.api';
+import { localServicesApi } from '../../../../services/api/local/master.api';
 import { localVendorApi } from '../../../../services/api/local/vendor.api';
 import { usersApi } from '../../../../services/api/users.api';
 import { ServiceFacilityForm } from '../../../../components/vendor/ServiceFacilityForm';
+import { MasterUnitDropdown } from '../../../../components/vendor/MasterUnitDropdown';
+import { LiveListingPreviewBanner } from '../../../../components/vendor/LiveListingPreviewBanner';
+import { getServiceTypeOptionsForCategory } from '../../../../constants/serviceCatalog';
+import { resolveMediaUri } from '../../../../utils/formatters';
 import {
   KycDocumentDraft,
   KycVerificationModal,
@@ -59,37 +66,8 @@ interface CategoryOption {
   key: string;
   label: string;
   icon: string;
+  tagline?: string;
 }
-
-const DEFAULT_CATEGORIES: CategoryOption[] = [
-  { key: 'hotel', label: 'Hotel', icon: 'hotel' },
-  { key: 'resort', label: 'Resort', icon: 'sun' },
-  { key: 'homestay', label: 'Homestay', icon: 'home' },
-  { key: 'hostel', label: 'Hostel', icon: 'bed' },
-  { key: 'restaurant', label: 'Restaurant', icon: 'utensils' },
-  { key: 'cafe', label: 'Cafe', icon: 'coffee' },
-  { key: 'bakery', label: 'Bakery', icon: 'utensils' },
-  { key: 'cab', label: 'Cab / Taxi', icon: 'car' },
-  { key: 'bike_rental', label: 'Bike Rental', icon: 'navigation' },
-  { key: 'car_rental', label: 'Car Rental', icon: 'car' },
-  { key: 'tour_guide', label: 'Tour Guide', icon: 'compass' },
-  { key: 'tour_operator', label: 'Tour Operator', icon: 'map' },
-  { key: 'activity_provider', label: 'Activity Provider', icon: 'compass' },
-  { key: 'shop', label: 'Retail & Craft', icon: 'shopping-bag' },
-  { key: 'travel_agent', label: 'Travel Agent', icon: 'globe' },
-  { key: 'photographer', label: 'Photographer', icon: 'camera' },
-];
-
-const SERVICE_TYPE_OPTIONS = [
-  { label: 'Room / Stay', value: 'room', defaultUnit: 'per night' },
-  { label: 'Dining / Table', value: 'table', defaultUnit: 'per person' },
-  { label: 'Dish / Item', value: 'menu_item', defaultUnit: 'per plate' },
-  { label: 'Package', value: 'package', defaultUnit: 'per person' },
-  { label: 'Activity', value: 'activity', defaultUnit: 'per person' },
-  { label: 'Tour', value: 'tour', defaultUnit: 'per person' },
-  { label: 'Rental', value: 'rental_unit', defaultUnit: 'per day' },
-  { label: 'Other', value: 'other', defaultUnit: 'per item' },
-];
 
 function extractCoordsFromUrl(url?: string): { lat?: number; lng?: number } {
   if (!url || typeof url !== 'string') return {};
@@ -137,8 +115,20 @@ function CreateBusinessWizardInner() {
       loadOnboardingWizardDraft()?.category,
     ),
   );
-  const [categories, setCategories] =
-    useState<CategoryOption[]>(DEFAULT_CATEGORIES);
+  const { activeBusinessCategories, resolveLabel } = useMasterBootstrap();
+  const categories = useMemo<CategoryOption[]>(
+    () =>
+      activeBusinessCategories.map(item => ({
+        key: String(item.slug || item.id || '').toLowerCase(),
+        label: resolveLabel(item, undefined, item.name || item.slug),
+        icon: String(item.icon || item.metadata?.icon || 'briefcase'),
+        tagline:
+          typeof item.metadata?.categoryTagline === 'string'
+            ? item.metadata.categoryTagline
+            : item.description || undefined,
+      })),
+    [activeBusinessCategories, resolveLabel],
+  );
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   // Location pickers & map state
@@ -163,6 +153,55 @@ function CreateBusinessWizardInner() {
   const [svcDesc, setSvcDesc] = useState('');
   const [svcAttrs, setSvcAttrs] = useState<Record<string, any>>({});
   const [svcError, setSvcError] = useState<string | null>(null);
+  const [remoteServiceTypes, setRemoteServiceTypes] = useState<
+    string[] | undefined
+  >(undefined);
+
+  const mappedServiceTypes = useMemo(
+    () =>
+      getServiceTypeOptionsForCategory(
+        draft.category ?? undefined,
+        remoteServiceTypes,
+      ),
+    [draft.category, remoteServiceTypes],
+  );
+
+  // Sync allowed service types with backend & selected category
+  useEffect(() => {
+    const cat = String(draft.category || '')
+      .trim()
+      .toLowerCase();
+    if (!cat) return;
+    let mounted = true;
+    localServicesApi
+      .getServiceTypes(cat)
+      .then(res => {
+        if (!mounted) return;
+        const arr = (res as any)?.data?.data || (res as any)?.data;
+        if (Array.isArray(arr) && arr.length > 0 && arr.length < 8) {
+          setRemoteServiceTypes(arr);
+        } else {
+          // If backend returned unfiltered default 8 types, rely on mapped category defaults
+          setRemoteServiceTypes(undefined);
+        }
+      })
+      .catch(() => {
+        if (mounted) setRemoteServiceTypes(undefined);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [draft.category]);
+
+  useEffect(() => {
+    if (mappedServiceTypes.length === 0) return;
+    const isStillValid = mappedServiceTypes.some(o => o.value === svcType);
+    if (!isStillValid) {
+      setSvcType(mappedServiceTypes[0].value);
+      setSvcUnit(mappedServiceTypes[0].defaultUnit);
+      setSvcAttrs({});
+    }
+  }, [mappedServiceTypes, svcType]);
 
   // Submitted Under Review SLA state
   const [submittedResult, setSubmittedResult] = useState<{
@@ -171,43 +210,6 @@ function CreateBusinessWizardInner() {
     city: string;
     servicesCreated: number;
   } | null>(null);
-
-  // Load live categories
-  useEffect(() => {
-    let mounted = true;
-    localMasterApi
-      .getBusinessCategories()
-      .then(res => {
-        if (!mounted) return;
-        const items =
-          (res.data as any)?.data ||
-          (res as any)?.data ||
-          (Array.isArray(res.data) ? res.data : []);
-        if (Array.isArray(items) && items.length > 0) {
-          setCategories(
-            items.map((item: any) => {
-              const code = String(
-                item.slug || item.code || item.id || '',
-              ).toLowerCase();
-              const fallback = DEFAULT_CATEGORIES.find(c => c.key === code);
-              return {
-                key: code,
-                label: item.name || item.title || code,
-                icon:
-                  item.icon ||
-                  item.metadata?.icon ||
-                  fallback?.icon ||
-                  'business',
-              };
-            }),
-          );
-        }
-      })
-      .catch(() => {});
-    return () => {
-      mounted = false;
-    };
-  }, []);
 
   // Auto-save wizard draft cleanly to MMKV
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -310,7 +312,8 @@ function CreateBusinessWizardInner() {
       if (!result.canceled && result.assets?.[0]?.uri) {
         setIsUploadingPhoto(true);
         const res = await usersApi.uploadProfilePicture(result.assets[0].uri);
-        const uploadedUrl = res.data?.photoURL || res.data?.url;
+        const rawUrl = res.data?.photoURL || res.data?.url;
+        const uploadedUrl = resolveMediaUri(rawUrl);
         if (!uploadedUrl) {
           throw new Error('Server did not return an uploaded image URL');
         }
@@ -540,7 +543,7 @@ function CreateBusinessWizardInner() {
   const inputStyle = [
     styles.input,
     {
-      backgroundColor: theme.colors.surface,
+      backgroundColor: theme.colors.surfaceMuted,
       borderColor: theme.colors.border,
       color: theme.colors.textPrimary,
     },
@@ -823,6 +826,7 @@ function CreateBusinessWizardInner() {
             <View style={styles.catGrid}>
               {categories.map(cat => {
                 const selected = draft.category === cat.key;
+                const tagline = cat.tagline || 'Verified local listing';
                 return (
                   <Pressable
                     key={cat.key}
@@ -831,37 +835,58 @@ function CreateBusinessWizardInner() {
                       updateField('category', cat.key);
                     }}
                     style={[
-                      styles.catChip,
+                      styles.catHeroCard,
                       {
                         backgroundColor: selected
-                          ? theme.colors.businessAccent
-                          : theme.colors.surface,
+                          ? theme.colors.primaryBg
+                          : theme.colors.surfaceMuted,
                         borderColor: selected
-                          ? theme.colors.businessAccent
-                          : theme.colors.border,
+                          ? theme.colors.primaryBorder
+                          : theme.colors.borderLight,
                       },
                     ]}
                   >
-                    <AppIcon
-                      name={cat.icon as any}
-                      size={15}
-                      color={
-                        selected
-                          ? theme.colors.businessAccentOn
-                          : theme.colors.textSecondary
-                      }
-                    />
-                    <Text
+                    <View
                       style={[
-                        styles.catText,
+                        styles.catHeroIconWrap,
                         {
-                          color: selected
-                            ? theme.colors.businessAccentOn
-                            : theme.colors.textPrimary,
+                          backgroundColor: selected
+                            ? theme.colors.primary
+                            : theme.colors.surface,
                         },
                       ]}
                     >
+                      <AppIcon
+                        name={cat.icon as any}
+                        size={17}
+                        color={
+                          selected
+                            ? theme.colors.accentOn
+                            : theme.colors.textSecondary
+                        }
+                      />
+                    </View>
+                    <Text
+                      style={[
+                        styles.catHeroTitle,
+                        {
+                          color: selected
+                            ? theme.colors.primary
+                            : theme.colors.textPrimary,
+                        },
+                      ]}
+                      numberOfLines={1}
+                    >
                       {cat.label}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.catHeroTagline,
+                        { color: theme.colors.textSecondary },
+                      ]}
+                      numberOfLines={2}
+                    >
+                      {tagline}
                     </Text>
                   </Pressable>
                 );
@@ -1247,17 +1272,96 @@ function CreateBusinessWizardInner() {
               </View>
             ) : null}
 
-            {draft.coverPhotoUrl ? (
-              <View style={styles.coverPreviewWrap}>
-                <Image
-                  source={{ uri: draft.coverPhotoUrl }}
-                  style={styles.coverPreviewImg}
-                  resizeMode="cover"
-                />
+            {/* Cover Photo Studio Frame */}
+            <View
+              style={[
+                styles.coverStudioFrame,
+                {
+                  backgroundColor: theme.colors.surfaceMuted,
+                  borderColor: theme.colors.borderLight,
+                },
+              ]}
+            >
+              {draft.coverPhotoUrl ? (
+                <View style={styles.coverPreviewWrap}>
+                  <Image
+                    source={{ uri: resolveMediaUri(draft.coverPhotoUrl) }}
+                    style={styles.coverPreviewImg}
+                    resizeMode="cover"
+                  />
+                </View>
+              ) : (
+                <View style={styles.coverStudioEmpty}>
+                  <View
+                    style={[
+                      styles.coverStudioHalo,
+                      { backgroundColor: theme.colors.surface },
+                    ]}
+                  >
+                    <AppIcon
+                      name="camera"
+                      size={24}
+                      color={theme.colors.textTertiary}
+                    />
+                  </View>
+                  <Text
+                    style={[
+                      styles.coverStudioTitle,
+                      { color: theme.colors.textPrimary },
+                    ]}
+                  >
+                    Cover Photo Studio
+                  </Text>
+                  <Text
+                    style={[
+                      styles.coverStudioSub,
+                      { color: theme.colors.textSecondary },
+                    ]}
+                  >
+                    Upload a crisp hero photo or paste a cover link below
+                  </Text>
+                </View>
+              )}
+
+              <View style={styles.coverStudioActions}>
                 <Pressable
-                  onPress={() => updateField('coverPhotoUrl', '')}
+                  onPress={() => handleUploadPickedImage(true)}
+                  disabled={isUploadingPhoto}
                   style={[
-                    styles.removeCoverBtn,
+                    styles.studioPillBtn,
+                    {
+                      backgroundColor: theme.colors.businessAccent,
+                      borderColor: theme.colors.businessAccent,
+                    },
+                  ]}
+                >
+                  {isUploadingPhoto ? (
+                    <ActivityIndicator
+                      size="small"
+                      color={theme.colors.businessAccentOn}
+                    />
+                  ) : (
+                    <AppIcon
+                      name="camera"
+                      size={14}
+                      color={theme.colors.businessAccentOn}
+                    />
+                  )}
+                  <Text
+                    style={[
+                      styles.studioPillText,
+                      { color: theme.colors.businessAccentOn },
+                    ]}
+                  >
+                    {draft.coverPhotoUrl ? 'Replace Photo' : 'Upload Photo'}
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => handleUploadPickedImage(false)}
+                  disabled={isUploadingPhoto}
+                  style={[
+                    styles.studioPillBtn,
                     {
                       backgroundColor: theme.colors.surface,
                       borderColor: theme.colors.border,
@@ -1265,48 +1369,48 @@ function CreateBusinessWizardInner() {
                   ]}
                 >
                   <AppIcon
-                    name="trash-2"
+                    name="plus"
                     size={14}
-                    color={theme.colors.negative}
+                    color={theme.colors.textPrimary}
                   />
+                  <Text
+                    style={[
+                      styles.studioPillText,
+                      { color: theme.colors.textPrimary },
+                    ]}
+                  >
+                    Gallery Photo
+                  </Text>
                 </Pressable>
-              </View>
-            ) : null}
 
-            <Pressable
-              onPress={() => handleUploadPickedImage(true)}
-              disabled={isUploadingPhoto}
-              style={[
-                styles.uploadBtn,
-                {
-                  backgroundColor: theme.colors.surface,
-                  borderColor: theme.colors.businessAccent,
-                },
-              ]}
-            >
-              {isUploadingPhoto ? (
-                <ActivityIndicator
-                  size="small"
-                  color={theme.colors.businessAccent}
-                />
-              ) : (
-                <AppIcon
-                  name="camera"
-                  size={18}
-                  color={theme.colors.businessAccent}
-                />
-              )}
-              <Text
-                style={[
-                  styles.uploadBtnText,
-                  { color: theme.colors.businessAccent },
-                ]}
-              >
-                {draft.coverPhotoUrl
-                  ? 'Replace Cover Photo'
-                  : 'Upload Cover Photo'}
-              </Text>
-            </Pressable>
+                {draft.coverPhotoUrl ? (
+                  <Pressable
+                    onPress={() => updateField('coverPhotoUrl', '')}
+                    style={[
+                      styles.studioPillBtn,
+                      {
+                        backgroundColor: theme.colors.dangerBg,
+                        borderColor: theme.colors.dangerLight,
+                      },
+                    ]}
+                  >
+                    <AppIcon
+                      name="trash-2"
+                      size={14}
+                      color={theme.colors.danger}
+                    />
+                    <Text
+                      style={[
+                        styles.studioPillText,
+                        { color: theme.colors.danger },
+                      ]}
+                    >
+                      Remove
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            </View>
 
             <View style={[styles.fieldGroup, { marginTop: 14 }]}>
               <Text
@@ -1428,6 +1532,23 @@ function CreateBusinessWizardInner() {
               subtitle="Add rooms, dishes, rentals, or tours (optional — can add later)"
             />
 
+            <LiveListingPreviewBanner
+              businessName={draft.businessName}
+              category={draft.category || undefined}
+              city={draft.city}
+              coverPhotoUrl={draft.coverPhotoUrl || draft.galleryUrls[0]}
+              reviewCount={0}
+              serviceName={svcName || draft.initialServices[0]?.serviceName}
+              serviceType={svcType || draft.initialServices[0]?.serviceType}
+              basePriceMajor={svcPrice || draft.initialServices[0]?.price || 0}
+              priceUnit={svcUnit || draft.initialServices[0]?.priceUnit}
+              attributes={
+                showServiceForm
+                  ? svcAttrs
+                  : draft.initialServices[0]?.attributes
+              }
+            />
+
             {draft.initialServices.map(s => (
               <View
                 key={s.id}
@@ -1513,7 +1634,7 @@ function CreateBusinessWizardInner() {
                     SERVICE TYPE
                   </Text>
                   <View style={styles.catGrid}>
-                    {SERVICE_TYPE_OPTIONS.map(opt => {
+                    {mappedServiceTypes.map(opt => {
                       const active = svcType === opt.value;
                       return (
                         <Pressable
@@ -1554,6 +1675,7 @@ function CreateBusinessWizardInner() {
 
                 <ServiceFacilityForm
                   serviceType={svcType}
+                  businessCategory={draft.category ?? undefined}
                   attributes={svcAttrs}
                   onChangeAttributes={setSvcAttrs}
                   onSelectPresetName={suggested => {
@@ -1605,14 +1727,13 @@ function CreateBusinessWizardInner() {
                         { color: theme.colors.textSecondary },
                       ]}
                     >
-                      UNIT
+                      UNIT *
                     </Text>
-                    <TextInput
-                      style={inputStyle}
+                    <MasterUnitDropdown
                       value={svcUnit}
-                      onChangeText={setSvcUnit}
-                      placeholder="per night"
-                      placeholderTextColor={theme.colors.textTertiary}
+                      onChange={setSvcUnit}
+                      serviceType={svcType}
+                      businessCategory={draft.category ?? undefined}
                     />
                   </View>
                 </View>
@@ -2056,9 +2177,9 @@ const styles = StyleSheet.create({
   },
   input: {
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 13,
-    paddingVertical: 11,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     fontSize: 15,
   },
   textarea: {
@@ -2069,7 +2190,76 @@ const styles = StyleSheet.create({
   catGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    gap: 10,
+  },
+  catHeroCard: {
+    width: '48%',
+    padding: 12,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    gap: 6,
+  },
+  catHeroIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  catHeroTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  catHeroTagline: {
+    fontSize: 11,
+    lineHeight: 15,
+  },
+  coverStudioFrame: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 12,
+    gap: 12,
+    marginBottom: 4,
+  },
+  coverStudioEmpty: {
+    height: 132,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 16,
+  },
+  coverStudioHalo: {
+    width: 48,
+    height: 48,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  coverStudioTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  coverStudioSub: {
+    fontSize: 12,
+    textAlign: 'center',
+  },
+  coverStudioActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
+  },
+  studioPillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 9999,
+    borderWidth: 1,
+  },
+  studioPillText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
   catChip: {
     flexDirection: 'row',

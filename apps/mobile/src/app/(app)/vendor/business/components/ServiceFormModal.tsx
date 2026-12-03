@@ -11,14 +11,20 @@ import { BottomSheet } from '../../../../../components/ui/BottomSheet';
 import { Typography } from '../../../../../components/ui/Typography';
 import { Button } from '../../../../../components/ui/Button';
 import { ServiceFacilityForm } from '../../../../../components/vendor/ServiceFacilityForm';
+import { MasterUnitDropdown } from '../../../../../components/vendor/MasterUnitDropdown';
+import { LiveListingPreviewBanner } from '../../../../../components/vendor/LiveListingPreviewBanner';
 import { DynamicSchemaForm } from '../../../../../components/local';
 import { useServiceBlueprint } from '../../../../../hooks/useLocal';
+import { getServiceTypeOptionsForCategory } from '../../../../../constants/serviceCatalog';
 import type { ServiceStatus } from '../../../../../types/local.types';
 
 export interface ServiceFormModalProps {
   visible: boolean;
   onClose: () => void;
   isEdit?: boolean;
+  businessCategory?: string;
+  businessName?: string;
+  businessCity?: string;
   serviceName: string;
   setServiceName: (v: string) => void;
   serviceType: string;
@@ -38,45 +44,13 @@ export interface ServiceFormModalProps {
   loading: boolean;
 }
 
-const SERVICE_TYPES = [
-  {
-    label: 'Room / Stay',
-    value: 'room',
-    defaultUnit: 'per night',
-  },
-  {
-    label: 'Dining / Meal Plan',
-    value: 'table',
-    defaultUnit: 'per person',
-  },
-  {
-    label: 'Cuisine / Dish',
-    value: 'menu_item',
-    defaultUnit: 'per plate',
-  },
-  {
-    label: 'Buffet / Package',
-    value: 'package',
-    defaultUnit: 'per person',
-  },
-  {
-    label: 'Activity',
-    value: 'activity',
-    defaultUnit: 'per person',
-  },
-  { label: 'Tour', value: 'tour', defaultUnit: 'per person' },
-  {
-    label: 'Rental',
-    value: 'rental_unit',
-    defaultUnit: 'per day',
-  },
-  { label: 'Other', value: 'other', defaultUnit: 'per item' },
-];
-
 export const ServiceFormModal: React.FC<ServiceFormModalProps> = ({
   visible,
   onClose,
   isEdit = false,
+  businessCategory,
+  businessName,
+  businessCity,
   serviceName,
   setServiceName,
   serviceType,
@@ -96,6 +70,7 @@ export const ServiceFormModal: React.FC<ServiceFormModalProps> = ({
   loading,
 }) => {
   const theme = useTheme();
+  const mappedServiceTypes = getServiceTypeOptionsForCategory(businessCategory);
   const blueprintSlug =
     serviceType === 'room' ? 'hotel' : serviceType || 'hotel';
   const { data: blueprint } = useServiceBlueprint(
@@ -111,7 +86,10 @@ export const ServiceFormModal: React.FC<ServiceFormModalProps> = ({
       scrollable={false}
       testID="service-form-sheet"
     >
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
         {/* Service Name */}
         <Typography
           variant="caption"
@@ -126,7 +104,7 @@ export const ServiceFormModal: React.FC<ServiceFormModalProps> = ({
             {
               color: theme.colors.textPrimary,
               borderColor: theme.colors.borderDefault,
-              backgroundColor: theme.colors.surface,
+              backgroundColor: theme.colors.surfaceMuted,
             },
           ]}
           placeholder="e.g. Deluxe Room, Sunset Tour, Bike Rental"
@@ -147,7 +125,7 @@ export const ServiceFormModal: React.FC<ServiceFormModalProps> = ({
           SERVICE CATEGORY
         </Typography>
         <View style={styles.chipGrid}>
-          {SERVICE_TYPES.map(type => {
+          {mappedServiceTypes.map(type => {
             const isSelected = serviceType === type.value;
             return (
               <TouchableOpacity
@@ -193,6 +171,7 @@ export const ServiceFormModal: React.FC<ServiceFormModalProps> = ({
         {/* Category-Specific Facilities & Configuration (Rooms, Dining, Rentals, Tours) */}
         <ServiceFacilityForm
           serviceType={serviceType}
+          businessCategory={businessCategory}
           attributes={serviceAttributes}
           onChangeAttributes={setServiceAttributes}
           onSelectPresetName={(suggested: string) => {
@@ -245,21 +224,13 @@ export const ServiceFormModal: React.FC<ServiceFormModalProps> = ({
               weight="bold"
               style={[styles.modalLabel, { color: theme.colors.textSecondary }]}
             >
-              UNIT
+              UNIT *
             </Typography>
-            <TextInput
-              style={[
-                styles.modalInput,
-                {
-                  color: theme.colors.textPrimary,
-                  borderColor: theme.colors.borderDefault,
-                  backgroundColor: theme.colors.surface,
-                },
-              ]}
-              placeholder="e.g. per night"
-              placeholderTextColor={theme.colors.textTertiary}
+            <MasterUnitDropdown
               value={serviceUnit}
-              onChangeText={setServiceUnit}
+              onChange={setServiceUnit}
+              serviceType={serviceType}
+              businessCategory={businessCategory}
             />
           </View>
         </View>
@@ -349,6 +320,25 @@ export const ServiceFormModal: React.FC<ServiceFormModalProps> = ({
           </>
         )}
 
+        {/* Live Traveler Card Preview */}
+        <View style={{ marginTop: 18 }}>
+          <LiveListingPreviewBanner
+            businessName={businessName}
+            category={businessCategory}
+            city={businessCity}
+            coverPhotoUrl={
+              serviceAttributes?.imageUrl ||
+              (Array.isArray(businessMedia) ? businessMedia[0]?.url : undefined)
+            }
+            reviewCount={0}
+            serviceName={serviceName}
+            serviceType={serviceType}
+            basePriceMajor={servicePrice}
+            priceUnit={serviceUnit}
+            attributes={serviceAttributes}
+          />
+        </View>
+
         {/* Modal Buttons */}
         <View
           style={{
@@ -412,9 +402,9 @@ const styles = StyleSheet.create({
   },
   modalInput: {
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 14,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 11,
     fontSize: 14,
   },
   chipGrid: {

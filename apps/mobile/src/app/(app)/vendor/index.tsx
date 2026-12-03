@@ -19,19 +19,26 @@ import AppIcon from '../../../components/common/AppIcon';
 import { appAlert } from '../../../utils/dialog';
 import { haptics } from '../../../utils/haptics';
 import {
+  useAllVendorBookingRequests,
+  useUpdateBookingRequestStatus,
   useVendorBusinesses,
   useActivateBusinessMode,
+  useVendorDashboard,
+  useVendorOrganization,
+  useVendorPayouts,
   useVendorSession,
+  useVendorWallet,
 } from '../../../hooks/useLocal';
 import { useAuthStore } from '../../../stores/auth.store';
 import { Business } from '../../../types/local.types';
+import { classifyVendorInboxBookings } from '../../../utils/bookingHelpers';
+import { normalizeApiError } from '../../../utils/error';
+import { showToast } from '../../../utils/toast';
 
 // Modular Executive Vendor Components
-import { VendorProfileCard } from './components/VendorProfileCard';
-import { VendorKpiBar } from './components/VendorKpiBar';
-import { VendorQuickDock } from './components/VendorQuickDock';
 import { VendorListingCard } from './components/VendorListingCard';
 import { VendorActivationCard } from './components/VendorActivationCard';
+import { VendorHomeCockpit } from '../../../components/vendor/VendorHomeCockpit';
 
 export default function VendorDashboardScreen() {
   return (
@@ -61,6 +68,21 @@ function VendorDashboardInner() {
     error: bizError,
     refetch: refetchBiz,
   } = useVendorBusinesses(hasVendor);
+
+  const { data: dashboardStats, refetch: refetchDash } =
+    useVendorDashboard(hasVendor);
+  const { data: organization, refetch: refetchOrg } = useVendorOrganization();
+  const { data: walletSummary, refetch: refetchWallet } = useVendorWallet();
+  const { data: payoutsData, refetch: refetchPayouts } =
+    useVendorPayouts(hasVendor);
+  const { data: rawBookings = [], refetch: refetchBookings } =
+    useAllVendorBookingRequests({ statusGroup: 'new', enabled: hasVendor });
+  const updateStatusMutation = useUpdateBookingRequestStatus();
+
+  const pendingBookings = useMemo(
+    () => classifyVendorInboxBookings(rawBookings, 'new'),
+    [rawBookings],
+  );
 
   const businesses: Business[] = useMemo(() => {
     if (Array.isArray(rawBusinesses)) return rawBusinesses;
@@ -123,7 +145,14 @@ function VendorDashboardInner() {
 
   const handleRefresh = () => {
     refetchSession();
-    if (hasVendor) refetchBiz();
+    if (hasVendor) {
+      refetchBiz();
+      refetchDash();
+      refetchOrg();
+      refetchWallet();
+      refetchPayouts();
+      refetchBookings();
+    }
   };
 
   const handleManageBusiness = (id: string) => {
@@ -131,7 +160,7 @@ function VendorDashboardInner() {
   };
 
   const handlePreviewBusiness = (id: string) => {
-    router.push(`/explore/business/${id}` as any);
+    router.push(`/explore/business/${id}?preview=vendor` as any);
   };
 
   return (
@@ -192,7 +221,7 @@ function VendorDashboardInner() {
           style={styles.content}
           contentContainerStyle={[
             styles.scrollBody,
-            { paddingBottom: insets.bottom + 40 },
+            { paddingBottom: Math.max(insets.bottom, 16) + 92 },
           ]}
           refreshControl={
             <RefreshControl
@@ -213,32 +242,72 @@ function VendorDashboardInner() {
             />
           ) : (
             <>
-              {/* State 2: Active Vendor Dashboard */}
-              <VendorProfileCard
-                profile={profile}
-                userName={user?.displayName}
-                userEmail={user?.email}
-                onRefresh={handleRefresh}
-              />
-
-              {/* KPI Telemetry */}
-              <VendorKpiBar
-                totalCount={businesses.length}
-                verifiedCount={verifiedCount}
-                pendingCount={pendingCount}
-              />
-
-              {/* Fast Operations Dock */}
-              <VendorQuickDock
-                onNewShop={() =>
+              {/* State 2: Executive Vendor Cockpit */}
+              <VendorHomeCockpit
+                vendorProfile={profile}
+                organization={organization}
+                businesses={businesses}
+                dashboardStats={dashboardStats}
+                walletSummary={walletSummary}
+                payoutsData={payoutsData}
+                pendingBookings={pendingBookings}
+                onAddBusiness={() =>
                   router.push('/(app)/vendor/business/create' as any)
                 }
-                onBookings={() => router.push('/(app)/vendor/bookings' as any)}
-                onExplore={() => router.push('/(app)/explore' as any)}
-                onPayouts={() => router.push('/(app)/vendor/payouts' as any)}
-                onOrganization={() =>
-                  router.push('/(app)/vendor/organization' as any)
+                onOpenServices={bizId =>
+                  router.push(
+                    bizId
+                      ? (`/(app)/vendor/business/${bizId}?tab=services` as any)
+                      : ('/(app)/vendor/business/create' as any),
+                  )
                 }
+                onOpenAvailability={bizId =>
+                  router.push(
+                    bizId
+                      ? (`/(app)/vendor/business/${bizId}?tab=availability` as any)
+                      : ('/(app)/vendor/business/create' as any),
+                  )
+                }
+                onOpenKyc={bizId =>
+                  router.push(
+                    bizId
+                      ? (`/(app)/vendor/business/${bizId}?tab=settings` as any)
+                      : ('/(app)/vendor/organization' as any),
+                  )
+                }
+                onOpenPayouts={() =>
+                  router.push('/(app)/vendor/payouts' as any)
+                }
+                onOpenBookings={() =>
+                  router.push('/(app)/vendor/bookings' as any)
+                }
+                onInspectBooking={() =>
+                  router.push('/(app)/vendor/bookings' as any)
+                }
+                onAcceptBooking={async booking => {
+                  try {
+                    await updateStatusMutation.mutateAsync({
+                      requestId: booking.id || (booking as any)._id,
+                      status: 'ACCEPTED',
+                    });
+                    showToast.success('Booking accepted');
+                    refetchBookings();
+                  } catch (err) {
+                    showToast.error(normalizeApiError(err).message);
+                  }
+                }}
+                onDeclineBooking={async booking => {
+                  try {
+                    await updateStatusMutation.mutateAsync({
+                      requestId: booking.id || (booking as any)._id,
+                      status: 'DECLINED',
+                    });
+                    showToast.success('Booking declined');
+                    refetchBookings();
+                  } catch (err) {
+                    showToast.error(normalizeApiError(err).message);
+                  }
+                }}
               />
 
               {/* Managed Businesses Section Header */}

@@ -22,6 +22,7 @@ import { formatDate } from '../../../../../utils/formatters';
 import { normalizeApiError } from '../../../../../utils/error';
 import { haptics } from '../../../../../utils/haptics';
 import { showToast } from '../../../../../utils/toast';
+import { useMasterBootstrap } from '../../../../../hooks/useLocal';
 
 export interface KycDocumentDraft {
   documentType: string;
@@ -38,15 +39,6 @@ interface KycVerificationModalProps {
   isSubmitting?: boolean;
 }
 
-const DOC_TYPES = [
-  { key: 'id_proof', label: 'Gov ID Proof' },
-  { key: 'trade_license', label: 'Trade License' },
-  { key: 'payout_kyc', label: 'Bank / Payout KYC' },
-  { key: 'fssai_license', label: 'FSSAI / Food Permit' },
-  { key: 'vehicle_rc', label: 'Commercial RC / Permit' },
-  { key: 'guide_license', label: 'Tour Guide License' },
-];
-
 export function KycVerificationModal({
   visible,
   businessName,
@@ -56,7 +48,37 @@ export function KycVerificationModal({
   isSubmitting = false,
 }: KycVerificationModalProps) {
   const theme = useTheme();
-  const [documentType, setDocumentType] = useState('trade_license');
+  const {
+    kycDocTypesForRegion,
+    blueprintsBySlug,
+    getOptionById,
+    resolveLabel,
+  } = useMasterBootstrap();
+
+  const docTypeOptions = React.useMemo(() => {
+    const bp = category ? blueprintsBySlug[category.toLowerCase()] : undefined;
+    const requiredSet = new Set(
+      (bp?.requiredKycDocs || []).map(k => k.toLowerCase()),
+    );
+    const list = kycDocTypesForRegion.map(d => ({
+      key: d.key,
+      label: resolveLabel(d, undefined, d.label),
+      hint: d.hint,
+      isRequiredForCategory: requiredSet.has(d.key.toLowerCase()),
+      sortOrder: d.sortOrder,
+    }));
+    // Surface blueprint-required docs first, preserving backend sortOrder otherwise
+    return list.sort((a, b) => {
+      if (a.isRequiredForCategory !== b.isRequiredForCategory) {
+        return a.isRequiredForCategory ? -1 : 1;
+      }
+      return a.sortOrder - b.sortOrder;
+    });
+  }, [kycDocTypesForRegion, blueprintsBySlug, category, resolveLabel]);
+
+  const [documentType, setDocumentType] = useState(
+    () => docTypeOptions[0]?.key || 'trade_license',
+  );
   const [documentUrl, setDocumentUrl] = useState('');
   const [hasExpiry, setHasExpiry] = useState(true);
   const [expiryDate, setExpiryDate] = useState<Date>(
@@ -193,7 +215,7 @@ export function KycVerificationModal({
           DOCUMENT TYPE
         </Text>
         <View style={styles.typeWrap}>
-          {DOC_TYPES.map(opt => {
+          {docTypeOptions.map(opt => {
             const active = documentType === opt.key;
             return (
               <Pressable
@@ -390,7 +412,11 @@ export function KycVerificationModal({
                       { color: theme.colors.textPrimary },
                     ]}
                   >
-                    {doc.documentType.replace(/_/g, ' ').toUpperCase()}
+                    {resolveLabel(
+                      getOptionById(doc.documentType, 'kyc'),
+                      undefined,
+                      doc.documentType.replace(/_/g, ' ').toUpperCase(),
+                    )}
                   </Text>
                   <Text
                     style={[

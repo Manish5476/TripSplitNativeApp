@@ -36,10 +36,13 @@ import {
   ROOM_SIZE_PRESETS,
   CURATED_SERVICE_PHOTOS,
   getServiceFallbackImage,
+  isDiningBusinessCategory,
 } from '../../constants/serviceCatalog';
+import { resolveMediaUri } from '../../utils/formatters';
 
 interface ServiceFacilityFormProps {
   serviceType: string;
+  businessCategory?: string;
   attributes: Record<string, any>;
   onChangeAttributes: (newAttrs: Record<string, any>) => void;
   onSelectPresetName?: (name: string) => void;
@@ -48,17 +51,27 @@ interface ServiceFacilityFormProps {
 
 export function ServiceFacilityForm({
   serviceType,
+  businessCategory,
   attributes,
   onChangeAttributes,
   onSelectPresetName,
   businessMedia = [],
 }: ServiceFacilityFormProps) {
   const theme = useTheme();
+  const isDiningCat = isDiningBusinessCategory(businessCategory);
+  const [previewLoadError, setPreviewLoadError] = useState(false);
 
   const updateAttr = (key: string, val: any) => {
     onChangeAttributes({
       ...attributes,
       [key]: val,
+    });
+  };
+
+  const updateAttrs = (patch: Record<string, any>) => {
+    onChangeAttributes({
+      ...attributes,
+      ...patch,
     });
   };
 
@@ -100,15 +113,18 @@ export function ServiceFacilityForm({
 
       if (!result.canceled && result.assets?.[0]?.uri) {
         setIsUploadingPhoto(true);
+        setPreviewLoadError(false);
         const localUri = result.assets[0].uri;
-        updateAttr('imageUrl', localUri);
-        updateAttr('isCustomPhoto', true);
+        updateAttrs({ imageUrl: localUri, isCustomPhoto: true });
 
         try {
           const res = await usersApi.uploadProfilePicture(localUri);
-          const uploadedUrl = res.data?.photoURL || res.data?.url;
-          if (uploadedUrl) {
-            updateAttr('imageUrl', uploadedUrl);
+          const rawUrl = res.data?.photoURL || res.data?.url;
+          if (rawUrl) {
+            updateAttrs({
+              imageUrl: resolveMediaUri(rawUrl),
+              isCustomPhoto: true,
+            });
           }
         } catch {
           // Keep local preview if offline
@@ -125,6 +141,7 @@ export function ServiceFacilityForm({
   };
 
   const renderPhotoPicker = () => {
+    const bizCat = String(businessCategory || '').toLowerCase();
     const photoCategory =
       serviceType === 'room' ||
       serviceType === 'stay' ||
@@ -132,24 +149,39 @@ export function ServiceFacilityForm({
         ? 'room'
         : serviceType === 'table' ||
             serviceType === 'menu_item' ||
-            serviceType === 'package' ||
             serviceType === 'dining' ||
-            serviceType === 'restaurant'
+            serviceType === 'restaurant' ||
+            (serviceType === 'package' && isDiningCat)
           ? 'dining'
-          : serviceType === 'rental_unit'
-            ? 'rental'
-            : 'tour';
+          : serviceType === 'package' &&
+              ['hotel', 'resort', 'homestay', 'hostel', 'stay'].includes(bizCat)
+            ? 'room'
+            : serviceType === 'rental_unit' ||
+                (serviceType === 'package' &&
+                  [
+                    'cab',
+                    'taxi',
+                    'bike_rental',
+                    'car_rental',
+                    'rental',
+                  ].includes(bizCat))
+              ? 'rental'
+              : 'tour';
 
     const categoryPresets =
       (CURATED_SERVICE_PHOTOS as any)[photoCategory] ||
       CURATED_SERVICE_PHOTOS.room;
-    const currentPhoto = attributes.imageUrl || attributes.image;
+    const currentPhoto = resolveMediaUri(
+      attributes.imageUrl || attributes.image,
+    );
     const fallbackPreview = getServiceFallbackImage(
       serviceType,
       attributes.roomType,
       attributes.cuisine,
     );
-    const previewUri = currentPhoto || fallbackPreview;
+    const previewUri = previewLoadError
+      ? fallbackPreview
+      : currentPhoto || fallbackPreview;
 
     return (
       <View style={styles.photoSection}>
@@ -192,6 +224,7 @@ export function ServiceFacilityForm({
             source={{ uri: previewUri }}
             style={styles.previewImage}
             resizeMode="cover"
+            onError={() => setPreviewLoadError(true)}
           />
           <View style={styles.previewOverlay}>
             <Text style={[styles.previewBadge, { color: theme.colors.white }]}>
@@ -269,8 +302,8 @@ export function ServiceFacilityForm({
                 },
               ]}
               onPress={() => {
-                updateAttr('imageUrl', '');
-                updateAttr('isCustomPhoto', false);
+                setPreviewLoadError(false);
+                updateAttrs({ imageUrl: '', isCustomPhoto: false });
               }}
               activeOpacity={0.8}
             >
@@ -295,8 +328,11 @@ export function ServiceFacilityForm({
                 : ''
             }
             onChangeText={txt => {
-              updateAttr('imageUrl', txt);
-              updateAttr('isCustomPhoto', Boolean(txt.trim()));
+              setPreviewLoadError(false);
+              updateAttrs({
+                imageUrl: txt,
+                isCustomPhoto: Boolean(txt.trim()),
+              });
             }}
             style={[
               styles.urlInput,
@@ -331,7 +367,13 @@ export function ServiceFacilityForm({
             return (
               <TouchableOpacity
                 key={preset.url}
-                onPress={() => updateAttr('imageUrl', isSel ? '' : preset.url)}
+                onPress={() => {
+                  setPreviewLoadError(false);
+                  updateAttrs({
+                    imageUrl: isSel ? '' : preset.url,
+                    isCustomPhoto: false,
+                  });
+                }}
                 style={[
                   styles.presetThumbWrap,
                   {
@@ -888,9 +930,9 @@ export function ServiceFacilityForm({
   if (
     serviceType === 'table' ||
     serviceType === 'menu_item' ||
-    serviceType === 'package' ||
     serviceType === 'dining' ||
-    serviceType === 'restaurant'
+    serviceType === 'restaurant' ||
+    (serviceType === 'package' && isDiningCat)
   ) {
     return (
       <View
@@ -1319,7 +1361,11 @@ export function ServiceFacilityForm({
   /* -------------------------------------------------------------
    * 4. TOUR & ACTIVITY CONFIGURATION
    * ------------------------------------------------------------- */
-  if (serviceType === 'activity' || serviceType === 'tour') {
+  if (
+    serviceType === 'activity' ||
+    serviceType === 'tour' ||
+    (serviceType === 'package' && !isDiningCat)
+  ) {
     const tourInclusions: string[] = Array.isArray(attributes.inclusions)
       ? attributes.inclusions
       : [];
@@ -1584,6 +1630,7 @@ const styles = StyleSheet.create({
   },
   uploadActionsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
     marginTop: 10,
@@ -1593,9 +1640,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 9999,
     borderWidth: 1,
   },
   uploadBtnText: {
@@ -1619,17 +1666,16 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   urlInput: {
-    height: 38,
+    height: 42,
     borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    fontSize: 12,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    fontSize: 13,
   },
   youtubeInputSection: {
     marginTop: 14,
     paddingTop: 12,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(255, 255, 255, 0.1)',
   },
   youtubeHeaderRow: {
     flexDirection: 'row',

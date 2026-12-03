@@ -11,6 +11,9 @@ import {
   useVendorPayouts,
   useVendorSession,
 } from '../../../hooks/useLocal';
+import { useVendorWallet } from '../../../hooks/useLocal';
+import { tabularNumbersStyle } from '@tripsplit/design-system';
+import { Text, TouchableOpacity } from 'react-native';
 import { BusinessShellHeader } from '../../../components/navigation/BusinessShellHeader';
 import { ModeSwitch } from '../../../components/navigation/ModeSwitch';
 import { useModeFlip } from '../../../components/navigation/ModeSwitchContext';
@@ -31,12 +34,39 @@ export default function BusinessAccountTabScreen() {
   const { data: sessionData, refetch: refetchSession } = useVendorSession();
   const { data: payoutsData } = useVendorPayouts();
   const { data: orgData } = useVendorOrganization();
+  const { data: walletSummary } = useVendorWallet();
   const [showRegionModal, setShowRegionModal] = useState(false);
   const activeRegionCode = useRegionStore(s => s.regionCode);
   const regionMeta = getRegionMeta(activeRegionCode);
   const profile = sessionData?.vendor;
   const payoutAccount = payoutsData?.payoutAccount;
   const payoutSummary = payoutsData?.summary;
+
+  const safeWalletMajor = (raw?: string | number | null) => {
+    try {
+      return (
+        Number(
+          BigInt(
+            raw === null || raw === undefined || raw === ''
+              ? '0'
+              : String(raw).split('.')[0] || '0',
+          ),
+        ) / 100
+      );
+    } catch {
+      return Number(raw || 0) / 100;
+    }
+  };
+  const walletAvailableAmount = safeWalletMajor(
+    walletSummary?.walletBalanceMinor ??
+      payoutSummary?.walletBalanceMinor ??
+      payoutSummary?.completedEarningsMinor,
+  );
+  const walletEscrowAmount = safeWalletMajor(
+    walletSummary?.pendingEscrowMinor ??
+      payoutSummary?.pendingEscrowMinor ??
+      payoutSummary?.upcomingConfirmedMinor,
+  );
 
   const payoutSubtitle = payoutAccount?.upiId
     ? `UPI: ${payoutAccount.upiId} · ${payoutAccount.payoutSchedule}`
@@ -88,7 +118,102 @@ export default function BusinessAccountTabScreen() {
           onRefresh={() => refetchSession()}
         />
 
-        <Card variant="outlined" padding={16}>
+        {/* Fintech Wallet & Settlement Summary Card */}
+        <View
+          style={[
+            styles.walletHeroCard,
+            {
+              backgroundColor: theme.colors.surfaceElevated,
+              borderColor: theme.colors.border,
+            },
+          ]}
+        >
+          <View style={styles.walletHeroHeader}>
+            <SectionHeader
+              title="Payout Wallet & Escrow"
+              subtitle="Live settlement balance across active bookings"
+            />
+            <TouchableOpacity
+              onPress={() => router.push('/(app)/vendor/payouts' as any)}
+              style={[
+                styles.walletLinkPill,
+                { backgroundColor: theme.colors.primaryBg },
+              ]}
+            >
+              <Text
+                style={[styles.walletLinkText, { color: theme.colors.primary }]}
+              >
+                Payouts →
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.walletGrid}>
+            <View
+              style={[
+                styles.walletCell,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.borderLight,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.walletCellLabel,
+                  { color: theme.colors.textSecondary },
+                ]}
+              >
+                Available Payout
+              </Text>
+              <Text
+                style={[
+                  styles.walletCellValue,
+                  tabularNumbersStyle,
+                  { color: theme.colors.success },
+                ]}
+              >
+                {formatAmount(
+                  walletAvailableAmount,
+                  payoutSummary?.currency || regionMeta.currency,
+                )}
+              </Text>
+            </View>
+
+            <View
+              style={[
+                styles.walletCell,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.borderLight,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.walletCellLabel,
+                  { color: theme.colors.textSecondary },
+                ]}
+              >
+                Escrow Held
+              </Text>
+              <Text
+                style={[
+                  styles.walletCellValue,
+                  tabularNumbersStyle,
+                  { color: theme.colors.warning },
+                ]}
+              >
+                {formatAmount(
+                  walletEscrowAmount,
+                  payoutSummary?.currency || regionMeta.currency,
+                )}
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        <Card variant="outlined" padding={16} style={styles.sectionCard}>
           <SectionHeader
             title="App Mode"
             subtitle="Switch seamlessly between Traveler and Business tools"
@@ -98,7 +223,7 @@ export default function BusinessAccountTabScreen() {
           </View>
         </Card>
 
-        <Card variant="outlined" padding={16}>
+        <Card variant="outlined" padding={16} style={styles.sectionCard}>
           <SectionHeader title="Settings & Operations" />
           <ChecklistRow
             completed
@@ -188,5 +313,48 @@ const styles = StyleSheet.create({
   },
   modeWrap: {
     alignItems: 'flex-start',
+  },
+  sectionCard: {
+    borderRadius: 20,
+  },
+  walletHeroCard: {
+    borderRadius: 24,
+    borderWidth: 1,
+    padding: 16,
+    gap: 12,
+  },
+  walletHeroHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  walletLinkPill: {
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 9999,
+  },
+  walletLinkText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  walletGrid: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  walletCell: {
+    flex: 1,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 12,
+    gap: 4,
+  },
+  walletCellLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  walletCellValue: {
+    fontSize: 17,
+    fontWeight: '800',
   },
 });

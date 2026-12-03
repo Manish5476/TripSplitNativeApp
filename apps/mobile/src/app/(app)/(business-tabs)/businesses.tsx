@@ -164,7 +164,7 @@ export default function BusinessListTabScreen() {
           }
           contentContainerStyle={[
             styles.listContent,
-            { paddingBottom: Math.max(insets.bottom, 20) + 90 },
+            { paddingBottom: Math.max(insets.bottom, 16) + 92 },
           ]}
           showsVerticalScrollIndicator={false}
           refreshControl={
@@ -205,7 +205,9 @@ export default function BusinessListTabScreen() {
                   router.push(`/(app)/vendor/business/${id || bizId}` as any)
                 }
                 onPreview={id =>
-                  router.push(`/explore/business/${id || bizId}` as any)
+                  router.push(
+                    `/explore/business/${id || bizId}?preview=vendor` as any,
+                  )
                 }
               />
             );
