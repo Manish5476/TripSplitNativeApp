@@ -40,7 +40,12 @@ import {
 } from '../../hooks/useReminders';
 import { useResponsive } from '../../hooks/useResponsive';
 import { useTravelPlan, usePlanMutations } from '../../hooks/useTravelPlan';
-import { useTravelerBookings } from '../../hooks/useLocal';
+import {
+  useBusinessDetail,
+  useBusinessServices,
+  useTravelerBookings,
+} from '../../hooks/useLocal';
+import { BookingRequestModal } from '../local/BookingRequestModal';
 import { useTheme } from '../../providers/ThemeProvider';
 import { tripsApi } from '../../services/api';
 import { Theme } from '../../theme';
@@ -567,6 +572,38 @@ export default function PlannerTab({
     eventIndex?: number;
     initialEvent?: IItineraryActivity | null;
   }>({ visible: false, dayIndex: 0 });
+  const [partnerBookingTarget, setPartnerBookingTarget] = useState<{
+    businessId: string;
+    serviceId?: string;
+    businessName?: string;
+    category?: string;
+    checkIn?: string;
+    checkOut?: string;
+  } | null>(null);
+
+  const { data: partnerBusinessRaw } = useBusinessDetail(
+    partnerBookingTarget?.businessId,
+    Boolean(partnerBookingTarget?.businessId),
+  );
+  const { data: partnerServices = [] } = useBusinessServices(
+    partnerBookingTarget?.businessId,
+  );
+  const resolvedPartnerBusiness = useMemo(() => {
+    if (!partnerBookingTarget) return null;
+    const raw =
+      (partnerBusinessRaw as any)?.business ||
+      (partnerBusinessRaw as any)?.data ||
+      partnerBusinessRaw;
+    if (raw && (raw as any).id) return raw;
+    return {
+      id: partnerBookingTarget.businessId,
+      businessName: partnerBookingTarget.businessName || 'Wakeru Partner',
+      category: partnerBookingTarget.category || 'stay',
+      city: '',
+      address: '',
+      country: 'India',
+    } as any;
+  }, [partnerBookingTarget, partnerBusinessRaw]);
 
   useEffect(() => {
     if (plan?.notes !== undefined) setNotesText(plan.notes);
@@ -2031,6 +2068,31 @@ export default function PlannerTab({
           updateItineraryDay({
             dayId: day._id,
             data: { activities: next },
+          });
+        }}
+        onBookPartnerStop={(event, day) => {
+          const bId = event.vendorRef?.businessId;
+          if (!bId) return;
+          const dayDate = day?.date ? new Date(day.date) : new Date();
+          const checkInIso = Number.isNaN(dayDate.getTime())
+            ? new Date().toISOString()
+            : dayDate.toISOString();
+          const nextDayDate = new Date(
+            new Date(checkInIso).getTime() + 24 * 60 * 60 * 1000,
+          );
+          setPartnerBookingTarget({
+            businessId: bId,
+            serviceId: event.vendorRef?.serviceId,
+            businessName:
+              event.vendorRef?.businessNameSnapshot || event.activity,
+            category:
+              event.category === 'stay'
+                ? 'stay'
+                : event.category === 'transit'
+                  ? 'transport'
+                  : 'activity',
+            checkIn: checkInIso,
+            checkOut: nextDayDate.toISOString(),
           });
         }}
       />
@@ -3663,6 +3725,22 @@ export default function PlannerTab({
           );
         }}
       />
+
+      {partnerBookingTarget && resolvedPartnerBusiness ? (
+        <BookingRequestModal
+          visible={Boolean(partnerBookingTarget)}
+          onClose={() => setPartnerBookingTarget(null)}
+          business={resolvedPartnerBusiness}
+          services={partnerServices}
+          initialTripId={tripId}
+          initialCheckIn={partnerBookingTarget.checkIn}
+          initialCheckOut={partnerBookingTarget.checkOut}
+          initialGuestCount={String(
+            plan?.groupSize || trip?.plannedGroupSize || 2,
+          )}
+          initialServiceId={partnerBookingTarget.serviceId}
+        />
+      ) : null}
 
       {/* Activation Dialog */}
       <CenterDialog

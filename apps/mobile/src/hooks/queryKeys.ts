@@ -124,6 +124,20 @@ export const queryKeys = {
       ['local', 'master', 'bootstrap', region || 'IN'] as const,
     discoverFilters: (region?: string) =>
       ['local', 'master', 'discover-filters', region || 'IN'] as const,
+    geoCountries: ['local', 'master', 'geo', 'countries'] as const,
+    geoStates: (iso2: string) =>
+      ['local', 'master', 'geo', 'states', iso2.toUpperCase()] as const,
+    geoCities: (iso2: string, stateCode: string) =>
+      [
+        'local',
+        'master',
+        'geo',
+        'cities',
+        iso2.toUpperCase(),
+        stateCode.toUpperCase(),
+      ] as const,
+    fxRates: (base: string = 'INR') =>
+      ['local', 'master', 'fx-rates', base.toUpperCase()] as const,
     masterCategories: ['local', 'master', 'categories'] as const,
     masterAmenities: (category?: string) =>
       ['local', 'master', 'amenities', category] as const,
@@ -191,5 +205,16 @@ export const queryKeys = {
     adminAuditLogs: (page?: number) =>
       ['local', 'admin', 'audit-logs', page] as const,
     adminDemandInsights: ['local', 'admin', 'demand-insights'] as const,
+  },
+
+  // Community Trip Blueprints
+  community: {
+    all: ['community'] as const,
+    list: (filters?: Record<string, any>) =>
+      filters && Object.keys(filters).length > 0
+        ? (['community', 'list', filters] as const)
+        : (['community', 'list'] as const),
+    mine: ['community', 'mine'] as const,
+    detail: (slug: string) => ['community', 'detail', slug] as const,
   },
 } as const;

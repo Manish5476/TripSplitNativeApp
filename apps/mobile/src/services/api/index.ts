@@ -19,4 +19,5 @@ export type {
 } from './ledger.api';
 export { appReleaseApi } from './appRelease.api';
 export type { IAppReleaseData } from './appRelease.api';
+export { communityApi } from './community.api';
 export * from './local';

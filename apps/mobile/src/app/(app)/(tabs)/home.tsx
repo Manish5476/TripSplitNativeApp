@@ -76,6 +76,12 @@ const QUICK_ACTIONS = [
     route: '/create-trip',
   },
   {
+    icon: 'map',
+    label: 'Blueprints',
+    sub: 'Clone plans',
+    route: '/(app)/community',
+  },
+  {
     icon: 'ticket',
     label: '3D Passes',
     sub: 'Offline keycards',

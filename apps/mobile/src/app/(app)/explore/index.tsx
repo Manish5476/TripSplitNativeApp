@@ -168,6 +168,7 @@ export default function ExploreScreen() {
     'nearby',
   );
   const [selectedCity, setSelectedCity] = useState<string>('Goa');
+  const [selectedCountry, setSelectedCountry] = useState<string>('India');
   const [bentoSearch, setBentoSearch] = useState<BentoSearchState>({
     checkInDate: new Date(),
     checkOutDate: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
@@ -283,7 +284,7 @@ export default function ExploreScreen() {
     refetch: refetchDest,
   } = useDestinationBusinesses(
     activeMode === 'destination' ? selectedCity : undefined,
-    'India',
+    selectedCountry,
   );
 
   const { data: destinations = [] } = useMasterDestinations();
@@ -647,6 +648,7 @@ export default function ExploreScreen() {
               onSearchChange={setSearchQuery}
               activeMode={activeMode}
               selectedCity={selectedCity}
+              selectedCountry={selectedCountry}
               selectedCategory={filters.category}
               searchState={bentoSearch}
               onChangeSearchState={setBentoSearch}
@@ -658,6 +660,12 @@ export default function ExploreScreen() {
                 setActiveMode(mode);
                 if (mode === 'nearby') handleRequestGPS();
               }}
+              onSelectDestination={dest => {
+                setSelectedCity(dest.city);
+                setSelectedCountry(dest.country || 'India');
+                setActiveMode('destination');
+              }}
+              onRequestGps={handleRequestGPS}
               onPressSearch={() => {
                 if (activeMode === 'nearby') refetchNearby();
                 else refetchDest();

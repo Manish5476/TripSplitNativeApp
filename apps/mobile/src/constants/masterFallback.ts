@@ -4,9 +4,12 @@ import type {
   DiscoverFilterOption,
   DiscoverFiltersPayload,
   MasterBootstrapPayload,
+  MasterCity,
+  MasterCountry,
   MasterDestination,
   MasterItem,
   MasterLookupEntry,
+  MasterState,
   MasterTranslationMap,
   RegionalKycDocType,
 } from '../types/local.types';
@@ -1116,4 +1119,461 @@ export function getOfflineMasterBootstrapFallback(
 
   partial.allOptionsById = buildMasterLookupIndex(partial);
   return partial;
+}
+
+const OFFLINE_GEO_COUNTRIES: MasterCountry[] = [
+  {
+    iso2: 'IN',
+    iso3: 'IND',
+    name: 'India',
+    phoneCode: '+91',
+    currency: 'INR',
+    currencySymbol: '₹',
+    region: 'Asia',
+    marketplaceRegion: 'IN',
+    emoji: '🇮🇳',
+  },
+  {
+    iso2: 'US',
+    iso3: 'USA',
+    name: 'United States',
+    phoneCode: '+1',
+    currency: 'USD',
+    currencySymbol: '$',
+    region: 'Americas',
+    marketplaceRegion: 'US',
+    emoji: '🇺🇸',
+  },
+  {
+    iso2: 'FR',
+    iso3: 'FRA',
+    name: 'France',
+    phoneCode: '+33',
+    currency: 'EUR',
+    currencySymbol: '€',
+    region: 'Europe',
+    marketplaceRegion: 'EU',
+    emoji: '🇫🇷',
+  },
+  {
+    iso2: 'PT',
+    iso3: 'PRT',
+    name: 'Portugal',
+    phoneCode: '+351',
+    currency: 'EUR',
+    currencySymbol: '€',
+    region: 'Europe',
+    marketplaceRegion: 'EU',
+    emoji: '🇵🇹',
+  },
+  {
+    iso2: 'ES',
+    iso3: 'ESP',
+    name: 'Spain',
+    phoneCode: '+34',
+    currency: 'EUR',
+    currencySymbol: '€',
+    region: 'Europe',
+    marketplaceRegion: 'EU',
+    emoji: '🇪🇸',
+  },
+  {
+    iso2: 'GB',
+    iso3: 'GBR',
+    name: 'United Kingdom',
+    phoneCode: '+44',
+    currency: 'GBP',
+    currencySymbol: '£',
+    region: 'Europe',
+    marketplaceRegion: 'EU',
+    emoji: '🇬🇧',
+  },
+  {
+    iso2: 'TH',
+    iso3: 'THA',
+    name: 'Thailand',
+    phoneCode: '+66',
+    currency: 'THB',
+    currencySymbol: '฿',
+    region: 'Asia',
+    marketplaceRegion: 'SEA',
+    emoji: '🇹🇭',
+  },
+  {
+    iso2: 'ID',
+    iso3: 'IDN',
+    name: 'Indonesia',
+    phoneCode: '+62',
+    currency: 'IDR',
+    currencySymbol: 'Rp',
+    region: 'Asia',
+    marketplaceRegion: 'SEA',
+    emoji: '🇮🇩',
+  },
+  {
+    iso2: 'SG',
+    iso3: 'SGP',
+    name: 'Singapore',
+    phoneCode: '+65',
+    currency: 'SGD',
+    currencySymbol: 'S$',
+    region: 'Asia',
+    marketplaceRegion: 'SEA',
+    emoji: '🇸🇬',
+  },
+  {
+    iso2: 'VN',
+    iso3: 'VNM',
+    name: 'Vietnam',
+    phoneCode: '+84',
+    currency: 'VND',
+    currencySymbol: '₫',
+    region: 'Asia',
+    marketplaceRegion: 'SEA',
+    emoji: '🇻🇳',
+  },
+];
+
+const OFFLINE_GEO_STATES: Record<string, MasterState[]> = {
+  IN: [
+    { countryIso2: 'IN', stateCode: 'GA', name: 'Goa' },
+    { countryIso2: 'IN', stateCode: 'HP', name: 'Himachal Pradesh' },
+    { countryIso2: 'IN', stateCode: 'RJ', name: 'Rajasthan' },
+    { countryIso2: 'IN', stateCode: 'KL', name: 'Kerala' },
+    { countryIso2: 'IN', stateCode: 'UK', name: 'Uttarakhand' },
+    { countryIso2: 'IN', stateCode: 'MH', name: 'Maharashtra' },
+    { countryIso2: 'IN', stateCode: 'KA', name: 'Karnataka' },
+    { countryIso2: 'IN', stateCode: 'DL', name: 'Delhi' },
+  ],
+  US: [
+    { countryIso2: 'US', stateCode: 'CA', name: 'California' },
+    { countryIso2: 'US', stateCode: 'NY', name: 'New York' },
+    { countryIso2: 'US', stateCode: 'FL', name: 'Florida' },
+    { countryIso2: 'US', stateCode: 'TX', name: 'Texas' },
+  ],
+  FR: [{ countryIso2: 'FR', stateCode: 'IDF', name: 'Île-de-France' }],
+  PT: [{ countryIso2: 'PT', stateCode: '11', name: 'Lisbon District' }],
+  ES: [{ countryIso2: 'ES', stateCode: 'CT', name: 'Catalonia' }],
+  GB: [{ countryIso2: 'GB', stateCode: 'ENG', name: 'England' }],
+  TH: [
+    { countryIso2: 'TH', stateCode: '10', name: 'Bangkok' },
+    { countryIso2: 'TH', stateCode: '83', name: 'Phuket' },
+  ],
+  ID: [{ countryIso2: 'ID', stateCode: 'BA', name: 'Bali' }],
+  SG: [{ countryIso2: 'SG', stateCode: '01', name: 'Central Singapore' }],
+  VN: [{ countryIso2: 'VN', stateCode: 'HN', name: 'Hanoi' }],
+};
+
+const OFFLINE_GEO_CITIES: Record<string, MasterCity[]> = {
+  'IN:GA': [
+    {
+      countryIso2: 'IN',
+      stateCode: 'GA',
+      stateName: 'Goa',
+      name: 'Panaji',
+      lat: 15.49093,
+      lng: 73.82785,
+    },
+    {
+      countryIso2: 'IN',
+      stateCode: 'GA',
+      stateName: 'Goa',
+      name: 'Calangute',
+      lat: 15.5439,
+      lng: 73.7553,
+    },
+    {
+      countryIso2: 'IN',
+      stateCode: 'GA',
+      stateName: 'Goa',
+      name: 'Margao',
+      lat: 15.2832,
+      lng: 73.9862,
+    },
+  ],
+  'IN:HP': [
+    {
+      countryIso2: 'IN',
+      stateCode: 'HP',
+      stateName: 'Himachal Pradesh',
+      name: 'Manali',
+      lat: 32.2432,
+      lng: 77.1892,
+    },
+    {
+      countryIso2: 'IN',
+      stateCode: 'HP',
+      stateName: 'Himachal Pradesh',
+      name: 'Shimla',
+      lat: 31.1048,
+      lng: 77.1734,
+    },
+  ],
+  'IN:RJ': [
+    {
+      countryIso2: 'IN',
+      stateCode: 'RJ',
+      stateName: 'Rajasthan',
+      name: 'Jaipur',
+      lat: 26.9124,
+      lng: 75.7873,
+    },
+    {
+      countryIso2: 'IN',
+      stateCode: 'RJ',
+      stateName: 'Rajasthan',
+      name: 'Udaipur',
+      lat: 24.5854,
+      lng: 73.7125,
+    },
+  ],
+  'IN:KL': [
+    {
+      countryIso2: 'IN',
+      stateCode: 'KL',
+      stateName: 'Kerala',
+      name: 'Munnar',
+      lat: 10.0889,
+      lng: 77.0595,
+    },
+    {
+      countryIso2: 'IN',
+      stateCode: 'KL',
+      stateName: 'Kerala',
+      name: 'Kochi',
+      lat: 9.9312,
+      lng: 76.2673,
+    },
+  ],
+  'IN:UK': [
+    {
+      countryIso2: 'IN',
+      stateCode: 'UK',
+      stateName: 'Uttarakhand',
+      name: 'Rishikesh',
+      lat: 30.0869,
+      lng: 78.2676,
+    },
+  ],
+  'IN:MH': [
+    {
+      countryIso2: 'IN',
+      stateCode: 'MH',
+      stateName: 'Maharashtra',
+      name: 'Mumbai',
+      lat: 19.076,
+      lng: 72.8777,
+    },
+    {
+      countryIso2: 'IN',
+      stateCode: 'MH',
+      stateName: 'Maharashtra',
+      name: 'Pune',
+      lat: 18.5204,
+      lng: 73.8567,
+    },
+  ],
+  'IN:KA': [
+    {
+      countryIso2: 'IN',
+      stateCode: 'KA',
+      stateName: 'Karnataka',
+      name: 'Bengaluru',
+      lat: 12.9716,
+      lng: 77.5946,
+    },
+  ],
+  'IN:DL': [
+    {
+      countryIso2: 'IN',
+      stateCode: 'DL',
+      stateName: 'Delhi',
+      name: 'New Delhi',
+      lat: 28.6139,
+      lng: 77.209,
+    },
+  ],
+  'US:CA': [
+    {
+      countryIso2: 'US',
+      stateCode: 'CA',
+      stateName: 'California',
+      name: 'San Francisco',
+      lat: 37.77493,
+      lng: -122.41942,
+    },
+    {
+      countryIso2: 'US',
+      stateCode: 'CA',
+      stateName: 'California',
+      name: 'Los Angeles',
+      lat: 34.05223,
+      lng: -118.24368,
+    },
+  ],
+  'US:NY': [
+    {
+      countryIso2: 'US',
+      stateCode: 'NY',
+      stateName: 'New York',
+      name: 'New York City',
+      lat: 40.71278,
+      lng: -74.00597,
+    },
+  ],
+  'US:FL': [
+    {
+      countryIso2: 'US',
+      stateCode: 'FL',
+      stateName: 'Florida',
+      name: 'Miami',
+      lat: 25.76168,
+      lng: -80.19179,
+    },
+  ],
+  'US:TX': [
+    {
+      countryIso2: 'US',
+      stateCode: 'TX',
+      stateName: 'Texas',
+      name: 'Austin',
+      lat: 30.26715,
+      lng: -97.74306,
+    },
+  ],
+  'FR:IDF': [
+    {
+      countryIso2: 'FR',
+      stateCode: 'IDF',
+      stateName: 'Île-de-France',
+      name: 'Paris',
+      lat: 48.85661,
+      lng: 2.35222,
+    },
+  ],
+  'PT:11': [
+    {
+      countryIso2: 'PT',
+      stateCode: '11',
+      stateName: 'Lisbon District',
+      name: 'Lisbon',
+      lat: 38.72225,
+      lng: -9.13934,
+    },
+  ],
+  'ES:CT': [
+    {
+      countryIso2: 'ES',
+      stateCode: 'CT',
+      stateName: 'Catalonia',
+      name: 'Barcelona',
+      lat: 41.38506,
+      lng: 2.1734,
+    },
+  ],
+  'GB:ENG': [
+    {
+      countryIso2: 'GB',
+      stateCode: 'ENG',
+      stateName: 'England',
+      name: 'London',
+      lat: 51.50735,
+      lng: -0.12776,
+    },
+  ],
+  'TH:10': [
+    {
+      countryIso2: 'TH',
+      stateCode: '10',
+      stateName: 'Bangkok',
+      name: 'Bangkok',
+      lat: 13.75633,
+      lng: 100.50177,
+    },
+  ],
+  'TH:83': [
+    {
+      countryIso2: 'TH',
+      stateCode: '83',
+      stateName: 'Phuket',
+      name: 'Patong',
+      lat: 7.8961,
+      lng: 98.2966,
+    },
+  ],
+  'ID:BA': [
+    {
+      countryIso2: 'ID',
+      stateCode: 'BA',
+      stateName: 'Bali',
+      name: 'Ubud',
+      lat: -8.50685,
+      lng: 115.26248,
+    },
+    {
+      countryIso2: 'ID',
+      stateCode: 'BA',
+      stateName: 'Bali',
+      name: 'Canggu',
+      lat: -8.64782,
+      lng: 115.13852,
+    },
+  ],
+  'SG:01': [
+    {
+      countryIso2: 'SG',
+      stateCode: '01',
+      stateName: 'Central Singapore',
+      name: 'Singapore',
+      lat: 1.35208,
+      lng: 103.81984,
+    },
+  ],
+  'VN:HN': [
+    {
+      countryIso2: 'VN',
+      stateCode: 'HN',
+      stateName: 'Hanoi',
+      name: 'Hanoi',
+      lat: 21.02776,
+      lng: 105.83416,
+    },
+  ],
+};
+
+export function getOfflineGeoCountries(): MasterCountry[] {
+  return OFFLINE_GEO_COUNTRIES;
+}
+
+export function getOfflineGeoStates(iso2OrName?: string): MasterState[] {
+  const needle = String(iso2OrName || '')
+    .trim()
+    .toUpperCase();
+  const matched = OFFLINE_GEO_COUNTRIES.find(
+    c => c.iso2 === needle || c.name.toUpperCase() === needle,
+  );
+  return OFFLINE_GEO_STATES[matched?.iso2 || needle] || [];
+}
+
+export function getOfflineGeoCities(
+  iso2OrName?: string,
+  stateCodeOrName?: string,
+): MasterCity[] {
+  const cNeedle = String(iso2OrName || '')
+    .trim()
+    .toUpperCase();
+  const sNeedle = String(stateCodeOrName || '')
+    .trim()
+    .toUpperCase();
+  const matchedCountry = OFFLINE_GEO_COUNTRIES.find(
+    c => c.iso2 === cNeedle || c.name.toUpperCase() === cNeedle,
+  );
+  const iso2 = matchedCountry?.iso2 || cNeedle;
+  const states = OFFLINE_GEO_STATES[iso2] || [];
+  const matchedState = states.find(
+    s =>
+      s.stateCode.toUpperCase() === sNeedle || s.name.toUpperCase() === sNeedle,
+  );
+  const stateCode = matchedState?.stateCode || sNeedle;
+  return OFFLINE_GEO_CITIES[`${iso2}:${stateCode}`] || [];
 }

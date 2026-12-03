@@ -29,6 +29,7 @@ import { usersApi } from '../../../../services/api/users.api';
 import { ServiceFacilityForm } from '../../../../components/vendor/ServiceFacilityForm';
 import { MasterUnitDropdown } from '../../../../components/vendor/MasterUnitDropdown';
 import { LiveListingPreviewBanner } from '../../../../components/vendor/LiveListingPreviewBanner';
+import { LocationCascadingPicker } from '../../../../components/local/LocationCascadingPicker';
 import { getServiceTypeOptionsForCategory } from '../../../../constants/serviceCatalog';
 import { resolveMediaUri } from '../../../../utils/formatters';
 import {
@@ -133,6 +134,8 @@ function CreateBusinessWizardInner() {
 
   // Location pickers & map state
   const [isMapModalVisible, setIsMapModalVisible] = useState(false);
+  const [countryIso2, setCountryIso2] = useState('');
+  const [stateCode, setStateCode] = useState('');
   const [tempCoord, setTempCoord] = useState({
     latitude: 20.5937,
     longitude: 78.9629,
@@ -1042,48 +1045,41 @@ function CreateBusinessWizardInner() {
           <Card variant="outlined" padding={16}>
             <SectionHeader
               title="3. Location & Map Pin"
-              subtitle="Accurate coordinates improve nearby traveler discovery"
+              subtitle="Select Country → State → City to auto-align map coordinates"
             />
 
-            <View style={styles.twoCol}>
-              <View style={[styles.fieldGroup, { flex: 1 }]}>
-                <Text
-                  style={[styles.label, { color: theme.colors.textSecondary }]}
-                >
-                  CITY *
-                </Text>
-                <TextInput
-                  style={inputStyle}
-                  value={draft.city}
-                  onChangeText={t => updateField('city', t)}
-                  placeholder="e.g. Manali"
-                  placeholderTextColor={theme.colors.textTertiary}
-                />
-                {fieldErrors.city ? (
-                  <Text
-                    style={[styles.errText, { color: theme.colors.negative }]}
-                  >
-                    {fieldErrors.city}
-                  </Text>
-                ) : null}
-              </View>
-              <View style={[styles.fieldGroup, { flex: 1 }]}>
-                <Text
-                  style={[styles.label, { color: theme.colors.textSecondary }]}
-                >
-                  STATE
-                </Text>
-                <TextInput
-                  style={inputStyle}
-                  value={draft.state}
-                  onChangeText={t => updateField('state', t)}
-                  placeholder="e.g. Himachal"
-                  placeholderTextColor={theme.colors.textTertiary}
-                />
-              </View>
-            </View>
+            <LocationCascadingPicker
+              country={draft.country}
+              countryIso2={countryIso2}
+              state={draft.state}
+              stateCode={stateCode}
+              city={draft.city}
+              cityError={fieldErrors.city}
+              testIDPrefix="vendor-create-geo"
+              onChange={sel => {
+                setCountryIso2(sel.countryIso2);
+                setStateCode(sel.stateCode);
+                setFieldErrors(prev => {
+                  const copy = { ...prev };
+                  delete copy.city;
+                  return copy;
+                });
+                setDraft(prev => ({
+                  ...prev,
+                  country: sel.country,
+                  state: sel.state,
+                  city: sel.city,
+                  ...(typeof sel.lat === 'number' && typeof sel.lng === 'number'
+                    ? {
+                        latitude: String(sel.lat),
+                        longitude: String(sel.lng),
+                      }
+                    : {}),
+                }));
+              }}
+            />
 
-            <View style={styles.fieldGroup}>
+            <View style={[styles.fieldGroup, { marginTop: 10 }]}>
               <Text
                 style={[styles.label, { color: theme.colors.textSecondary }]}
               >
@@ -1098,35 +1094,19 @@ function CreateBusinessWizardInner() {
               />
             </View>
 
-            <View style={styles.twoCol}>
-              <View style={[styles.fieldGroup, { flex: 1 }]}>
-                <Text
-                  style={[styles.label, { color: theme.colors.textSecondary }]}
-                >
-                  POSTAL CODE
-                </Text>
-                <TextInput
-                  style={inputStyle}
-                  value={draft.postalCode}
-                  onChangeText={t => updateField('postalCode', t)}
-                  placeholder="175131"
-                  placeholderTextColor={theme.colors.textTertiary}
-                />
-              </View>
-              <View style={[styles.fieldGroup, { flex: 1 }]}>
-                <Text
-                  style={[styles.label, { color: theme.colors.textSecondary }]}
-                >
-                  COUNTRY
-                </Text>
-                <TextInput
-                  style={inputStyle}
-                  value={draft.country}
-                  onChangeText={t => updateField('country', t)}
-                  placeholder="India"
-                  placeholderTextColor={theme.colors.textTertiary}
-                />
-              </View>
+            <View style={styles.fieldGroup}>
+              <Text
+                style={[styles.label, { color: theme.colors.textSecondary }]}
+              >
+                POSTAL CODE
+              </Text>
+              <TextInput
+                style={inputStyle}
+                value={draft.postalCode}
+                onChangeText={t => updateField('postalCode', t)}
+                placeholder="175131"
+                placeholderTextColor={theme.colors.textTertiary}
+              />
             </View>
 
             <View style={styles.fieldGroup}>

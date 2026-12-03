@@ -123,9 +123,17 @@ const SECTIONS: NavSection[] = [
   {
     id: 'community',
     title: 'Community',
-    count: 3,
+    count: 4,
     defaultOpen: true,
     items: [
+      {
+        id: 'community-blueprints',
+        label: 'Community Plans',
+        icon: 'map',
+        route: '/(app)/community',
+        match: ['/community', '/blueprint'],
+        tag: 'new',
+      },
       { id: 'friends', label: 'Friends', icon: 'users', route: '/friends' },
       {
         id: 'invites',

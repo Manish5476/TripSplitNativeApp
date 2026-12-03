@@ -19,6 +19,7 @@ import { motion, tabularNumbersStyle } from '@tripsplit/design-system';
 import { useTheme } from '../../../../providers/ThemeProvider';
 import AppIcon from '../../../../components/common/AppIcon';
 import { RegionSwitcherButton } from '../../../../components/local/RegionSwitcherModal';
+import { DestinationCascadeSheet } from '../../../../components/local/LocationCascadingPicker';
 import { haptics } from '../../../../utils/haptics';
 
 export interface BentoSearchState {
@@ -34,6 +35,7 @@ interface BentoSearchCardProps {
   onSearchChange: (q: string) => void;
   activeMode: 'nearby' | 'destination';
   selectedCity: string;
+  selectedCountry?: string;
   selectedCategory: string;
   searchState: BentoSearchState;
   onChangeSearchState: (next: BentoSearchState) => void;
@@ -43,6 +45,15 @@ interface BentoSearchCardProps {
   onOpenFilterModal: () => void;
   onPressSearch: () => void;
   onToggleMode: (mode: 'nearby' | 'destination') => void;
+  onSelectDestination?: (dest: {
+    city: string;
+    state?: string;
+    country: string;
+    countryIso2?: string;
+    lat?: number;
+    lng?: number;
+  }) => void;
+  onRequestGps?: () => void;
 }
 
 const PRESS_SCALE = motion?.pressScale ?? 0.98;
@@ -67,6 +78,7 @@ export function BentoSearchCard({
   onSearchChange,
   activeMode,
   selectedCity,
+  selectedCountry,
   selectedCategory,
   searchState,
   onChangeSearchState,
@@ -76,9 +88,12 @@ export function BentoSearchCard({
   onOpenFilterModal,
   onPressSearch,
   onToggleMode,
+  onSelectDestination,
+  onRequestGps,
 }: BentoSearchCardProps) {
   const theme = useTheme();
   const [showDatePicker, setShowDatePicker] = useState(false);
+  const [showDestSheet, setShowDestSheet] = useState(false);
   const searchBtnScale = useSharedValue(1);
 
   const searchBtnAnim = useAnimatedStyle(() => ({
@@ -220,14 +235,55 @@ export function BentoSearchCard({
         },
       ]}
     >
-      {/* Header Row: Title + Region Pill + Active Trip + Filter */}
+      {/* Header Row: Title / Destination Trigger + Region Pill + Active Trip */}
       <View style={styles.headerRow}>
-        <Text
-          style={[styles.heading, { color: theme.colors.textPrimary }]}
-          numberOfLines={1}
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={() => {
+            haptics.selection();
+            setShowDestSheet(true);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Choose destination"
+          style={styles.headingTrigger}
+          testID="bento-where-to-trigger"
         >
-          Where to?
-        </Text>
+          <Text
+            style={[styles.heading, { color: theme.colors.textPrimary }]}
+            numberOfLines={1}
+          >
+            Where to?
+          </Text>
+          <View
+            style={[
+              styles.destBadge,
+              {
+                backgroundColor: theme.colors.surfaceMuted,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            <AppIcon
+              name={activeMode === 'nearby' ? 'navigation' : 'map-pin'}
+              size={11}
+              color={theme.colors.primary}
+            />
+            <Text
+              style={[
+                styles.destBadgeText,
+                { color: theme.colors.textPrimary },
+              ]}
+              numberOfLines={1}
+            >
+              {activeMode === 'nearby' ? 'Nearby' : selectedCity}
+            </Text>
+            <AppIcon
+              name="chevron-down"
+              size={11}
+              color={theme.colors.textSecondary}
+            />
+          </View>
+        </TouchableOpacity>
 
         <View style={styles.headerRight}>
           {activeTripTitle ? (
@@ -439,6 +495,26 @@ export function BentoSearchCard({
           }}
         />
       )}
+      {showDestSheet ? (
+        <DestinationCascadeSheet
+          visible={showDestSheet}
+          onClose={() => setShowDestSheet(false)}
+          selectedCity={selectedCity}
+          selectedCountry={selectedCountry}
+          onUseNearbyGps={() => {
+            onToggleMode('nearby');
+            onRequestGps?.();
+          }}
+          onSelectDestination={dest => {
+            if (onSelectDestination) {
+              onSelectDestination(dest);
+            } else {
+              onToggleMode('destination');
+              onSearchChange(dest.city);
+            }
+          }}
+        />
+      ) : null}
     </View>
   );
 }
@@ -456,10 +532,31 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
+  headingTrigger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexShrink: 1,
+  },
   heading: {
     fontSize: 20,
     fontWeight: '700',
     letterSpacing: -0.4,
+    flexShrink: 1,
+  },
+  destBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+    maxWidth: 130,
+  },
+  destBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
     flexShrink: 1,
   },
   headerRight: {

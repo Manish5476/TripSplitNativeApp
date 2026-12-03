@@ -62,6 +62,8 @@ export interface ITrip {
   allowOthersToArchiveTrip: boolean;
   isArchived: boolean;
   template?: 'quick' | 'domestic' | 'international';
+  clonedFromBlueprintSlug?: string;
+  plannedGroupSize?: number;
   createdAt: string;
   updatedAt: string;
 }

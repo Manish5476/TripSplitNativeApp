@@ -121,6 +121,7 @@ interface ItineraryTimelineProps {
     event: IItineraryActivity,
   ) => void;
   onDeleteEvent?: (dayIndex: number, eventIndex: number) => void;
+  onBookPartnerStop?: (event: IItineraryActivity, day: IItineraryDay) => void;
 }
 
 export function ItineraryTimeline({
@@ -133,6 +134,7 @@ export function ItineraryTimeline({
   onAddEvent,
   onEditEvent,
   onDeleteEvent,
+  onBookPartnerStop,
 }: ItineraryTimelineProps) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -922,6 +924,49 @@ export function ItineraryTimeline({
                       >
                         {ev.notes}
                       </Text>
+                    ) : null}
+
+                    {ev.vendorRef?.isWakeruPartner &&
+                    ev.vendorRef?.businessId &&
+                    onBookPartnerStop ? (
+                      <Pressable
+                        onPress={e => {
+                          e.stopPropagation();
+                          haptics.medium();
+                          onBookPartnerStop(ev, activeDay);
+                        }}
+                        style={({ pressed }) => [
+                          {
+                            marginTop: 8,
+                            alignSelf: 'flex-start',
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 6,
+                            paddingHorizontal: 10,
+                            paddingVertical: 6,
+                            borderRadius: 999,
+                            backgroundColor: theme.colors.primaryBg,
+                            borderWidth: 1,
+                            borderColor: theme.colors.primaryBorder,
+                            opacity: pressed ? 0.85 : 1,
+                          },
+                        ]}
+                      >
+                        <AppIcon
+                          name="shield-check"
+                          size={12}
+                          color={theme.colors.primary}
+                        />
+                        <Text
+                          style={{
+                            fontSize: 11,
+                            fontWeight: '700',
+                            color: theme.colors.primary,
+                          }}
+                        >
+                          Check Availability & Book
+                        </Text>
+                      </Pressable>
                     ) : null}
                   </Pressable>
                 </Animated.View>

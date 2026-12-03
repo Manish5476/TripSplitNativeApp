@@ -77,6 +77,7 @@ import { Badge } from '../../../components/ui/Badge';
 import { AvatarGroup } from '../../../components/ui/AvatarGroup';
 import { InviteCard } from '../../../components/trips/InviteCard';
 import { TripCompletionSheet } from '../../../components/trips/TripCompletionSheet';
+import { PublishBlueprintSheet } from '../../../components/community/PublishBlueprintSheet';
 import { haptics } from '../../../utils/haptics';
 import { GlobalBackground } from '../../../components/ui/GlobalBackground';
 import { formatAmount } from '../../../utils/formatters';
@@ -558,6 +559,8 @@ export default function TripDetailScreen() {
   const [showInviteFriendModal, setShowInviteFriendModal] = useState(false);
   const [showCompletionSheet, setShowCompletionSheet] = useState(false);
   const [showMoreActionsModal, setShowMoreActionsModal] = useState(false);
+  const [showPublishBlueprintSheet, setShowPublishBlueprintSheet] =
+    useState(false);
 
   // Fetch recent expenses for the overview tab
   const { data: expensesInfiniteData } = useInfiniteTripExpenses(id as string, {
@@ -2402,6 +2405,35 @@ export default function TripDetailScreen() {
         </Pressable>
 
         <Pressable
+          testID="share-plan-quick-action"
+          style={styles.quickActionCircleBtn}
+          onPress={() => {
+            haptics.selection();
+            setShowPublishBlueprintSheet(true);
+          }}
+        >
+          <View
+            style={[
+              styles.quickActionCircleIcon,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            <AppIcon name="share-2" size={19} color={theme.colors.primary} />
+          </View>
+          <Text
+            style={[
+              styles.quickActionCircleLabel,
+              { color: theme.colors.textSecondary },
+            ]}
+          >
+            Share Plan
+          </Text>
+        </Pressable>
+
+        <Pressable
           style={styles.quickActionCircleBtn}
           onPress={() => {
             haptics.selection();
@@ -3996,6 +4028,17 @@ export default function TripDetailScreen() {
         onViewReport={handleGenerateReport}
       />
 
+      <PublishBlueprintSheet
+        visible={showPublishBlueprintSheet}
+        onClose={() => setShowPublishBlueprintSheet(false)}
+        trip={trip}
+        itineraryStops={(trip.stops || []).map((st: any) => ({
+          id: String(st._id || st.name),
+          title: String(st.name || 'Stop'),
+          existingTip: st.notes,
+        }))}
+      />
+
       {/* More Actions Sheet */}
       <BottomSheet
         visible={showMoreActionsModal}
@@ -4132,6 +4175,31 @@ export default function TripDetailScreen() {
               ]}
             >
               Map View
+            </Text>
+          </Pressable>
+
+          <Pressable
+            style={styles.moreModalItem}
+            onPress={() => {
+              setShowMoreActionsModal(false);
+              setShowPublishBlueprintSheet(true);
+            }}
+          >
+            <View
+              style={[
+                styles.moreModalIconWrap,
+                { backgroundColor: theme.colors.primaryBg },
+              ]}
+            >
+              <AppIcon name="share-2" size={20} color={theme.colors.primary} />
+            </View>
+            <Text
+              style={[
+                styles.moreModalLabel,
+                { color: theme.colors.textPrimary },
+              ]}
+            >
+              Share Plan (Blueprint)
             </Text>
           </Pressable>
 

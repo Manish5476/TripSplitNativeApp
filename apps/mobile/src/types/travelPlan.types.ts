@@ -33,6 +33,15 @@ export type ItineraryActivityCategory =
   | 'shopping'
   | 'other';
 
+export interface IItineraryVendorRef {
+  isWakeruPartner?: boolean;
+  businessId?: string;
+  serviceId?: string;
+  businessNameSnapshot?: string;
+  serviceTitleSnapshot?: string;
+  schedulingMode?: 'DATE_RANGE' | 'ROUTE_DISPATCH' | 'TIME_SLOT';
+}
+
 export interface IItineraryActivity {
   _id?: string;
   time: string;
@@ -42,6 +51,7 @@ export interface IItineraryActivity {
   cost?: number;
   currency?: string;
   notes?: string;
+  vendorRef?: IItineraryVendorRef;
 }
 
 export interface IItineraryDay {

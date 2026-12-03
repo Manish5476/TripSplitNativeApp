@@ -768,6 +768,42 @@ export interface MasterBootstrapPayload {
   allOptionsById: Record<string, MasterLookupEntry>;
 }
 
+export interface MasterCountry {
+  iso2: string;
+  iso3?: string;
+  name: string;
+  phoneCode: string;
+  currency: string;
+  currencySymbol?: string;
+  region?: string;
+  marketplaceRegion?: string;
+  emoji?: string;
+}
+
+export interface MasterState {
+  countryIso2: string;
+  stateCode: string;
+  name: string;
+}
+
+export interface MasterCity {
+  countryIso2: string;
+  stateCode: string;
+  stateName?: string;
+  name: string;
+  lat: number;
+  lng: number;
+}
+
+export interface MasterFxRates {
+  base: string;
+  date: string;
+  source: 'frankfurter' | 'cache' | 'fallback';
+  stale: boolean;
+  fetchedAt: string;
+  rates: Record<string, number>;
+}
+
 export interface VendorProfile {
   id: string;
   email: string;

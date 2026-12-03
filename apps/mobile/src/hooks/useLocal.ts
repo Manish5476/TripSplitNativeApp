@@ -16,6 +16,10 @@ import type {
   BookingRequest,
   MasterBootstrapPayload,
   MasterLookupEntry,
+  MasterCountry,
+  MasterState,
+  MasterCity,
+  MasterFxRates,
 } from '../types/local.types';
 import { offlineVoucherVault } from '../services/local/offlineVoucherVault';
 import { useAuthStore } from '../stores/auth.store';
@@ -24,6 +28,9 @@ import { storage } from '../core/storage';
 import {
   buildMasterLookupIndex,
   filterActiveSorted,
+  getOfflineGeoCities,
+  getOfflineGeoCountries,
+  getOfflineGeoStates,
   getOfflineMasterBootstrapFallback,
   resolveMasterLabel,
   type TranslatableMasterEntry,
@@ -668,6 +675,171 @@ export function useMasterDestinations() {
     },
     placeholderData: activeDestinations,
     staleTime: MASTER_STALE_TIME_MS,
+  });
+}
+
+const GEO_STORAGE_PREFIX = 'wakeru:master_geo:';
+const GEO_STALE_TIME_MS = 1000 * 60 * 60 * 24; // 24 hours
+const FX_STORAGE_PREFIX = 'wakeru:master_fx:';
+const FX_STALE_TIME_MS = 1000 * 60 * 60 * 6; // 6 hours
+
+function readGeoCache<T>(key: string): T | undefined {
+  try {
+    return storage.getObject<T>(`${GEO_STORAGE_PREFIX}${key}`);
+  } catch {
+    return undefined;
+  }
+}
+
+function writeGeoCache(key: string, value: unknown): void {
+  try {
+    storage.setObject(`${GEO_STORAGE_PREFIX}${key}`, value);
+  } catch {
+    // Best-effort MMKV persistence
+  }
+}
+
+export function useMasterCountries() {
+  const placeholder = useMemo(
+    () =>
+      readGeoCache<MasterCountry[]>('countries') || getOfflineGeoCountries(),
+    [],
+  );
+
+  return useQuery<MasterCountry[]>({
+    queryKey: queryKeys.local.geoCountries,
+    queryFn: async () => {
+      try {
+        const res = await localMasterApi.getGeoCountries();
+        const list = (res as any)?.data || res;
+        if (Array.isArray(list) && list.length > 0) {
+          writeGeoCache('countries', list);
+          return list;
+        }
+      } catch {
+        // Fallback below
+      }
+      return (
+        readGeoCache<MasterCountry[]>('countries') || getOfflineGeoCountries()
+      );
+    },
+    placeholderData: placeholder,
+    staleTime: GEO_STALE_TIME_MS,
+    gcTime: MASTER_GC_TIME_MS,
+  });
+}
+
+export function useMasterStates(countryIso2?: string) {
+  const iso2 = String(countryIso2 || '')
+    .trim()
+    .toUpperCase();
+  const placeholder = useMemo(
+    () =>
+      (iso2 && readGeoCache<MasterState[]>(`states:${iso2}`)) ||
+      getOfflineGeoStates(iso2),
+    [iso2],
+  );
+
+  return useQuery<MasterState[]>({
+    queryKey: queryKeys.local.geoStates(iso2 || 'IN'),
+    queryFn: async () => {
+      if (!iso2) return [];
+      try {
+        const res = await localMasterApi.getGeoStates(iso2);
+        const list = (res as any)?.data || res;
+        if (Array.isArray(list) && list.length > 0) {
+          writeGeoCache(`states:${iso2}`, list);
+          return list;
+        }
+      } catch {
+        // Fallback below
+      }
+      return (
+        readGeoCache<MasterState[]>(`states:${iso2}`) ||
+        getOfflineGeoStates(iso2)
+      );
+    },
+    enabled: Boolean(iso2),
+    placeholderData: placeholder,
+    staleTime: GEO_STALE_TIME_MS,
+    gcTime: MASTER_GC_TIME_MS,
+  });
+}
+
+export function useMasterCities(countryIso2?: string, stateCode?: string) {
+  const iso2 = String(countryIso2 || '')
+    .trim()
+    .toUpperCase();
+  const sCode = String(stateCode || '')
+    .trim()
+    .toUpperCase();
+  const cacheKey = `cities:${iso2}:${sCode}`;
+
+  const placeholder = useMemo(
+    () =>
+      (iso2 && sCode && readGeoCache<MasterCity[]>(cacheKey)) ||
+      getOfflineGeoCities(iso2, sCode),
+    [iso2, sCode, cacheKey],
+  );
+
+  return useQuery<MasterCity[]>({
+    queryKey: queryKeys.local.geoCities(iso2 || 'IN', sCode || 'GA'),
+    queryFn: async () => {
+      if (!iso2 || !sCode) return [];
+      try {
+        const res = await localMasterApi.getGeoCities(iso2, sCode);
+        const list = (res as any)?.data || res;
+        if (Array.isArray(list) && list.length > 0) {
+          writeGeoCache(cacheKey, list);
+          return list;
+        }
+      } catch {
+        // Fallback below
+      }
+      return (
+        readGeoCache<MasterCity[]>(cacheKey) || getOfflineGeoCities(iso2, sCode)
+      );
+    },
+    enabled: Boolean(iso2 && sCode),
+    placeholderData: placeholder,
+    staleTime: GEO_STALE_TIME_MS,
+    gcTime: MASTER_GC_TIME_MS,
+  });
+}
+
+export function useMasterFxRates(base = 'INR', symbols?: string[]) {
+  const normBase = (base || 'INR').trim().toUpperCase();
+  const cached = useMemo(() => {
+    try {
+      return storage.getObject<MasterFxRates>(
+        `${FX_STORAGE_PREFIX}${normBase}`,
+      );
+    } catch {
+      return undefined;
+    }
+  }, [normBase]);
+
+  return useQuery<MasterFxRates | null>({
+    queryKey: queryKeys.local.fxRates(normBase),
+    queryFn: async () => {
+      try {
+        const res = await localMasterApi.getFxRates(normBase, symbols);
+        const data = (res as any)?.data || res;
+        if (data && data.rates) {
+          try {
+            storage.setObject(`${FX_STORAGE_PREFIX}${normBase}`, data);
+          } catch {
+            // Best-effort cache
+          }
+          return data as MasterFxRates;
+        }
+      } catch {
+        // Offline fallback below
+      }
+      return cached || null;
+    },
+    placeholderData: cached ?? null,
+    staleTime: FX_STALE_TIME_MS,
   });
 }
 

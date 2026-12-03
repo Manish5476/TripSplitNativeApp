@@ -5,6 +5,10 @@ import {
   MasterDestination,
   MasterBootstrapPayload,
   DiscoverFiltersPayload,
+  MasterCountry,
+  MasterState,
+  MasterCity,
+  MasterFxRates,
   ServiceBlueprint,
 } from '../../../types/local.types';
 
@@ -70,6 +74,34 @@ export const localMasterApi = {
   getBlueprintBySlug: (slug: string) =>
     apiClient.get<{ success: boolean; data: ServiceBlueprint }>(
       `/master/blueprints/${encodeURIComponent(slug)}`,
+    ),
+
+  getGeoCountries: () =>
+    apiClient.get<{ success: boolean; data: MasterCountry[] }>(
+      '/master/geo/countries',
+    ),
+
+  getGeoStates: (iso2: string) =>
+    apiClient.get<{ success: boolean; data: MasterState[] }>(
+      `/master/geo/countries/${encodeURIComponent(iso2)}/states`,
+    ),
+
+  getGeoCities: (iso2: string, stateCode: string) =>
+    apiClient.get<{ success: boolean; data: MasterCity[] }>(
+      `/master/geo/countries/${encodeURIComponent(iso2)}/states/${encodeURIComponent(stateCode)}/cities`,
+    ),
+
+  getFxRates: (base = 'INR', symbols?: string[]) =>
+    apiClient.get<{ success: boolean; data: MasterFxRates }>(
+      '/master/fx-rates',
+      {
+        params: {
+          base,
+          ...(symbols && symbols.length > 0
+            ? { symbols: symbols.join(',') }
+            : {}),
+        },
+      },
     ),
 };
 
