@@ -15,3 +15,4 @@ export * from './CreateOfferModal';
 export * from './ReplyReviewModal';
 export * from './ServiceFormModal';
 export * from './AddPhotoModal';
+export * from './KycVerificationModal';

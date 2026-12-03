@@ -21,7 +21,10 @@ import { Typography } from '../../../components/ui/Typography';
 import { GlobalBackground } from '../../../components/ui/GlobalBackground';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import AppIcon from '../../../components/common/AppIcon';
-import { BusinessCard } from '../../../components/local';
+import {
+  ServiceCardSkeleton,
+  UniversalServiceCard,
+} from '../../../components/local';
 import {
   useNearbyBusinesses,
   useDestinationBusinesses,
@@ -31,16 +34,16 @@ import { useMyTrips } from '../../../hooks/useTrips';
 import { Business } from '../../../types/local.types';
 import { appAlert } from '../../../utils/dialog';
 import { haptics } from '../../../utils/haptics';
-import { formatAmount } from '../../../utils/formatters';
 import {
-  ExploreHeader,
-  ExploreSearchBar,
+  CATEGORY_GROUPS,
   ExploreCityPicker,
   ExploreFilterModal,
   FilterState,
   matchesCategory,
   getBusinessDistanceKm,
   getBusinessPriceMinor,
+  BentoSearchCard,
+  type BentoSearchState,
 } from './components';
 
 // Default fallback coordinates: Goa (15.2993, 74.1240)
@@ -159,6 +162,13 @@ export default function ExploreScreen() {
     'nearby',
   );
   const [selectedCity, setSelectedCity] = useState<string>('Goa');
+  const [bentoSearch, setBentoSearch] = useState<BentoSearchState>({
+    checkInDate: new Date(),
+    checkOutDate: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
+    guests: 2,
+    units: 1,
+    slotWindow: 'Anytime',
+  });
 
   // Filter State
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
@@ -394,289 +404,261 @@ export default function ExploreScreen() {
 
   const buildBusinessRoute = useCallback(
     (businessId: string) => {
-      if (!activeTripContext) {
-        return `/(app)/explore/business/${businessId}`;
-      }
       const qp = new URLSearchParams();
-      qp.set('tripId', activeTripContext.tripId);
-      if (activeTripContext.checkIn)
-        qp.set('checkIn', activeTripContext.checkIn);
-      if (activeTripContext.checkOut)
-        qp.set('checkOut', activeTripContext.checkOut);
-      if (activeTripContext.guests) qp.set('guests', activeTripContext.guests);
+      if (activeTripContext) {
+        qp.set('tripId', activeTripContext.tripId);
+      }
+      const checkInStr =
+        activeTripContext?.checkIn ||
+        bentoSearch.checkInDate.toISOString().slice(0, 10);
+      const checkOutStr =
+        activeTripContext?.checkOut ||
+        bentoSearch.checkOutDate.toISOString().slice(0, 10);
+      const guestsStr = activeTripContext?.guests || String(bentoSearch.guests);
+      qp.set('checkIn', checkInStr);
+      qp.set('checkOut', checkOutStr);
+      qp.set('guests', guestsStr);
       return `/(app)/explore/business/${businessId}?${qp.toString()}`;
     },
-    [activeTripContext],
+    [activeTripContext, bentoSearch],
   );
 
-  // Card render item
+  // Card render item (Card A — Editorial Inset Photo)
   const renderBusinessItem: ListRenderItem<Business> = useCallback(
     ({ item }) => {
       if (!item) return null;
+      const distKm =
+        activeMode === 'nearby'
+          ? getBusinessDistanceKm(item, effectiveCoords)
+          : null;
       return (
         <View style={styles.cardWrapper}>
-          <BusinessCard
+          <UniversalServiceCard
+            variant="editorial"
             business={item}
+            service={item.services?.[0]}
+            showDistance={activeMode === 'nearby'}
+            distanceKm={distKm}
             onPress={() => {
               haptics.light();
               router.push(buildBusinessRoute(item.id) as any);
             }}
-            showDistance={activeMode === 'nearby'}
           />
         </View>
       );
     },
-    [activeMode, buildBusinessRoute],
+    [activeMode, buildBusinessRoute, effectiveCoords],
   );
 
-  // List Header Component
+  const heroBannerImage = useMemo(() => {
+    const firstWithPhoto = spotlightPicks.find(
+      s => s.coverImageUrl || s.media?.[0]?.url,
+    );
+    return (
+      firstWithPhoto?.coverImageUrl ||
+      firstWithPhoto?.media?.[0]?.url ||
+      'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=1200&auto=format&fit=crop&q=80'
+    );
+  }, [spotlightPicks]);
+
+  // List Header Component (Banner + Overlapping 3-Tile Bento + Categories + Top Picks Carousel)
   const renderListHeader = useMemo(() => {
+    const heroPadTop = insets.top + (Platform.OS === 'web' ? 14 : 8);
     return (
       <View style={styles.listHeaderContainer}>
-        {/* Destination City Carousel (in Destination Mode) */}
-        {activeMode === 'destination' && (
-          <ExploreCityPicker
-            selectedCity={selectedCity}
-            onSelectCity={setSelectedCity}
-            destinations={destinations as any[]}
+        {/* Atmospheric Top Banner */}
+        <View style={styles.heroBannerWrap}>
+          <Image
+            source={{ uri: heroBannerImage }}
+            style={StyleSheet.absoluteFill}
+            resizeMode="cover"
           />
-        )}
-
-        {/* Curated Spotlight Carousel (when not actively searching) */}
-        {!debouncedQuery.trim() && spotlightPicks.length >= 2 && (
-          <View style={styles.spotlightSection}>
-            <View style={styles.spotlightHeader}>
-              <View
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+          <LinearGradient
+            colors={[
+              'rgba(0,0,0,0.58)',
+              'rgba(0,0,0,0.22)',
+              'rgba(0,0,0,0.72)',
+            ]}
+            style={StyleSheet.absoluteFill}
+          />
+          <View style={[styles.heroTopActions, { paddingTop: heroPadTop }]}>
+            <View style={styles.heroModeRow}>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => {
+                  haptics.selection();
+                  setActiveMode(prev =>
+                    prev === 'nearby' ? 'destination' : 'nearby',
+                  );
+                }}
+                style={styles.heroGlassPill}
               >
-                <AppIcon name="award" size={14} color="#F59E0B" />
+                <AppIcon
+                  name={activeMode === 'nearby' ? 'navigation' : 'map-pin'}
+                  size={13}
+                  color={theme.colors.white}
+                />
                 <Typography
                   variant="caption"
                   weight="bold"
-                  style={{
-                    color: theme.isDark ? '#F8FAFC' : '#0F172A',
-                    fontSize: 12,
-                    letterSpacing: 0.3,
-                    textTransform: 'uppercase',
-                  }}
+                  style={{ color: theme.colors.white, fontSize: 11 }}
                 >
-                  Curated Sanctuaries
+                  {activeMode === 'nearby'
+                    ? isLiveGPS
+                      ? 'Near Me (Live)'
+                      : 'Near Me'
+                    : selectedCity}
                 </Typography>
-              </View>
-              <Typography
-                variant="caption"
-                style={{ color: theme.colors.textTertiary, fontSize: 11 }}
-              >
-                Top Rated Picks
-              </Typography>
+              </TouchableOpacity>
             </View>
 
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.spotlightList}
-            >
-              {spotlightPicks.map(spot => {
-                const cover =
-                  spot.media?.find(
-                    m =>
-                      m.mediaType === 'cover' ||
-                      m.moderationStatus === 'APPROVED',
-                  )?.url ||
-                  spot.media?.[0]?.url ||
-                  'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800';
-
-                const priceDisplay = spot.priceMinor
-                  ? formatAmount(spot.priceMinor / 100, spot.currency || 'INR')
-                  : 'Best Rates';
-
-                return (
-                  <TouchableOpacity
-                    key={spot.id}
-                    activeOpacity={0.9}
-                    onPress={() => {
-                      haptics.light();
-                      router.push(buildBusinessRoute(spot.id) as any);
-                    }}
-                    style={[
-                      styles.spotlightCard,
-                      {
-                        borderColor: theme.isDark
-                          ? 'rgba(255,255,255,0.12)'
-                          : 'rgba(0,0,0,0.08)',
-                      },
-                    ]}
-                  >
-                    <Image
-                      source={{ uri: cover }}
-                      style={styles.spotlightImage}
-                      resizeMode="cover"
-                    />
-                    <LinearGradient
-                      colors={[
-                        'rgba(0,0,0,0.4)',
-                        'transparent',
-                        'rgba(0,0,0,0.85)',
-                      ]}
-                      style={StyleSheet.absoluteFill}
-                    />
-
-                    <View style={styles.spotlightTopPill}>
-                      <AppIcon name="star" size={10} color="#FBBF24" />
-                      <Typography
-                        variant="caption"
-                        weight="bold"
-                        style={{
-                          color: '#FFFFFF',
-                          fontSize: 10,
-                          marginLeft: 3,
-                        }}
-                      >
-                        {(spot.rating || 4.8).toFixed(1)}
-                      </Typography>
-                    </View>
-
-                    <View style={styles.spotlightBottom}>
-                      <Typography
-                        variant="caption"
-                        weight="bold"
-                        numberOfLines={1}
-                        style={styles.spotlightTitle}
-                      >
-                        {spot.businessName}
-                      </Typography>
-                      <View style={styles.spotlightMetaRow}>
-                        <Typography
-                          variant="caption"
-                          style={styles.spotlightCity}
-                        >
-                          📍 {spot.city}
-                        </Typography>
-                        <Typography
-                          variant="caption"
-                          weight="bold"
-                          style={styles.spotlightPrice}
-                        >
-                          {priceDisplay}
-                        </Typography>
-                      </View>
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
+            <View style={styles.heroActionBtns}>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => {
+                  haptics.light();
+                  router.push('/(app)/bookings' as any);
+                }}
+                accessibilityLabel="My Reservations"
+                style={styles.heroIconBtn}
+              >
+                <AppIcon name="calendar" size={16} color={theme.colors.white} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => {
+                  haptics.light();
+                  router.push('/(app)/explore/compare' as any);
+                }}
+                accessibilityLabel="Compare Spots"
+                style={styles.heroIconBtn}
+              >
+                <AppIcon name="columns" size={16} color={theme.colors.white} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => {
+                  haptics.light();
+                  setIsFilterModalOpen(true);
+                }}
+                accessibilityLabel="Filter"
+                style={styles.heroGlassPill}
+              >
+                <AppIcon name="sliders" size={13} color={theme.colors.white} />
+                <Typography
+                  variant="caption"
+                  weight="bold"
+                  style={{ color: theme.colors.white, fontSize: 11 }}
+                >
+                  Filter{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+                </Typography>
+              </TouchableOpacity>
+            </View>
           </View>
-        )}
 
-        {/* Section Header */}
-        <View style={styles.feedSectionHeader}>
-          <Typography
-            variant="caption"
-            weight="bold"
-            style={{
-              color: theme.isDark ? '#F8FAFC' : '#0F172A',
-              fontSize: 13,
-              letterSpacing: 0.3,
-              textTransform: 'uppercase',
-            }}
-          >
-            {activeMode === 'nearby'
-              ? `Places Nearby (${displayBusinesses.length})`
-              : `Verified in ${selectedCity} (${displayBusinesses.length})`}
-          </Typography>
-
-          {displayBusinesses.length > 0 && (
+          <View style={styles.heroCopyWrap}>
             <Typography
               variant="caption"
-              style={{ color: theme.colors.textTertiary, fontSize: 11 }}
+              weight="bold"
+              style={{
+                color: 'rgba(255,255,255,0.85)',
+                letterSpacing: 1,
+                fontSize: 10,
+              }}
             >
-              {filters.sortBy === 'rating'
-                ? 'Highest Rated First'
-                : filters.sortBy === 'price_asc'
-                  ? 'Lowest Price First'
-                  : filters.sortBy === 'price_desc'
-                    ? 'Highest Price First'
-                    : filters.sortBy === 'distance'
-                      ? 'Nearest First'
-                      : 'Recommended'}
+              DISCOVER · VERIFIED SANCTUARIES
             </Typography>
+            <Typography
+              variant="h2"
+              weight="bold"
+              style={{ color: theme.colors.white, fontSize: 22 }}
+            >
+              Find your next escape.
+            </Typography>
+          </View>
+        </View>
+
+        {/* Overlapping 3-Tile Bento Search Card */}
+        <View style={styles.bentoOverlapWrap}>
+          {isLoading && activeList.length === 0 ? (
+            <ServiceCardSkeleton variant="bento" />
+          ) : (
+            <BentoSearchCard
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              activeMode={activeMode}
+              selectedCity={selectedCity}
+              selectedCategory={filters.category}
+              searchState={bentoSearch}
+              onChangeSearchState={setBentoSearch}
+              activeTripTitle={activeTripContext?.title}
+              onClearTrip={() => setActiveTripContext(null)}
+              activeFilterCount={activeFilterCount}
+              onOpenFilterModal={() => setIsFilterModalOpen(true)}
+              onToggleMode={mode => {
+                setActiveMode(mode);
+                if (mode === 'nearby') handleRequestGPS();
+              }}
+              onPressSearch={() => {
+                if (activeMode === 'nearby') refetchNearby();
+                else refetchDest();
+              }}
+            />
           )}
         </View>
-      </View>
-    );
-  }, [
-    activeMode,
-    selectedCity,
-    destinations,
-    debouncedQuery,
-    spotlightPicks,
-    theme,
-    displayBusinesses.length,
-    filters.sortBy,
-  ]);
 
-  // Empty state component
-  const renderEmptyState = useMemo(() => {
-    if (isLoading) return null;
-    return (
-      <EmptyState
-        icon="search"
-        title={`No verified places found${
-          activeMode === 'nearby'
-            ? ` within ${filters.radiusKm} km`
-            : ` in ${selectedCity}`
-        }`}
-        description="Try adjusting your filter criteria or expanding the distance radius to discover more places."
-        actionLabel="Reset All Filters"
-        onAction={handleResetFilters}
-      />
-    );
-  }, [
-    isLoading,
-    activeMode,
-    filters.radiusKm,
-    selectedCity,
-    handleResetFilters,
-  ]);
+        {/* Horizontal Category Chips */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.categoryScroll}
+        >
+          {CATEGORY_GROUPS.map(cat => {
+            const isSelected = (filters.category || 'all') === cat.id;
+            return (
+              <TouchableOpacity
+                key={cat.id}
+                activeOpacity={0.8}
+                onPress={() => {
+                  haptics.selection();
+                  setFilters(prev => ({
+                    ...prev,
+                    category: prev.category === cat.id ? 'all' : cat.id,
+                  }));
+                }}
+                style={[
+                  styles.categoryChip,
+                  {
+                    backgroundColor: isSelected
+                      ? theme.colors.primary
+                      : theme.colors.surface,
+                    borderColor: isSelected
+                      ? theme.colors.primary
+                      : theme.colors.border,
+                  },
+                ]}
+              >
+                <Typography variant="caption" style={{ fontSize: 12 }}>
+                  {cat.emoji}
+                </Typography>
+                <Typography
+                  variant="caption"
+                  weight={isSelected ? 'bold' : 'medium'}
+                  style={{
+                    color: isSelected
+                      ? theme.colors.accentOn
+                      : theme.colors.textPrimary,
+                    fontSize: 12,
+                  }}
+                >
+                  {cat.label}
+                </Typography>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
 
-  return (
-    <View style={styles.container}>
-      <View style={StyleSheet.absoluteFill} pointerEvents="none">
-        <GlobalBackground />
-      </View>
-      <View
-        style={[
-          styles.contentWrapper,
-          {
-            paddingTop: insets.top + (Platform.OS === 'web' ? 16 : 6),
-          },
-        ]}
-      >
-        {/* ── 1. Top Executive Navigation & Headline ── */}
-        <ExploreHeader
-          activeMode={activeMode}
-          onSelectMode={setActiveMode}
-          isLiveGPS={isLiveGPS}
-          onRefreshGPS={handleRequestGPS}
-          isLocating={isLocating}
-        />
-
-        {/* ── 2. Search Bar + Filter Modal Trigger + Category Strip ── */}
-        <ExploreSearchBar
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          activeMode={activeMode}
-          selectedCity={selectedCity}
-          filters={filters}
-          onUpdateFilters={setFilters}
-          onOpenFilterModal={() => setIsFilterModalOpen(true)}
-          activeFilterCount={activeFilterCount}
-          onResetFilters={handleResetFilters}
-          onCalibrateLocation={handleRequestGPS}
-          isLocating={isLocating}
-        />
-
-        {/* ── 2b. Plan for Trip Quick Selector ── */}
+        {/* Plan for Trip Quick Selector */}
         {userTrips.length > 0 ? (
           <View style={styles.planForTripWrap}>
             <ScrollView
@@ -750,7 +732,186 @@ export default function ExploreScreen() {
           </View>
         ) : null}
 
-        {/* ── 3. Virtualized Feed (60 FPS FlatList) ── */}
+        {/* Destination City Carousel (in Destination Mode) */}
+        {activeMode === 'destination' && (
+          <View style={styles.paddedInner}>
+            <ExploreCityPicker
+              selectedCity={selectedCity}
+              onSelectCity={setSelectedCity}
+              destinations={destinations as any[]}
+            />
+          </View>
+        )}
+
+        {/* Top Picks for You Horizontal Snapping Carousel (Card B — Immersive) */}
+        {isLoading && activeList.length === 0 ? (
+          <View style={styles.spotlightSection}>
+            <View style={[styles.spotlightHeader, styles.paddedInner]}>
+              <Typography
+                variant="body"
+                weight="bold"
+                style={{ color: theme.colors.textPrimary }}
+              >
+                Top Picks for You
+              </Typography>
+            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.spotlightList}
+            >
+              <ServiceCardSkeleton variant="immersive" />
+              <ServiceCardSkeleton variant="immersive" />
+            </ScrollView>
+          </View>
+        ) : !debouncedQuery.trim() && spotlightPicks.length > 0 ? (
+          <View style={styles.spotlightSection}>
+            <View style={[styles.spotlightHeader, styles.paddedInner]}>
+              <Typography
+                variant="body"
+                weight="bold"
+                style={{ color: theme.colors.textPrimary, fontSize: 16 }}
+              >
+                Top Picks for You
+              </Typography>
+              <Typography
+                variant="caption"
+                weight="semibold"
+                onPress={() => {
+                  haptics.selection();
+                  setFilters(prev => ({ ...prev, sortBy: 'rating' }));
+                }}
+                style={{ color: theme.colors.primary, fontSize: 12 }}
+              >
+                See all
+              </Typography>
+            </View>
+
+            <FlatList
+              horizontal
+              data={spotlightPicks}
+              keyExtractor={spot => `top-pick-${spot.id}`}
+              showsHorizontalScrollIndicator={false}
+              snapToInterval={298}
+              snapToAlignment="start"
+              decelerationRate="fast"
+              contentContainerStyle={styles.spotlightList}
+              renderItem={({ item: spot }) => (
+                <UniversalServiceCard
+                  variant="immersive"
+                  cardWidth={286}
+                  business={spot}
+                  service={spot.services?.[0]}
+                  onPress={() => {
+                    haptics.light();
+                    router.push(buildBusinessRoute(spot.id) as any);
+                  }}
+                />
+              )}
+            />
+          </View>
+        ) : null}
+
+        {/* Editorial Feed Section Header */}
+        <View style={[styles.feedSectionHeader, styles.paddedInner]}>
+          <Typography
+            variant="caption"
+            weight="bold"
+            style={{
+              color: theme.colors.textPrimary,
+              fontSize: 13,
+              letterSpacing: 0.3,
+              textTransform: 'uppercase',
+            }}
+          >
+            {activeMode === 'nearby'
+              ? `Places Nearby (${displayBusinesses.length})`
+              : `Verified in ${selectedCity} (${displayBusinesses.length})`}
+          </Typography>
+
+          {displayBusinesses.length > 0 && (
+            <Typography
+              variant="caption"
+              style={{ color: theme.colors.textTertiary, fontSize: 11 }}
+            >
+              {filters.sortBy === 'rating'
+                ? 'Highest Rated'
+                : filters.sortBy === 'price_asc'
+                  ? 'Lowest Price'
+                  : filters.sortBy === 'price_desc'
+                    ? 'Highest Price'
+                    : filters.sortBy === 'distance'
+                      ? 'Nearest'
+                      : 'Recommended'}
+            </Typography>
+          )}
+        </View>
+
+        {isLoading && displayBusinesses.length === 0 ? (
+          <View style={styles.paddedInner}>
+            <ServiceCardSkeleton variant="editorial" />
+            <ServiceCardSkeleton variant="editorial" />
+          </View>
+        ) : null}
+      </View>
+    );
+  }, [
+    activeFilterCount,
+    activeList.length,
+    activeMode,
+    activeTripContext,
+    bentoSearch,
+    buildBusinessRoute,
+    debouncedQuery,
+    destinations,
+    displayBusinesses.length,
+    filters.category,
+    filters.sortBy,
+    handleRequestGPS,
+    heroBannerImage,
+    insets.top,
+    isLiveGPS,
+    isLoading,
+    refetchDest,
+    refetchNearby,
+    searchQuery,
+    selectedCity,
+    spotlightPicks,
+    theme,
+    userTrips,
+  ]);
+
+  // Empty state component
+  const renderEmptyState = useMemo(() => {
+    if (isLoading) return null;
+    return (
+      <EmptyState
+        icon="search"
+        title={`No verified places found${
+          activeMode === 'nearby'
+            ? ` within ${filters.radiusKm} km`
+            : ` in ${selectedCity}`
+        }`}
+        description="Try adjusting your filter criteria or expanding the distance radius to discover more places."
+        actionLabel="Reset All Filters"
+        onAction={handleResetFilters}
+      />
+    );
+  }, [
+    isLoading,
+    activeMode,
+    filters.radiusKm,
+    selectedCity,
+    handleResetFilters,
+  ]);
+
+  return (
+    <View style={styles.container}>
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        <GlobalBackground />
+      </View>
+      <View style={styles.contentWrapper}>
+        {/* ── Virtualized Feed (60 FPS FlatList with Bento Banner Header) ── */}
         <FlatList<Business>
           data={displayBusinesses}
           keyExtractor={keyExtractor}
@@ -853,13 +1014,83 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   feedContent: {
-    paddingHorizontal: 16,
-    paddingTop: 4,
+    paddingTop: 0,
   },
   listHeaderContainer: {
     paddingBottom: 6,
   },
+  heroBannerWrap: {
+    height: 196,
+    position: 'relative',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingBottom: 42,
+  },
+  heroTopActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    zIndex: 2,
+  },
+  heroModeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  heroActionBtns: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  heroGlassPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(0,0,0,0.48)',
+    borderColor: 'rgba(255,255,255,0.2)',
+    borderWidth: 1,
+    paddingHorizontal: 11,
+    height: 34,
+    borderRadius: 999,
+  },
+  heroIconBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(0,0,0,0.48)',
+    borderColor: 'rgba(255,255,255,0.2)',
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroCopyWrap: {
+    gap: 2,
+    zIndex: 2,
+  },
+  bentoOverlapWrap: {
+    marginTop: -28,
+    paddingHorizontal: 16,
+    zIndex: 10,
+  },
+  categoryScroll: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 4,
+    gap: 8,
+  },
+  categoryChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  paddedInner: {
+    paddingHorizontal: 16,
+  },
   cardWrapper: {
+    paddingHorizontal: 16,
     marginBottom: 14,
   },
   spotlightSection: {
@@ -872,6 +1103,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   spotlightList: {
+    paddingHorizontal: 16,
     gap: 12,
     paddingVertical: 2,
   },

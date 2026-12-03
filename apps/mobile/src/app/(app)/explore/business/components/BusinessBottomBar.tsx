@@ -1,19 +1,21 @@
 import React from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
   Platform,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
+import { tabularNumbersStyle } from '@tripsplit/design-system';
 import { useTheme } from '../../../../../providers/ThemeProvider';
-import { Button } from '../../../../../components/ui/Button';
 import AppIcon from '../../../../../components/common/AppIcon';
+import { formatAmount } from '../../../../../utils/formatters';
 import { haptics } from '../../../../../utils/haptics';
 
 interface BusinessBottomBarProps {
   insetsBottom: number;
   startingPriceMinor?: number;
+  currency?: string;
   isOwnListing?: boolean;
   isPreviewAsCustomer?: boolean;
   onCall: () => void;
@@ -28,6 +30,7 @@ interface BusinessBottomBarProps {
 export function BusinessBottomBar({
   insetsBottom,
   startingPriceMinor,
+  currency = 'INR',
   isOwnListing = false,
   isPreviewAsCustomer = false,
   onCall,
@@ -42,7 +45,7 @@ export function BusinessBottomBar({
 
   const formattedPrice =
     startingPriceMinor != null && startingPriceMinor > 0
-      ? `₹${(startingPriceMinor / 100).toLocaleString('en-IN')}`
+      ? formatAmount(Math.round(startingPriceMinor / 100), currency)
       : null;
 
   return (
@@ -148,14 +151,14 @@ export function BusinessBottomBar({
             <Text
               style={[styles.fromText, { color: theme.colors.textSecondary }]}
             >
-              From
+              Total Price
             </Text>
             <Text
               style={[
                 styles.rateText,
+                tabularNumbersStyle,
                 {
                   color: theme.colors.textPrimary,
-                  fontWeight: '800',
                 },
               ]}
             >
@@ -217,9 +220,16 @@ export function BusinessBottomBar({
               haptics.selection();
               onRequestBooking();
             }}
-            style={styles.reserveCtaBtn}
+            style={[
+              styles.reserveCtaBtn,
+              { backgroundColor: theme.colors.primary },
+            ]}
           >
-            <Text style={styles.reserveCtaText}>Book Now</Text>
+            <Text
+              style={[styles.reserveCtaText, { color: theme.colors.accentOn }]}
+            >
+              Book Now →
+            </Text>
           </TouchableOpacity>
         )}
       </View>
@@ -278,28 +288,15 @@ const styles = StyleSheet.create({
   },
   reserveCtaBtn: {
     flex: 1,
-    backgroundColor: '#059669',
     borderRadius: 24,
     height: 46,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 16,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#059669',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 8,
-      },
-      android: {
-        elevation: 4,
-      },
-    }),
   },
   reserveCtaText: {
-    color: '#FFFFFF',
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: -0.2,
   },
   ownerActionsRow: {

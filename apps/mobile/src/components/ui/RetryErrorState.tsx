@@ -4,6 +4,7 @@ import { useTheme } from '../../providers/ThemeProvider';
 import { Card } from './Card';
 import { Button } from './Button';
 import AppIcon from '../common/AppIcon';
+import { stripInternalErrorTraces } from '../../utils/error';
 
 export interface RetryErrorStateProps {
   title?: string;
@@ -52,7 +53,8 @@ export function RetryErrorState({
           {title}
         </Text>
         <Text style={[styles.message, { color: theme.colors.textSecondary }]}>
-          {message}
+          {stripInternalErrorTraces(message) ||
+            'Check your connection and try again.'}
         </Text>
 
         {onRetry ? (

@@ -12,13 +12,19 @@ import {
   useTravelerBookingDetail,
   useVendorBookingDetail,
   useCancelBookingRequest,
+  useCheckoutBooking,
   useBusinessDetail,
   useUpdateBookingRequestStatus,
 } from '../../../hooks/useLocal';
 import { useMyTrips } from '../../../hooks';
+import { useAuthStore } from '../../../stores/auth.store';
 import { networkStateService } from '../../../services/network/networkState';
 import { localNotificationService } from '../../../services/notifications/localNotificationService';
-import { RejectBookingModal } from '../../../components/local';
+import {
+  PaymentGatewaySheet,
+  RejectBookingModal,
+} from '../../../components/local';
+import type { BookingCheckoutResult } from '../../../types/local.types';
 import { BookingStatusTimeline } from '../../../components/local/BookingStatusTimeline';
 import { normalizeApiError } from '../../../utils/error';
 import { appAlert, showConfirmDialog } from '../../../utils/dialog';
@@ -39,13 +45,17 @@ export default function BookingDetailScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const cancelMutation = useCancelBookingRequest();
+  const checkoutMutation = useCheckoutBooking();
   const updateStatusMutation = useUpdateBookingRequestStatus();
+  const currentUser = useAuthStore(s => s.user);
 
   const [isOnline, setIsOnline] = useState(
     () => networkStateService?.getStatus?.()?.isOnline ?? true,
   );
   const [showTripPicker, setShowTripPicker] = useState(false);
   const [showRejectModal, setShowRejectModal] = useState(false);
+  const [checkoutResult, setCheckoutResult] =
+    useState<BookingCheckoutResult | null>(null);
 
   const { data: myTripsData } = useMyTrips();
   const trips =
@@ -476,7 +486,15 @@ export default function BookingDetailScreen() {
             ) : null}
 
             {/* 4. Luxury Boarding Pass & Itinerary Voucher */}
-            <BookingVoucherPass booking={booking} />
+            <BookingVoucherPass
+              booking={booking}
+              isOfflineSaved={
+                !isOnline ||
+                Boolean(
+                  (booking as { _isOfflineCached?: boolean })._isOfflineCached,
+                )
+              }
+            />
 
             {/* 4. Luxury Venue Location & Concierge Contact Card */}
             <BookingVenueCard
@@ -501,6 +519,36 @@ export default function BookingDetailScreen() {
               status={booking.status}
               isCancelling={cancelMutation.isPending}
               isVendor={isVendor}
+              canCompletePayment={
+                !isVendor &&
+                !booking.reservation &&
+                String(booking.paymentMode || 'ONLINE_ESCROW').toUpperCase() ===
+                  'ONLINE_ESCROW'
+              }
+              isCheckingOut={checkoutMutation.isPending}
+              onCompletePayment={async () => {
+                try {
+                  const res: any = await checkoutMutation.mutateAsync({
+                    bookingRequestId: booking.id,
+                    paymentMode: 'ONLINE_ESCROW',
+                    idempotencyKey: `retry_${booking.id}_${Date.now()}`,
+                  });
+                  const data: BookingCheckoutResult = res?.data || res;
+                  if (data?.requiresGatewayCheckout) {
+                    setCheckoutResult(data);
+                  } else {
+                    appAlert(
+                      'Checkout Settled',
+                      'Your escrow booking is already confirmed!',
+                    );
+                  }
+                } catch (err: any) {
+                  appAlert(
+                    'Checkout Unavailable',
+                    normalizeApiError(err).message,
+                  );
+                }
+              }}
               isUpdatingStatus={updateStatusMutation.isPending}
               onAcceptBooking={handleVendorAccept}
               onDeclineBooking={handleVendorDecline}
@@ -541,6 +589,22 @@ export default function BookingDetailScreen() {
         guestName={booking?.travelerName}
         onConfirm={handleConfirmDeclineWithReason}
         isLoading={updateStatusMutation.isPending}
+      />
+
+      {/* 8. Online Escrow Gateway Checkout Sheet */}
+      <PaymentGatewaySheet
+        visible={Boolean(checkoutResult)}
+        checkoutResult={checkoutResult}
+        bookingId={booking.id}
+        businessName={
+          booking.businessName || business?.businessName || 'Verified Sanctuary'
+        }
+        bookingReference={booking.bookingReference}
+        travelerName={currentUser?.displayName}
+        travelerEmail={currentUser?.email}
+        travelerPhone={currentUser?.phoneNumber}
+        onClose={() => setCheckoutResult(null)}
+        onSuccess={() => setCheckoutResult(null)}
       />
     </GlobalBackground>
   );

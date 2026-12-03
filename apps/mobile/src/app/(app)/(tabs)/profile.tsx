@@ -44,6 +44,8 @@ import {
 import { useEntitlements } from '../../../hooks/useEntitlements';
 import { AdminBroadcastModal } from '../../../components/admin/AdminBroadcastModal';
 import { AppAboutModal } from '../../../components/common/AppAboutModal';
+import { RegionSwitcherModal } from '../../../components/local/RegionSwitcherModal';
+import { getRegionMeta, useRegionStore } from '../../../stores/region.store';
 import { APP_NAME, SUPPORT_EMAIL } from '../../../config/branding';
 
 type WebPressableState = PressableStateCallbackType & { hovered?: boolean };
@@ -193,6 +195,9 @@ export default function ProfileScreen() {
   const appUpdateLink = storage.getString('latest_app_update_link');
   const [showBroadcastModal, setShowBroadcastModal] = useState(false);
   const [showAboutModal, setShowAboutModal] = useState(false);
+  const [showRegionModal, setShowRegionModal] = useState(false);
+  const activeRegionCode = useRegionStore(s => s.regionCode);
+  const activeRegionMeta = getRegionMeta(activeRegionCode);
   const [aboutModalTab, setAboutModalTab] = useState<'about' | 'support'>(
     'about',
   );
@@ -770,6 +775,12 @@ export default function ProfileScreen() {
                 />
               )}
               <MenuRow
+                icon={<AppIcon name="globe" />}
+                title="Marketplace Region"
+                sub={`${activeRegionMeta.flag} ${activeRegionMeta.label} (${activeRegionMeta.code} · ${activeRegionMeta.currency})`}
+                onPress={() => setShowRegionModal(true)}
+              />
+              <MenuRow
                 icon={<AppIcon name="pen-tool" />}
                 title="Appearance"
                 sub="Toggle Dark/Light themes and accents"
@@ -890,6 +901,11 @@ export default function ProfileScreen() {
         visible={showAboutModal}
         onClose={() => setShowAboutModal(false)}
         initialTab={aboutModalTab}
+      />
+
+      <RegionSwitcherModal
+        visible={showRegionModal}
+        onClose={() => setShowRegionModal(false)}
       />
     </View>
   );

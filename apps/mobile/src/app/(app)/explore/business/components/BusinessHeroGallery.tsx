@@ -17,6 +17,7 @@ import { useTheme } from '../../../../../providers/ThemeProvider';
 import { Typography } from '../../../../../components/ui/Typography';
 import AppIcon from '../../../../../components/common/AppIcon';
 import { Business } from '../../../../../types/local.types';
+import { useWishlistStore } from '../../../../../stores/wishlist.store';
 import { haptics } from '../../../../../utils/haptics';
 
 interface BusinessHeroGalleryProps {
@@ -45,6 +46,9 @@ export function BusinessHeroGallery({
   const [failedIndices, setFailedIndices] = useState<Record<number, boolean>>(
     {},
   );
+  const favoriteIds = useWishlistStore(s => s.favoriteIds);
+  const toggleFavorite = useWishlistStore(s => s.toggleFavorite);
+  const isFavorite = business?.id ? favoriteIds.includes(business.id) : false;
 
   const photos = useMemo(() => {
     const list = Array.isArray(media) ? [...media] : [];
@@ -140,6 +144,24 @@ export function BusinessHeroGallery({
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={() => {
+              if (!business?.id) return;
+              haptics.selection();
+              toggleFavorite(business.id);
+            }}
+            style={styles.circleBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Favorite business"
+          >
+            <AppIcon
+              name="heart"
+              size={16}
+              color={isFavorite ? theme.colors.danger : theme.colors.white}
+            />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => {
               haptics.light();
               onCompare();
             }}
@@ -147,7 +169,7 @@ export function BusinessHeroGallery({
             accessibilityRole="button"
             accessibilityLabel="Compare business"
           >
-            <AppIcon name="columns" size={16} color="#FFFFFF" />
+            <AppIcon name="columns" size={16} color={theme.colors.white} />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -157,7 +179,7 @@ export function BusinessHeroGallery({
             accessibilityRole="button"
             accessibilityLabel="Share business"
           >
-            <AppIcon name="share-2" size={16} color="#FFFFFF" />
+            <AppIcon name="share-2" size={16} color={theme.colors.white} />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -170,7 +192,7 @@ export function BusinessHeroGallery({
             accessibilityRole="button"
             accessibilityLabel="Report business"
           >
-            <AppIcon name="flag" size={16} color="#FCA5A5" />
+            <AppIcon name="flag" size={16} color={theme.colors.warning} />
           </TouchableOpacity>
         </View>
       </View>

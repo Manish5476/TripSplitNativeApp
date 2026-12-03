@@ -125,6 +125,63 @@ const CODE_TO_FRIENDLY_MESSAGE: Record<string, string> = {
     'Could not update your password right now. Please try again.',
 };
 
+const INTERNAL_TRACE_PATTERN =
+  /invalid\s+`?prisma\.|prismaclient\w*error|schema\.prisma|environment variable not found|ad_database_url|control_database_url|database_url|mongodb_uri|jwt_secret|pii_encryption_key|mongoserverselectionerror|\n\s+at\s+/i;
+
+const SAFE_UNAVAILABLE_MESSAGE =
+  'Service temporarily unavailable. Please try again.';
+
+/**
+ * Strips raw Prisma invocation traces, schema.prisma line references, stack frames,
+ * and leaked env variable names while leaving normal multi-line user prompts intact.
+ */
+export function stripInternalErrorTraces(raw?: string): string {
+  const value = String(raw || '').trim();
+  if (!value) return '';
+
+  if (INTERNAL_TRACE_PATTERN.test(value)) {
+    return SAFE_UNAVAILABLE_MESSAGE;
+  }
+
+  return value
+    .split(/\r?\n/)
+    .filter(
+      line => !/^\s*at\s+\S+/.test(line) && !line.includes('schema.prisma'),
+    )
+    .join('\n')
+    .trim();
+}
+
+/**
+ * Strips multi-line stack traces, Prisma invocation paths, and leaked environment variable names
+ * before rendering messages inside alerts or empty-state UI.
+ */
+export function sanitizeUserErrorMessage(raw: string, status = 500): string {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return '';
+
+  if (INTERNAL_TRACE_PATTERN.test(trimmed)) {
+    return SAFE_UNAVAILABLE_MESSAGE;
+  }
+
+  const lines = stripInternalErrorTraces(trimmed)
+    .split(/\r?\n/)
+    .map(l => l.trim())
+    .filter(Boolean);
+
+  if (lines.length === 0) {
+    return status >= 500
+      ? SAFE_UNAVAILABLE_MESSAGE
+      : 'An unexpected error occurred.';
+  }
+
+  if (status >= 500 && lines.length > 2) {
+    return SAFE_UNAVAILABLE_MESSAGE;
+  }
+
+  return lines[0];
+}
+
 export function normalizeApiError(err: unknown): NormalizedError {
   if (!err) {
     return {
@@ -249,16 +306,17 @@ export function normalizeApiError(err: unknown): NormalizedError {
   const isValidationError =
     status === 400 || status === 422 || code === 'VALIDATION_ERROR';
 
-  // 7. Resolve display message
+  // 7. Resolve display message (always strip multi-line stack/Prisma/env traces)
   let resolvedMessage = friendlyMessage;
   if (!resolvedMessage) {
+    const cleanedRaw = sanitizeUserErrorMessage(rawMessage, status);
     // If backend provided a specific human-readable message, prefer it
     if (
-      rawMessage &&
+      cleanedRaw &&
       !rawMessage.startsWith('Firebase: Error') &&
       !rawMessage.startsWith('Request failed with status code')
     ) {
-      resolvedMessage = rawMessage;
+      resolvedMessage = cleanedRaw;
     } else if (code && CODE_TO_FRIENDLY_MESSAGE[code]) {
       resolvedMessage = CODE_TO_FRIENDLY_MESSAGE[code];
     } else if (status === 404) {
@@ -266,10 +324,9 @@ export function normalizeApiError(err: unknown): NormalizedError {
     } else if (status === 403) {
       resolvedMessage = 'You do not have permission to perform this action.';
     } else if (status >= 500) {
-      resolvedMessage =
-        'Our servers are experiencing an issue. Please try again shortly.';
+      resolvedMessage = SAFE_UNAVAILABLE_MESSAGE;
     } else {
-      resolvedMessage = rawMessage || 'An unexpected error occurred.';
+      resolvedMessage = cleanedRaw || 'An unexpected error occurred.';
     }
   }
 

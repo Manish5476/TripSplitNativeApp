@@ -63,18 +63,28 @@ export function getMonthName(month: number): string {
   return names[month - 1] || '';
 }
 
+export function getCurrencySymbol(currency = 'INR'): string {
+  const code = String(currency || 'INR').toUpperCase();
+  const symbols: Record<string, string> = {
+    INR: '₹',
+    USD: '$',
+    EUR: '€',
+    GBP: '£',
+    SGD: 'S$',
+    THB: '฿',
+    JPY: '¥',
+    AED: 'AED ',
+    CAD: 'C$',
+  };
+  return symbols[code] ?? `${code} `;
+}
+
 /** Abbreviate large numbers: 1,500,000 -> ₹15L, 10,000,000 -> ₹1Cr */
 export function formatAmount(amount: number, currency = 'INR'): string {
+  const symbol = getCurrencySymbol(currency);
   if (isNaN(amount) || amount === undefined || amount === null)
-    return `${currency === 'INR' ? '₹' : ''}0`;
-  const symbol =
-    currency === 'INR'
-      ? '₹'
-      : currency === 'USD'
-        ? '$'
-        : currency === 'EUR'
-          ? '€'
-          : '';
+    return `${symbol}0`;
+  const sign = amount < 0 ? '-' : '';
   const abs = Math.abs(amount);
   let formatted: string;
   if (abs >= 1_00_00_000) {
@@ -86,7 +96,18 @@ export function formatAmount(amount: number, currency = 'INR'): string {
   } else {
     formatted = Math.round(abs).toLocaleString('en-IN');
   }
-  return `${symbol}${formatted}`;
+  return `${sign}${symbol}${formatted}`;
+}
+
+/** Converts a stringified minor-unit BigInt (paise/cents) into major currency units cleanly. */
+export function minorStringToMajor(val?: string | number | null): number {
+  if (val === undefined || val === null || val === '') return 0;
+  try {
+    return Number(BigInt(String(val).split('.')[0] || '0')) / 100;
+  } catch {
+    const parsed = Number(val);
+    return Number.isNaN(parsed) ? 0 : parsed / 100;
+  }
 }
 
 /**

@@ -907,7 +907,13 @@ export function useRequestBusinessVerification() {
       documents = [],
     }: {
       businessId: string;
-      documents?: { documentType: string; documentUrl: string }[];
+      documents?: {
+        documentType: string;
+        documentUrl: string;
+        issuedAt?: string;
+        expiresAt?: string;
+        metadataJson?: Record<string, unknown>;
+      }[];
     }) => localVendorApi.requestVerification(businessId, documents),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({
@@ -1691,7 +1697,11 @@ export function useCheckoutBooking() {
         paymentMode,
         idempotencyKey,
       }),
-    onSuccess: (_res, vars) => {
+    onSuccess: (res, vars) => {
+      const payload = (res as any)?.data || res;
+      if (payload?.reservation) {
+        offlineVoucherVault.saveVoucher(payload.reservation);
+      }
       queryClient.invalidateQueries({
         queryKey: queryKeys.local.travelerBookings,
       });
@@ -1710,6 +1720,57 @@ export function useVendorOrganization() {
       return (res as any)?.data || null;
     },
     staleTime: 60 * 1000,
+  });
+}
+
+export function useUpdateVendorOrganization() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: {
+      legalName?: string;
+      displayName?: string;
+      logoUrl?: string | null;
+      bio?: string | null;
+      yearsActive?: number;
+    }) => localVendorApi.updateOrganization(data as any),
+    onSuccess: res => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorOrganization,
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorBusinesses,
+      });
+      const slug = (res as any)?.data?.slug;
+      if (slug) {
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.local.organization(slug),
+        });
+      }
+    },
+  });
+}
+
+export function useVendorServiceTimeSlots(
+  serviceId?: string,
+  params?: { from?: string; to?: string },
+) {
+  return useQuery({
+    queryKey: [
+      'local',
+      'vendor',
+      'services',
+      serviceId || '',
+      'time-slots',
+      params?.from || '',
+      params?.to || '',
+    ],
+    queryFn: async () => {
+      if (!serviceId) return [];
+      const res = await localVendorApi.getTimeSlots(serviceId, params);
+      return (res as any)?.data || [];
+    },
+    enabled: Boolean(serviceId),
+    staleTime: 20 * 1000,
   });
 }
 

@@ -235,6 +235,10 @@ function VendorDashboardInner() {
                 }
                 onBookings={() => router.push('/(app)/vendor/bookings' as any)}
                 onExplore={() => router.push('/(app)/explore' as any)}
+                onPayouts={() => router.push('/(app)/vendor/payouts' as any)}
+                onOrganization={() =>
+                  router.push('/(app)/vendor/organization' as any)
+                }
               />
 
               {/* Managed Businesses Section Header */}
@@ -262,26 +266,30 @@ function VendorDashboardInner() {
                 <TouchableOpacity
                   onPress={() => {
                     haptics.light();
-                    router.push('/(app)/vendor/business/create' as any);
+                    router.push('/(app)/explore' as any);
                   }}
                   activeOpacity={0.8}
                   style={[
                     styles.addBizBtn,
-                    { backgroundColor: theme.colors.primary },
+                    {
+                      backgroundColor: theme.colors.surface,
+                      borderWidth: 1,
+                      borderColor: theme.colors.borderLight,
+                    },
                   ]}
                 >
                   <AppIcon
-                    name="plus"
+                    name="compass"
                     size={13}
-                    color={theme.colors.textInverse}
+                    color={theme.colors.textPrimary}
                   />
                   <Text
                     style={[
                       styles.addBizBtnText,
-                      { color: theme.colors.textInverse },
+                      { color: theme.colors.textPrimary },
                     ]}
                   >
-                    Add Business
+                    Marketplace
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -299,11 +307,11 @@ function VendorDashboardInner() {
                       {
                         backgroundColor:
                           businessFilter === 'ALL'
-                            ? theme.colors.primary
+                            ? theme.colors.businessAccent
                             : theme.colors.surface,
                         borderColor:
                           businessFilter === 'ALL'
-                            ? theme.colors.primary
+                            ? theme.colors.businessAccent
                             : theme.colors.borderLight,
                       },
                     ]}
@@ -314,7 +322,7 @@ function VendorDashboardInner() {
                         {
                           color:
                             businessFilter === 'ALL'
-                              ? theme.colors.textInverse
+                              ? theme.colors.businessAccentOn
                               : theme.colors.textPrimary,
                         },
                       ]}
@@ -333,11 +341,11 @@ function VendorDashboardInner() {
                       {
                         backgroundColor:
                           businessFilter === 'VERIFIED'
-                            ? theme.colors.primary
+                            ? theme.colors.businessAccent
                             : theme.colors.surface,
                         borderColor:
                           businessFilter === 'VERIFIED'
-                            ? theme.colors.primary
+                            ? theme.colors.businessAccent
                             : theme.colors.borderLight,
                       },
                     ]}
@@ -348,7 +356,7 @@ function VendorDashboardInner() {
                         {
                           color:
                             businessFilter === 'VERIFIED'
-                              ? theme.colors.textInverse
+                              ? theme.colors.businessAccentOn
                               : theme.colors.textPrimary,
                         },
                       ]}
@@ -367,11 +375,11 @@ function VendorDashboardInner() {
                       {
                         backgroundColor:
                           businessFilter === 'PENDING'
-                            ? theme.colors.primary
+                            ? theme.colors.businessAccent
                             : theme.colors.surface,
                         borderColor:
                           businessFilter === 'PENDING'
-                            ? theme.colors.primary
+                            ? theme.colors.businessAccent
                             : theme.colors.borderLight,
                       },
                     ]}
@@ -382,7 +390,7 @@ function VendorDashboardInner() {
                         {
                           color:
                             businessFilter === 'PENDING'
-                              ? theme.colors.textInverse
+                              ? theme.colors.businessAccentOn
                               : theme.colors.textPrimary,
                         },
                       ]}

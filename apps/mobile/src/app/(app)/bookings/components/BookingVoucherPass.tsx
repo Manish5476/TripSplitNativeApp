@@ -30,12 +30,19 @@ export function isFulfillmentUnlocked(status?: string): boolean {
 
 interface BookingVoucherPassProps {
   booking: BookingRequest;
+  isOfflineSaved?: boolean;
 }
 
-export function BookingVoucherPass({ booking }: BookingVoucherPassProps) {
+export function BookingVoucherPass({
+  booking,
+  isOfflineSaved = false,
+}: BookingVoucherPassProps) {
   const theme = useTheme();
   const [isFlipped, setIsFlipped] = useState(false);
   const flipProgress = useSharedValue(0);
+  const showOfflinePill =
+    isOfflineSaved ||
+    Boolean((booking as { _isOfflineCached?: boolean })._isOfflineCached);
 
   const toggleFlip = () => {
     haptics.medium();
@@ -202,6 +209,36 @@ export function BookingVoucherPass({ booking }: BookingVoucherPassProps) {
                 >
                   OFFICIAL RESERVATION PASS
                 </Typography>
+                {showOfflinePill ? (
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 4,
+                      paddingHorizontal: 7,
+                      paddingVertical: 2,
+                      borderRadius: 999,
+                      borderWidth: 1,
+                      backgroundColor: theme.colors.successBg,
+                      borderColor: theme.colors.successBorder,
+                    }}
+                  >
+                    <AppIcon
+                      name="wifi-off"
+                      size={10}
+                      color={theme.colors.success}
+                    />
+                    <Text
+                      style={{
+                        color: theme.colors.success,
+                        fontSize: 10,
+                        fontWeight: '700',
+                      }}
+                    >
+                      Saved Offline
+                    </Text>
+                  </View>
+                ) : null}
               </View>
 
               {isCompleted ? (

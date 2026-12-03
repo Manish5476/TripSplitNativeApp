@@ -25,6 +25,7 @@ import {
 import AppIcon from '../../../../../components/common/AppIcon';
 import { formatAmount, formatDate } from '../../../../../utils/formatters';
 import { appAlert, showConfirmDialog } from '../../../../../utils/dialog';
+import { TimeSlotManagerSection } from './TimeSlotManagerSection';
 import { normalizeApiError } from '../../../../../utils/error';
 import { haptics } from '../../../../../utils/haptics';
 import { showToast } from '../../../../../utils/toast';
@@ -788,6 +789,14 @@ export function AvailabilityTab({
           ))
         )}
       </Card>
+
+      <TimeSlotManagerSection
+        selectedService={activeServices.find(s => s.id === selectedServiceId)}
+        selectedDateYmd={
+          rangeStart ||
+          toYmd(today.getFullYear(), today.getMonth(), today.getDate())
+        }
+      />
     </View>
   );
 }

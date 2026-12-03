@@ -1,14 +1,25 @@
-import React, { useState } from 'react';
-import { View, StyleSheet, ScrollView, Linking } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import {
+  Linking,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
+import { format } from 'date-fns';
+import { tabularNumbersStyle } from '@tripsplit/design-system';
 import { useTheme } from '../../../../providers/ThemeProvider';
 import GlobalLoader from '../../../../components/common/GlobalLoader';
+import AppIcon from '../../../../components/common/AppIcon';
 import { appAlert } from '../../../../utils/dialog';
 import { haptics } from '../../../../utils/haptics';
 import {
   BookingRequestModal,
   CreateReviewModal,
+  PriceDetailsAccordion,
   ReportBusinessModal,
   VenueLocationMapCard,
 } from '../../../../components/local';
@@ -24,7 +35,10 @@ import {
   useStartTravelerConversation,
 } from '../../../../hooks/useLocal';
 import { normalizeApiError } from '../../../../utils/error';
-import { BusinessService } from '../../../../types/local.types';
+import type {
+  BookingPriceBreakdown,
+  BusinessService,
+} from '../../../../types/local.types';
 import {
   BusinessHeroGallery,
   BusinessHeaderOverview,
@@ -104,6 +118,160 @@ export default function BusinessDetailScreen() {
   const { data: offers = [] } = useBusinessOffers(id);
   const { data: reviews = [] } = useBusinessReviews(id);
   const { data: summary } = useReviewsSummary(id);
+
+  // Live Pre-Hold Selection State (synced with route params)
+  const parsedGuests = Math.max(1, parseInt(guests || '2', 10) || 2);
+  const [previewGuestCount] = useState<number>(parsedGuests);
+  const [previewUnitsCount] = useState<number>(1);
+
+  const primaryService = useMemo(() => {
+    if (selectedServiceForBooking) return selectedServiceForBooking;
+    if (services.length === 0) return null;
+    return services.reduce((minSvc, svc) => {
+      const minPrice = minSvc.basePriceMinor ?? minSvc.priceMinor ?? 0;
+      const svcPrice = svc.basePriceMinor ?? svc.priceMinor ?? 0;
+      return svcPrice > 0 && (minPrice <= 0 || svcPrice < minPrice)
+        ? svc
+        : minSvc;
+    }, services[0]);
+  }, [selectedServiceForBooking, services]);
+
+  const verticalKind = useMemo<'STAY' | 'TAXI' | 'TOUR' | 'RENTAL'>(() => {
+    const cat = String(
+      primaryService?.serviceType || business?.category || 'hotel',
+    ).toLowerCase();
+    if (['cab', 'taxi', 'transport', 'shuttle'].some(k => cat.includes(k))) {
+      return 'TAXI';
+    }
+    if (
+      ['tour', 'guide', 'activity', 'experience'].some(k => cat.includes(k))
+    ) {
+      return 'TOUR';
+    }
+    if (['rental', 'bike', 'car_rental'].some(k => cat.includes(k))) {
+      return 'RENTAL';
+    }
+    return 'STAY';
+  }, [primaryService?.serviceType, business?.category]);
+
+  const selectionSummary = useMemo(() => {
+    const parsedIn = checkIn
+      ? new Date(checkIn)
+      : new Date(Date.now() + 86400000);
+    const parsedOut = checkOut
+      ? new Date(checkOut)
+      : new Date(parsedIn.getTime() + 86400000);
+    const validIn = !Number.isNaN(parsedIn.getTime())
+      ? parsedIn
+      : new Date(Date.now() + 86400000);
+    const validOut =
+      !Number.isNaN(parsedOut.getTime()) && parsedOut > validIn
+        ? parsedOut
+        : new Date(validIn.getTime() + 86400000);
+
+    const diffNights = Math.max(
+      1,
+      Math.round((validOut.getTime() - validIn.getTime()) / 86400000),
+    );
+    const durationCount =
+      verticalKind === 'STAY' || verticalKind === 'RENTAL' ? diffNights : 1;
+
+    const dateLabel =
+      verticalKind === 'STAY' || verticalKind === 'RENTAL'
+        ? `${format(validIn, 'MMM d')} – ${format(validOut, 'MMM d')}`
+        : format(validIn, 'EEE, MMM d');
+
+    const unitNoun =
+      verticalKind === 'TAXI'
+        ? previewUnitsCount === 1
+          ? 'Vehicle'
+          : 'Vehicles'
+        : verticalKind === 'TOUR'
+          ? previewUnitsCount === 1
+            ? 'Slot'
+            : 'Slots'
+          : previewUnitsCount === 1
+            ? 'Room'
+            : 'Rooms';
+
+    const guestNoun =
+      verticalKind === 'TAXI'
+        ? previewGuestCount === 1
+          ? 'Passenger'
+          : 'Passengers'
+        : previewGuestCount === 1
+          ? 'Guest'
+          : 'Guests';
+
+    return {
+      dateLabel,
+      durationCount,
+      guestsUnitsLabel: `${previewGuestCount} ${guestNoun}, ${previewUnitsCount} ${unitNoun}`,
+      durationLabel:
+        verticalKind === 'TAXI'
+          ? 'trip'
+          : verticalKind === 'TOUR'
+            ? 'slot'
+            : durationCount === 1
+              ? 'night'
+              : 'nights',
+      unitLabel:
+        verticalKind === 'TAXI'
+          ? 'vehicle'
+          : verticalKind === 'TOUR'
+            ? 'slot'
+            : 'room',
+    };
+  }, [checkIn, checkOut, previewGuestCount, previewUnitsCount, verticalKind]);
+
+  const startingPriceMinor = useMemo(() => {
+    if (services.length > 0) {
+      return Math.min(
+        ...services.map(
+          s => s.basePriceMinor ?? s.priceMinor ?? business?.priceMinor ?? 0,
+        ),
+      );
+    }
+    return business?.priceMinor ?? 0;
+  }, [services, business?.priceMinor]);
+
+  const previewBreakdown = useMemo<BookingPriceBreakdown>(() => {
+    const unitPriceMinor =
+      primaryService?.basePriceMinor ??
+      primaryService?.priceMinor ??
+      startingPriceMinor ??
+      0;
+    const subtotalMinor =
+      unitPriceMinor * previewUnitsCount * selectionSummary.durationCount;
+    const taxRate =
+      typeof (primaryService as any)?.taxRatePercent === 'number'
+        ? (primaryService as any).taxRatePercent
+        : 12;
+    const taxMinor = Math.round((subtotalMinor * taxRate) / 100);
+    const totalMinor = subtotalMinor + taxMinor;
+
+    return {
+      unitPriceMinor,
+      unitLabel: selectionSummary.unitLabel,
+      unitsCount: previewUnitsCount,
+      durationCount: selectionSummary.durationCount,
+      durationLabel: selectionSummary.durationLabel,
+      subtotalMinor,
+      taxMinor,
+      discountMinor: 0,
+      platformFeeMinor: 0,
+      convenienceFeeMinor: 0,
+      totalMinor,
+      travelerPaysMinor: totalMinor,
+      currency: primaryService?.currency || business?.currency || 'INR',
+    };
+  }, [
+    primaryService,
+    startingPriceMinor,
+    previewUnitsCount,
+    selectionSummary,
+    business?.currency,
+  ]);
 
   if (isLoadingBusiness || !business) {
     return <GlobalLoader message="Loading business details..." />;
@@ -210,15 +378,12 @@ export default function BusinessDetailScreen() {
     setBookingModalVisible(true);
   };
 
-  // Starting price calculation
-  const startingPriceMinor =
-    services.length > 0
-      ? Math.min(
-          ...services.map(
-            s => s.basePriceMinor ?? s.priceMinor ?? business.priceMinor ?? 0,
-          ),
-        )
-      : business.priceMinor;
+  const trustBadges = [
+    { icon: 'shield', label: '₹0 Hidden Fees' },
+    { icon: 'clock', label: 'Flexible Cancel' },
+    { icon: 'lock', label: 'Escrow Protected' },
+    { icon: 'pie-chart', label: '1-Tap TripSplit' },
+  ];
 
   return (
     <View
@@ -256,6 +421,128 @@ export default function BusinessDetailScreen() {
         <BusinessHighlightsStrip business={business} />
 
         <View style={styles.mainContentPadding}>
+          {/* 3B. Inline Selection Rows */}
+          <View
+            style={[
+              styles.selectionCard,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.selectionRow,
+                { borderBottomColor: theme.colors.border },
+              ]}
+            >
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={[
+                    styles.selectionTitle,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  {verticalKind === 'TAXI'
+                    ? 'Trip Date & Route'
+                    : verticalKind === 'TOUR'
+                      ? 'Activity Date & Slot'
+                      : 'Selected Dates'}
+                </Text>
+                <View style={styles.selectionValueRow}>
+                  <AppIcon
+                    name="calendar"
+                    size={15}
+                    color={theme.colors.primary}
+                  />
+                  <Text
+                    style={[
+                      styles.selectionValue,
+                      tabularNumbersStyle ?? undefined,
+                      { color: theme.colors.textPrimary },
+                    ]}
+                  >
+                    {selectionSummary.dateLabel}
+                  </Text>
+                </View>
+              </View>
+              <TouchableOpacity
+                onPress={() => {
+                  haptics.selection();
+                  handleRequestGeneralBooking();
+                }}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Edit dates"
+              >
+                <Text
+                  style={[styles.editLink, { color: theme.colors.primary }]}
+                >
+                  Edit
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={[styles.selectionRow, { borderBottomWidth: 0 }]}>
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={[
+                    styles.selectionTitle,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  {verticalKind === 'TAXI'
+                    ? 'Passengers & Vehicles'
+                    : verticalKind === 'TOUR'
+                      ? 'Travelers'
+                      : 'Guests & Rooms'}
+                </Text>
+                <View style={styles.selectionValueRow}>
+                  <AppIcon
+                    name="users"
+                    size={15}
+                    color={theme.colors.primary}
+                  />
+                  <Text
+                    style={[
+                      styles.selectionValue,
+                      tabularNumbersStyle ?? undefined,
+                      { color: theme.colors.textPrimary },
+                    ]}
+                  >
+                    {selectionSummary.guestsUnitsLabel}
+                  </Text>
+                </View>
+              </View>
+              <TouchableOpacity
+                onPress={() => {
+                  haptics.selection();
+                  handleRequestGeneralBooking();
+                }}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Edit guests and units"
+              >
+                <Text
+                  style={[styles.editLink, { color: theme.colors.primary }]}
+                >
+                  Edit
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* 3C. Expandable Pre-Hold Price Details Accordion */}
+          {previewBreakdown.subtotalMinor > 0 ? (
+            <View style={styles.accordionWrap}>
+              <PriceDetailsAccordion
+                breakdown={previewBreakdown}
+                defaultExpanded
+              />
+            </View>
+          ) : null}
+
           {/* 4. Deals & Offers */}
           <BusinessOffersSection offers={offers} />
 
@@ -307,13 +594,55 @@ export default function BusinessDetailScreen() {
               setReviewModalVisible(true);
             }}
           />
+
+          {/* 4-Badge Trust Footer */}
+          <View
+            style={[
+              styles.trustFooter,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            {trustBadges.map(badge => (
+              <View key={badge.label} style={styles.trustBadge}>
+                <View
+                  style={[
+                    styles.trustIconBox,
+                    { backgroundColor: theme.colors.surfaceMuted },
+                  ]}
+                >
+                  <AppIcon
+                    name={badge.icon}
+                    size={16}
+                    color={theme.colors.primary}
+                  />
+                </View>
+                <Text
+                  style={[
+                    styles.trustLabel,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                  numberOfLines={2}
+                >
+                  {badge.label}
+                </Text>
+              </View>
+            ))}
+          </View>
         </View>
       </ScrollView>
 
       {/* 9. Floating Luxury Concierge & Reservation Bar */}
       <BusinessBottomBar
         insetsBottom={insets.bottom}
-        startingPriceMinor={startingPriceMinor}
+        startingPriceMinor={
+          previewBreakdown.totalMinor > 0
+            ? previewBreakdown.totalMinor
+            : startingPriceMinor
+        }
+        currency={previewBreakdown.currency || business.currency || 'INR'}
         isOwnListing={isOwnListing}
         isPreviewAsCustomer={isPreviewAsCustomer}
         onCall={handleCall}
@@ -408,5 +737,69 @@ const styles = StyleSheet.create({
   galleryImage: {
     width: '100%',
     height: '100%',
+  },
+  selectionCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    marginBottom: 12,
+  },
+  selectionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+  },
+  selectionTitle: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  selectionValueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  selectionValue: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  editLink: {
+    fontSize: 13,
+    fontWeight: '700',
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+  },
+  accordionWrap: {
+    marginBottom: 14,
+  },
+  trustFooter: {
+    marginTop: 22,
+    borderRadius: 20,
+    borderWidth: 1,
+    paddingVertical: 14,
+    paddingHorizontal: 10,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  trustBadge: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 6,
+  },
+  trustIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  trustLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    textAlign: 'center',
+    lineHeight: 14,
   },
 });

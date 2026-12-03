@@ -10,6 +10,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../providers/ThemeProvider';
 import { useAuthStore } from '../../../stores/auth.store';
+import { getRegionMeta, useRegionStore } from '../../../stores/region.store';
 import { useVendorDashboard, useVendorSession } from '../../../hooks/useLocal';
 import { BusinessShellHeader } from '../../../components/navigation/BusinessShellHeader';
 import {
@@ -34,6 +35,7 @@ export default function BusinessHomeTabScreen() {
   const insets = useSafeAreaInsets();
   const user = useAuthStore(s => s.user);
   const firstName = user?.displayName?.split(' ')[0] || 'Partner';
+  const regionMeta = getRegionMeta(useRegionStore(s => s.regionCode));
 
   const {
     data: sessionData,
@@ -187,12 +189,10 @@ export default function BusinessHomeTabScreen() {
               <StatCard
                 title="Month Earnings"
                 amount={monthEarningsMajor}
-                currency="INR"
+                currency={regionMeta.currency}
                 subtitle="Confirmed & completed"
                 icon="wallet"
-                onPress={() =>
-                  router.navigate('/(app)/(business-tabs)/bookings' as any)
-                }
+                onPress={() => router.navigate('/(app)/vendor/payouts' as any)}
               />
               <StatCard
                 title="Avg Rating"
@@ -280,6 +280,26 @@ export default function BusinessHomeTabScreen() {
                 variant="under_review"
                 label={`${dashboard?.underReviewCount ?? 0} Under Review`}
               />
+            </View>
+
+            <View style={styles.sectionBlock}>
+              <Card variant="outlined" padding={14}>
+                <ChecklistRow
+                  label="Payouts, Escrow & GST Wallet"
+                  subtitle="Configure Razorpay Route / Stripe Connect & withdraw available funds"
+                  actionLabel="Open"
+                  onPress={() => router.push('/(app)/vendor/payouts' as any)}
+                  showDivider
+                />
+                <ChecklistRow
+                  label="Brand & Organization Portfolio"
+                  subtitle="Edit parent operator brand details & view reliability score"
+                  actionLabel="Manage"
+                  onPress={() =>
+                    router.push('/(app)/vendor/organization' as any)
+                  }
+                />
+              </Card>
             </View>
           </>
         )}

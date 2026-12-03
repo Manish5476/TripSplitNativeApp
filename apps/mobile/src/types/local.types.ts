@@ -379,11 +379,22 @@ export interface BookingCheckoutResult {
     status: string;
   };
   reservation?: Reservation | null;
+  provider?: 'razorpay' | 'stripe' | 'mock' | string;
   orderId?: string | null;
   transferId?: string | null;
+  clientSecret?: string | null;
+  transferGroup?: string | null;
   keyId?: string;
   amountMinor?: number;
   currency?: string;
+  fxSnapshot?: {
+    bookingCurrency: string;
+    settlementCurrency: string;
+    fxRate: number;
+    fxQuoteId: string;
+    fxLockedAt: string;
+    settlementHostReceivesMinor: number;
+  } | null;
   paymentMode: 'ONLINE_ESCROW' | 'PAY_AT_HOST';
   requiresGatewayCheckout: boolean;
   deduplicated?: boolean;

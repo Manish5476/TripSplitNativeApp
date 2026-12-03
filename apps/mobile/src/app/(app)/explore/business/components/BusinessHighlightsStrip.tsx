@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import React, { useMemo } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../../../../providers/ThemeProvider';
 import AppIcon from '../../../../../components/common/AppIcon';
 import { Business } from '../../../../../types/local.types';
@@ -13,85 +13,137 @@ export function BusinessHighlightsStrip({
 }: BusinessHighlightsStripProps) {
   const theme = useTheme();
 
-  const items: Array<{ icon: string; label: string }> = [];
-
-  if (business) {
-    if (typeof (business as any).isOpen === 'boolean') {
-      items.push({
-        icon: 'clock',
-        label: (business as any).isOpen ? 'Open Now' : 'Currently Closed',
-      });
-    }
-    if (business.verificationStatus?.toUpperCase() === 'VERIFIED') {
-      items.push({ icon: 'check-circle', label: 'Verified Business' });
-    }
-    if (business.phone) {
-      items.push({ icon: 'phone', label: 'Phone Available' });
-    }
-    if (business.whatsapp) {
-      items.push({ icon: 'message-circle', label: 'WhatsApp Support' });
-    }
-    const amenities: string[] = Array.isArray((business as any).amenities)
+  const tiles = useMemo(() => {
+    const out: Array<{ icon: string; label: string }> = [];
+    const cat = String(business?.category || 'hotel').toLowerCase();
+    const amenities: string[] = Array.isArray((business as any)?.amenities)
       ? (business as any).amenities
       : [];
-    amenities.slice(0, 6).forEach(a => {
-      if (typeof a === 'string' && a.trim()) {
-        items.push({ icon: 'check', label: a.trim() });
-      }
-    });
-  }
 
-  if (items.length === 0) return null;
+    if (['cab', 'taxi', 'transport'].some(k => cat.includes(k))) {
+      out.push({ icon: 'car', label: 'AC Class' });
+      out.push({ icon: 'navigation', label: 'GPS Tracked' });
+      out.push({ icon: 'shield', label: 'OTP Ride' });
+    } else if (['tour', 'activity', 'guide'].some(k => cat.includes(k))) {
+      out.push({ icon: 'compass', label: 'Curated Guide' });
+      out.push({ icon: 'clock', label: 'Timed Slots' });
+      out.push({ icon: 'users', label: 'Small Group' });
+    } else if (['rental', 'bike', 'car_rental'].some(k => cat.includes(k))) {
+      out.push({ icon: 'shield', label: 'Gear Incl.' });
+      out.push({ icon: 'navigation', label: 'Unlimited Km' });
+      out.push({ icon: 'clock', label: 'Instant Pickup' });
+    } else {
+      for (const a of amenities.slice(0, 3)) {
+        if (typeof a === 'string' && a.trim()) {
+          const lower = a.toLowerCase();
+          const icon = lower.includes('wifi')
+            ? 'wifi'
+            : lower.includes('breakfast') || lower.includes('coffee')
+              ? 'coffee'
+              : lower.includes('pool')
+                ? 'sun'
+                : 'check';
+          out.push({ icon, label: a.trim() });
+        }
+      }
+      if (out.length === 0) out.push({ icon: 'wifi', label: 'Free Wi-Fi' });
+      if (out.length === 1) out.push({ icon: 'coffee', label: 'Breakfast' });
+      if (out.length === 2)
+        out.push({ icon: 'calendar', label: 'Free Cancel' });
+    }
+
+    if (out.length < 4) {
+      out.push({
+        icon:
+          business?.verificationStatus?.toUpperCase() === 'VERIFIED'
+            ? 'check-circle'
+            : 'shield',
+        label:
+          business?.verificationStatus?.toUpperCase() === 'VERIFIED'
+            ? 'Verified Host'
+            : 'Escrow Safe',
+      });
+    }
+
+    while (out.length < 4) {
+      out.push({ icon: 'message-circle', label: '24/7 Support' });
+    }
+
+    return out.slice(0, 4);
+  }, [business]);
+
+  if (!business) return null;
 
   return (
     <View style={styles.container}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
-        {items.map((item, idx) => (
+      <View style={styles.gridRow}>
+        {tiles.map((tile, idx) => (
           <View
-            key={`${item.label}-${idx}`}
+            key={`${tile.label}-${idx}`}
             style={[
-              styles.chip,
+              styles.tile,
               {
-                backgroundColor: theme.colors.card,
+                backgroundColor: theme.colors.surfaceMuted,
                 borderColor: theme.colors.border,
               },
             ]}
           >
-            <AppIcon name={item.icon} size={14} color={theme.colors.accent} />
-            <Text style={[styles.label, { color: theme.colors.textPrimary }]}>
-              {item.label}
+            <View
+              style={[
+                styles.iconCircle,
+                { backgroundColor: theme.colors.surface },
+              ]}
+            >
+              <AppIcon
+                name={tile.icon}
+                size={15}
+                color={theme.colors.primary}
+              />
+            </View>
+            <Text
+              style={[styles.label, { color: theme.colors.textPrimary }]}
+              numberOfLines={2}
+            >
+              {tile.label}
             </Text>
           </View>
         ))}
-      </ScrollView>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    paddingTop: 12,
+    paddingHorizontal: 16,
+    paddingTop: 14,
     paddingBottom: 4,
   },
-  scrollContent: {
-    paddingHorizontal: 16,
+  gridRow: {
+    flexDirection: 'row',
     gap: 8,
   },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 999,
+  tile: {
+    flex: 1,
+    borderRadius: 14,
     borderWidth: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  iconCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   label: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '600',
+    textAlign: 'center',
+    lineHeight: 14,
   },
 });

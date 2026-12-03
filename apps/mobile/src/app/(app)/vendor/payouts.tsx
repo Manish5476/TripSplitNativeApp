@@ -8,9 +8,12 @@ import {
   ActivityIndicator,
   RefreshControl,
   StyleSheet,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BusinessThemeScope } from '@tripsplit/design-system';
 import { useTheme } from '../../../providers/ThemeProvider';
 import {
   useCreateVendorPayoutBatch,
@@ -31,7 +34,11 @@ import {
 } from '../../../components/ui';
 import AppIcon from '../../../components/common/AppIcon';
 import { appAlert } from '../../../utils/dialog';
-import { formatAmount, formatDate } from '../../../utils/formatters';
+import {
+  formatAmount,
+  formatDate,
+  minorStringToMajor,
+} from '../../../utils/formatters';
 import { normalizeApiError } from '../../../utils/error';
 import {
   extractZodFieldErrors,
@@ -44,16 +51,7 @@ import {
   VendorWalletLedgerEntry,
 } from '../../../types/local.types';
 
-/** Converts a stringified minor-unit BigInt (paise/cents) into major currency units cleanly. */
-export function minorStringToMajor(val?: string | number | null): number {
-  if (val === undefined || val === null || val === '') return 0;
-  try {
-    return Number(BigInt(String(val))) / 100;
-  } catch {
-    const parsed = Number(val);
-    return Number.isNaN(parsed) ? 0 : parsed / 100;
-  }
-}
+export { minorStringToMajor };
 
 const SCHEDULES: Array<{ key: 'daily' | 'weekly' | 'monthly'; label: string }> =
   [
@@ -63,6 +61,14 @@ const SCHEDULES: Array<{ key: 'daily' | 'weekly' | 'monthly'; label: string }> =
   ];
 
 export default function VendorPayoutsScreen() {
+  return (
+    <BusinessThemeScope>
+      <VendorPayoutsInner />
+    </BusinessThemeScope>
+  );
+}
+
+function VendorPayoutsInner() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const {
@@ -102,6 +108,7 @@ export default function VendorPayoutsScreen() {
   const [bankName, setBankName] = useState('');
   const [accountNumber, setAccountNumber] = useState('');
   const [ifscCode, setIfscCode] = useState('');
+  const [razorpayLinkedAccountId, setRazorpayLinkedAccountId] = useState('');
   const [stripeConnectedAccountId, setStripeConnectedAccountId] = useState('');
   const [iban, setIban] = useState('');
   const [swiftCode, setSwiftCode] = useState('');
@@ -118,6 +125,7 @@ export default function VendorPayoutsScreen() {
     setUpiId(existing.upiId || '');
     setBankName(existing.bankName || '');
     setIfscCode(existing.ifscCode || '');
+    setRazorpayLinkedAccountId(existing.razorpayLinkedAccountId || '');
     setStripeConnectedAccountId(existing.stripeConnectedAccountId || '');
     setSwiftCode(existing.swiftCode || '');
     setBankCountry(existing.bankCountry || '');
@@ -172,6 +180,7 @@ export default function VendorPayoutsScreen() {
         bankName: bankName.trim() || undefined,
         accountNumber: accountNumber.trim() || undefined,
         ifscCode: ifscCode.trim() ? ifscCode.trim().toUpperCase() : undefined,
+        razorpayLinkedAccountId: razorpayLinkedAccountId.trim() || undefined,
         stripeConnectedAccountId: stripeConnectedAccountId.trim() || undefined,
         iban: iban.trim() ? iban.replace(/\s+/g, '').toUpperCase() : undefined,
         swiftCode: swiftCode.trim()
@@ -205,7 +214,10 @@ export default function VendorPayoutsScreen() {
   ];
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+    <KeyboardAvoidingView
+      style={[styles.screen, { backgroundColor: theme.colors.background }]}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
       {/* Header */}
       <View
         style={[
@@ -323,7 +335,7 @@ export default function VendorPayoutsScreen() {
               icon="check-circle"
               title="Completed Payouts"
               amount={formatAmount(
-                summary?.completedEarningsMinor ?? 0,
+                minorStringToMajor(summary?.completedEarningsMinor ?? 0),
                 currency,
               )}
               subtitle={`${summary?.completedCount ?? 0} settled booking(s)`}
@@ -333,7 +345,7 @@ export default function VendorPayoutsScreen() {
               icon="calendar"
               title="Upcoming Confirmed"
               amount={formatAmount(
-                summary?.upcomingConfirmedMinor ?? 0,
+                minorStringToMajor(summary?.upcomingConfirmedMinor ?? 0),
                 currency,
               )}
               subtitle={`${summary?.upcomingCount ?? 0} active stay(s)`}
@@ -496,6 +508,22 @@ export default function VendorPayoutsScreen() {
                   </Text>
                 ) : null}
               </View>
+            </View>
+
+            <View style={styles.fieldGroup}>
+              <Text
+                style={[styles.label, { color: theme.colors.textSecondary }]}
+              >
+                RAZORPAY ROUTE LINKED ACCOUNT ID (IN / INR)
+              </Text>
+              <TextInput
+                style={inputStyle}
+                value={razorpayLinkedAccountId}
+                onChangeText={setRazorpayLinkedAccountId}
+                autoCapitalize="none"
+                placeholder="acc_..."
+                placeholderTextColor={theme.colors.textTertiary}
+              />
             </View>
 
             <View style={styles.fieldGroup}>
@@ -680,7 +708,7 @@ export default function VendorPayoutsScreen() {
           <Card variant="outlined" padding={16}>
             <SectionHeader
               title="Recent Booking Ledger"
-              subtitle={`${formatAmount(summary?.monthEarningsMinor ?? 0, currency)} recorded this month`}
+              subtitle={`${formatAmount(minorStringToMajor(summary?.monthEarningsMinor ?? 0), currency)} recorded this month`}
             />
 
             {settlements.length === 0 ? (
@@ -739,7 +767,10 @@ export default function VendorPayoutsScreen() {
                           { color: theme.colors.textPrimary },
                         ]}
                       >
-                        {formatAmount(item.priceSnapshotMinor, item.currency)}
+                        {formatAmount(
+                          minorStringToMajor(item.priceSnapshotMinor),
+                          item.currency,
+                        )}
                       </Text>
                       <StatusChip
                         variant={isCompleted ? 'verified' : 'under_review'}
@@ -889,7 +920,7 @@ export default function VendorPayoutsScreen() {
           ) : null}
         </ScrollView>
       )}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

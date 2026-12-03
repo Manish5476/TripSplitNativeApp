@@ -873,14 +873,26 @@ export function useVendorBusinessController(id?: string) {
   };
 
   // ── Verification Request ──
-  const handleRequestVerification = async () => {
+  const [isKycModalOpen, setIsKycModalOpen] = useState(false);
+
+  const handleRequestVerification = async (
+    documents: Array<{
+      documentType: string;
+      documentUrl: string;
+      expiresAt?: string;
+    }> = [],
+  ) => {
     if (!id) return;
     try {
-      await requestVerificationMutation.mutateAsync({ businessId: id });
+      await requestVerificationMutation.mutateAsync({
+        businessId: id,
+        documents,
+      });
+      setIsKycModalOpen(false);
       refetchBusiness();
       appAlert(
         'Verification Submitted',
-        'Your business verification request has been submitted for admin review.',
+        'Your KYC documents and verification request have been submitted for admin review.',
       );
     } catch (err: any) {
       appAlert(
@@ -923,6 +935,8 @@ export function useVendorBusinessController(id?: string) {
     handleToggleOpen,
     handleToggleBusinessActive,
     isUpdatingBusiness: updateBusinessMutation.isPending,
+    isKycModalOpen,
+    setIsKycModalOpen,
     // Quick Cover
     isUploadingQuickCover,
     coverUploadError,

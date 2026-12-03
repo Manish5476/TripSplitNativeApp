@@ -114,6 +114,17 @@ export const localDiscoverApi = {
         : undefined,
     ),
 
+  notifySandboxPaymentWebhook: (
+    provider: 'razorpay' | 'stripe',
+    payload: Record<string, any>,
+  ) =>
+    apiClient.post<{ success: boolean; data?: any }>(
+      provider === 'stripe'
+        ? '/discover/payments/webhook/stripe'
+        : '/discover/payments/webhook',
+      payload,
+    ),
+
   getBusinessServices: (id: string) =>
     apiClient.get<{ success: boolean; data: BusinessService[] }>(
       `/discover/businesses/${id}/services`,

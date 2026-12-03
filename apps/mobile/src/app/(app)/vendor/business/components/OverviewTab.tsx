@@ -445,16 +445,16 @@ export function OverviewTab({
               disabled={isRequestingVerification}
               style={[
                 styles.verifyBtn,
-                { backgroundColor: theme.colors.primary },
+                { backgroundColor: theme.colors.businessAccent },
               ]}
             >
               <Text
                 style={[
                   styles.verifyBtnText,
-                  { color: theme.colors.textInverse },
+                  { color: theme.colors.businessAccentOn },
                 ]}
               >
-                {isRequestingVerification ? 'Submitting...' : 'Submit Review'}
+                {isRequestingVerification ? 'Submitting...' : 'Upload KYC'}
               </Text>
             </TouchableOpacity>
           </View>

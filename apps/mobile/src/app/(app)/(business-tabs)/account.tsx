@@ -1,14 +1,20 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, ScrollView, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../providers/ThemeProvider';
 import { useThemeStore } from '../../../stores/theme.store';
 import { useAuthStore } from '../../../stores/auth.store';
-import { useVendorPayouts, useVendorSession } from '../../../hooks/useLocal';
+import { getRegionMeta, useRegionStore } from '../../../stores/region.store';
+import {
+  useVendorOrganization,
+  useVendorPayouts,
+  useVendorSession,
+} from '../../../hooks/useLocal';
 import { BusinessShellHeader } from '../../../components/navigation/BusinessShellHeader';
 import { ModeSwitch } from '../../../components/navigation/ModeSwitch';
 import { useModeFlip } from '../../../components/navigation/ModeSwitchContext';
+import { RegionSwitcherModal } from '../../../components/local/RegionSwitcherModal';
 import { VendorProfileCard } from '../vendor/components/VendorProfileCard';
 import { Card, ChecklistRow, SectionHeader } from '../../../components/ui';
 import { showConfirmDialog } from '../../../utils/dialog';
@@ -24,19 +30,25 @@ export default function BusinessAccountTabScreen() {
 
   const { data: sessionData, refetch: refetchSession } = useVendorSession();
   const { data: payoutsData } = useVendorPayouts();
+  const { data: orgData } = useVendorOrganization();
+  const [showRegionModal, setShowRegionModal] = useState(false);
+  const activeRegionCode = useRegionStore(s => s.regionCode);
+  const regionMeta = getRegionMeta(activeRegionCode);
   const profile = sessionData?.vendor;
   const payoutAccount = payoutsData?.payoutAccount;
   const payoutSummary = payoutsData?.summary;
 
   const payoutSubtitle = payoutAccount?.upiId
     ? `UPI: ${payoutAccount.upiId} · ${payoutAccount.payoutSchedule}`
-    : payoutAccount?.accountNumberLast4
-      ? `Bank ****${payoutAccount.accountNumberLast4} · ${payoutAccount.payoutSchedule}`
-      : 'Configure bank & UPI payout settlement schedule';
+    : payoutAccount?.stripeConnectedAccountId
+      ? `Stripe ${payoutAccount.stripeConnectedAccountId} · ${payoutAccount.payoutCurrency || 'USD'}`
+      : payoutAccount?.accountNumberLast4
+        ? `Bank ****${payoutAccount.accountNumberLast4} · ${payoutAccount.payoutSchedule}`
+        : 'Configure bank, UPI, Razorpay Route & Stripe payouts';
 
   const earningsSubtitle = payoutSummary
-    ? `${formatAmount(payoutSummary.completedEarningsMinor ?? 0, payoutSummary.currency || 'INR')} completed · ${formatAmount(payoutSummary.upcomingConfirmedMinor ?? 0, payoutSummary.currency || 'INR')} upcoming`
-    : 'View booking earnings and notifications';
+    ? `${formatAmount(Math.round((payoutSummary.completedEarningsMinor ?? 0) / 100), payoutSummary.currency || regionMeta.currency)} completed · ${formatAmount(Math.round((payoutSummary.upcomingConfirmedMinor ?? 0) / 100), payoutSummary.currency || regionMeta.currency)} upcoming`
+    : 'View booking earnings and wallet ledger';
 
   const handleToggleAppearance = () => {
     setMode(theme.isDark ? 'light' : 'dark');
@@ -101,6 +113,18 @@ export default function BusinessAccountTabScreen() {
             showDivider
           />
           <ChecklistRow
+            completed={Boolean(orgData?.displayName)}
+            label="Brand & Organization"
+            subtitle={
+              orgData?.displayName
+                ? `${orgData.displayName} · /org/${orgData.slug}`
+                : 'Manage parent operator profile, slug & portfolio'
+            }
+            actionLabel="Manage"
+            onPress={() => router.push('/(app)/vendor/organization' as any)}
+            showDivider
+          />
+          <ChecklistRow
             completed={Boolean(payoutAccount)}
             label="Payouts & Settlement"
             subtitle={payoutSubtitle}
@@ -114,6 +138,14 @@ export default function BusinessAccountTabScreen() {
             subtitle={earningsSubtitle}
             actionLabel="View"
             onPress={() => router.push('/(app)/vendor/payouts' as any)}
+            showDivider
+          />
+          <ChecklistRow
+            completed
+            label="Marketplace Region"
+            subtitle={`${regionMeta.flag} ${regionMeta.label} (${regionMeta.code} · ${regionMeta.currency})`}
+            actionLabel="Change"
+            onPress={() => setShowRegionModal(true)}
             showDivider
           />
           <ChecklistRow
@@ -137,6 +169,11 @@ export default function BusinessAccountTabScreen() {
           />
         </Card>
       </ScrollView>
+
+      <RegionSwitcherModal
+        visible={showRegionModal}
+        onClose={() => setShowRegionModal(false)}
+      />
     </View>
   );
 }

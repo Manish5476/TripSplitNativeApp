@@ -34,6 +34,7 @@ import {
   AddPhotoModal,
   CreateOfferModal,
   ReplyReviewModal,
+  KycVerificationModal,
 } from './components';
 
 export default function VendorBusinessManageScreen() {
@@ -226,7 +227,7 @@ function VendorBusinessManageInner() {
                 coverUploadError={c.coverUploadError}
                 onQuickChangeCover={() => c.handleQuickChangeCover(false)}
                 onOpenEditProfile={() => c.setActiveTab('PROFILE')}
-                onRequestVerification={c.handleRequestVerification}
+                onRequestVerification={() => c.setIsKycModalOpen(true)}
                 isRequestingVerification={c.isRequestingVerification}
                 onNavigateTab={c.setActiveTab}
                 onAddService={() => c.setIsAddServiceModalOpen(true)}
@@ -299,7 +300,7 @@ function VendorBusinessManageInner() {
                 isOpen={c.isOpen}
                 onToggleOpen={val => c.handleToggleOpen(val)}
                 onToggleBusinessActive={c.handleToggleBusinessActive}
-                onRequestVerification={c.handleRequestVerification}
+                onRequestVerification={() => c.setIsKycModalOpen(true)}
                 isUpdating={c.isUpdatingBusiness || c.isTogglingOpen}
                 isRequestingVerification={c.isRequestingVerification}
               />
@@ -404,6 +405,15 @@ function VendorBusinessManageInner() {
           setReplyText={c.setReplyText}
           onSubmit={c.handleSubmitReply}
           loading={c.isSubmittingReply}
+        />
+
+        <KycVerificationModal
+          visible={c.isKycModalOpen}
+          businessName={c.business.businessName}
+          category={c.business.category}
+          onClose={() => c.setIsKycModalOpen(false)}
+          onSubmit={docs => c.handleRequestVerification(docs)}
+          isSubmitting={c.isRequestingVerification}
         />
       </View>
     </View>

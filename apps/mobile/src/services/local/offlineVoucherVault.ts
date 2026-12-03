@@ -1,7 +1,23 @@
 import { MMKVStorage } from '../../core/storage/MMKVStorage';
-import { BookingRequest, Reservation } from '../../types/local.types';
+import type {
+  BookingRequest,
+  FulfillmentPayload,
+  Reservation,
+} from '../../types/local.types';
 
 export interface CachedReservation extends Reservation {
+  _isOfflineCached?: boolean;
+  _cachedAt?: string;
+  fulfillmentPayload?: FulfillmentPayload | null;
+  businessCategory?: string;
+  guestCount?: number;
+  unitsCount?: number;
+  travelerHash?: string;
+  checkInDate?: string;
+  checkOutDate?: string;
+}
+
+export interface CachedBookingRequest extends BookingRequest {
   _isOfflineCached?: boolean;
   _cachedAt?: string;
 }
@@ -46,7 +62,7 @@ class OfflineVoucherVault {
   /**
    * Persists a confirmed reservation / check-in voucher to the device's encrypted MMKV storage.
    */
-  public saveVoucher(reservation: Reservation): void {
+  public saveVoucher(reservation: CachedReservation): void {
     if (!reservation || !reservation.id) return;
 
     try {
@@ -157,8 +173,8 @@ class OfflineVoucherVault {
   }
 
   /**
-   * Caches the user's booking requests list. If any request contains an accepted reservation,
-   * automatically caches that reservation voucher into the vault as well.
+   * Caches the user's booking requests list. If any request contains an accepted reservation
+   * or fulfillmentPayload (vaultPin / rideStartOtp / WK reference), automatically caches it offline.
    */
   public saveBookings(bookings: BookingRequest[]): void {
     if (!Array.isArray(bookings)) return;
@@ -166,16 +182,76 @@ class OfflineVoucherVault {
     try {
       MMKVStorage.setObject(VAULT_KEYS.BOOKINGS_LIST, bookings);
 
-      // Automatically populate reservation vault for any confirmed reservations
       for (const booking of bookings) {
-        if (booking.reservation) {
-          this.saveVoucher(booking.reservation);
+        const cachedRes = booking.reservation as CachedReservation | undefined;
+        const fulfillmentPayload =
+          booking.fulfillmentPayload ?? cachedRes?.fulfillmentPayload;
+
+        if (cachedRes) {
+          this.saveVoucher(
+            fulfillmentPayload && !cachedRes.fulfillmentPayload
+              ? { ...cachedRes, fulfillmentPayload }
+              : cachedRes,
+          );
+        } else if (
+          booking.id &&
+          (fulfillmentPayload || booking.bookingReference)
+        ) {
+          const status = String(booking.status || '').toUpperCase();
+          if (
+            status === 'CONFIRMED' ||
+            status === 'COMPLETED' ||
+            status === 'ACCEPTED' ||
+            fulfillmentPayload
+          ) {
+            this.saveVoucher({
+              id: booking.id,
+              bookingRequestId: booking.id,
+              bookingReference:
+                booking.bookingReference ||
+                `WK-${booking.id.slice(-6).toUpperCase()}`,
+              businessId: booking.businessId,
+              businessName: booking.businessName,
+              businessCategory: booking.businessCategory,
+              serviceName: booking.serviceName,
+              bookingDate: booking.bookingDate,
+              checkInDate: booking.checkInDate,
+              checkOutDate: booking.checkOutDate,
+              startAt: booking.startAt,
+              endAt: booking.endAt,
+              guestCount: booking.guestCount,
+              unitsCount: booking.unitsCount,
+              travelerHash: booking.travelerHash,
+              status:
+                status === 'COMPLETED'
+                  ? 'COMPLETED'
+                  : status === 'CANCELLED'
+                    ? 'CANCELLED'
+                    : 'CONFIRMED',
+              vendorConfirmedAt: booking.confirmedAt || booking.createdAt,
+              priceSnapshotMinor: booking.priceSnapshotMinor,
+              currency: booking.currency,
+              fulfillmentPayload: fulfillmentPayload ?? undefined,
+              createdAt: booking.createdAt,
+            });
+          }
         }
+
         if (booking.id) {
+          const enriched: CachedBookingRequest = {
+            ...booking,
+            fulfillmentPayload: fulfillmentPayload ?? undefined,
+          };
           MMKVStorage.setObject(
             `${VAULT_KEYS.BOOKING_DETAIL_PREFIX}${booking.id}`,
-            booking,
+            enriched,
           );
+          if (cachedRes?.id) {
+            MMKVStorage.setObject(
+              `${VAULT_KEYS.BOOKING_DETAIL_PREFIX}${cachedRes.id}`,
+              enriched,
+            );
+          }
         }
       }
     } catch (err) {
@@ -198,19 +274,71 @@ class OfflineVoucherVault {
   }
 
   /**
-   * Retrieves offline cached booking request detail by ID.
+   * Retrieves offline cached booking request detail by ID, reservation ID, or booking reference,
+   * hydrating fulfillmentPayload (vaultPin, rideStartOtp, QR ref) from the voucher vault.
    */
-  public getBookingDetail(id?: string): BookingRequest | null {
+  public getBookingDetail(id?: string): CachedBookingRequest | null {
     if (!id) return null;
     try {
-      const direct = MMKVStorage.getObject<BookingRequest>(
+      const cachedVoucher = this.getVoucher(id);
+      const direct = MMKVStorage.getObject<CachedBookingRequest>(
         `${VAULT_KEYS.BOOKING_DETAIL_PREFIX}${id}`,
       );
-      if (direct) return direct;
+      const base =
+        direct ||
+        this.getBookings().find(
+          b =>
+            b.id === id ||
+            b.reservation?.id === id ||
+            b.bookingReference?.toUpperCase() === id.toUpperCase(),
+        ) ||
+        null;
 
-      // Fallback search in bookings list
-      const bookings = this.getBookings();
-      return bookings.find(b => b.id === id || (b as any)._id === id) || null;
+      if (!base && !cachedVoucher) return null;
+
+      if (!base && cachedVoucher) {
+        return {
+          id: cachedVoucher.bookingRequestId || cachedVoucher.id,
+          bookingReference: cachedVoucher.bookingReference || cachedVoucher.id,
+          businessId: cachedVoucher.businessId,
+          businessName: cachedVoucher.businessName,
+          businessCategory: cachedVoucher.businessCategory,
+          serviceId: cachedVoucher.service?.id,
+          serviceName: cachedVoucher.serviceName,
+          bookingDate: cachedVoucher.bookingDate,
+          checkInDate: cachedVoucher.checkInDate,
+          checkOutDate: cachedVoucher.checkOutDate,
+          startAt: cachedVoucher.startAt,
+          endAt: cachedVoucher.endAt,
+          guestCount: cachedVoucher.guestCount,
+          unitsCount: cachedVoucher.unitsCount,
+          travelerHash: cachedVoucher.travelerHash || '',
+          status: cachedVoucher.status,
+          currency: cachedVoucher.currency || 'INR',
+          priceSnapshotMinor: cachedVoucher.priceSnapshotMinor || 0,
+          reservation: cachedVoucher,
+          fulfillmentPayload: cachedVoucher.fulfillmentPayload ?? undefined,
+          createdAt: cachedVoucher.createdAt,
+          _isOfflineCached: true,
+          _cachedAt: cachedVoucher._cachedAt,
+        };
+      }
+
+      if (!base) return null;
+
+      const fulfillmentPayload =
+        base.fulfillmentPayload ??
+        (base.reservation as CachedReservation | undefined)
+          ?.fulfillmentPayload ??
+        cachedVoucher?.fulfillmentPayload;
+
+      return {
+        ...base,
+        reservation: base.reservation ?? cachedVoucher ?? undefined,
+        fulfillmentPayload: fulfillmentPayload ?? undefined,
+        _isOfflineCached: true,
+        _cachedAt: cachedVoucher?._cachedAt ?? new Date().toISOString(),
+      };
     } catch {
       return null;
     }

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../../../providers/ThemeProvider';
 import {
@@ -48,6 +49,7 @@ export function BusinessManageTabs({
 
   const primaryTabs: SegmentedTabItem<VendorManageTabKey>[] = [
     { key: 'OVERVIEW', label: 'Overview' },
+    { key: 'BOOKINGS', label: 'Bookings', count: counts.bookings },
     { key: 'PROFILE', label: 'Profile' },
     { key: 'SERVICES', label: 'Services', count: counts.services },
     { key: 'PHOTOS', label: 'Photos', count: counts.photos },
@@ -63,29 +65,19 @@ export function BusinessManageTabs({
     subtitle: string;
   }> = [
     {
-      key: 'BOOKINGS',
-      label: 'Booking Requests',
-      subtitle: `${counts.bookings ?? 0} pending request(s)`,
-    },
-    {
-      key: 'AVAILABILITY',
-      label: 'Availability & Calendar',
-      subtitle: 'Block dates & set custom seasonal pricing',
-    },
-    {
       key: 'LEADS',
       label: 'Traveler Activity & Leads',
       subtitle: `${counts.leads ?? 0} call, WhatsApp & direction clicks`,
     },
     {
-      key: 'REVIEWS',
-      label: 'Reviews & Replies',
-      subtitle: `${counts.reviews ?? 0} published review(s)`,
+      key: 'AVAILABILITY',
+      label: 'Availability, Pricing & Time Slots',
+      subtitle: 'Block dates, seasonal rates & time-slot seat capacity',
     },
     {
       key: 'SETTINGS',
-      label: 'Business Settings',
-      subtitle: 'Pause business, hours & verification',
+      label: 'Verification & Business Settings',
+      subtitle: 'KYC expiry upload, pause business & operational status',
     },
   ];
 
@@ -137,8 +129,30 @@ export function BusinessManageTabs({
                 setMoreOpen(false);
                 onPreviewAsTraveler();
               }}
+              showDivider
             />
           )}
+
+          <ChecklistRow
+            label="Organization & Brand Profile"
+            subtitle="Edit parent legal entity, slug & linked portfolio"
+            actionLabel="Manage"
+            onPress={() => {
+              setMoreOpen(false);
+              router.push('/(app)/vendor/organization' as any);
+            }}
+            showDivider
+          />
+
+          <ChecklistRow
+            label="Payouts & Wallet Ledger"
+            subtitle="Configure bank/Razorpay/Stripe rails & withdraw funds"
+            actionLabel="Open"
+            onPress={() => {
+              setMoreOpen(false);
+              router.push('/(app)/vendor/payouts' as any);
+            }}
+          />
         </View>
       </BottomSheet>
     </>

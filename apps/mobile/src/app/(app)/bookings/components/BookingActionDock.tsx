@@ -15,6 +15,9 @@ interface BookingActionDockProps {
   onCancelRequest: () => void;
   onDiscoverOther: () => void;
   isVendor?: boolean;
+  canCompletePayment?: boolean;
+  isCheckingOut?: boolean;
+  onCompletePayment?: () => void;
   onAcceptBooking?: () => void;
   onDeclineBooking?: () => void;
   onCompleteBooking?: () => void;
@@ -30,6 +33,9 @@ export function BookingActionDock({
   onCancelRequest,
   onDiscoverOther,
   isVendor = false,
+  canCompletePayment = false,
+  isCheckingOut = false,
+  onCompletePayment,
   onAcceptBooking,
   onDeclineBooking,
   onCompleteBooking,
@@ -292,6 +298,20 @@ export function BookingActionDock({
               </Typography>
             </View>
           </View>
+
+          {/* Complete Online Escrow Payment CTA if awaiting checkout */}
+          {canCompletePayment && onCompletePayment && (
+            <Button
+              title="Complete Online Escrow Payment"
+              variant="primary"
+              size="lg"
+              loading={isCheckingOut}
+              onPress={() => {
+                haptics.medium();
+                onCompletePayment();
+              }}
+            />
+          )}
 
           {/* Cancel Button */}
           <Button

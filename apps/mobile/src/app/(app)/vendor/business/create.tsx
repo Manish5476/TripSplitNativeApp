@@ -25,6 +25,11 @@ import { localVendorApi } from '../../../../services/api/local/vendor.api';
 import { usersApi } from '../../../../services/api/users.api';
 import { ServiceFacilityForm } from '../../../../components/vendor/ServiceFacilityForm';
 import {
+  KycDocumentDraft,
+  KycVerificationModal,
+} from './components/KycVerificationModal';
+import { getRegionMeta, useRegionStore } from '../../../../stores/region.store';
+import {
   Card,
   ChecklistRow,
   RetryErrorState,
@@ -118,6 +123,10 @@ function CreateBusinessWizardInner() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const createBusiness = useCreateVendorBusiness();
+  const activeRegionCode = useRegionStore(s => s.regionCode);
+  const regionMeta = getRegionMeta(activeRegionCode);
+  const [kycDocuments, setKycDocuments] = useState<KycDocumentDraft[]>([]);
+  const [isKycModalOpen, setIsKycModalOpen] = useState(false);
 
   const [draft, setDraft] = useState<OnboardingWizardDraft>(
     () => loadOnboardingWizardDraft() || createEmptyOnboardingDraft(),
@@ -382,7 +391,7 @@ function CreateBusinessWizardInner() {
       serviceType: svcType,
       description: svcDesc || undefined,
       priceMinor: isNaN(priceMinor) ? -1 : priceMinor,
-      currency: 'INR',
+      currency: regionMeta.currency,
       priceUnit: svcUnit || 'per person',
       totalInventory: 1,
       status: 'published',
@@ -390,7 +399,7 @@ function CreateBusinessWizardInner() {
 
     if (!parsed.success || !svcPrice.trim()) {
       const errs = !svcPrice.trim()
-        ? { priceMinor: 'Enter a base price in INR' }
+        ? { priceMinor: `Enter a base price in ${regionMeta.currency}` }
         : extractZodFieldErrors(parsed as any);
       setSvcError(Object.values(errs)[0] || 'Check service details');
       return;
@@ -496,7 +505,7 @@ function CreateBusinessWizardInner() {
             basePriceMinor: Math.round((parseFloat(s.price) || 0) * 100),
             priceUnit: s.priceUnit,
             description: s.description || undefined,
-            currency: 'INR',
+            currency: regionMeta.currency,
             status: 'published',
             attributes: s.attributes,
           });
@@ -507,7 +516,9 @@ function CreateBusinessWizardInner() {
       }
 
       if (newBizId) {
-        await localVendorApi.requestVerification(newBizId, []).catch(() => {});
+        await localVendorApi
+          .requestVerification(newBizId, kycDocuments)
+          .catch(() => {});
       }
 
       clearOnboardingWizardDraft();
@@ -1443,7 +1454,8 @@ function CreateBusinessWizardInner() {
                       { color: theme.colors.textSecondary },
                     ]}
                   >
-                    ₹{s.price} {s.priceUnit} · {s.serviceType}
+                    {regionMeta.symbol}
+                    {s.price} {s.priceUnit} · {s.serviceType}
                   </Text>
                 </View>
                 <Pressable
@@ -1575,7 +1587,7 @@ function CreateBusinessWizardInner() {
                         { color: theme.colors.textSecondary },
                       ]}
                     >
-                      PRICE (INR) *
+                      PRICE ({regionMeta.currency}) *
                     </Text>
                     <TextInput
                       style={inputStyle}
@@ -1738,6 +1750,20 @@ function CreateBusinessWizardInner() {
               }
               actionLabel="Edit"
               onPress={() => updateField('stepIndex', 4)}
+              showDivider
+            />
+            <ChecklistRow
+              completed={kycDocuments.length > 0}
+              label={`KYC & Verification Docs: ${kycDocuments.length}`}
+              subtitle={
+                kycDocuments.length > 0
+                  ? kycDocuments
+                      .map(d => d.documentType.replace(/_/g, ' '))
+                      .join(', ')
+                  : 'Optional now — attach ID/license with expiry date (expiresAt)'
+              }
+              actionLabel={kycDocuments.length > 0 ? 'Update' : 'Attach'}
+              onPress={() => setIsKycModalOpen(true)}
             />
           </Card>
         )}
@@ -1939,6 +1965,20 @@ function CreateBusinessWizardInner() {
           </View>
         </View>
       </Modal>
+
+      <KycVerificationModal
+        visible={isKycModalOpen}
+        businessName={draft.businessName || 'New Business'}
+        category={draft.category || 'business'}
+        onClose={() => setIsKycModalOpen(false)}
+        onSubmit={docs => {
+          setKycDocuments(docs);
+          setIsKycModalOpen(false);
+          showToast.success(
+            `${docs.length} KYC doc(s) attached for submission`,
+          );
+        }}
+      />
     </KeyboardAvoidingView>
   );
 }

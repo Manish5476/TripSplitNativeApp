@@ -90,7 +90,13 @@ export const localVendorApi = {
 
   requestVerification: (
     businessId: string,
-    documents: { documentType: string; documentUrl: string }[] = [],
+    documents: {
+      documentType: string;
+      documentUrl: string;
+      issuedAt?: string;
+      expiresAt?: string;
+      metadataJson?: Record<string, unknown>;
+    }[] = [],
   ) =>
     apiClient.post<{ success: boolean; data: any }>(
       `/vendor/businesses/${businessId}/verification`,

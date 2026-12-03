@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useTheme } from '../../../../providers/ThemeProvider';
 import { Typography } from '../../../../components/ui/Typography';
 import AppIcon from '../../../../components/common/AppIcon';
+import { RegionSwitcherButton } from '../../../../components/local/RegionSwitcherModal';
 import { haptics } from '../../../../utils/haptics';
 
 interface ExploreHeaderProps {
@@ -59,6 +60,7 @@ export function ExploreHeader({
 
         {/* Quick Nav Actions */}
         <View style={styles.actionsRow}>
+          <RegionSwitcherButton compact />
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={() => {

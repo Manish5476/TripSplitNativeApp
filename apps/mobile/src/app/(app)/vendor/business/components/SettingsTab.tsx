@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, Switch, StyleSheet } from 'react-native';
+import { router } from 'expo-router';
 import { useTheme } from '../../../../../providers/ThemeProvider';
 import { Business } from '../../../../../types/local.types';
 import {
@@ -123,15 +124,17 @@ export function SettingsTab({
           <ChecklistRow
             label={
               statusDisplay.isUnderReview
-                ? 'Under review'
-                : 'Submit business for verification'
+                ? 'Update KYC Docs (Under Review)'
+                : 'Attach KYC Documents & Expiry'
             }
             subtitle={
               statusDisplay.isUnderReview
-                ? 'Reviews typically finish within 24-48 hours.'
-                : 'Update your details and request review.'
+                ? 'Reviews finish within 24-48 hours. Upload updated documents or expiresAt if needed.'
+                : 'Attach government ID, license, and expiry date for fast verification.'
             }
-            actionLabel={isRequestingVerification ? 'Submitting...' : 'Submit'}
+            actionLabel={
+              isRequestingVerification ? 'Submitting...' : 'Upload KYC'
+            }
             onPress={
               isRequestingVerification ? undefined : onRequestVerification
             }
@@ -139,16 +142,18 @@ export function SettingsTab({
         )}
       </Card>
 
-      {/* 3. Team Members */}
+      {/* 3. Organization & Team Access */}
       <Card variant="outlined" padding={16}>
         <SectionHeader
-          title="Team Access"
-          subtitle="Permissions scoped per business"
+          title="Organization & Brand"
+          subtitle="Parent legal entity & multi-property portfolio"
         />
         <ChecklistRow
           completed
-          label="Owner Account"
-          subtitle="Full access to bookings, services, photos, and payouts"
+          label="Vendor Organization Profile"
+          subtitle="Manage legal name, public org slug, brand logo & linked listings"
+          actionLabel="Manage"
+          onPress={() => router.push('/(app)/vendor/organization' as any)}
         />
       </Card>
     </View>

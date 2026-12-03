@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { router } from 'expo-router';
+import { tabularNumbersStyle } from '@tripsplit/design-system';
 import { useTheme } from '../../../../../providers/ThemeProvider';
 import { Typography } from '../../../../../components/ui/Typography';
 import AppIcon from '../../../../../components/common/AppIcon';
@@ -52,7 +53,7 @@ export function BusinessHeaderOverview({
       style={[
         styles.container,
         {
-          backgroundColor: theme.colors.background,
+          backgroundColor: theme.colors.surface,
           borderBottomColor: theme.colors.border,
         },
       ]}
@@ -239,6 +240,7 @@ export function BusinessHeaderOverview({
           <Text
             style={[
               styles.ratingScore,
+              tabularNumbersStyle,
               {
                 color:
                   ratingValue > 0
@@ -257,10 +259,11 @@ export function BusinessHeaderOverview({
         <Text
           style={[
             styles.reviewCountText,
-            { color: theme.colors.textSecondary },
+            tabularNumbersStyle,
+            { color: theme.colors.textSecondary, fontWeight: '500' },
           ]}
         >
-          · {reviewCount} {reviewCount === 1 ? 'review' : 'reviews'}
+          ({reviewCount} {reviewCount === 1 ? 'review' : 'reviews'})
         </Text>
       </View>
 
@@ -304,10 +307,14 @@ export function BusinessHeaderOverview({
 
 const styles = StyleSheet.create({
   container: {
+    marginTop: -28,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
     paddingHorizontal: 16,
-    paddingTop: 16,
+    paddingTop: 22,
     paddingBottom: 16,
     borderBottomWidth: 1,
+    zIndex: 10,
   },
   ownerBanner: {
     flexDirection: 'row',

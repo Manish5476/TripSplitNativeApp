@@ -1,0 +1,632 @@
+import React from 'react';
+import { render, fireEvent, waitFor } from '@testing-library/react-native';
+
+jest.mock('../core/storage/MMKVStorage', () => {
+  const store = new Map<string, string>();
+  return {
+    MMKVStorage: {
+      __store: store,
+      getString: jest.fn((k: string) => store.get(k) ?? null),
+      setItem: jest.fn((k: string, v: string) => store.set(k, v)),
+      getObject: jest.fn((k: string) => {
+        const raw = store.get(k);
+        return raw ? JSON.parse(raw) : null;
+      }),
+      setObject: jest.fn((k: string, v: unknown) =>
+        store.set(k, JSON.stringify(v)),
+      ),
+      getNumber: jest.fn((k: string) => {
+        const raw = store.get(k);
+        return raw !== undefined ? Number(raw) : undefined;
+      }),
+      setNumber: jest.fn((k: string, v: number) => store.set(k, String(v))),
+      getBoolean: jest.fn((k: string) => {
+        const raw = store.get(k);
+        return raw !== undefined ? raw === 'true' : undefined;
+      }),
+      setBoolean: jest.fn((k: string, v: boolean) => store.set(k, String(v))),
+      deleteItem: jest.fn((k: string) => store.delete(k)),
+    },
+  };
+});
+
+jest.mock('../components/ui/Typography', () => {
+  const ReactMock = require('react');
+  const { Text } = require('react-native');
+  return {
+    Typography: ({ children, ...rest }: any) =>
+      ReactMock.createElement(Text, rest, children),
+  };
+});
+
+jest.mock('../components/ui/GlassCard', () => {
+  const ReactMock = require('react');
+  const { View } = require('react-native');
+  return {
+    GlassCard: ({ children, style }: any) =>
+      ReactMock.createElement(View, { style }, children),
+  };
+});
+
+jest.mock('../components/ui', () => {
+  const ReactMock = require('react');
+  const { Pressable, Text, View } = require('react-native');
+  return {
+    Card: ({ children }: any) => ReactMock.createElement(View, null, children),
+    EmptyState: ({ title }: any) => ReactMock.createElement(Text, null, title),
+    SectionHeader: ({ title }: any) =>
+      ReactMock.createElement(Text, null, title),
+    StatusChip: ({ label }: any) => ReactMock.createElement(Text, null, label),
+    ChecklistRow: ({ label, title }: any) =>
+      ReactMock.createElement(Text, null, label || title),
+    RetryErrorState: ({ onRetry }: any) =>
+      ReactMock.createElement(
+        Pressable,
+        { onPress: onRetry },
+        ReactMock.createElement(Text, null, 'Retry'),
+      ),
+    Skeleton: () => ReactMock.createElement(View, null),
+    StatCard: ({ label, value }: any) =>
+      ReactMock.createElement(Text, null, `${label}:${value}`),
+    Badge: ({ label }: any) => ReactMock.createElement(Text, null, label),
+  };
+});
+
+jest.mock('react-native-gesture-handler', () => {
+  const ReactMock = require('react');
+  const { View, ScrollView } = require('react-native');
+  return {
+    GestureHandlerRootView: View,
+    ScrollView,
+    PanGestureHandler: View,
+    TapGestureHandler: View,
+    State: {},
+    Directions: {},
+  };
+});
+
+jest.mock('@gorhom/bottom-sheet', () => {
+  const ReactMock = require('react');
+  const { View, ScrollView } = require('react-native');
+  return {
+    __esModule: true,
+    default: View,
+    BottomSheetModal: View,
+    BottomSheetBackdrop: View,
+    BottomSheetScrollView: ScrollView,
+    BottomSheetView: View,
+  };
+});
+
+jest.mock('@tanstack/react-query', () => ({
+  useQueryClient: () => ({
+    invalidateQueries: jest.fn(),
+  }),
+}));
+
+jest.mock('react-native-reanimated', () => {
+  const ReactMock = require('react');
+  const { View, Pressable } = require('react-native');
+  return {
+    __esModule: true,
+    default: {
+      View: ({ children, style, ...rest }: any) =>
+        ReactMock.createElement(View, { style, ...rest }, children),
+      createAnimatedComponent: (Comp: any) => Comp,
+    },
+    useSharedValue: (initial: number) => ({ value: initial }),
+    useAnimatedStyle: (fn: () => any) => fn(),
+    useReducedMotion: () => false,
+    withSpring: (val: number) => val,
+    interpolate: (val: number) => val,
+  };
+});
+
+jest.mock('expo-linear-gradient', () => {
+  const ReactMock = require('react');
+  const { View } = require('react-native');
+  return {
+    LinearGradient: ({ children, style }: any) =>
+      ReactMock.createElement(View, { style }, children),
+  };
+});
+
+jest.mock('expo-clipboard', () => ({
+  setStringAsync: jest.fn().mockResolvedValue(true),
+}));
+
+jest.mock('expo-image-picker', () => ({
+  launchImageLibraryAsync: jest.fn(),
+  MediaTypeOptions: { Images: 'Images' },
+}));
+
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), back: jest.fn(), setParams: jest.fn() },
+}));
+
+jest.mock('@react-native-community/datetimepicker', () => {
+  const ReactMock = require('react');
+  const { View } = require('react-native');
+  return function MockDateTimePicker(props: any) {
+    return ReactMock.createElement(View, props);
+  };
+});
+
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+
+jest.mock('../providers/ThemeProvider', () => ({
+  useTheme: () => ({
+    isDark: false,
+    spacing: { '1': 4, '2': 8, '3': 12, '4': 16 },
+    borderRadius: { sm: 6, md: 10, lg: 14, xl: 20 },
+    colors: {
+      primary: '#2563EB',
+      primaryBg: '#EFF6FF',
+      primaryBorder: '#BFDBFE',
+      accent: '#2563EB',
+      accentOn: '#FFFFFF',
+      businessAccent: '#0F172A',
+      businessAccentOn: '#FFFFFF',
+      surface: '#FFFFFF',
+      surfaceElevated: '#F8FAFC',
+      surfaceMuted: '#F1F5F9',
+      background: '#F8FAFC',
+      card: '#FFFFFF',
+      border: '#E2E8F0',
+      borderLight: '#E2E8F0',
+      textPrimary: '#0F172A',
+      textSecondary: '#475569',
+      textTertiary: '#94A3B8',
+      textInverse: '#FFFFFF',
+      white: '#FFFFFF',
+      success: '#059669',
+      successBg: '#ECFDF5',
+      successBorder: '#A7F3D0',
+      warning: '#D97706',
+      warningBg: '#FFFBEB',
+      warningLight: '#FDE68A',
+      danger: '#DC2626',
+    },
+  }),
+}));
+
+jest.mock('@tripsplit/design-system', () => {
+  const actual = jest.requireActual('@tripsplit/design-system');
+  const ReactMock = require('react');
+  return {
+    ...actual,
+    BusinessThemeScope: ({ children }: any) =>
+      ReactMock.createElement(ReactMock.Fragment, null, children),
+  };
+});
+
+jest.mock('../components/common/AppIcon', () => {
+  const ReactMock = require('react');
+  const { Text } = require('react-native');
+  return function MockAppIcon({ name }: { name: string }) {
+    return ReactMock.createElement(Text, null, name);
+  };
+});
+
+jest.mock('../utils/haptics', () => ({
+  haptics: {
+    light: jest.fn(),
+    medium: jest.fn(),
+    success: jest.fn(),
+    selection: jest.fn(),
+  },
+}));
+
+jest.mock('../utils/toast', () => ({
+  showToast: {
+    success: jest.fn(),
+    error: jest.fn(),
+    info: jest.fn(),
+  },
+}));
+
+jest.mock('../utils/dialog', () => ({
+  appAlert: jest.fn(),
+}));
+
+jest.mock('../state/auth.store', () => ({
+  useAuthStore: Object.assign(
+    jest.fn((sel?: (s: any) => any) => {
+      const state = {
+        user: { id: 'u-1', name: 'Test User' },
+        isAuthenticated: true,
+      };
+      return sel ? sel(state) : state;
+    }),
+    { getState: () => ({ user: { id: 'u-1' }, isAuthenticated: true }) },
+  ),
+}));
+
+jest.mock('../services/api/client', () => ({
+  apiClient: { setRegionCode: jest.fn() },
+}));
+
+jest.mock('../services/api/users.api', () => ({
+  usersApi: { uploadAvatar: jest.fn() },
+}));
+
+const mockUpsertSlots = jest.fn().mockResolvedValue({});
+const mockUpdateOrg = jest.fn().mockResolvedValue({});
+
+jest.mock('../hooks/useLocal', () => ({
+  useVendorServiceTimeSlots: () => ({
+    data: [
+      {
+        id: 'slot-1',
+        serviceId: 'svc-tour-1',
+        date: '2026-12-10',
+        startTime: '09:00',
+        endTime: '12:00',
+        totalCapacity: 12,
+        bookedCount: 3,
+        isAvailable: true,
+      },
+    ],
+    isLoading: false,
+  }),
+  useUpsertVendorTimeSlots: () => ({
+    mutateAsync: mockUpsertSlots,
+    isPending: false,
+  }),
+  useVendorOrganization: () => ({
+    data: {
+      id: 'org-1',
+      legalName: 'Kayon Hospitality Pvt Ltd',
+      displayName: 'Kayon Group',
+      bio: 'Curated eco hospitality',
+      yearsActive: 3,
+      legalStatus: 'VERIFIED',
+      aggregateRating: 4.9,
+      totalVerifiedReviews: 120,
+      businesses: [{ id: 'biz-1', businessName: 'The Kayon Resort' }],
+    },
+    isLoading: false,
+    isRefetching: false,
+    error: null,
+    refetch: jest.fn(),
+  }),
+  useUpdateVendorOrganization: () => ({
+    mutateAsync: mockUpdateOrg,
+    isPending: false,
+  }),
+}));
+
+import { UniversalServiceCard } from '../components/local/UniversalServiceCard';
+import { BentoSearchCard } from '../app/(app)/explore/components/BentoSearchCard';
+import { PriceDetailsAccordion } from '../components/local/PriceDetailsAccordion';
+import { BookingVoucherPass } from '../app/(app)/bookings/components/BookingVoucherPass';
+import { offlineVoucherVault } from '../services/local/offlineVoucherVault';
+import { useWishlistStore } from '../stores/wishlist.store';
+import { getRegionMeta, useRegionStore } from '../stores/region.store';
+import { TimeSlotManagerSection } from '../app/(app)/vendor/business/components/TimeSlotManagerSection';
+import VendorOrganizationScreen from '../app/(app)/vendor/organization';
+import { normalizeApiError, stripInternalErrorTraces } from '../utils/error';
+import type { ServiceBlueprint } from '../types/local.types';
+
+function makeBlueprint(overrides: Partial<ServiceBlueprint>): ServiceBlueprint {
+  return {
+    id: 'bp-1',
+    masterItemId: 'mi-1',
+    masterItemSlug: 'hotel',
+    schedulingMode: 'DATE_RANGE',
+    pricingModel: 'PER_DURATION',
+    fulfillmentMode: 'QR_CHECKIN',
+    bookingFlowMode: 'INSTANT_BOOK',
+    requiredKycDocs: [],
+    vendorFormSchema: { fields: [] },
+    travelerFormSchema: { fields: [] },
+    cancellationDefault: 'FLEXIBLE',
+    version: 1,
+    isActive: true,
+    ...overrides,
+  };
+}
+
+import { MMKVStorage } from '../core/storage/MMKVStorage';
+
+describe('Phase 5 Editorial UI, Offline Vault & Vendor Controls', () => {
+  beforeEach(() => {
+    (
+      MMKVStorage as unknown as { __store: Map<string, string> }
+    ).__store.clear();
+    useWishlistStore.setState({ favoriteIds: [] });
+    useRegionStore.setState({ regionCode: 'IN' });
+    jest.clearAllMocks();
+  });
+
+  it('renders UniversalServiceCard across Hotel (editorial), Taxi (fallback image), and Tour (immersive) and toggles wishlist', () => {
+    const onPress = jest.fn();
+
+    const hotelTree = render(
+      <UniversalServiceCard
+        variant="editorial"
+        business={{
+          id: 'biz-hotel-1',
+          vendorId: 'v-1',
+          businessName: 'The Kayon Resort',
+          category: 'hotel',
+          address: 'Jalan Raya Bresela, Payangan',
+          city: 'Ubud',
+          country: 'Indonesia',
+          status: 'active',
+          rating: 4.8,
+          reviewCount: 320,
+          verificationStatus: 'VERIFIED',
+          priceMinor: 1500000,
+          currency: 'INR',
+          media: [
+            {
+              id: 'm1',
+              businessId: 'biz-hotel-1',
+              url: 'https://cdn.example.com/kayon.jpg',
+              mediaType: 'cover',
+              sortOrder: 0,
+              moderationStatus: 'APPROVED',
+              createdAt: '2026-12-01T00:00:00Z',
+            },
+          ],
+          createdAt: '2026-12-01T00:00:00Z',
+          updatedAt: '2026-12-01T00:00:00Z',
+        }}
+        service={{
+          id: 'svc-hotel-1',
+          businessId: 'biz-hotel-1',
+          name: 'Ocean View Suite',
+          serviceType: 'hotel',
+          priceMinor: 1500000,
+          basePriceMinor: 1500000,
+          currency: 'INR',
+          capacity: 2,
+          status: 'published',
+          attributes: { bedType: 'King bed', breakfastIncluded: true },
+          createdAt: '2026-12-01T00:00:00Z',
+        }}
+        blueprint={makeBlueprint({
+          id: 'bp-stay',
+          masterItemSlug: 'hotel',
+          schedulingMode: 'DATE_RANGE',
+          fulfillmentMode: 'QR_CHECKIN',
+        })}
+        onPress={onPress}
+      />,
+    );
+
+    expect(hotelTree.getByText('Ocean View Suite')).toBeTruthy();
+    expect(hotelTree.getByText('2 guests')).toBeTruthy();
+    expect(hotelTree.getByText('King bed')).toBeTruthy();
+    expect(hotelTree.getByText('Reserve Room')).toBeTruthy();
+
+    fireEvent.press(hotelTree.getByLabelText('Save to wishlist'));
+    expect(useWishlistStore.getState().isFavorite('svc-hotel-1')).toBe(true);
+
+    const taxiFallbackTree = render(
+      <UniversalServiceCard
+        variant="editorial"
+        business={{
+          id: 'biz-taxi-1',
+          vendorId: 'v-2',
+          businessName: 'Goa Airport Cabs',
+          category: 'taxi',
+          address: 'Dabolim Airport Gate 2',
+          city: 'Goa',
+          country: 'India',
+          status: 'active',
+          verificationStatus: 'VERIFIED',
+          priceMinor: 180000,
+          currency: 'INR',
+          media: [],
+          createdAt: '2026-12-01T00:00:00Z',
+          updatedAt: '2026-12-01T00:00:00Z',
+        }}
+        blueprint={makeBlueprint({
+          id: 'bp-taxi',
+          masterItemSlug: 'taxi',
+          schedulingMode: 'ROUTE_DISPATCH',
+          pricingModel: 'BASE_PLUS_DISTANCE',
+          fulfillmentMode: 'OTP_START_END',
+        })}
+        onPress={onPress}
+      />,
+    );
+
+    expect(taxiFallbackTree.getByText('Goa Airport Cabs')).toBeTruthy();
+    expect(taxiFallbackTree.getByText('Book Ride')).toBeTruthy();
+
+    const tourImmersiveTree = render(
+      <UniversalServiceCard
+        variant="immersive"
+        business={{
+          id: 'biz-tour-1',
+          vendorId: 'v-3',
+          businessName: 'Heritage Walk & Kayaking',
+          category: 'tour_guide',
+          address: 'Laxman Jhula Road',
+          city: 'Rishikesh',
+          country: 'India',
+          status: 'active',
+          verificationStatus: 'VERIFIED',
+          priceMinor: 250000,
+          currency: 'INR',
+          createdAt: '2026-12-01T00:00:00Z',
+          updatedAt: '2026-12-01T00:00:00Z',
+        }}
+        blueprint={makeBlueprint({
+          id: 'bp-tour',
+          masterItemSlug: 'tour_guide',
+          schedulingMode: 'TIME_SLOT',
+          pricingModel: 'PER_PERSON_OR_UNIT',
+          fulfillmentMode: 'QR_CHECKIN',
+        })}
+        onPress={onPress}
+      />,
+    );
+
+    expect(
+      tourImmersiveTree.getByText('Heritage Walk & Kayaking'),
+    ).toBeTruthy();
+    expect(tourImmersiveTree.getByText('Select Slot')).toBeTruthy();
+  });
+
+  it('renders BentoSearchCard controls and handles search press', () => {
+    const onPressSearch = jest.fn();
+    const { getByText, getByLabelText } = render(
+      <BentoSearchCard
+        searchQuery="Bali"
+        onSearchChange={jest.fn()}
+        activeMode="destination"
+        selectedCity="Bali"
+        selectedCategory="STAY"
+        searchState={{
+          checkInDate: new Date('2026-12-20T00:00:00Z'),
+          checkOutDate: new Date('2026-12-24T00:00:00Z'),
+          guests: 2,
+          units: 1,
+          slotWindow: 'Morning (09:00)',
+        }}
+        onChangeSearchState={jest.fn()}
+        activeTripTitle="Bali Winter Group"
+        onClearTrip={jest.fn()}
+        activeFilterCount={1}
+        onOpenFilterModal={jest.fn()}
+        onPressSearch={onPressSearch}
+        onToggleMode={jest.fn()}
+      />,
+    );
+
+    expect(getByText('Where to?')).toBeTruthy();
+    expect(getByText('Bali Winter Group')).toBeTruthy();
+    fireEvent.press(getByLabelText('Search marketplace'));
+    expect(onPressSearch).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders PriceDetailsAccordion with Platform Fee ₹0 and locked hold countdown', () => {
+    const { getByText, getAllByText, getByLabelText, queryByText } = render(
+      <PriceDetailsAccordion
+        defaultExpanded
+        isLockedHold
+        holdCountdownText="14:22"
+        breakdown={{
+          unitPriceMinor: 500000,
+          unitLabel: 'room',
+          unitsCount: 1,
+          durationCount: 2,
+          durationLabel: 'nights',
+          subtotalMinor: 1000000,
+          taxMinor: 120000,
+          discountMinor: 0,
+          platformFeeMinor: 0,
+          convenienceFeeMinor: 0,
+          totalMinor: 1120000,
+          travelerPaysMinor: 1120000,
+          currency: 'INR',
+        }}
+      />,
+    );
+
+    expect(getByText('Price Details')).toBeTruthy();
+    expect(getByText('Platform Fee: ₹0')).toBeTruthy();
+    expect(getByText('14:22')).toBeTruthy();
+    expect(getByText('Locked Total')).toBeTruthy();
+    expect(getAllByText('₹11.2K').length).toBeGreaterThanOrEqual(1);
+
+    fireEvent.press(getByLabelText('Toggle price details'));
+    expect(queryByText('Taxes & GST')).toBeNull();
+  });
+
+  it('persists fulfillmentPayload in MMKV offline vault and renders Saved Offline badge', () => {
+    const bookingPayload = {
+      id: 'bk-901',
+      bookingReference: 'WK-778899',
+      businessId: 'biz-1',
+      businessName: 'Himalayan Cab Co',
+      travelerHash: 'th-1',
+      status: 'CONFIRMED' as const,
+      priceSnapshotMinor: 250000,
+      currency: 'INR',
+      bookingDate: '2026-12-15',
+      createdAt: '2026-12-03T00:00:00Z',
+      fulfillmentPayload: {
+        mode: 'OTP_START_END' as const,
+        vaultPin: '8842',
+        rideStartOtp: '4921',
+        qrReference: 'WK-778899',
+      },
+    };
+
+    offlineVoucherVault.saveBookings([bookingPayload]);
+    const restored = offlineVoucherVault.getBookingDetail('bk-901');
+    expect(restored).toBeTruthy();
+    expect(restored?._isOfflineCached).toBe(true);
+    expect(restored?.fulfillmentPayload?.rideStartOtp).toBe('4921');
+    expect(restored?.fulfillmentPayload?.vaultPin).toBe('8842');
+
+    const { getByText } = render(
+      <BookingVoucherPass booking={restored!} isOfflineSaved />,
+    );
+    expect(getByText('Saved Offline')).toBeTruthy();
+  });
+
+  it('switches region currency in region.store and invokes vendor organization + time slot mutations', async () => {
+    useRegionStore.getState().setRegionCode('US');
+    expect(useRegionStore.getState().regionCode).toBe('US');
+    expect(getRegionMeta(useRegionStore.getState().regionCode).currency).toBe(
+      'USD',
+    );
+
+    const slotTree = render(
+      <TimeSlotManagerSection
+        selectedService={{
+          id: 'svc-tour-1',
+          businessId: 'biz-1',
+          name: 'Morning Rafting',
+          priceMinor: 120000,
+          currency: 'INR',
+          status: 'published',
+          createdAt: '2026-12-01T00:00:00Z',
+        }}
+        selectedDateYmd="2026-12-10"
+      />,
+    );
+
+    fireEvent.press(slotTree.getByText('Save / Publish Time Slot'));
+    await waitFor(() => expect(mockUpsertSlots).toHaveBeenCalledTimes(1));
+
+    const orgTree = render(<VendorOrganizationScreen />);
+    expect(orgTree.getByDisplayValue('Kayon Hospitality Pvt Ltd')).toBeTruthy();
+    fireEvent.press(orgTree.getByText('Save Organization Profile'));
+    await waitFor(() => expect(mockUpdateOrg).toHaveBeenCalledTimes(1));
+  });
+
+  it('strips raw Prisma invocation and multi-line stack traces in normalizeApiError and stripInternalErrorTraces', () => {
+    const rawPrismaErr = {
+      response: {
+        status: 500,
+        data: {
+          message:
+            'Invalid `prisma.vendorAccount.findUnique()` invocation:\nEnvironment variable not found: AD_DATABASE_URL.\n  -->  schema.prisma:14\n    at Object.handle (/app/src/index.ts:22:5)',
+        },
+      },
+    };
+
+    const normalized = normalizeApiError(rawPrismaErr);
+    expect(normalized.message).toBe(
+      'Service temporarily unavailable. Please try again.',
+    );
+    expect(normalized.message).not.toContain('schema.prisma');
+    expect(normalized.message).not.toContain('AD_DATABASE_URL');
+    expect(normalized.message).not.toContain('prisma.');
+
+    expect(
+      stripInternalErrorTraces(
+        'Error saving listing\n    at VendorService (/src/vendor.ts:10:2)',
+      ),
+    ).toBe('Service temporarily unavailable. Please try again.');
+  });
+});

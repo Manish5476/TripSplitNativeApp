@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { stripInternalErrorTraces } from './error';
 
 export interface DialogButtonConfig {
   label: string;
@@ -54,7 +55,14 @@ export const useDialogQueue = create<DialogQueueStore>((set, get) => ({
   setHostMounted: (mounted: boolean) => set({ hostMounted: mounted }),
 
   enqueue: item => {
-    const entry = { ...item, id: nextId() } as QueuedOverlayRequest;
+    const safeMessage = item.message
+      ? stripInternalErrorTraces(item.message)
+      : item.message;
+    const entry = {
+      ...item,
+      message: safeMessage,
+      id: nextId(),
+    } as QueuedOverlayRequest;
     const { active, queue } = get();
     if (!active) {
       set({ active: entry });
