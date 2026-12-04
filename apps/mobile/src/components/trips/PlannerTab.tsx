@@ -1935,17 +1935,7 @@ export default function PlannerTab({
       {/* Top Header Bar */}
       <View style={layoutStyles(theme).itineraryHeaderBar}>
         <View style={layoutStyles(theme).itineraryTitleRow}>
-          <View
-            style={[
-              layoutStyles(theme).tabIconBox,
-              {
-                backgroundColor: theme.colors.surfaceElevated,
-                borderColor: theme.colors.border,
-              },
-            ]}
-          >
-            <AppIcon name="calendar" size={15} color={theme.colors.accent} />
-          </View>
+          <AppIcon name="calendar" size={16} color={theme.colors.accent} />
           <Text
             style={[
               layoutStyles(theme).itineraryTitle,

@@ -1030,11 +1030,10 @@ export default function TripDetailScreen() {
 
   const members = trip.members || [];
   const activeMembers = members.filter((m: any) => m.isActive);
-  const memberUrls = activeMembers.map(
-    (m: any) =>
-      m.avatarUrl ||
-      `https://ui-avatars.com/api/?name=${m.displayName}&background=random`,
+  const memberNames = activeMembers.map(
+    (m: any) => m.displayName || 'Traveler',
   );
+  const memberUrls = activeMembers.map((m: any) => m.avatarUrl || '');
 
   const budget = trip.totalBudget || 0;
   const spent = trip.totalSpentBase || 0;
@@ -3241,7 +3240,12 @@ export default function TripDetailScreen() {
       </Pressable>
       <View style={styles.headerRight}>
         {activeMembers.length > 0 && (
-          <AvatarGroup urls={memberUrls} max={3} size={28} />
+          <AvatarGroup
+            urls={memberUrls}
+            names={memberNames}
+            max={3}
+            size={28}
+          />
         )}
         <Pressable
           onPress={() => {
@@ -3900,14 +3904,14 @@ export default function TripDetailScreen() {
                     }}
                     style={[
                       styles.heroGlassIconBtn,
-                      !isTripAdmin && { opacity: 0.45 },
+                      !isTripAdmin && { opacity: 0.72 },
                     ]}
                     accessibilityLabel="Trip Settings"
                   >
                     <AppIcon
                       name="settings"
                       size={18}
-                      color={isTripAdmin ? '#FFFFFF' : 'rgba(255,255,255,0.4)'}
+                      color={isTripAdmin ? '#FFFFFF' : 'rgba(255,255,255,0.85)'}
                     />
                   </Pressable>
                 </View>
@@ -3928,7 +3932,13 @@ export default function TripDetailScreen() {
                       {activeMembers.length === 1 ? 'Member' : 'Members'}
                     </Text>
                     {activeMembers.length > 0 && (
-                      <AvatarGroup urls={memberUrls} max={3} size={28} />
+                      <AvatarGroup
+                        urls={memberUrls}
+                        names={memberNames}
+                        max={3}
+                        size={28}
+                        heroRing
+                      />
                     )}
                   </View>
                 </View>
@@ -4977,9 +4987,9 @@ const useStyles = () => {
           width: 38,
           height: 38,
           borderRadius: 19,
-          backgroundColor: 'rgba(15,23,42,0.65)',
+          backgroundColor: 'rgba(15,23,42,0.72)',
           borderWidth: 1,
-          borderColor: 'rgba(255,255,255,0.2)',
+          borderColor: 'rgba(255,255,255,0.28)',
           alignItems: 'center',
           justifyContent: 'center',
         },
