@@ -13,6 +13,8 @@ export function AppRoot() {
   const currentMode = useThemeStore(s => s.mode) || 'system';
   const currentPreset = useThemeStore(s => s.preset);
   const currentFontPreset = useThemeStore(s => s.fontPreset);
+  const currentCardStyle = useThemeStore(s => s.cardStyle);
+  const currentBackgroundBlur = useThemeStore(s => s.backgroundBlur);
   const queryClient = useMemo(
     () =>
       new QueryClient({
@@ -35,6 +37,8 @@ export function AppRoot() {
             mode={currentMode as any}
             preset={currentPreset || undefined}
             fontPreset={currentFontPreset}
+            cardStyle={currentCardStyle}
+            backgroundBlur={currentBackgroundBlur}
           >
             <QueryClientProvider client={queryClient}>
               <AppServicesProvider>

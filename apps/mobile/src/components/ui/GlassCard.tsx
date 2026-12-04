@@ -7,7 +7,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../../providers/ThemeProvider';
-import { elevation, motion, radius, layout } from '@tripsplit/design-system';
+import { motion, radius, layout, useShellMode } from '@tripsplit/design-system';
+import { CardSheenOverlay, resolveCardSurfaceStyle } from './cardSurface';
 
 export type GlassCardVariant = 'subtle' | 'medium' | 'prominent' | 'soft';
 export type GlassCardPadding = 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl';
@@ -38,8 +39,8 @@ const PADDING_MAP: Record<GlassCardPadding, number> = {
 };
 
 /**
- * Refactored to solid surface + 1px hairline border (no blur haze or dusty translucent fills).
- * Preserves GlassCard API so existing screens migrate cleanly.
+ * Appearance-aware card surface honoring Solid, Frosted Glass, Soft Minimal, and Outlined presets.
+ * Preserves GlassCard API so existing screens pick up Appearance changes automatically.
  */
 export function GlassCard({
   children,
@@ -47,10 +48,13 @@ export function GlassCard({
   variant = 'medium',
   padding = 'md',
   pressable = false,
+  softMode = false,
+  solid = false,
   onPress,
   ...restProps
 }: GlassCardProps) {
   const theme = useTheme();
+  const shellMode = useShellMode();
   const reducedMotion = useReducedMotion();
   const scale = useSharedValue(1);
 
@@ -59,16 +63,19 @@ export function GlassCard({
   }));
 
   const isElevated = variant === 'prominent';
+  const { surfaceStyle, sheenColors } = resolveCardSurfaceStyle({
+    theme,
+    shellMode,
+    isElevated,
+    forceSolid: solid,
+    forceSoft: softMode || variant === 'soft',
+  });
+
   const cardStyle: ViewStyle = {
-    backgroundColor: isElevated
-      ? theme.colors.surfaceElevated
-      : theme.colors.surface,
+    ...surfaceStyle,
     borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
     padding: PADDING_MAP[padding],
     overflow: 'hidden',
-    ...(theme.isDark ? elevation.dark.none : elevation.light.card),
   };
 
   if (onPress || pressable) {
@@ -90,6 +97,7 @@ export function GlassCard({
         style={[cardStyle, style, animatedStyle]}
         {...restProps}
       >
+        <CardSheenOverlay colors={sheenColors} />
         {children}
       </AnimatedPressable>
     );
@@ -97,6 +105,7 @@ export function GlassCard({
 
   return (
     <View style={[cardStyle, style]} {...restProps}>
+      <CardSheenOverlay colors={sheenColors} />
       {children}
     </View>
   );

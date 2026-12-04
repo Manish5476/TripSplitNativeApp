@@ -13,6 +13,8 @@ export function ProviderComposer() {
   const preset = useThemeStore(s => s.preset);
   const fontColor = useThemeStore(s => s.fontColor);
   const fontPreset = useThemeStore(s => s.fontPreset);
+  const cardStyle = useThemeStore(s => s.cardStyle);
+  const backgroundBlur = useThemeStore(s => s.backgroundBlur);
 
   const queryClient = useMemo(
     () =>
@@ -35,6 +37,8 @@ export function ProviderComposer() {
         preset={preset || undefined}
         fontColor={fontColor || undefined}
         fontPreset={fontPreset}
+        cardStyle={cardStyle}
+        backgroundBlur={backgroundBlur}
       >
         <QueryClientProvider client={queryClient}>
           <AppServicesProvider>

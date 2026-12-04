@@ -504,8 +504,6 @@ export default function AppearanceScreen() {
           variant="outlined"
           padding={16}
           style={{
-            backgroundColor: theme.colors.surface,
-            borderColor: theme.colors.border,
             borderRadius: radius.card,
           }}
         >
@@ -635,18 +633,7 @@ export default function AppearanceScreen() {
     children: React.ReactNode;
     style?: any;
   }) => (
-    <Card
-      variant="outlined"
-      padding={18}
-      style={[
-        styles.panelCard,
-        {
-          backgroundColor: theme.colors.surface,
-          borderColor: theme.colors.border,
-        },
-        style,
-      ]}
-    >
+    <Card variant="outlined" padding={18} style={[styles.panelCard, style]}>
       {children}
     </Card>
   );

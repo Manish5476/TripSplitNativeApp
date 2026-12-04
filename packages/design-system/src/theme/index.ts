@@ -1117,6 +1117,8 @@ export type ThemeGlass = {
   elevation: number;
 };
 
+export type CardSurfaceMode = 'solid' | 'glass' | 'soft' | 'outlined';
+
 export type Theme = {
   colors: ThemeColors;
   gradients: ThemeGradients;
@@ -1130,6 +1132,8 @@ export type Theme = {
   animation: typeof animation;
   zIndex: typeof zIndex;
   isDark: boolean;
+  cardStyle?: CardSurfaceMode;
+  backgroundBlur?: number;
 };
 
 export const theme: Theme = lightTheme as unknown as Theme;
@@ -1145,6 +1149,7 @@ export function buildBusinessTheme(baseTheme: Theme): Theme {
 
   return {
     ...baseTheme,
+    cardStyle: 'solid',
     ...(baseTheme.isDark ? { shadows: darkThemeObj.shadows as ThemeShadows } : {}),
     colors: {
       ...baseTheme.colors,

@@ -26,6 +26,8 @@ export default function RootLayout() {
   const themeMode = useThemeStore(s => s.mode);
   const fontPreset = useThemeStore(s => s.fontPreset);
   const fontColor = useThemeStore(s => s.fontColor);
+  const cardStyle = useThemeStore(s => s.cardStyle);
+  const backgroundBlur = useThemeStore(s => s.backgroundBlur);
 
   useEffect(() => {
     initialize();
@@ -52,6 +54,8 @@ export default function RootLayout() {
           mode={themeMode}
           fontPreset={fontPreset as any}
           fontColor={fontColor ?? undefined}
+          cardStyle={cardStyle}
+          backgroundBlur={backgroundBlur}
         >
           <BottomSheetModalProvider>
             <Stack

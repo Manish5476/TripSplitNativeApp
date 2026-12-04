@@ -7,7 +7,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../../providers/ThemeProvider';
-import { elevation, motion, radius, layout } from '@tripsplit/design-system';
+import { motion, radius, layout, useShellMode } from '@tripsplit/design-system';
+import { CardSheenOverlay, resolveCardSurfaceStyle } from './cardSurface';
 
 export type CardVariant = 'elevated' | 'outlined' | 'filled' | 'glass';
 
@@ -31,6 +32,7 @@ export function Card({
   accessibilityLabel,
 }: CardProps) {
   const theme = useTheme();
+  const shellMode = useShellMode();
   const reducedMotion = useReducedMotion();
   const scale = useSharedValue(1);
 
@@ -39,19 +41,18 @@ export function Card({
   }));
 
   const isElevatedSurface = variant === 'elevated';
+  const { surfaceStyle, sheenColors } = resolveCardSurfaceStyle({
+    theme,
+    shellMode,
+    isElevated: isElevatedSurface,
+    forceGlass: variant === 'glass',
+  });
+
   const baseStyle: ViewStyle = {
-    backgroundColor: isElevatedSurface
-      ? theme.colors.surfaceElevated
-      : theme.colors.surface,
+    ...surfaceStyle,
     borderRadius: radius.card,
     padding,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    ...(theme.isDark
-      ? elevation.dark.none
-      : variant === 'elevated'
-        ? elevation.light.card
-        : elevation.light.none),
+    overflow: 'hidden',
   };
 
   if (onPress) {
@@ -74,10 +75,16 @@ export function Card({
         accessibilityLabel={accessibilityLabel}
         style={[baseStyle, style, animatedStyle]}
       >
+        <CardSheenOverlay colors={sheenColors} />
         {children}
       </AnimatedPressable>
     );
   }
 
-  return <View style={[baseStyle, style]}>{children}</View>;
+  return (
+    <View style={[baseStyle, style]}>
+      <CardSheenOverlay colors={sheenColors} />
+      {children}
+    </View>
+  );
 }

@@ -14,6 +14,7 @@ import {
   buildFontFamilyTokens,
   resolveFontStyle,
   buildBusinessTheme,
+  type CardSurfaceMode,
   type FontPreset,
   type Theme,
 } from './theme';
@@ -68,11 +69,15 @@ export function ThemeProvider({
   preset = 'light',
   fontColor,
   fontPreset = 'system',
+  cardStyle = 'solid',
+  backgroundBlur = 50,
 }: PropsWithChildren<{
   mode?: ThemeMode;
   preset?: string;
   fontColor?: string;
   fontPreset?: FontPreset;
+  cardStyle?: CardSurfaceMode;
+  backgroundBlur?: number;
 }>) {
   const systemScheme = useColorScheme();
 
@@ -105,6 +110,8 @@ export function ThemeProvider({
 
     return {
       ...base,
+      cardStyle,
+      backgroundBlur,
       typography: {
         ...base.typography,
         fontFamily: resolvedFonts,
@@ -119,7 +126,7 @@ export function ThemeProvider({
           }
         : {}),
     };
-  }, [mode, preset, systemScheme, fontColor, fontPreset]);
+  }, [mode, preset, systemScheme, fontColor, fontPreset, cardStyle, backgroundBlur]);
 
   return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>;
 }
