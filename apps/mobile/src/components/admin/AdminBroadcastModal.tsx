@@ -16,6 +16,7 @@ import { notificationsApi } from '../../services/api/notifications.api';
 import { showToast } from '../../utils/toast';
 import { haptics } from '../../utils/haptics';
 import { storage } from '../../utils/storage';
+import { SITE_URL } from '../../config/branding';
 
 interface AdminBroadcastModalProps {
   visible: boolean;
@@ -40,7 +41,7 @@ export function AdminBroadcastModal({
   const [message, setMessage] = useState(
     'A new update is available with performance improvements and bug fixes.',
   );
-  const [link, setLink] = useState('https://wakeru.app/download');
+  const [link, setLink] = useState(`${SITE_URL}/download`);
   const [forceUpdate, setForceUpdate] = useState(false);
   const [isBroadcasting, setIsBroadcasting] = useState(false);
 

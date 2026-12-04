@@ -102,6 +102,8 @@ export function usePathname(): string {
         return '/expenses/create';
       case 'VendorOrganization':
         return '/vendor/organization';
+      case 'OrganizationPortfolio':
+        return '/explore';
       default:
         return `/${current.name}`;
     }

@@ -112,6 +112,7 @@ import TripStopsReorderScreen from '../app/(app)/trips/[id]/stops/reorder';
 import ExploreScreen from '../app/(app)/explore/index';
 import BusinessDetailScreen from '../app/(app)/explore/business/[id]';
 import CompareBusinessesScreen from '../app/(app)/explore/compare';
+import OrganizationPortfolioScreen from '../app/(app)/explore/org/[slug]';
 import BookingsScreen from '../app/(app)/bookings/index';
 import BookingDetailScreen from '../app/(app)/bookings/[id]';
 import ReservationDetailScreen from '../app/(app)/reservations/[id]';
@@ -819,6 +820,10 @@ function AuthenticatedNavigatorBody({
             <Stack.Screen
               name="CompareBusinesses"
               component={CompareBusinessesScreen}
+            />
+            <Stack.Screen
+              name="OrganizationPortfolio"
+              component={OrganizationPortfolioScreen}
             />
             <Stack.Screen name="Bookings" component={BookingsScreen} />
             <Stack.Screen

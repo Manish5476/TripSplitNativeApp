@@ -101,6 +101,8 @@ export function mapPathToRoute(
     return { name: 'TwoFactorChallenge', params: queryParams };
   if (cleanPath === '(auth)/onboarding' || cleanPath === 'onboarding')
     return { name: 'Onboarding', params: queryParams };
+  if (cleanPath === '(auth)/verify-email' || cleanPath === 'verify-email')
+    return { name: 'VerifyEmail', params: queryParams };
 
   // Common root screens
   if (cleanPath === 'create-trip' || cleanPath === '(app)/create-trip')
@@ -135,7 +137,12 @@ export function mapPathToRoute(
     return { name: 'ReceiptUpload', params: queryParams };
 
   // Settlements
-  if (cleanPath === 'settlements' || cleanPath === '(app)/settlements')
+  if (
+    cleanPath === 'settlements' ||
+    cleanPath === '(app)/settlements' ||
+    cleanPath === 'settlements/create' ||
+    cleanPath === '(app)/settlements/create'
+  )
     return { name: 'SettlementsList', params: queryParams };
   const settlementMatch = cleanPath.match(
     /^(?:\(app\)\/)?settlements\/([^/]+)$/,
@@ -219,9 +226,16 @@ export function mapPathToRoute(
     cleanPath === '(app)/profile/sessions'
   )
     return { name: 'Sessions', params: queryParams };
+  if (
+    cleanPath === 'profile/danger-zone' ||
+    cleanPath === '(app)/profile/danger-zone'
+  )
+    return { name: 'Privacy', params: queryParams };
 
-  // Person
-  const personMatch = cleanPath.match(/^(?:\(app\)\/)?person\/([^/]+)$/);
+  // Person & Chat fallback
+  const personMatch = cleanPath.match(
+    /^(?:\(app\)\/)?(?:person|chat)\/([^/]+)$/,
+  );
   if (personMatch) {
     return {
       name: 'PersonProfile',
@@ -230,7 +244,12 @@ export function mapPathToRoute(
   }
 
   // Expenses
-  if (cleanPath === 'expenses/create' || cleanPath === '(app)/expenses/create')
+  if (
+    cleanPath === 'expenses/create' ||
+    cleanPath === '(app)/expenses/create' ||
+    cleanPath === 'expenses/new' ||
+    cleanPath === '(app)/expenses/new'
+  )
     return { name: 'ExpenseCreate', params: queryParams };
   const expMatch = cleanPath.match(/^(?:\(app\)\/)?expenses\/([^/]+)$/);
   if (expMatch) {
@@ -264,7 +283,7 @@ export function mapPathToRoute(
     return { name: 'TripJoin', params: queryParams };
 
   const tripAddExpMatch = cleanPath.match(
-    /^(?:\(app\)\/)?trips\/([^/]+)\/add-expense$/,
+    /^(?:\(app\)\/)?trips\/([^/]+)\/(?:add-expense|expenses\/new)$/,
   );
   if (tripAddExpMatch)
     return {
@@ -409,6 +428,14 @@ export function mapPathToRoute(
     return {
       name: 'BusinessDetail',
       params: { id: busDetailMatch[1], ...queryParams },
+    };
+  const orgPortfolioMatch = cleanPath.match(
+    /^(?:\(app\)\/)?explore\/org\/([^/]+)$/,
+  );
+  if (orgPortfolioMatch)
+    return {
+      name: 'OrganizationPortfolio',
+      params: { slug: orgPortfolioMatch[1], ...queryParams },
     };
 
   if (cleanPath === 'bookings' || cleanPath === '(app)/bookings')

@@ -32,6 +32,7 @@ import * as Print from 'expo-print';
 import { captureRef } from 'react-native-view-shot';
 import { format, differenceInCalendarDays } from 'date-fns';
 import { LinearGradient } from 'expo-linear-gradient';
+import { SITE_URL } from '../../../config/branding';
 // Hooks & Stores
 import {
   useTrip,
@@ -685,7 +686,7 @@ export default function TripDetailScreen() {
         const webUrl =
           Platform.OS === 'web' && typeof window !== 'undefined'
             ? `${window.location.origin}/join/${trip.inviteCode}`
-            : `https://tripsplit.app/join/${trip.inviteCode}`;
+            : `${SITE_URL}/join/${trip.inviteCode}`;
         const message = `Join my trip "${trip.title}" on Wakeru!\nCode: ${trip.inviteCode}\nJoin: ${webUrl}\nApp: wakeru://join/${trip.inviteCode}`;
 
         if (Platform.OS === 'web') {

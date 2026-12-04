@@ -87,6 +87,7 @@ export type RootStackParamList = {
   Explore: undefined;
   BusinessDetail: { id: string };
   CompareBusinesses: { ids?: string } | undefined;
+  OrganizationPortfolio: { slug: string };
   Bookings: undefined;
   BookingDetail: { id: string };
   ReservationDetail: { id: string };

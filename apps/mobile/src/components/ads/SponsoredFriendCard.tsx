@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useTheme } from '../../providers/ThemeProvider';
 import AppIcon from '../common/AppIcon';
+import { SITE_URL } from '../../config/branding';
 
 interface SponsoredFriendCardProps {
   title?: string;
@@ -23,7 +24,7 @@ export function SponsoredFriendCard({
   title = 'Invite Friends, Earn Rewards',
   subtitle = 'Get ₹250 travel credits for every friend who joins Wakeru',
   ctaText = 'Invite',
-  url = 'https://wakeru.app',
+  url = SITE_URL,
   onPress,
 }: SponsoredFriendCardProps) {
   const theme = useTheme();

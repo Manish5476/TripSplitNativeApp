@@ -20,8 +20,8 @@ const linking: LinkingOptions<any> = {
   prefixes: [
     'wakeru://',
     'tripsplit://',
-    'https://wakeru.com',
-    'https://www.wakeru.com',
+    'https://wakeru.net',
+    'https://www.wakeru.net',
   ],
   config: {
     screens: {
@@ -52,6 +52,9 @@ const linking: LinkingOptions<any> = {
       TripStory: 'trips/:id/story',
       TripSummary: 'trips/:id/summary',
       TripJoin: 'trips/join',
+      CommunityPlans: 'community',
+      CommunityBlueprintDetail: 'blueprint/:slug',
+      ExpenseCreate: 'expenses/create',
       ExpenseDetails: 'expenses/:id',
       SettlementsList: 'settlements',
       SettlementDetails: 'settlements/:tripId',
@@ -69,6 +72,7 @@ const linking: LinkingOptions<any> = {
       VendorHub: 'vendor',
       BusinessTabs: 'business',
       VendorPayouts: 'vendor/payouts',
+      VendorOrganization: 'vendor/organization',
       BusinessConversationThread: 'vendor/inbox/:id',
       VendorBusinessCreate: 'vendor/business/create',
       VendorBusinessManage: 'vendor/business/:id',
@@ -80,6 +84,7 @@ const linking: LinkingOptions<any> = {
       ReservationDetail: 'reservations/:id',
       Explore: 'explore',
       BusinessDetail: 'explore/business/:id',
+      OrganizationPortfolio: 'explore/org/:slug',
       CompareBusinesses: 'explore/compare',
     },
   },

@@ -474,6 +474,30 @@ describe('Mobile Community Trip Blueprints', () => {
       name: 'VendorOrganization',
       params: {},
     });
+    expect(mapPathToRoute('/(app)/explore/org/himalayan-trails')).toEqual({
+      name: 'OrganizationPortfolio',
+      params: { slug: 'himalayan-trails' },
+    });
+    expect(mapPathToRoute('/(app)/expenses/new')).toEqual({
+      name: 'ExpenseCreate',
+      params: {},
+    });
+    expect(mapPathToRoute('/(app)/trips/trip_42/expenses/new')).toEqual({
+      name: 'AddExpense',
+      params: { id: 'trip_42' },
+    });
+    expect(mapPathToRoute('/profile/danger-zone')).toEqual({
+      name: 'Privacy',
+      params: {},
+    });
+    expect(mapPathToRoute('/(auth)/verify-email')).toEqual({
+      name: 'VerifyEmail',
+      params: {},
+    });
+    expect(mapPathToRoute('/settlements/create?expenseId=exp_1')).toEqual({
+      name: 'SettlementsList',
+      params: { expenseId: 'exp_1' },
+    });
   });
 
   it('uses wakeru.net SITE_URL when generating shareable blueprint links', async () => {

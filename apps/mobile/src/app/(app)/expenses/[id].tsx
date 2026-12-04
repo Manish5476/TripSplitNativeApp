@@ -338,7 +338,13 @@ export default function ExpenseDetailScreen() {
                   />
                 </Pressable>
                 <Pressable
-                  onPress={() => router.push(`/expenses/edit/${id}`)}
+                  onPress={() => {
+                    if (expense.tripId) {
+                      router.push(
+                        `/(app)/trips/${expense.tripId}/edit-expense?expenseId=${expense._id || id}` as any,
+                      );
+                    }
+                  }}
                   style={styles.headerBtn}
                   hitSlop={8}
                 >
@@ -684,7 +690,9 @@ export default function ExpenseDetailScreen() {
                               <Pressable
                                 onPress={() =>
                                   router.push(
-                                    `/settlements/create?expenseId=${expense._id}`,
+                                    (expense.tripId
+                                      ? `/(app)/settlements/${expense.tripId}?expenseId=${expense._id}`
+                                      : '/settlements') as any,
                                   )
                                 }
                                 style={styles.payNowBtn}

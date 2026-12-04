@@ -33,6 +33,7 @@ import {
 import { normalizeApiError } from '../../../utils/error';
 import { useVerifyUpi } from '../../../hooks';
 import { useQuickStats } from '../../../hooks/useAnalytics';
+import { SITE_URL } from '../../../config/branding';
 import { achievements } from '../../../utils/achievements';
 import { useTheme } from '../../../providers/ThemeProvider';
 import { storage } from '../../../utils/storage';
@@ -710,7 +711,7 @@ export default function ProfileScreen() {
                 sub="Invite your trip group to download the app"
                 hideBorder
                 onPress={() => {
-                  const link = appUpdateLink || 'https://wakeru.app';
+                  const link = appUpdateLink || SITE_URL;
                   Share.share({
                     message: `Join me on Wakeru! Download the app here: ${link}`,
                     url: link,

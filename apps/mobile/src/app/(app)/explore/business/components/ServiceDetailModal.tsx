@@ -26,6 +26,7 @@ import {
 } from '../../../../../types/local.types';
 import { haptics } from '../../../../../utils/haptics';
 import { useMasterBootstrap } from '../../../../../hooks/useLocal';
+import { SITE_URL } from '../../../../../config/branding';
 
 interface ServiceDetailModalProps {
   visible: boolean;
@@ -226,7 +227,7 @@ export function ServiceDetailModal({
   </head>
   <body>
     <iframe
-      src="https://www.youtube-nocookie.com/embed/${youtubeId}?autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1&origin=https://tripsplit.app"
+      src="https://www.youtube-nocookie.com/embed/${youtubeId}?autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1&origin=${SITE_URL}"
       frameborder="0"
       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
       allowfullscreen
@@ -1219,7 +1220,7 @@ export function ServiceDetailModal({
                   originWhitelist={['*']}
                   source={{
                     html: youtubeEmbedHtml,
-                    baseUrl: 'https://tripsplit.app',
+                    baseUrl: SITE_URL,
                   }}
                   javaScriptEnabled={true}
                   domStorageEnabled={true}
