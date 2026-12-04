@@ -16,6 +16,7 @@ import { usePublishTripBlueprint } from '../../hooks/useCommunity';
 import { showToast } from '../../utils/toast';
 import { haptics } from '../../utils/haptics';
 import { normalizeApiError } from '../../utils/error';
+import { SITE_URL } from '../../config/branding';
 import type {
   BlueprintVisibility,
   CommunityBlueprint,
@@ -116,7 +117,7 @@ export function PublishBlueprintSheet({
   };
 
   const shareUrl = publishedBlueprint?.slug
-    ? `https://wakeru.app/blueprint/${publishedBlueprint.slug}`
+    ? `${SITE_URL}/blueprint/${publishedBlueprint.slug}`
     : '';
 
   const handleCopyLink = async () => {

@@ -47,6 +47,17 @@
             <data android:scheme="wakeru" />
             <data android:scheme="tripsplit" />
         </intent-filter>
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" android:host="wakeru.net" android:pathPrefix="/blueprint" />
+            <data android:scheme="https" android:host="www.wakeru.net" android:pathPrefix="/blueprint" />
+            <data android:scheme="https" android:host="wakeru.net" android:pathPrefix="/community" />
+            <data android:scheme="https" android:host="www.wakeru.net" android:pathPrefix="/community" />
+            <data android:scheme="https" android:host="wakeru.net" android:pathPrefix="/join" />
+            <data android:scheme="https" android:host="www.wakeru.net" android:pathPrefix="/join" />
+        </intent-filter>
       </activity>
       <receiver android:name="com.wakeru.tripsplit.widget.QuickAddExpenseWidgetProvider" android:exported="true" android:label="Quick Add Expense">
         <intent-filter>

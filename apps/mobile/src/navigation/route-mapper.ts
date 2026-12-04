@@ -230,11 +230,32 @@ export function mapPathToRoute(
   }
 
   // Expenses
+  if (cleanPath === 'expenses/create' || cleanPath === '(app)/expenses/create')
+    return { name: 'ExpenseCreate', params: queryParams };
   const expMatch = cleanPath.match(/^(?:\(app\)\/)?expenses\/([^/]+)$/);
   if (expMatch) {
     return {
       name: 'ExpenseDetails',
       params: { id: expMatch[1], ...queryParams },
+    };
+  }
+
+  // Community Trip Blueprints
+  if (
+    cleanPath === 'community' ||
+    cleanPath === '(app)/community' ||
+    cleanPath === 'community/index' ||
+    cleanPath === '(app)/community/index'
+  ) {
+    return { name: 'CommunityPlans', params: queryParams };
+  }
+  const blueprintDetailMatch = cleanPath.match(
+    /^(?:\(app\)\/)?(?:community|blueprint)\/([^/]+)$/,
+  );
+  if (blueprintDetailMatch) {
+    return {
+      name: 'CommunityBlueprintDetail',
+      params: { slug: blueprintDetailMatch[1], ...queryParams },
     };
   }
 
@@ -465,6 +486,11 @@ export function mapPathToRoute(
     return { name: 'VendorBookings', params: queryParams };
   if (cleanPath === 'vendor/payouts' || cleanPath === '(app)/vendor/payouts')
     return { name: 'VendorPayouts', params: queryParams };
+  if (
+    cleanPath === 'vendor/organization' ||
+    cleanPath === '(app)/vendor/organization'
+  )
+    return { name: 'VendorOrganization', params: queryParams };
   const inboxThreadMatch = cleanPath.match(
     /^(?:\(app\)\/)?vendor\/inbox\/([^/]+)$/,
   );

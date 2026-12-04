@@ -94,6 +94,14 @@ export function usePathname(): string {
         return '/appearance';
       case 'Privacy':
         return '/privacy';
+      case 'CommunityPlans':
+        return '/community';
+      case 'CommunityBlueprintDetail':
+        return '/blueprint';
+      case 'ExpenseCreate':
+        return '/expenses/create';
+      case 'VendorOrganization':
+        return '/vendor/organization';
       default:
         return `/${current.name}`;
     }

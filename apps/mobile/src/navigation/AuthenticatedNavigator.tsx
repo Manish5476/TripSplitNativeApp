@@ -73,6 +73,7 @@ import TripStoryScreen from '../app/(app)/trips/[id]/story';
 import TripSummaryScreen from '../app/(app)/trips/[id]/summary';
 import TripJoinScreen from '../app/(app)/trips/join';
 import ExpenseDetailsScreen from '../app/(app)/expenses/[id]';
+import ExpenseCreateScreen from '../app/(app)/expenses/create';
 import FinanceAddScreen from '../app/(app)/finance/add';
 import FinanceBudgetScreen from '../app/(app)/finance/budget';
 import FinanceTimelineScreen from '../app/(app)/finance/timeline';
@@ -120,6 +121,9 @@ import VendorBusinessCreateScreen from '../app/(app)/vendor/business/create';
 import VendorBusinessManageScreen from '../app/(app)/vendor/business/[id]';
 import VendorInboxThreadScreen from '../app/(app)/vendor/inbox/[id]';
 import VendorPayoutsScreen from '../app/(app)/vendor/payouts';
+import VendorOrganizationScreen from '../app/(app)/vendor/organization';
+import CommunityPlansScreen from '../app/(app)/community/index';
+import CommunityBlueprintDetailScreen from '../app/(app)/community/[slug]';
 import BusinessHomeScreen from '../app/(app)/(business-tabs)/home';
 import BusinessBookingsScreen from '../app/(app)/(business-tabs)/bookings';
 import BusinessBusinessesScreen from '../app/(app)/(business-tabs)/businesses';
@@ -679,6 +683,22 @@ function AuthenticatedNavigatorBody({
               }}
             />
             <Stack.Screen
+              name="ExpenseCreate"
+              component={ExpenseCreateScreen}
+              options={{
+                animation: 'slide_from_bottom',
+                presentation: 'modal',
+              }}
+            />
+            <Stack.Screen
+              name="CommunityPlans"
+              component={CommunityPlansScreen}
+            />
+            <Stack.Screen
+              name="CommunityBlueprintDetail"
+              component={CommunityBlueprintDetailScreen}
+            />
+            <Stack.Screen
               name="FinanceAdd"
               component={FinanceAddScreen}
               options={{
@@ -825,6 +845,10 @@ function AuthenticatedNavigatorBody({
             <Stack.Screen
               name="VendorPayouts"
               component={VendorPayoutsScreen}
+            />
+            <Stack.Screen
+              name="VendorOrganization"
+              component={VendorOrganizationScreen}
             />
             <Stack.Screen
               name="BusinessConversationThread"

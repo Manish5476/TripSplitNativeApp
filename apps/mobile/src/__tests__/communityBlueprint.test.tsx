@@ -447,4 +447,63 @@ describe('Mobile Community Trip Blueprints', () => {
     expect(onClose).toHaveBeenCalled();
     expect(mockRouterReplace).toHaveBeenCalledWith('/trips/trip_cloned_99');
   });
+
+  it('maps /community, /blueprint/[slug], and /expenses/create in React Navigation route-mapper', () => {
+    const { mapPathToRoute } = require('../navigation/route-mapper');
+    expect(mapPathToRoute('/community')).toEqual({
+      name: 'CommunityPlans',
+      params: {},
+    });
+    expect(mapPathToRoute('/(app)/community')).toEqual({
+      name: 'CommunityPlans',
+      params: {},
+    });
+    expect(mapPathToRoute('/community/goa-coastal-escape-a1b2')).toEqual({
+      name: 'CommunityBlueprintDetail',
+      params: { slug: 'goa-coastal-escape-a1b2' },
+    });
+    expect(mapPathToRoute('/blueprint/goa-coastal-escape-a1b2')).toEqual({
+      name: 'CommunityBlueprintDetail',
+      params: { slug: 'goa-coastal-escape-a1b2' },
+    });
+    expect(mapPathToRoute('/expenses/create')).toEqual({
+      name: 'ExpenseCreate',
+      params: {},
+    });
+    expect(mapPathToRoute('/vendor/organization')).toEqual({
+      name: 'VendorOrganization',
+      params: {},
+    });
+  });
+
+  it('uses wakeru.net SITE_URL when generating shareable blueprint links', async () => {
+    const {
+      PublishBlueprintSheet,
+    } = require('../components/community/PublishBlueprintSheet');
+    const { communityApi } = require('../services/api/community.api');
+    (communityApi.publishFromTrip as jest.Mock).mockResolvedValueOnce({
+      data: { blueprint: mockSampleBlueprint },
+    });
+
+    const { getByText, findByText } = renderWithQuery(
+      <PublishBlueprintSheet
+        visible={true}
+        onClose={jest.fn()}
+        trip={
+          {
+            _id: 'trip_1',
+            title: 'Goa Escape',
+            baseCurrency: 'INR',
+            startDate: '2026-12-10',
+            endDate: '2026-12-13',
+          } as any
+        }
+      />,
+    );
+
+    fireEvent.press(getByText('Create Private Share Link'));
+    expect(
+      await findByText('https://wakeru.net/blueprint/goa-coastal-escape-a1b2'),
+    ).toBeTruthy();
+  });
 });

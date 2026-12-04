@@ -93,6 +93,7 @@ export type RootStackParamList = {
   VendorHub: undefined;
   VendorBookings: undefined;
   VendorPayouts: undefined;
+  VendorOrganization: undefined;
   BusinessConversationThread: {
     id: string;
     title?: string;
@@ -101,6 +102,9 @@ export type RootStackParamList = {
   };
   VendorBusinessCreate: undefined;
   VendorBusinessManage: { id: string };
+  CommunityPlans: undefined;
+  CommunityBlueprintDetail: { slug: string };
+  ExpenseCreate: { tripId?: string; id?: string } | undefined;
   AdminBusinesses: undefined;
   AdminPlans: undefined;
   AdminPlanDetail: { id: string };
