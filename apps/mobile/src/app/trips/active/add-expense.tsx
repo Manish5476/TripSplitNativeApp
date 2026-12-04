@@ -21,11 +21,11 @@ export default function ActiveTripAddExpenseRedirect() {
         if (activeTrip?.id) {
           router.replace(`/(app)/trips/${activeTrip.id}/add-expense` as any);
         } else {
-          router.replace('/(app)/(tabs)/trips' as any);
+          router.replace('/expenses/create' as any);
         }
       } catch {
         if (isMounted) {
-          router.replace('/(app)/(tabs)/trips' as any);
+          router.replace('/expenses/create' as any);
         }
       }
     }

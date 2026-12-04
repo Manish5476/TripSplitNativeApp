@@ -81,6 +81,7 @@ export function CloneBlueprintModal({
     Math.max(1, blueprint.recommendedGroupSize || 2),
   );
   const [includeBudgetExpenses, setIncludeBudgetExpenses] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const durationDays = Math.max(1, blueprint.durationDays || 1);
   const endDate = useMemo(() => {
@@ -110,6 +111,7 @@ export function CloneBlueprintModal({
 
   const handleConfirmClone = async () => {
     haptics.medium();
+    setErrorMsg(null);
     try {
       const result = await cloneMutation.mutateAsync({
         startDate: startDate.toISOString(),
@@ -117,19 +119,24 @@ export function CloneBlueprintModal({
         includeBudgetExpenses,
         targetCurrency: blueprint.currency || 'INR',
       });
+      const clonedTripId = String(
+        result?.trip?._id || (result?.trip as any)?.id || '',
+      ).trim();
+      if (!clonedTripId) {
+        throw new Error('Cloned trip ID missing from server response.');
+      }
       haptics.success();
       showToast.success(
         'Trip Created Offline & Online',
         `${result.trip.title} synced cleanly.`,
       );
       onClose();
-      router.replace(`/(app)/trips/${result.trip._id}` as any);
+      router.replace(`/trips/${clonedTripId}` as any);
     } catch (err) {
       const normalized = normalizeApiError(err);
-      showToast.error(
-        'Clone Failed',
-        normalized.message || 'Unable to clone blueprint right now.',
-      );
+      const msg = normalized.message || 'Unable to clone blueprint right now.';
+      setErrorMsg(msg);
+      showToast.error('Clone Failed', msg);
     }
   };
 
@@ -346,6 +353,24 @@ export function CloneBlueprintModal({
           </View>
         </View>
 
+        {errorMsg ? (
+          <View
+            testID="clone-error-banner"
+            style={[
+              styles.errorBox,
+              {
+                backgroundColor: colors.surfaceMuted,
+                borderColor: colors.danger,
+              },
+            ]}
+          >
+            <AppIcon name="alert-circle" size={16} color={colors.danger} />
+            <Text style={[styles.errorText, { color: colors.danger }]}>
+              {errorMsg}
+            </Text>
+          </View>
+        ) : null}
+
         <Button
           testID="confirm-clone-btn"
           title={
@@ -460,5 +485,18 @@ const createStyles = (colors: any) =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
+    },
+    errorBox: {
+      borderRadius: 14,
+      borderWidth: 1,
+      padding: 12,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    errorText: {
+      flex: 1,
+      fontSize: 13,
+      fontWeight: '600',
     },
   });

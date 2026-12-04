@@ -130,7 +130,7 @@ const SECTIONS: NavSection[] = [
         id: 'community-blueprints',
         label: 'Community Plans',
         icon: 'map',
-        route: '/(app)/community',
+        route: '/community',
         match: ['/community', '/blueprint'],
         tag: 'new',
       },

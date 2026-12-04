@@ -28,7 +28,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 import { LeafletMap } from '../../../../components/map/LeafletMap';
-import { useTrip, useCreateExpense } from '../../../../hooks';
+import { useTrip, useMyTrips, useCreateExpense } from '../../../../hooks';
 import { useTheme } from '../../../../providers/ThemeProvider';
 import { useAuthStore } from '../../../../stores/auth.store';
 import { haptics } from '../../../../utils/haptics';
@@ -281,7 +281,11 @@ function SplitPreview({
 // ============================================================
 // MAIN SCREEN
 // ============================================================
-export default function AddExpenseScreen() {
+export default function AddExpenseScreen({
+  initialTripId,
+}: {
+  initialTripId?: string;
+} = {}) {
   const theme = useTheme();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
@@ -289,24 +293,65 @@ export default function AddExpenseScreen() {
 
   const isWebDesktop = Platform.OS === 'web' && width > 768;
   const {
-    id: tripId,
+    id: paramTripId,
     stopId: paramStopId,
     presetTitle,
     presetAmount,
     presetCategory,
     presetNotes,
   } = useLocalSearchParams<{
-    id: string;
+    id?: string;
     stopId?: string;
     presetTitle?: string;
     presetAmount?: string;
     presetCategory?: string;
     presetNotes?: string;
   }>();
+  const routeTripId = initialTripId ?? paramTripId ?? '';
+  const [selectedTripId, setSelectedTripId] = useState<string>(routeTripId);
+  const [showTripSelectorSheet, setShowTripSelectorSheet] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
   const { user } = useAuthStore();
 
-  const { data: trip, isLoading: isTripLoading } = useTrip(tripId);
+  const { data: myTripsData, isLoading: isTripsListLoading } = useMyTrips({
+    includeArchived: false,
+  });
+  const availableTrips = useMemo(() => {
+    const pagesTrips =
+      myTripsData?.pages?.flatMap((p: any) => p?.trips || []) ||
+      (myTripsData as any)?.trips ||
+      [];
+    return (pagesTrips || []).filter((t: any) => t && !t.isArchived);
+  }, [myTripsData]);
+
+  // Sync route param changes or default to the most recent active trip when opened without tripId
+  useEffect(() => {
+    if (routeTripId && routeTripId !== selectedTripId) {
+      setSelectedTripId(routeTripId);
+      return;
+    }
+    if (!selectedTripId && availableTrips.length > 0) {
+      const activeFirst =
+        availableTrips.find((t: any) => t.status === 'active') ||
+        availableTrips[0];
+      const resolvedId = String(activeFirst?._id || activeFirst?.id || '');
+      if (resolvedId) {
+        setSelectedTripId(resolvedId);
+      }
+    }
+  }, [routeTripId, availableTrips, selectedTripId]);
+
+  const tripId = selectedTripId;
+  const { data: tripFromHook, isLoading: isTripLoading } = useTrip(tripId);
+  const trip = useMemo(() => {
+    if (tripFromHook) return tripFromHook;
+    return (
+      availableTrips.find(
+        (t: any) => String(t._id || t.id) === String(tripId),
+      ) || null
+    );
+  }, [tripFromHook, availableTrips, tripId]);
+
   const { mutate: createExpense, isPending } = useCreateExpense();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showScanModal, setShowScanModal] = useState(false);
@@ -628,9 +673,29 @@ export default function AddExpenseScreen() {
     }));
   };
 
+  const handleSelectTrip = (nextTripId: string) => {
+    haptics.selection();
+    setSelectedTripId(nextTripId);
+    setShowTripSelectorSheet(false);
+    // Reset trip-scoped stop/payer/split members so they repopulate cleanly from the newly chosen trip
+    setFormData(prev => ({
+      ...prev,
+      stopId: '',
+      paidBy: '',
+      splitData: { memberIds: [] },
+    }));
+  };
+
   const handleNext = () => {
     haptics.medium();
     if (currentStep === 0) {
+      if (!selectedTripId) {
+        showToast.warning(
+          'Select a Trip First',
+          'Choose a trip or create a new one before logging an expense.',
+        );
+        return;
+      }
       if (!formData.title.trim()) {
         showToast.warning(
           'Missing Title',
@@ -700,6 +765,13 @@ export default function AddExpenseScreen() {
 
   const handleSubmit = () => {
     if (isLoading || isSubmitting) return;
+    if (!selectedTripId) {
+      showToast.warning(
+        'Select a Trip First',
+        'Choose a trip or create one before saving this expense.',
+      );
+      return;
+    }
     haptics.medium();
     if (
       formData.splitMethod !== 'personal' &&
@@ -828,6 +900,141 @@ export default function AddExpenseScreen() {
               entering={FadeInRight.duration(400).springify()}
               style={styles.stepContainer}
             >
+              {/* Adding to Trip Header Selector Card */}
+              <Pressable
+                testID="adding-to-trip-selector"
+                onPress={() => {
+                  haptics.selection();
+                  setShowTripSelectorSheet(true);
+                }}
+                style={({ pressed }) => [
+                  styles.tripSelectorCard,
+                  {
+                    backgroundColor:
+                      theme.colors.surfaceElevated || theme.colors.surface,
+                    borderColor: selectedTripId
+                      ? theme.colors.primaryBorder
+                      : theme.colors.warning || theme.colors.border,
+                    opacity: pressed ? 0.92 : 1,
+                  },
+                ]}
+              >
+                <View style={styles.tripSelectorLeft}>
+                  <View
+                    style={[
+                      styles.tripSelectorIconBox,
+                      { backgroundColor: theme.colors.primaryBg },
+                    ]}
+                  >
+                    <AppIcon
+                      name="plane"
+                      size={18}
+                      color={theme.colors.primary}
+                    />
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text
+                      style={[
+                        styles.tripSelectorEyebrow,
+                        { color: theme.colors.textTertiary },
+                      ]}
+                    >
+                      ADDING TO TRIP
+                    </Text>
+                    {trip ? (
+                      <>
+                        <Text
+                          testID="selected-trip-title"
+                          style={[
+                            styles.tripSelectorTitle,
+                            { color: theme.colors.textPrimary },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {trip.title}
+                        </Text>
+                        <Text
+                          testID="selected-trip-meta"
+                          style={[
+                            styles.tripSelectorMeta,
+                            { color: theme.colors.textSecondary },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {trip.stops?.[0]?.name ||
+                            trip.destination ||
+                            'Trip Overview'}{' '}
+                          • {trip.baseCurrency || currency}
+                        </Text>
+                      </>
+                    ) : (
+                      <Text
+                        testID="select-trip-first-prompt"
+                        style={[
+                          styles.tripSelectorTitle,
+                          { color: theme.colors.textSecondary },
+                        ]}
+                      >
+                        {isTripsListLoading
+                          ? 'Loading your trips...'
+                          : 'Select a trip first'}
+                      </Text>
+                    )}
+                  </View>
+                </View>
+
+                {availableTrips.length === 0 && !isTripsListLoading ? (
+                  <Pressable
+                    testID="create-trip-shortcut"
+                    onPress={e => {
+                      e.stopPropagation();
+                      haptics.light();
+                      router.push('/create-trip' as any);
+                    }}
+                    style={[
+                      styles.tripSwitchPill,
+                      {
+                        backgroundColor: theme.colors.primary,
+                        borderColor: theme.colors.primary,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.tripSwitchPillText,
+                        { color: theme.colors.accentOn },
+                      ]}
+                    >
+                      Create Trip
+                    </Text>
+                  </Pressable>
+                ) : (
+                  <View
+                    style={[
+                      styles.tripSwitchPill,
+                      {
+                        backgroundColor: theme.colors.primaryBg,
+                        borderColor: theme.colors.primaryBorder,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.tripSwitchPillText,
+                        { color: theme.colors.primary },
+                      ]}
+                    >
+                      {trip ? 'Switch' : 'Choose'}
+                    </Text>
+                    <AppIcon
+                      name="chevron-down"
+                      size={13}
+                      color={theme.colors.primary}
+                    />
+                  </View>
+                )}
+              </Pressable>
+
               {/* Hero Amount Input */}
               <Animated.View
                 entering={FadeInDown.delay(100).duration(400).springify()}
@@ -2391,6 +2598,134 @@ export default function AddExpenseScreen() {
           </Pressable>
         </View>
       </BottomSheet>
+
+      {/* Trip Selector Sheet */}
+      <BottomSheet
+        visible={showTripSelectorSheet}
+        onClose={() => setShowTripSelectorSheet(false)}
+        title="Select Trip"
+        subtitle="Pick which trip this expense belongs to"
+        snapPoints={['55%', '80%']}
+        scrollable={true}
+        testID="trip-selector-bottom-sheet"
+      >
+        <View style={{ gap: 10, paddingBottom: 24 }}>
+          {availableTrips.length === 0 ? (
+            <View
+              style={[
+                styles.emptyTripsCard,
+                {
+                  backgroundColor: theme.colors.surfaceMuted,
+                  borderColor: theme.colors.border,
+                },
+              ]}
+            >
+              <AppIcon name="map" size={24} color={theme.colors.primary} />
+              <Text
+                style={[
+                  styles.tripSelectorTitle,
+                  { color: theme.colors.textPrimary, textAlign: 'center' },
+                ]}
+              >
+                Select a trip first
+              </Text>
+              <Text
+                style={[
+                  styles.tripSelectorMeta,
+                  { color: theme.colors.textSecondary, textAlign: 'center' },
+                ]}
+              >
+                Create your first trip so expenses, currency & splits sync
+                automatically.
+              </Text>
+              <Pressable
+                testID="modal-create-trip-btn"
+                onPress={() => {
+                  setShowTripSelectorSheet(false);
+                  router.push('/create-trip' as any);
+                }}
+                style={[
+                  styles.tripSwitchPill,
+                  {
+                    backgroundColor: theme.colors.primary,
+                    borderColor: theme.colors.primary,
+                    paddingHorizontal: 16,
+                    paddingVertical: 10,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.tripSwitchPillText,
+                    { color: theme.colors.accentOn },
+                  ]}
+                >
+                  Create Trip
+                </Text>
+              </Pressable>
+            </View>
+          ) : (
+            availableTrips.map((t: any) => {
+              const tId = String(t._id || t.id);
+              const isSelected = String(selectedTripId) === tId;
+              const destLabel =
+                t.stops?.[0]?.name || t.destination || 'Trip Overview';
+              return (
+                <Pressable
+                  key={tId}
+                  testID={`trip-option-${tId}`}
+                  onPress={() => handleSelectTrip(tId)}
+                  style={[
+                    styles.tripOptionRow,
+                    {
+                      backgroundColor: isSelected
+                        ? theme.colors.primaryBg
+                        : theme.colors.surfaceMuted,
+                      borderColor: isSelected
+                        ? theme.colors.primaryBorder
+                        : theme.colors.border,
+                    },
+                  ]}
+                >
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text
+                      style={[
+                        styles.tripSelectorTitle,
+                        { color: theme.colors.textPrimary },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {t.title}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.tripSelectorMeta,
+                        { color: theme.colors.textSecondary },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {destLabel} • {t.baseCurrency || 'INR'}
+                    </Text>
+                  </View>
+                  {isSelected ? (
+                    <AppIcon
+                      name="check-circle"
+                      size={18}
+                      color={theme.colors.primary}
+                    />
+                  ) : (
+                    <AppIcon
+                      name="chevron-right"
+                      size={16}
+                      color={theme.colors.textTertiary}
+                    />
+                  )}
+                </Pressable>
+              );
+            })
+          )}
+        </View>
+      </BottomSheet>
     </KeyboardAvoidingView>
   );
 }
@@ -2406,6 +2741,71 @@ const useStyles = () => {
         container: { flex: 1, backgroundColor: 'transparent' },
         formWrapper: { width: '100%' },
         webDesktopForm: { maxWidth: 640, alignSelf: 'center' },
+        tripSelectorCard: {
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 10,
+          borderRadius: 20,
+          borderWidth: 1,
+          padding: 12,
+        },
+        tripSelectorLeft: {
+          flex: 1,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 10,
+        },
+        tripSelectorIconBox: {
+          width: 38,
+          height: 38,
+          borderRadius: 12,
+          alignItems: 'center',
+          justifyContent: 'center',
+        },
+        tripSelectorEyebrow: {
+          fontSize: 10,
+          fontWeight: '800',
+          letterSpacing: 0.7,
+        },
+        tripSelectorTitle: {
+          fontSize: 15,
+          fontWeight: '800',
+          flexShrink: 1,
+        },
+        tripSelectorMeta: {
+          fontSize: 12,
+          flexShrink: 1,
+        },
+        tripSwitchPill: {
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 4,
+          paddingHorizontal: 10,
+          paddingVertical: 6,
+          borderRadius: 999,
+          borderWidth: 1,
+        },
+        tripSwitchPillText: {
+          fontSize: 12,
+          fontWeight: '700',
+        },
+        tripOptionRow: {
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 10,
+          borderRadius: 16,
+          borderWidth: 1,
+          padding: 14,
+        },
+        emptyTripsCard: {
+          borderRadius: 20,
+          borderWidth: 1,
+          padding: 20,
+          alignItems: 'center',
+          gap: 8,
+        },
 
         // Header
         header: {

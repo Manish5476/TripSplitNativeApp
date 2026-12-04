@@ -79,7 +79,7 @@ const QUICK_ACTIONS = [
     icon: 'map',
     label: 'Blueprints',
     sub: 'Clone plans',
-    route: '/(app)/community',
+    route: '/community',
   },
   {
     icon: 'ticket',

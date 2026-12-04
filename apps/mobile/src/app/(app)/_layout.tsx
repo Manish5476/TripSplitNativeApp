@@ -367,6 +367,28 @@ function AppShellContent({
               }}
             />
             <Stack.Screen
+              name="expenses/create"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_bottom',
+                presentation: 'modal',
+              }}
+            />
+            <Stack.Screen
+              name="community"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="blueprint/[slug]"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
               name="settlements/index"
               options={{
                 headerShown: false,

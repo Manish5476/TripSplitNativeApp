@@ -43,23 +43,42 @@ function writeCachedJson(key: string, value: unknown): void {
 export async function hydrateClonedTripOffline(
   result: CloneBlueprintResponse,
 ): Promise<void> {
-  if (!result?.trip?._id) return;
+  const tripId = String(
+    result?.trip?._id || (result?.trip as any)?.id || '',
+  ).trim();
+  if (!tripId) return;
+
+  const normalizedTrip = {
+    ...result.trip,
+    _id: tripId,
+    members: Array.isArray(result.trip.members) ? result.trip.members : [],
+    stops: Array.isArray(result.trip.stops) ? result.trip.stops : [],
+  };
 
   await tripRepository
-    .reconcileServerTrips([result.trip], { force: true })
+    .reconcileServerTrips([normalizedTrip], { force: true })
     .catch(() => {});
 
   if (Array.isArray(result.expenses) && result.expenses.length > 0) {
+    const normalizedExpenses = result.expenses.map((exp: any, idx: number) => ({
+      ...exp,
+      _id: String(exp?._id || exp?.id || `cloned_exp_${tripId}_${idx}`),
+      tripId: String(exp?.tripId || tripId),
+      stopId: String(
+        exp?.stopId || normalizedTrip.stops?.[0]?._id || `stop_${tripId}`,
+      ),
+      splits: Array.isArray(exp?.splits) ? exp.splits : [],
+    }));
     await expenseRepository
-      .reconcileServerExpenses(result.trip._id, result.expenses)
+      .reconcileServerExpenses(tripId, normalizedExpenses)
       .catch(() => {});
   }
 
   if (result.travelPlan) {
     await getLocalDatabase()
       .setSyncMetadata(
-        `plan_${result.trip._id}`,
-        JSON.stringify(result.travelPlan),
+        `plan_${tripId}`,
+        JSON.stringify({ ...result.travelPlan, tripId }),
       )
       .catch(() => {});
   }

@@ -80,7 +80,7 @@ const ACTION_CONFIG = [
     icon: 'plus-circle',
     label: 'Add Expense',
     sub: 'Log cost',
-    route: '/(app)/quick-actions',
+    route: '/expenses/create',
   },
   {
     id: 'trip',

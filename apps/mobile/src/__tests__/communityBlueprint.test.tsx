@@ -171,15 +171,18 @@ jest.mock('@react-native-community/datetimepicker', () => {
   };
 });
 
+const mockRouterPush = jest.fn();
+const mockRouterReplace = jest.fn();
+
 jest.mock('expo-router', () => ({
   router: {
-    push: jest.fn(),
-    replace: jest.fn(),
+    push: (...args: any[]) => (mockRouterPush as any)(...args),
+    replace: (...args: any[]) => (mockRouterReplace as any)(...args),
     back: jest.fn(),
   },
   useRouter: () => ({
-    push: jest.fn(),
-    replace: jest.fn(),
+    push: (...args: any[]) => (mockRouterPush as any)(...args),
+    replace: (...args: any[]) => (mockRouterReplace as any)(...args),
     back: jest.fn(),
   }),
   usePathname: () => '/home',
@@ -356,13 +359,18 @@ describe('Mobile Community Trip Blueprints', () => {
 
     await hydrateClonedTripOffline(payload);
 
-    expect(mockReconcileServerTrips).toHaveBeenCalledWith([payload.trip], {
-      force: true,
-    });
-    expect(mockReconcileServerExpenses).toHaveBeenCalledWith(
-      'trip_cloned_9',
-      payload.expenses,
+    expect(mockReconcileServerTrips).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({
+          _id: 'trip_cloned_9',
+          title: 'Goa 4D Coastal Escape',
+        }),
+      ],
+      { force: true },
     );
+    expect(mockReconcileServerExpenses).toHaveBeenCalledWith('trip_cloned_9', [
+      expect.objectContaining({ _id: 'exp_1', tripId: 'trip_cloned_9' }),
+    ]);
     expect(mockSetSyncMetadata).toHaveBeenCalledWith(
       'plan_trip_cloned_9',
       JSON.stringify(payload.travelPlan),
@@ -375,17 +383,22 @@ describe('Mobile Community Trip Blueprints', () => {
     expect(await findByText('Coastal Villa')).toBeTruthy();
   });
 
-  it('isolates Community Plans strictly to Traveler Mode inside AppSidebar', () => {
+  it('isolates Community Plans strictly to Traveler Mode inside AppSidebar and navigates to /community', () => {
     mockAuthState.user.activeMode = 'customer';
+    const onClose = jest.fn();
     const travelerRender = renderWithQuery(
       <AppSidebar
         open={true}
         collapsed={false}
-        onClose={jest.fn()}
+        onClose={onClose}
         onToggleCollapsed={jest.fn()}
       />,
     );
-    expect(travelerRender.queryByText('Community Plans')).toBeTruthy();
+    const communityBtn = travelerRender.queryByText('Community Plans');
+    expect(communityBtn).toBeTruthy();
+    fireEvent.press(communityBtn!);
+    expect(onClose).toHaveBeenCalled();
+    expect(mockRouterPush).toHaveBeenCalledWith('/community');
 
     mockAuthState.user.activeMode = 'vendor';
     const vendorRender = renderWithQuery(
@@ -397,5 +410,41 @@ describe('Mobile Community Trip Blueprints', () => {
       />,
     );
     expect(vendorRender.queryByText('Community Plans')).toBeNull();
+  });
+
+  it('clones a blueprint via CloneBlueprintModal, hydrates SQLite, and navigates to the new trip ID', async () => {
+    const { communityApi } = require('../services/api/community.api');
+    (communityApi.cloneBlueprint as jest.Mock).mockResolvedValueOnce({
+      data: {
+        trip: {
+          _id: 'trip_cloned_99',
+          title: 'Goa 4D Coastal Escape',
+          stops: [],
+        },
+        travelPlan: { tripId: 'trip_cloned_99', itinerary: [] },
+        expenses: [
+          { _id: 'exp_99', tripId: 'trip_cloned_99', title: 'Planned: Stays' },
+        ],
+        clonedFromBlueprintSlug: 'goa-coastal-escape-a1b2',
+        exchangeRateUsed: 1,
+      },
+    });
+
+    const onClose = jest.fn();
+    const { getByTestId } = renderWithQuery(
+      <CloneBlueprintModal
+        visible={true}
+        onClose={onClose}
+        blueprint={mockSampleBlueprint}
+      />,
+    );
+
+    fireEvent.press(getByTestId('confirm-clone-btn'));
+    await new Promise(resolve => setTimeout(resolve, 25));
+
+    expect(mockReconcileServerTrips).toHaveBeenCalled();
+    expect(mockSetSyncMetadata).toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalled();
+    expect(mockRouterReplace).toHaveBeenCalledWith('/trips/trip_cloned_99');
   });
 });
