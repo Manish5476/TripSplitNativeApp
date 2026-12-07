@@ -15,12 +15,14 @@ interface ReportBusinessModalProps {
   businessId: string;
 }
 
-const REASONS = [
-  'Wrong price or deceptive rates',
-  'Wrong address or permanently closed',
-  'Misleading amenities or fake photos',
-  'Unresponsive or safety concern',
-  'Other violation',
+type BusinessIssueType = 'fake_info' | 'closed' | 'inappropriate' | 'other';
+
+const REASONS: Array<{ issueType: BusinessIssueType; label: string }> = [
+  { issueType: 'fake_info', label: 'Wrong price or deceptive rates' },
+  { issueType: 'closed', label: 'Wrong address or permanently closed' },
+  { issueType: 'fake_info', label: 'Misleading amenities or fake photos' },
+  { issueType: 'inappropriate', label: 'Unresponsive or safety concern' },
+  { issueType: 'other', label: 'Other violation' },
 ];
 
 export function ReportBusinessModal({
@@ -31,15 +33,20 @@ export function ReportBusinessModal({
   const theme = useTheme();
   const reportMutation = useReportBusiness();
 
-  const [selectedReason, setSelectedReason] = useState<string>(REASONS[0]);
+  const [selectedIndex, setSelectedIndex] = useState<number>(0);
   const [details, setDetails] = useState<string>('');
 
   const handleSubmit = async () => {
     try {
+      const selected = REASONS[selectedIndex] || REASONS[0];
+      const note = details.trim();
+      const combinedDetails = note
+        ? `${selected.label}: ${note}`
+        : selected.label;
       await reportMutation.mutateAsync({
         id: businessId,
-        reason: selectedReason,
-        details: details.trim() || undefined,
+        issueType: selected.issueType,
+        details: combinedDetails,
       });
 
       showToast.success(
@@ -63,12 +70,12 @@ export function ReportBusinessModal({
     >
       <View style={{ paddingBottom: 16 }}>
         <View style={styles.reasonList}>
-          {REASONS.map(r => {
-            const isSelected = selectedReason === r;
+          {REASONS.map((r, index) => {
+            const isSelected = selectedIndex === index;
             return (
               <TouchableOpacity
-                key={r}
-                onPress={() => setSelectedReason(r)}
+                key={`${r.issueType}-${index}`}
+                onPress={() => setSelectedIndex(index)}
                 style={[
                   styles.reasonItem,
                   {
@@ -93,7 +100,7 @@ export function ReportBusinessModal({
                   weight={isSelected ? 'bold' : 'normal'}
                   style={{ color: theme.colors.textPrimary, marginLeft: 8 }}
                 >
-                  {r}
+                  {r.label}
                 </Typography>
               </TouchableOpacity>
             );

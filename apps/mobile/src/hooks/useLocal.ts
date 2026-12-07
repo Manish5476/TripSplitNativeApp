@@ -386,13 +386,20 @@ export function useReportBusiness() {
   return useMutation({
     mutationFn: ({
       id,
+      issueType,
       reason,
       details,
     }: {
       id: string;
-      reason: string;
+      issueType?: 'fake_info' | 'closed' | 'inappropriate' | 'other';
+      reason?: string;
       details?: string;
-    }) => localDiscoverApi.reportBusiness(id, reason, details),
+    }) =>
+      localDiscoverApi.reportBusiness(
+        id,
+        issueType ?? reason ?? 'other',
+        details,
+      ),
   });
 }
 
@@ -869,6 +876,18 @@ export function useVendorDashboard(enabled: boolean = true) {
   });
 }
 
+export function useVendorDashboardSummary(enabled: boolean = true) {
+  return useQuery({
+    queryKey: queryKeys.local.vendorDashboardSummary,
+    queryFn: async () => {
+      const res = await localVendorApi.getDashboardSummary();
+      return res.data;
+    },
+    enabled,
+    staleTime: 20 * 1000,
+  });
+}
+
 export function useActivateBusinessMode() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -919,20 +938,72 @@ export function useVendorBusinesses(enabled: boolean = true) {
   });
 }
 
-export function useVendorBusinessDetail(id?: string, enabled = true) {
+export function useVendorBusinessesSummary(options?: {
+  page?: number;
+  limit?: number;
+  search?: string;
+  status?: string;
+  verified?: boolean;
+  enabled?: boolean;
+}) {
+  const page = options?.page ?? 1;
+  const limit = Math.min(50, Math.max(1, options?.limit ?? 20));
+  const queryParams = {
+    page,
+    limit,
+    search: options?.search || undefined,
+    status: options?.status || undefined,
+    verified: options?.verified,
+  };
   return useQuery({
-    queryKey: queryKeys.local.vendorBusiness(id || ''),
+    queryKey: queryKeys.local.vendorBusinessesSummary(queryParams),
+    queryFn: async () => {
+      const res = await localVendorApi.getBusinessesSummary(queryParams);
+      const items = Array.isArray(res?.data) ? res.data : [];
+      const pagination = res?.pagination || {
+        page,
+        limit,
+        total: items.length,
+        totalPages: 1,
+        hasMore: false,
+      };
+      return { items, pagination };
+    },
+    enabled: options?.enabled !== false,
+    retry: 1,
+    staleTime: 20 * 1000,
+  });
+}
+
+export function useVendorBusinessDetail(
+  id?: string,
+  enabledOrOptions:
+    boolean | { enabled?: boolean; view?: 'summary' | 'full' } = true,
+) {
+  const opts =
+    typeof enabledOrOptions === 'boolean'
+      ? { enabled: enabledOrOptions, view: 'full' as const }
+      : {
+          enabled: enabledOrOptions.enabled !== false,
+          view: enabledOrOptions.view ?? 'full',
+        };
+
+  return useQuery({
+    queryKey:
+      opts.view === 'summary'
+        ? ([...queryKeys.local.vendorBusiness(id || ''), 'summary'] as const)
+        : queryKeys.local.vendorBusiness(id || ''),
     queryFn: async () => {
       if (!id) return null;
-      const res = await localVendorApi.getBusinessById(id);
+      const res = await localVendorApi.getBusinessById(id, { view: opts.view });
       return res.data;
     },
-    enabled: Boolean(id) && enabled,
+    enabled: Boolean(id) && opts.enabled,
     retry: 1,
   });
 }
 
-export function useVendorOverview(id?: string) {
+export function useVendorOverview(id?: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.local.vendorOverview(id || ''),
     queryFn: async () => {
@@ -940,11 +1011,11 @@ export function useVendorOverview(id?: string) {
       const res = await localVendorApi.getOverview(id);
       return res.data;
     },
-    enabled: !!id,
+    enabled: Boolean(id) && enabled,
   });
 }
 
-export function useVendorCompleteness(id?: string) {
+export function useVendorCompleteness(id?: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.local.vendorCompleteness(id || ''),
     queryFn: async () => {
@@ -952,11 +1023,11 @@ export function useVendorCompleteness(id?: string) {
       const res = await localVendorApi.getCompleteness(id);
       return res.data;
     },
-    enabled: !!id,
+    enabled: Boolean(id) && enabled,
   });
 }
 
-export function useVendorMedia(businessId?: string) {
+export function useVendorMedia(businessId?: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.local.vendorMedia(businessId || ''),
     queryFn: async () => {
@@ -969,11 +1040,11 @@ export function useVendorMedia(businessId?: string) {
       if (Array.isArray(raw?.data?.media)) return raw.data.media;
       return [];
     },
-    enabled: !!businessId,
+    enabled: Boolean(businessId) && enabled,
   });
 }
 
-export function useVendorOffers(businessId?: string) {
+export function useVendorOffers(businessId?: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.local.vendorOffers(businessId || ''),
     queryFn: async () => {
@@ -986,7 +1057,7 @@ export function useVendorOffers(businessId?: string) {
       if (Array.isArray(raw?.data?.offers)) return raw.data.offers;
       return [];
     },
-    enabled: !!businessId,
+    enabled: Boolean(businessId) && enabled,
   });
 }
 
@@ -1007,7 +1078,7 @@ export function useVendorServices(businessId?: string, enabled = true) {
   });
 }
 
-export function useVendorLeads(businessId?: string) {
+export function useVendorLeads(businessId?: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.local.vendorLeads(businessId || ''),
     queryFn: async () => {
@@ -1020,7 +1091,7 @@ export function useVendorLeads(businessId?: string) {
       if (Array.isArray(raw?.data?.leads)) return raw.data.leads;
       return [];
     },
-    enabled: !!businessId,
+    enabled: Boolean(businessId) && enabled,
   });
 }
 
@@ -1040,12 +1111,15 @@ export function useVendorBookingDetail(
   });
 }
 
-export function useVendorBookingRequests(businessId?: string) {
+export function useVendorBookingRequests(businessId?: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.local.vendorBookings(businessId || ''),
     queryFn: async () => {
       if (!businessId) return [];
-      const res = await localVendorApi.getBookingRequests(businessId);
+      const res = await localVendorApi.getBookingRequests(businessId, {
+        page: 1,
+        limit: 50,
+      });
       const raw = res as any;
       if (Array.isArray(raw)) return raw;
       if (Array.isArray(raw?.data)) return raw.data;
@@ -1055,11 +1129,11 @@ export function useVendorBookingRequests(businessId?: string) {
       if (Array.isArray(raw?.data?.bookings)) return raw.data.bookings;
       return [];
     },
-    enabled: !!businessId,
+    enabled: Boolean(businessId) && enabled,
   });
 }
 
-export function useVendorReservations(businessId?: string) {
+export function useVendorReservations(businessId?: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.local.vendorReservations(businessId || ''),
     queryFn: async () => {
@@ -1072,11 +1146,11 @@ export function useVendorReservations(businessId?: string) {
       if (Array.isArray(raw?.data?.reservations)) return raw.data.reservations;
       return [];
     },
-    enabled: !!businessId,
+    enabled: Boolean(businessId) && enabled,
   });
 }
 
-export function useVendorReviews(businessId?: string) {
+export function useVendorReviews(businessId?: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.local.vendorReviews(businessId || ''),
     queryFn: async () => {
@@ -1093,11 +1167,11 @@ export function useVendorReviews(businessId?: string) {
         return [];
       }
     },
-    enabled: !!businessId,
+    enabled: Boolean(businessId) && enabled,
   });
 }
 
-export function useVendorCampaigns(businessId?: string) {
+export function useVendorCampaigns(businessId?: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.local.vendorCampaigns(businessId || ''),
     queryFn: async () => {
@@ -1114,11 +1188,15 @@ export function useVendorCampaigns(businessId?: string) {
         return [];
       }
     },
-    enabled: !!businessId,
+    enabled: Boolean(businessId) && enabled,
   });
 }
 
-export function useVendorAnalytics(businessId?: string, timeframe?: string) {
+export function useVendorAnalytics(
+  businessId?: string,
+  timeframe?: string,
+  enabled = true,
+) {
   return useQuery({
     queryKey: queryKeys.local.vendorAnalytics(businessId || '', timeframe),
     queryFn: async () => {
@@ -1126,7 +1204,7 @@ export function useVendorAnalytics(businessId?: string, timeframe?: string) {
       const res = await localVendorApi.getAnalytics(businessId, timeframe);
       return res.data;
     },
-    enabled: !!businessId,
+    enabled: Boolean(businessId) && enabled,
   });
 }
 
@@ -1640,23 +1718,95 @@ export function useDeleteVendorOffer() {
 // Admin Operations Hooks
 // ============================================================
 
-export function useAdminBusinesses(page: number = 1) {
+export function useAdminOverview(enabled: boolean = true) {
   return useQuery({
-    queryKey: queryKeys.local.adminBusinesses(page),
+    queryKey: queryKeys.local.adminOverview,
     queryFn: async () => {
-      const res = await localAdminApi.getBusinesses(page);
-      return res.data || [];
+      const res = await localAdminApi.getOverview();
+      return res.data;
     },
+    enabled,
+    staleTime: 20 * 1000,
   });
 }
 
-export function useAdminBusinessDetail(id?: string) {
+export function useAdminBusinesses(
+  page: number = 1,
+  options?: {
+    limit?: number;
+    status?: string;
+    search?: string;
+    enabled?: boolean;
+  },
+) {
   return useQuery({
-    queryKey: queryKeys.local.adminBusiness(id || ''),
+    queryKey: queryKeys.local.adminBusinesses({ page, ...options }),
+    queryFn: async () => {
+      const res = await localAdminApi.getBusinesses({
+        page,
+        limit: options?.limit ?? 20,
+        status: options?.status,
+        search: options?.search,
+        view: 'summary',
+      });
+      return res.data || [];
+    },
+    enabled: options?.enabled !== false,
+  });
+}
+
+export function useAdminBusinessesPaged(options?: {
+  page?: number;
+  limit?: number;
+  status?: string;
+  search?: string;
+  enabled?: boolean;
+}) {
+  const page = options?.page ?? 1;
+  const limit = Math.min(50, Math.max(1, options?.limit ?? 20));
+  const queryParams = {
+    page,
+    limit,
+    status: options?.status,
+    search: options?.search,
+  };
+  return useQuery({
+    queryKey: queryKeys.local.adminBusinesses(queryParams),
+    queryFn: async () => {
+      const res = await localAdminApi.getBusinesses({
+        ...queryParams,
+        view: 'summary',
+      });
+      const items = res.data || [];
+      return {
+        items,
+        pagination: res.pagination || {
+          page,
+          limit,
+          total: items.length,
+          totalPages: 1,
+          hasMore: false,
+        },
+      };
+    },
+    enabled: options?.enabled !== false,
+  });
+}
+
+export function useAdminBusinessDetail(
+  id?: string,
+  options?: { view?: 'summary' | 'full'; enabled?: boolean },
+) {
+  const view = options?.view ?? 'full';
+  return useQuery({
+    queryKey:
+      view === 'summary'
+        ? ([...queryKeys.local.adminBusiness(id || ''), 'summary'] as const)
+        : queryKeys.local.adminBusiness(id || ''),
     queryFn: async () => {
       if (!id) return null;
       try {
-        const res = await localAdminApi.getBusinessById(id);
+        const res = await localAdminApi.getBusinessById(id, { view });
         if (res?.data) return res.data;
       } catch {
         // Fallback to discover endpoint if needed
@@ -1664,48 +1814,216 @@ export function useAdminBusinessDetail(id?: string) {
       const disc = await localDiscoverApi.getBusinessDetail(id);
       return disc?.data || null;
     },
-    enabled: !!id,
+    enabled: Boolean(id) && options?.enabled !== false,
     staleTime: 60 * 1000,
   });
 }
 
-export function useAdminMediaQueue() {
+export function useAdminBusinessSection<T = Record<string, unknown>>(
+  id?: string,
+  section:
+    'media' | 'services' | 'offers' | 'verifications' | 'campaigns' = 'media',
+  options?: { page?: number; limit?: number; enabled?: boolean },
+) {
+  const page = options?.page ?? 1;
+  const limit = Math.min(50, Math.max(1, options?.limit ?? 20));
   return useQuery({
-    queryKey: queryKeys.local.adminMediaQueue,
+    queryKey: queryKeys.local.adminBusinessSection(id || '', section, page),
     queryFn: async () => {
-      const res = await localAdminApi.getMediaQueue();
-      return res.data || [];
+      if (!id) {
+        return {
+          items: [] as T[],
+          pagination: { page, limit, total: 0, totalPages: 1, hasMore: false },
+        };
+      }
+      const res = await localAdminApi.getBusinessSection<T>(id, section, {
+        page,
+        limit,
+      });
+      const items = Array.isArray(res?.data) ? res.data : [];
+      return {
+        items,
+        pagination: res?.pagination || {
+          page,
+          limit,
+          total: items.length,
+          totalPages: 1,
+          hasMore: false,
+        },
+      };
     },
+    enabled: Boolean(id) && options?.enabled !== false,
+    staleTime: 30 * 1000,
   });
 }
 
-export function useAdminVendors(page: number = 1) {
+export function useAdminMediaQueue(options?: {
+  page?: number;
+  limit?: number;
+  status?: string;
+  enabled?: boolean;
+}) {
   return useQuery({
-    queryKey: queryKeys.local.adminVendors(page),
+    queryKey: queryKeys.local.adminMediaQueue(
+      options
+        ? { page: options.page, limit: options.limit, status: options.status }
+        : undefined,
+    ),
     queryFn: async () => {
-      const res = await localAdminApi.getVendors(page);
+      const res = await localAdminApi.getMediaQueue({
+        page: options?.page ?? 1,
+        limit: options?.limit ?? 20,
+        status: options?.status,
+        view: 'summary',
+      });
       return res.data || [];
     },
+    enabled: options?.enabled !== false,
   });
 }
 
-export function useAdminReviewReports() {
+export function useAdminMediaQueuePaged(options?: {
+  page?: number;
+  limit?: number;
+  status?: string;
+  enabled?: boolean;
+}) {
+  const page = options?.page ?? 1;
+  const limit = Math.min(50, Math.max(1, options?.limit ?? 20));
+  const queryParams = { page, limit, status: options?.status };
   return useQuery({
-    queryKey: queryKeys.local.adminReviewReports,
+    queryKey: queryKeys.local.adminMediaQueue({ paged: true, ...queryParams }),
     queryFn: async () => {
-      const res = await localAdminApi.getReviewReports();
-      return res.data || [];
+      const res = await localAdminApi.getMediaQueue({
+        ...queryParams,
+        view: 'summary',
+      });
+      const items = res.data || [];
+      return {
+        items,
+        pagination: res.pagination || {
+          page,
+          limit,
+          total: items.length,
+          totalPages: 1,
+          hasMore: false,
+        },
+      };
     },
+    enabled: options?.enabled !== false,
   });
 }
 
-export function useAdminCampaigns() {
+export function useAdminVendors(
+  page: number = 1,
+  options?: {
+    limit?: number;
+    search?: string;
+    status?: string;
+    enabled?: boolean;
+  },
+) {
   return useQuery({
-    queryKey: queryKeys.local.adminCampaigns,
+    queryKey: queryKeys.local.adminVendors({ page, ...options }),
     queryFn: async () => {
-      const res = await localAdminApi.getCampaigns();
+      const res = await localAdminApi.getVendors({
+        page,
+        limit: options?.limit ?? 20,
+        search: options?.search,
+        status: options?.status,
+      });
       return res.data || [];
     },
+    enabled: options?.enabled !== false,
+  });
+}
+
+export function useAdminVendorsPaged(options?: {
+  page?: number;
+  limit?: number;
+  search?: string;
+  status?: string;
+  enabled?: boolean;
+}) {
+  const page = options?.page ?? 1;
+  const limit = Math.min(50, Math.max(1, options?.limit ?? 20));
+  const queryParams = {
+    page,
+    limit,
+    search: options?.search,
+    status: options?.status,
+  };
+  return useQuery({
+    queryKey: queryKeys.local.adminVendors({ paged: true, ...queryParams }),
+    queryFn: async () => {
+      const res = await localAdminApi.getVendors(queryParams);
+      const items = res.data || [];
+      return {
+        items,
+        pagination: res.pagination || {
+          page,
+          limit,
+          total: items.length,
+          totalPages: 1,
+          hasMore: false,
+        },
+      };
+    },
+    enabled: options?.enabled !== false,
+  });
+}
+
+export function useAdminReviewReports(options?: {
+  status?: string;
+  page?: number;
+  limit?: number;
+  enabled?: boolean;
+}) {
+  return useQuery({
+    queryKey: queryKeys.local.adminReviewReports(
+      options
+        ? { status: options.status, page: options.page, limit: options.limit }
+        : undefined,
+    ),
+    queryFn: async () => {
+      const res = await localAdminApi.getReviewReports(options ?? 'pending');
+      return res.data || [];
+    },
+    enabled: options?.enabled !== false,
+  });
+}
+
+export function useAdminReviewDetail(reviewId?: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.local.adminReviewDetail(reviewId || ''),
+    queryFn: async () => {
+      if (!reviewId) return null;
+      const res = await localAdminApi.getReviewById(reviewId);
+      return res.data || null;
+    },
+    enabled: Boolean(reviewId) && enabled,
+    staleTime: 60 * 1000,
+  });
+}
+
+export function useAdminCampaigns(options?: {
+  page?: number;
+  limit?: number;
+  status?: string;
+  enabled?: boolean;
+}) {
+  return useQuery({
+    queryKey: queryKeys.local.adminCampaigns(options),
+    queryFn: async () => {
+      const res = await localAdminApi.getCampaigns({
+        page: options?.page ?? 1,
+        limit: options?.limit ?? 20,
+        status: options?.status,
+        view: 'summary',
+      });
+      return res.data || [];
+    },
+    enabled: options?.enabled !== false,
   });
 }
 
@@ -2197,6 +2515,8 @@ export function useVendorServiceTimeSlots(
     },
     enabled: Boolean(serviceId),
     staleTime: 20 * 1000,
+    retry: (_failureCount, error: any) =>
+      error?.statusCode !== 403 && _failureCount < 2,
   });
 }
 

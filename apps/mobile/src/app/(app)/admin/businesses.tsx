@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import {
   View,
   StyleSheet,
@@ -12,18 +12,25 @@ import { router } from 'expo-router';
 import { useTheme } from '../../../providers/ThemeProvider';
 import { Typography } from '../../../components/ui/Typography';
 import { Input } from '../../../components/ui/Input';
+import { Button } from '../../../components/ui/Button';
 import { GlobalBackground } from '../../../components/ui/GlobalBackground';
 import AppIcon from '../../../components/common/AppIcon';
 import { appAlert, showConfirmDialog } from '../../../utils/dialog';
+import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
 import {
-  useAdminBusinesses,
-  useAdminMediaQueue,
-  useAdminVendors,
+  useAdminOverview,
+  useAdminBusinessesPaged,
+  useAdminMediaQueuePaged,
+  useAdminVendorsPaged,
   useVerifyBusiness,
   useReviewMedia,
   useSuspendVendor,
 } from '../../../hooks/useLocal';
-import { VendorProfile } from '../../../types/local.types';
+import {
+  Business,
+  BusinessMedia,
+  VendorProfile,
+} from '../../../types/local.types';
 
 // Modular Admin Components
 import { AdminKpiBar } from './components/AdminKpiBar';
@@ -72,24 +79,100 @@ export default function AdminPortalScreen() {
     null,
   );
 
-  // Queries
+  const debouncedSearch = useDebouncedValue(searchQuery.trim(), 250);
+  const [bizPage, setBizPage] = useState(1);
+  const [mediaPage, setMediaPage] = useState(1);
+  const [vendorPage, setVendorPage] = useState(1);
+  const [accumulatedBiz, setAccumulatedBiz] = useState<Business[]>([]);
+  const [accumulatedMedia, setAccumulatedMedia] = useState<BusinessMedia[]>([]);
+  const [accumulatedVendors, setAccumulatedVendors] = useState<VendorProfile[]>(
+    [],
+  );
+
+  useEffect(() => {
+    setBizPage(1);
+  }, [bizFilter, debouncedSearch]);
+
+  useEffect(() => {
+    setVendorPage(1);
+  }, [vendorFilter, debouncedSearch]);
+
+  // Queries: single overview + lazy active-tab paginated lists
+  const { data: overview, refetch: refetchOverview } = useAdminOverview();
+
   const {
-    data: businesses = [],
+    data: businessesPageData,
     refetch: refetchBiz,
     isRefetching: isRefetchingBiz,
-  } = useAdminBusinesses(1);
+    isFetching: isFetchingBiz,
+  } = useAdminBusinessesPaged({
+    page: bizPage,
+    limit: 20,
+    status: bizFilter === 'ALL' ? undefined : bizFilter.toLowerCase(),
+    search: debouncedSearch || undefined,
+    enabled: activeTab === 'VERIFY',
+  });
 
   const {
-    data: mediaQueue = [],
+    data: mediaPageData,
     refetch: refetchMedia,
     isRefetching: isRefetchingMedia,
-  } = useAdminMediaQueue();
+    isFetching: isFetchingMedia,
+  } = useAdminMediaQueuePaged({
+    page: mediaPage,
+    limit: 20,
+    enabled: activeTab === 'MEDIA',
+  });
 
   const {
-    data: vendors = [],
+    data: vendorsPageData,
     refetch: refetchVendors,
     isRefetching: isRefetchingVendors,
-  } = useAdminVendors();
+    isFetching: isFetchingVendors,
+  } = useAdminVendorsPaged({
+    page: vendorPage,
+    limit: 20,
+    status: vendorFilter === 'ALL' ? undefined : vendorFilter.toLowerCase(),
+    search: debouncedSearch || undefined,
+    enabled: activeTab === 'VENDORS',
+  });
+
+  useEffect(() => {
+    const items = businessesPageData?.items;
+    if (!Array.isArray(items)) return;
+    setAccumulatedBiz(prev => {
+      if (bizPage <= 1) return items;
+      const seen = new Set(prev.map(b => b.id));
+      return [...prev, ...items.filter(b => !seen.has(b.id))];
+    });
+  }, [businessesPageData, bizPage]);
+
+  useEffect(() => {
+    const items = mediaPageData?.items;
+    if (!Array.isArray(items)) return;
+    setAccumulatedMedia(prev => {
+      if (mediaPage <= 1) return items;
+      const seen = new Set(prev.map(m => m.id));
+      return [...prev, ...items.filter(m => !seen.has(m.id))];
+    });
+  }, [mediaPageData, mediaPage]);
+
+  useEffect(() => {
+    const items = vendorsPageData?.items;
+    if (!Array.isArray(items)) return;
+    setAccumulatedVendors(prev => {
+      if (vendorPage <= 1) return items;
+      const seen = new Set(prev.map(v => v.id));
+      return [...prev, ...items.filter(v => !seen.has(v.id))];
+    });
+  }, [vendorsPageData, vendorPage]);
+
+  const businesses = accumulatedBiz;
+  const mediaQueue = accumulatedMedia;
+  const vendors = accumulatedVendors;
+  const hasMoreBiz = Boolean(businessesPageData?.pagination?.hasMore);
+  const hasMoreMedia = Boolean(mediaPageData?.pagination?.hasMore);
+  const hasMoreVendors = Boolean(vendorsPageData?.pagination?.hasMore);
 
   // Mutations
   const verifyMutation = useVerifyBusiness();
@@ -124,14 +207,16 @@ export default function AdminPortalScreen() {
     ).length;
 
     return {
-      pendingBiz,
-      verifiedBiz,
+      pendingBiz: overview?.pendingBusinesses ?? pendingBiz,
+      verifiedBiz: overview?.verifiedBusinesses ?? verifiedBiz,
       rejectedBiz,
-      mediaCount: mediaQueue.length,
+      totalBusinesses: overview?.totalBusinesses ?? businesses.length,
+      mediaCount: overview?.pendingMedia ?? mediaQueue.length,
+      totalVendors: overview?.totalVendors ?? vendors.length,
       activeVendors,
       suspendedVendors,
     };
-  }, [businesses, mediaQueue.length, vendors]);
+  }, [businesses, mediaQueue.length, vendors, overview]);
 
   // Filtered Businesses
   const filteredBusinesses = useMemo(() => {
@@ -286,9 +371,10 @@ export default function AdminPortalScreen() {
         : isRefetchingVendors;
 
   const handleRefreshAll = () => {
-    refetchBiz();
-    refetchMedia();
-    refetchVendors();
+    refetchOverview();
+    if (activeTab === 'VERIFY') refetchBiz();
+    if (activeTab === 'MEDIA') refetchMedia();
+    if (activeTab === 'VENDORS') refetchVendors();
   };
 
   return (
@@ -352,7 +438,7 @@ export default function AdminPortalScreen() {
           pendingCount={metrics.pendingBiz}
           mediaCount={metrics.mediaCount}
           verifiedCount={metrics.verifiedBiz}
-          vendorCount={vendors.length}
+          vendorCount={metrics.totalVendors}
           activeTab={activeTab}
           bizFilter={bizFilter}
           onSelectPending={() => {
@@ -374,9 +460,9 @@ export default function AdminPortalScreen() {
         <AdminTabBar
           activeTab={activeTab}
           onTabChange={setActiveTab}
-          bizCount={businesses.length}
-          mediaCount={mediaQueue.length}
-          vendorCount={vendors.length}
+          bizCount={metrics.totalBusinesses}
+          mediaCount={metrics.mediaCount}
+          vendorCount={metrics.totalVendors}
         />
 
         {/* Search & Sub-Filter Toolbar */}
@@ -532,28 +618,62 @@ export default function AdminPortalScreen() {
                   onQuickVerify={bizId => handleVerify(bizId, 'VERIFIED')}
                 />
               ))}
+              {hasMoreBiz ? (
+                <Button
+                  title={
+                    isFetchingBiz ? 'Loading more...' : 'Load More Businesses'
+                  }
+                  variant="outline"
+                  disabled={isFetchingBiz}
+                  onPress={() => setBizPage(p => p + 1)}
+                />
+              ) : null}
             </View>
           )}
 
           {/* TAB 2: MEDIA MODERATION QUEUE */}
           {activeTab === 'MEDIA' && (
-            <MediaQueueView
-              mediaQueue={mediaQueue}
-              processingMediaId={processingMediaId}
-              onReviewMedia={handleReviewMedia}
-              onInspectBusiness={bizId => setSelectedInspectBusinessId(bizId)}
-            />
+            <View style={{ gap: 10 }}>
+              <MediaQueueView
+                mediaQueue={mediaQueue}
+                processingMediaId={processingMediaId}
+                onReviewMedia={handleReviewMedia}
+                onInspectBusiness={bizId => setSelectedInspectBusinessId(bizId)}
+              />
+              {hasMoreMedia ? (
+                <Button
+                  title={
+                    isFetchingMedia ? 'Loading more...' : 'Load More Media'
+                  }
+                  variant="outline"
+                  disabled={isFetchingMedia}
+                  onPress={() => setMediaPage(p => p + 1)}
+                />
+              ) : null}
+            </View>
           )}
 
           {/* TAB 3: REGISTERED MERCHANTS */}
           {activeTab === 'VENDORS' && (
-            <VendorsListView
-              vendors={filteredVendors}
-              businesses={businesses}
-              processingVendorId={processingVendorId}
-              onInspectVendor={vendor => setSelectedInspectVendor(vendor)}
-              onSuspendVendor={handleSuspendVendor}
-            />
+            <View style={{ gap: 10 }}>
+              <VendorsListView
+                vendors={filteredVendors}
+                businesses={businesses}
+                processingVendorId={processingVendorId}
+                onInspectVendor={vendor => setSelectedInspectVendor(vendor)}
+                onSuspendVendor={handleSuspendVendor}
+              />
+              {hasMoreVendors ? (
+                <Button
+                  title={
+                    isFetchingVendors ? 'Loading more...' : 'Load More Vendors'
+                  }
+                  variant="outline"
+                  disabled={isFetchingVendors}
+                  onPress={() => setVendorPage(p => p + 1)}
+                />
+              ) : null}
+            </View>
           )}
         </ScrollView>
 

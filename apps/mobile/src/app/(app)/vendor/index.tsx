@@ -21,9 +21,9 @@ import { haptics } from '../../../utils/haptics';
 import {
   useAllVendorBookingRequests,
   useUpdateBookingRequestStatus,
-  useVendorBusinesses,
+  useVendorBusinessesSummary,
   useActivateBusinessMode,
-  useVendorDashboard,
+  useVendorDashboardSummary,
   useVendorOrganization,
   useVendorPayouts,
   useVendorSession,
@@ -62,15 +62,45 @@ function VendorDashboardInner() {
   const hasVendor = !!(sessionData?.hasVendorAccount && sessionData?.vendor);
   const profile = sessionData?.vendor;
 
+  const [bizPage, setBizPage] = React.useState(1);
+  const [accumulatedBusinesses, setAccumulatedBusinesses] = React.useState<
+    Business[]
+  >([]);
+
   const {
-    data: rawBusinesses = [],
+    data: businessesPageData,
     isLoading: isBizLoading,
+    isFetching: isBizFetching,
     error: bizError,
     refetch: refetchBiz,
-  } = useVendorBusinesses(hasVendor);
+  } = useVendorBusinessesSummary({
+    page: bizPage,
+    limit: 20,
+    enabled: hasVendor,
+  });
+
+  React.useEffect(() => {
+    const items = businessesPageData?.items;
+    if (!Array.isArray(items)) return;
+    setAccumulatedBusinesses(prev => {
+      if (bizPage <= 1) return items;
+      const seen = new Set(prev.map(b => b.id));
+      const merged = [...prev];
+      for (const item of items) {
+        if (!seen.has(item.id)) {
+          seen.add(item.id);
+          merged.push(item);
+        }
+      }
+      return merged;
+    });
+  }, [businessesPageData, bizPage]);
+
+  const rawBusinesses = accumulatedBusinesses;
+  const hasMoreBusinesses = Boolean(businessesPageData?.pagination?.hasMore);
 
   const { data: dashboardStats, refetch: refetchDash } =
-    useVendorDashboard(hasVendor);
+    useVendorDashboardSummary(hasVendor);
   const { data: organization, refetch: refetchOrg } = useVendorOrganization();
   const { data: walletSummary, refetch: refetchWallet } = useVendorWallet();
   const { data: payoutsData, refetch: refetchPayouts } =
@@ -96,23 +126,22 @@ function VendorDashboardInner() {
     'ALL' | 'VERIFIED' | 'PENDING'
   >('ALL');
 
-  // Telemetry counts
-  const verifiedCount = useMemo(
-    () =>
-      businesses.filter(b => b.verificationStatus?.toUpperCase() === 'VERIFIED')
-        .length,
-    [businesses],
-  );
+  // Telemetry counts (prefer full server summary counts, fall back to loaded rows)
+  const verifiedCount =
+    dashboardStats?.verifiedCount ??
+    businesses.filter(b => b.verificationStatus?.toUpperCase() === 'VERIFIED')
+      .length;
 
-  const pendingCount = useMemo(
-    () =>
-      businesses.filter(
-        b =>
-          !b.verificationStatus ||
-          b.verificationStatus.toUpperCase() === 'PENDING',
-      ).length,
-    [businesses],
-  );
+  const pendingCount =
+    dashboardStats?.underReviewCount ??
+    businesses.filter(
+      b =>
+        !b.verificationStatus ||
+        b.verificationStatus.toUpperCase() === 'PENDING',
+    ).length;
+
+  const totalBusinessesCount =
+    dashboardStats?.businessesCount ?? businesses.length;
 
   const filteredBusinesses = useMemo(() => {
     return businesses.filter(b => {
@@ -144,6 +173,7 @@ function VendorDashboardInner() {
   };
 
   const handleRefresh = () => {
+    setBizPage(1);
     refetchSession();
     if (hasVendor) {
       refetchBiz();
@@ -327,8 +357,8 @@ function VendorDashboardInner() {
                       { color: theme.colors.textSecondary },
                     ]}
                   >
-                    {businesses.length} registered business
-                    {businesses.length === 1 ? '' : 'es'}
+                    {totalBusinessesCount} registered business
+                    {totalBusinessesCount === 1 ? '' : 'es'}
                   </Text>
                 </View>
 
@@ -396,7 +426,7 @@ function VendorDashboardInner() {
                         },
                       ]}
                     >
-                      All ({businesses.length})
+                      All ({totalBusinessesCount})
                     </Text>
                   </TouchableOpacity>
 
@@ -507,17 +537,47 @@ function VendorDashboardInner() {
                   }
                 />
               ) : (
-                filteredBusinesses.map((b: any) => {
-                  const validId = b.id || b._id;
-                  return (
-                    <VendorListingCard
-                      key={validId}
-                      business={b}
-                      onManage={handleManageBusiness}
-                      onPreview={handlePreviewBusiness}
-                    />
-                  );
-                })
+                <>
+                  {filteredBusinesses.map((b: any) => {
+                    const validId = b.id || b._id;
+                    return (
+                      <VendorListingCard
+                        key={validId}
+                        business={b}
+                        onManage={handleManageBusiness}
+                        onPreview={handlePreviewBusiness}
+                      />
+                    );
+                  })}
+                  {hasMoreBusinesses && (
+                    <TouchableOpacity
+                      onPress={() => setBizPage(p => p + 1)}
+                      disabled={isBizFetching}
+                      style={[
+                        styles.bizFilterPill,
+                        {
+                          alignSelf: 'center',
+                          marginTop: 8,
+                          paddingHorizontal: 18,
+                          paddingVertical: 9,
+                          backgroundColor: theme.colors.surface,
+                          borderColor: theme.colors.borderLight,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.bizFilterText,
+                          { color: theme.colors.textPrimary },
+                        ]}
+                      >
+                        {isBizFetching
+                          ? 'Loading more...'
+                          : 'Load More Businesses'}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </>
               )}
             </>
           )}

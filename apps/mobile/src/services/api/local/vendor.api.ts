@@ -1,4 +1,4 @@
-import apiClient from '../client';
+import apiClient, { ApiError } from '../client';
 import {
   buildVendorStatusUpdatePayload,
   VendorStatusActionInput,
@@ -13,7 +13,9 @@ import {
   BusinessReview,
   BusinessLead,
   Campaign,
+  LocalPaginationMeta,
   VendorDashboardData,
+  VendorDashboardSummary,
   VendorProfile,
   BusinessConversation,
   BusinessMessage,
@@ -26,10 +28,27 @@ import {
   VendorGstStatement,
 } from '../../../types/local.types';
 
+function mapVendorOwnershipForbidden(err: unknown): never {
+  if (err instanceof ApiError && err.statusCode === 403) {
+    throw new ApiError(
+      'You do not have permission to access this business resource with your current merchant account.',
+      403,
+      'FORBIDDEN_VENDOR_RESOURCE',
+      err.details,
+    );
+  }
+  throw err;
+}
+
 export const localVendorApi = {
   getDashboard: () =>
     apiClient.get<{ success: boolean; data: VendorDashboardData }>(
       '/vendor/dashboard',
+    ),
+
+  getDashboardSummary: () =>
+    apiClient.get<{ success: boolean; data: VendorDashboardSummary }>(
+      '/vendor/dashboard/summary',
     ),
 
   getSession: () =>
@@ -60,15 +79,44 @@ export const localVendorApi = {
   getBusinesses: () =>
     apiClient.get<{ success: boolean; data: Business[] }>('/vendor/businesses'),
 
+  getBusinessesSummary: (params?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    status?: string;
+    verified?: boolean;
+    fields?: string;
+  }) =>
+    apiClient.get<{
+      success: boolean;
+      data: Business[];
+      pagination?: LocalPaginationMeta;
+    }>('/vendor/businesses', {
+      params: {
+        view: 'summary',
+        page: params?.page ?? 1,
+        limit: Math.min(50, Math.max(1, params?.limit ?? 20)),
+        ...(params?.search ? { search: params.search } : {}),
+        ...(params?.status && params.status !== 'ALL'
+          ? { status: params.status }
+          : {}),
+        ...(params?.verified !== undefined
+          ? { verified: String(params.verified) }
+          : {}),
+        ...(params?.fields ? { fields: params.fields } : {}),
+      },
+    }),
+
   createBusiness: (data: Partial<Business>) =>
     apiClient.post<{ success: boolean; data: Business }>(
       '/vendor/businesses',
       data,
     ),
 
-  getBusinessById: (id: string) =>
+  getBusinessById: (id: string, options?: { view?: 'summary' | 'full' }) =>
     apiClient.get<{ success: boolean; data: Business }>(
       `/vendor/businesses/${id}`,
+      options?.view ? { params: { view: options.view } } : undefined,
     ),
 
   updateBusiness: (id: string, data: Partial<Business>) =>
@@ -103,10 +151,15 @@ export const localVendorApi = {
       { documents },
     ),
 
-  getVerification: (businessId: string) =>
-    apiClient.get<{ success: boolean; data: any }>(
-      `/vendor/businesses/${businessId}/verification`,
-    ),
+  getVerification: async (businessId: string) => {
+    try {
+      return await apiClient.get<{ success: boolean; data: any }>(
+        `/vendor/businesses/${businessId}/verification`,
+      );
+    } catch (err) {
+      return mapVendorOwnershipForbidden(err);
+    }
+  },
 
   getMedia: (businessId: string) =>
     apiClient.get<{ success: boolean; data: BusinessMedia[] }>(
@@ -372,11 +425,19 @@ export const localVendorApi = {
       data,
     ),
 
-  getTimeSlots: (serviceId: string, params?: { from?: string; to?: string }) =>
-    apiClient.get<{ success: boolean; data: ServiceTimeSlot[] }>(
-      `/vendor/services/${serviceId}/time-slots`,
-      params ? { params } : undefined,
-    ),
+  getTimeSlots: async (
+    serviceId: string,
+    params?: { from?: string; to?: string },
+  ) => {
+    try {
+      return await apiClient.get<{ success: boolean; data: ServiceTimeSlot[] }>(
+        `/vendor/services/${serviceId}/time-slots`,
+        params ? { params } : undefined,
+      );
+    } catch (err) {
+      return mapVendorOwnershipForbidden(err);
+    }
+  },
 
   upsertTimeSlots: (
     serviceId: string,

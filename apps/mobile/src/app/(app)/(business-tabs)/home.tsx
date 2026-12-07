@@ -13,7 +13,8 @@ import { useAuthStore } from '../../../stores/auth.store';
 import {
   useAllVendorBookingRequests,
   useUpdateBookingRequestStatus,
-  useVendorDashboard,
+  useVendorBusinessesSummary,
+  useVendorDashboardSummary,
   useVendorOrganization,
   useVendorPayouts,
   useVendorSession,
@@ -56,10 +57,17 @@ export default function BusinessHomeTabScreen() {
   const {
     data: dashboard,
     isLoading: isDashLoading,
-    isRefetching,
+    isRefetching: isDashRefetching,
     error: dashError,
     refetch: refetchDashboard,
-  } = useVendorDashboard(hasVendor);
+  } = useVendorDashboardSummary(hasVendor);
+
+  const {
+    data: businessesPageData,
+    isLoading: isBizLoading,
+    isRefetching: isBizRefetching,
+    refetch: refetchBusinesses,
+  } = useVendorBusinessesSummary({ page: 1, limit: 20, enabled: hasVendor });
 
   const { data: organization, refetch: refetchOrg } = useVendorOrganization();
   const { data: walletSummary, refetch: refetchWallet } = useVendorWallet();
@@ -70,8 +78,9 @@ export default function BusinessHomeTabScreen() {
   const updateStatusMutation = useUpdateBookingRequestStatus();
 
   const businesses: Business[] = useMemo(
-    () => (Array.isArray(dashboard?.businesses) ? dashboard.businesses : []),
-    [dashboard],
+    () =>
+      Array.isArray(businessesPageData?.items) ? businessesPageData.items : [],
+    [businessesPageData],
   );
 
   const pendingBookings = useMemo(
@@ -83,6 +92,7 @@ export default function BusinessHomeTabScreen() {
     refetchSession();
     if (hasVendor) {
       refetchDashboard();
+      refetchBusinesses();
       refetchOrg();
       refetchWallet();
       refetchPayouts();
@@ -90,8 +100,48 @@ export default function BusinessHomeTabScreen() {
     }
   };
 
-  const attentionItems = dashboard?.needsAttention ?? [];
-  const isLoading = isSessionLoading || (hasVendor && isDashLoading);
+  const attentionItems = useMemo(() => {
+    const items: Array<{
+      id: string;
+      type: string;
+      title: string;
+      subtitle: string;
+      businessId?: string;
+    }> = [];
+    if ((dashboard?.pendingRequestsTotal ?? 0) > 0) {
+      items.push({
+        id: 'att-pending-req',
+        type: 'pending_requests',
+        title: `${dashboard!.pendingRequestsTotal} pending booking request${dashboard!.pendingRequestsTotal === 1 ? '' : 's'}`,
+        subtitle: 'Tap to review and respond to travelers',
+      });
+    }
+    if ((dashboard?.unreadMessages ?? 0) > 0) {
+      items.push({
+        id: 'att-unread-msg',
+        type: 'unread_messages',
+        title: `${dashboard!.unreadMessages} unread customer message${dashboard!.unreadMessages === 1 ? '' : 's'}`,
+        subtitle: 'Reply quickly to boost response score',
+      });
+    }
+    for (const b of businesses) {
+      const comp = getBusinessCompleteness(b);
+      if (comp.score < 100) {
+        items.push({
+          id: `att-comp-${b.id}`,
+          type: 'incomplete_profile',
+          title: `Complete ${b.businessName} (${comp.score}%)`,
+          subtitle: comp.summaryText,
+          businessId: b.id,
+        });
+      }
+    }
+    return items;
+  }, [dashboard, businesses]);
+
+  const isRefetching = isDashRefetching || isBizRefetching;
+  const isLoading =
+    isSessionLoading || (hasVendor && (isDashLoading || isBizLoading));
 
   const handleAttentionPress = (item: {
     type: string;

@@ -76,6 +76,7 @@ export function getBusinessCounts(
   },
 ): BusinessCounts {
   const srvCounts = business?.counts;
+  const prismaCounts = (business as any)?._count;
 
   const activeServices = overrides?.services
     ? overrides.services.filter(s => s?.status !== 'archived')
@@ -98,13 +99,19 @@ export function getBusinessCounts(
   const servicesCount =
     activeServices !== null
       ? activeServices.length
-      : (srvCounts?.services ?? business?.servicesCount ?? 0);
+      : (srvCounts?.services ??
+        prismaCounts?.services ??
+        business?.servicesCount ??
+        0);
 
   const photosCount = overrides?.media
     ? overrides.media.length
     : Array.isArray(business?.media)
       ? business.media.length
-      : (srvCounts?.photos ?? business?.photosCount ?? 0);
+      : (srvCounts?.photos ??
+        prismaCounts?.media ??
+        business?.photosCount ??
+        0);
 
   const activeOffers = overrides?.offers
     ? overrides.offers
@@ -115,13 +122,19 @@ export function getBusinessCounts(
   const offersCount =
     activeOffers !== null
       ? activeOffers.length
-      : (srvCounts?.offers ?? business?.offersCount ?? 0);
+      : (srvCounts?.offers ??
+        prismaCounts?.offers ??
+        business?.offersCount ??
+        0);
 
   const reviewsCount = overrides?.reviews
     ? overrides.reviews.length
     : Array.isArray(business?.reviews)
       ? business.reviews.length
-      : (srvCounts?.reviews ?? business?.reviewCount ?? 0);
+      : (srvCounts?.reviews ??
+        prismaCounts?.reviews ??
+        business?.reviewCount ??
+        0);
 
   return {
     services: servicesCount,
@@ -139,10 +152,11 @@ export function getBusinessCounts(
     pendingRequests:
       overrides?.pendingRequests ??
       srvCounts?.pendingRequests ??
+      prismaCounts?.bookingRequests ??
       business?.pendingRequestsCount ??
       0,
     reservations: overrides?.reservations ?? srvCounts?.reservations ?? 0,
-    leads: overrides?.leads ?? srvCounts?.leads ?? 0,
+    leads: overrides?.leads ?? srvCounts?.leads ?? prismaCounts?.leads ?? 0,
   };
 }
 

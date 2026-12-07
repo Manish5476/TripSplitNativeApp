@@ -10,9 +10,14 @@ import {
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../providers/ThemeProvider';
-import { useVendorBusinesses, useVendorSession } from '../../../hooks/useLocal';
+import {
+  useVendorBusinessesSummary,
+  useVendorDashboardSummary,
+  useVendorSession,
+} from '../../../hooks/useLocal';
 import { BusinessShellHeader } from '../../../components/navigation/BusinessShellHeader';
 import {
+  Button,
   EmptyState,
   RetryErrorState,
   SearchBar,
@@ -38,48 +43,75 @@ export default function BusinessListTabScreen() {
     200,
   );
 
+  const [page, setPage] = useState(1);
+  const [accumulatedBusinesses, setAccumulatedBusinesses] = useState<
+    Business[]
+  >([]);
+
   const { data: sessionData, refetch: refetchSession } = useVendorSession();
   const hasVendor = !!(sessionData?.hasVendorAccount && sessionData?.vendor);
 
+  const { data: dashboardSummary } = useVendorDashboardSummary(hasVendor);
+
+  React.useEffect(() => {
+    setPage(1);
+  }, [filter, debouncedSearch]);
+
   const {
-    data: rawBusinesses = [],
+    data: businessesPageData,
     isLoading,
+    isFetching,
     isRefetching,
     error,
     refetch,
-  } = useVendorBusinesses(hasVendor);
+  } = useVendorBusinessesSummary({
+    page,
+    limit: 20,
+    search: debouncedSearch || undefined,
+    verified:
+      filter === 'VERIFIED' ? true : filter === 'REVIEW' ? false : undefined,
+    enabled: hasVendor,
+  });
 
-  const businesses = useMemo(
-    () => (Array.isArray(rawBusinesses) ? (rawBusinesses as Business[]) : []),
-    [rawBusinesses],
-  );
+  React.useEffect(() => {
+    const items = businessesPageData?.items;
+    if (!Array.isArray(items)) return;
+    setAccumulatedBusinesses(prev => {
+      if (page <= 1) return items;
+      const seen = new Set(prev.map(b => b.id));
+      const merged = [...prev];
+      for (const item of items) {
+        if (!seen.has(item.id)) {
+          seen.add(item.id);
+          merged.push(item);
+        }
+      }
+      return merged;
+    });
+  }, [businessesPageData, page]);
+
+  const businesses = accumulatedBusinesses;
+  const hasMore = Boolean(businessesPageData?.pagination?.hasMore);
 
   const counts = useMemo(() => {
+    if (dashboardSummary) {
+      return {
+        all: dashboardSummary.businessesCount,
+        verified: dashboardSummary.verifiedCount,
+        review: dashboardSummary.underReviewCount,
+      };
+    }
     const verified = businesses.filter(
       b => getBusinessStatusDisplay(b).isVerified,
     ).length;
     const review = businesses.length - verified;
     return { all: businesses.length, verified, review };
-  }, [businesses]);
+  }, [dashboardSummary, businesses]);
 
-  const filtered = useMemo(() => {
-    let list = businesses;
-    if (filter === 'VERIFIED') {
-      list = list.filter(b => getBusinessStatusDisplay(b).isVerified);
-    } else if (filter === 'REVIEW') {
-      list = list.filter(b => !getBusinessStatusDisplay(b).isVerified);
-    }
-    if (debouncedSearch) {
-      list = list.filter(b => {
-        const hay =
-          `${b.businessName || ''} ${b.city || ''} ${b.category || ''}`.toLowerCase();
-        return hay.includes(debouncedSearch);
-      });
-    }
-    return list;
-  }, [businesses, filter, debouncedSearch]);
+  const filtered = businesses;
 
   const handleRefresh = () => {
+    setPage(1);
     refetchSession();
     refetch();
   };
@@ -111,11 +143,11 @@ export default function BusinessListTabScreen() {
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
       <BusinessShellHeader
         title="Businesses"
-        subtitle={`${businesses.length} managed`}
+        subtitle={`${counts.all} managed`}
         rightSlot={addButton}
       />
 
-      {businesses.length > 0 && (
+      {(counts.all > 0 || filter !== 'ALL' || searchQuery.length > 0) && (
         <View
           style={[styles.filterBar, { borderBottomColor: theme.colors.border }]}
         >
@@ -212,6 +244,18 @@ export default function BusinessListTabScreen() {
               />
             );
           }}
+          ListFooterComponent={
+            hasMore ? (
+              <View style={{ paddingTop: 12 }}>
+                <Button
+                  title={isFetching ? 'Loading...' : 'Load More Businesses'}
+                  variant="outline"
+                  onPress={() => setPage(p => p + 1)}
+                  disabled={isFetching}
+                />
+              </View>
+            ) : null
+          }
         />
       )}
     </View>

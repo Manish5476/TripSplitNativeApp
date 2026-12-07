@@ -77,7 +77,16 @@ export const subscriptionApi = {
     return apiClient.post(`/admin/plans/${id}/archive`, { reason });
   },
 
-  adminGetAuditLogs: async (limit = 25): Promise<ApiResponse<any[]>> => {
-    return apiClient.get('/admin/plans/audit-logs', { params: { limit } });
+  adminGetAuditLogs: async (
+    limitOrParams: number | { page?: number; limit?: number } = 25,
+  ): Promise<ApiResponse<any[]>> => {
+    const params =
+      typeof limitOrParams === 'number'
+        ? { limit: Math.min(50, Math.max(1, limitOrParams)) }
+        : {
+            page: limitOrParams.page ?? 1,
+            limit: Math.min(50, Math.max(1, limitOrParams.limit ?? 25)),
+          };
+    return apiClient.get('/admin/plans/audit-logs', { params });
   },
 };

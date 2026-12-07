@@ -20,10 +20,14 @@ import { Button } from '../../../../components/ui/Button';
 import AppIcon from '../../../../components/common/AppIcon';
 import {
   useAdminBusinessDetail,
-  useBusinessServices,
-  useBusinessOffers,
+  useAdminBusinessSection,
 } from '../../../../hooks/useLocal';
-import { VendorProfile } from '../../../../types/local.types';
+import {
+  BusinessMedia,
+  BusinessOffer,
+  BusinessService,
+  VendorProfile,
+} from '../../../../types/local.types';
 import { formatCurrency } from '../../../../utils/formatters';
 
 interface BusinessInspectModalProps {
@@ -66,16 +70,55 @@ export function BusinessInspectModal({
   const theme = useTheme();
   const insets = useSafeAreaInsets();
 
-  const { data: b, isLoading } = useAdminBusinessDetail(
-    businessId || undefined,
+  const activeInspectId = visible && businessId ? businessId : undefined;
+  const { data: b, isLoading } = useAdminBusinessDetail(activeInspectId, {
+    view: 'summary',
+    enabled: Boolean(activeInspectId),
+  });
+  const { data: mediaSection } = useAdminBusinessSection<BusinessMedia>(
+    activeInspectId,
+    'media',
+    { page: 1, limit: 20, enabled: Boolean(activeInspectId) },
   );
-  const { data: services = [], isLoading: isLoadingServices } =
-    useBusinessServices(businessId || undefined);
-  const { data: offers = [] } = useBusinessOffers(businessId || undefined);
+  const { data: servicesSection, isLoading: isLoadingServices } =
+    useAdminBusinessSection<BusinessService>(activeInspectId, 'services', {
+      page: 1,
+      limit: 20,
+      enabled: Boolean(activeInspectId),
+    });
+  const { data: offersSection } = useAdminBusinessSection<BusinessOffer>(
+    activeInspectId,
+    'offers',
+    { page: 1, limit: 20, enabled: Boolean(activeInspectId) },
+  );
+
+  const mediaList = useMemo(
+    () =>
+      mediaSection?.items && mediaSection.items.length > 0
+        ? mediaSection.items
+        : b?.media || [],
+    [mediaSection?.items, b?.media],
+  );
+  const services = useMemo(
+    () =>
+      servicesSection?.items && servicesSection.items.length > 0
+        ? servicesSection.items
+        : b?.services || [],
+    [servicesSection?.items, b?.services],
+  );
+  const offers = useMemo(
+    () =>
+      offersSection?.items && offersSection.items.length > 0
+        ? offersSection.items
+        : b?.offers || [],
+    [offersSection?.items, b?.offers],
+  );
 
   const vendor = useMemo(
-    () => vendors.find(v => v.id === b?.vendorId),
-    [vendors, b?.vendorId],
+    () =>
+      vendors.find(v => v.id === b?.vendorId) ||
+      ((b as any)?.vendor as VendorProfile | undefined),
+    [vendors, b],
   );
 
   // Automated Audit Readiness Checks
@@ -87,18 +130,31 @@ export function BusinessInspectModal({
     const hasLocation = Boolean(
       (b.latitude && b.longitude) || (b.address && b.city),
     );
-    const hasMedia = Boolean(b.media && b.media.length > 0);
-    const hasServices = services.length > 0;
+    const mediaTotal =
+      b._count?.media ?? mediaSection?.pagination?.total ?? mediaList.length;
+    const servicesTotal =
+      b._count?.services ??
+      servicesSection?.pagination?.total ??
+      services.length;
+    const hasMedia = mediaTotal > 0;
+    const hasServices = servicesTotal > 0;
     const isVendorActive = (vendor?.status || 'ACTIVE') === 'ACTIVE';
 
     return [
       { label: 'Active Merchant Account', passed: isVendorActive },
       { label: 'Direct Phone / Email Contact', passed: hasContact },
       { label: 'Physical Address & Coordinates', passed: hasLocation },
-      { label: `Storefront Media (${b.media?.length || 0})`, passed: hasMedia },
-      { label: `Bookable Services (${services.length})`, passed: hasServices },
+      { label: `Storefront Media (${mediaTotal})`, passed: hasMedia },
+      { label: `Bookable Services (${servicesTotal})`, passed: hasServices },
     ];
-  }, [b, vendor, services.length]);
+  }, [
+    b,
+    vendor,
+    mediaList.length,
+    services.length,
+    mediaSection?.pagination?.total,
+    servicesSection?.pagination?.total,
+  ]);
 
   if (!businessId) return null;
 
@@ -725,11 +781,11 @@ export function BusinessInspectModal({
                   weight="bold"
                   style={{ color: theme.colors.textPrimary, marginLeft: 8 }}
                 >
-                  Storefront Photos ({b.media?.length || 0})
+                  Storefront Photos ({b._count?.media ?? mediaList.length})
                 </Typography>
               </View>
 
-              {!b.media || b.media.length === 0 ? (
+              {mediaList.length === 0 ? (
                 <Typography
                   variant="caption"
                   style={{
@@ -745,7 +801,7 @@ export function BusinessInspectModal({
                   showsHorizontalScrollIndicator={false}
                   contentContainerStyle={styles.mediaRow}
                 >
-                  {b.media.map((m: any) => {
+                  {mediaList.map((m: any) => {
                     const isBusy = processingMediaId === m.id;
                     const isApproved = m.moderationStatus === 'APPROVED';
                     return (

@@ -48,27 +48,50 @@ export function useVendorBusinessController(id?: string) {
   const [activeTab, setActiveTab] = useState<VendorManageTabKey>('OVERVIEW');
   const [refreshing, setRefreshing] = useState(false);
 
-  // ── Queries ──
+  // ── Queries (summary metadata upfront + tab-scoped lazy section queries) ──
+  const isOverviewTab = activeTab === 'OVERVIEW';
+  const needServices =
+    isOverviewTab || activeTab === 'SERVICES' || activeTab === 'AVAILABILITY';
+  const needMedia = isOverviewTab || activeTab === 'PHOTOS';
+  const needOffers = activeTab === 'OFFERS';
+  const needReviews = activeTab === 'REVIEWS';
+  const needBookings = activeTab === 'BOOKINGS';
+  const needLeads = activeTab === 'LEADS';
+
   const {
     data: business,
     isLoading: isLoadingBusiness,
     error: businessError,
     refetch: refetchBusiness,
-  } = useVendorBusinessDetail(id);
-  const { data: overview, refetch: refetchOverview } = useVendorOverview(id);
+  } = useVendorBusinessDetail(id, { view: 'summary', enabled: Boolean(id) });
+  const { data: overview, refetch: refetchOverview } = useVendorOverview(
+    id,
+    Boolean(id),
+  );
   const { data: completeness, refetch: refetchCompleteness } =
-    useVendorCompleteness(id);
+    useVendorCompleteness(id, isOverviewTab || activeTab === 'PROFILE');
   const { data: rawBookingRequests = [], refetch: refetchBookings } =
-    useVendorBookingRequests(id);
+    useVendorBookingRequests(id, needBookings);
   const { data: rawReservations = [], refetch: refetchReservations } =
-    useVendorReservations(id);
-  const { data: rawLeads = [], refetch: refetchLeads } = useVendorLeads(id);
+    useVendorReservations(id, needBookings);
+  const { data: rawLeads = [], refetch: refetchLeads } = useVendorLeads(
+    id,
+    needLeads,
+  );
   const { data: rawServices = [], refetch: refetchServices } =
-    useVendorServices(id);
-  const { data: rawMedia = [], refetch: refetchMedia } = useVendorMedia(id);
-  const { data: rawOffers = [], refetch: refetchOffers } = useVendorOffers(id);
-  const { data: rawReviews = [], refetch: refetchReviews } =
-    useVendorReviews(id);
+    useVendorServices(id, needServices);
+  const { data: rawMedia = [], refetch: refetchMedia } = useVendorMedia(
+    id,
+    needMedia,
+  );
+  const { data: rawOffers = [], refetch: refetchOffers } = useVendorOffers(
+    id,
+    needOffers,
+  );
+  const { data: rawReviews = [], refetch: refetchReviews } = useVendorReviews(
+    id,
+    needReviews,
+  );
 
   // ── Defensive Normalization ──
   const services: BusinessService[] = Array.isArray(rawServices)
@@ -156,14 +179,27 @@ export function useVendorBusinessController(id?: string) {
     const s = String(r?.status || '').toUpperCase();
     return s === 'CONFIRMED' || s === 'ACTIVE';
   }).length;
-  const unifiedCounts = getBusinessCounts(business, {
-    services,
-    media,
-    offers,
-    reviews,
-    pendingRequests: pendingReqCount,
-    reservations: activeReservationsCount,
-    leads: leads.length,
+  const mergedBusinessForCounts = business
+    ? ({
+        ...business,
+        _count: {
+          ...((business as any)._count || {}),
+          ...(overview?.counts || {}),
+        },
+      } as Business)
+    : business;
+  const unifiedCounts = getBusinessCounts(mergedBusinessForCounts, {
+    ...(needServices ? { services } : {}),
+    ...(needMedia ? { media } : {}),
+    ...(needOffers ? { offers } : {}),
+    ...(needReviews ? { reviews } : {}),
+    ...(needBookings
+      ? {
+          pendingRequests: pendingReqCount,
+          reservations: activeReservationsCount,
+        }
+      : {}),
+    ...(needLeads ? { leads: leads.length } : {}),
   });
   const counts = {
     ...unifiedCounts,
@@ -174,18 +210,22 @@ export function useVendorBusinessController(id?: string) {
   const handleRefresh = async () => {
     setRefreshing(true);
     try {
-      await Promise.all([
+      const tasks: Array<Promise<unknown>> = [
         refetchBusiness(),
         refetchOverview(),
-        refetchCompleteness(),
-        refetchBookings(),
-        refetchReservations(),
-        refetchLeads(),
-        refetchServices(),
-        refetchMedia(),
-        refetchOffers(),
-        refetchReviews(),
-      ]);
+      ];
+      if (isOverviewTab || activeTab === 'PROFILE') {
+        tasks.push(refetchCompleteness());
+      }
+      if (needBookings) {
+        tasks.push(refetchBookings(), refetchReservations());
+      }
+      if (needLeads) tasks.push(refetchLeads());
+      if (needServices) tasks.push(refetchServices());
+      if (needMedia) tasks.push(refetchMedia());
+      if (needOffers) tasks.push(refetchOffers());
+      if (needReviews) tasks.push(refetchReviews());
+      await Promise.all(tasks);
     } finally {
       setRefreshing(false);
     }

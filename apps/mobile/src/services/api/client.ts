@@ -8,6 +8,67 @@ import config from '../../config';
 import { storage } from '../../utils/storage';
 import { appLogger } from '../logger/appLogger';
 
+interface CachedGetEntry {
+  etag?: string;
+  data: any;
+  headers: Record<string, string>;
+  status: number;
+}
+
+const MAX_GET_ETAG_CACHE_ENTRIES = 120;
+const getEtagCache = new Map<string, CachedGetEntry>();
+
+function buildGetCacheKey(
+  url: string,
+  headers: Record<string, string>,
+): string {
+  const region =
+    headers['X-Region-Code'] || headers['x-region-code'] || 'DEFAULT';
+  return `${region}:${url}`;
+}
+
+function readHeaderCaseInsensitive(
+  headers: Record<string, any> | undefined,
+  name: string,
+): string | undefined {
+  if (!headers) return undefined;
+  const target = name.toLowerCase();
+  for (const [k, v] of Object.entries(headers)) {
+    if (k.toLowerCase() === target && v !== undefined && v !== null) {
+      return String(v);
+    }
+  }
+  return undefined;
+}
+
+function setCachedGetEntry(key: string, entry: CachedGetEntry): void {
+  if (getEtagCache.has(key)) {
+    getEtagCache.delete(key);
+  } else if (getEtagCache.size >= MAX_GET_ETAG_CACHE_ENTRIES) {
+    const oldestKey = getEtagCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      getEtagCache.delete(oldestKey);
+    }
+  }
+  getEtagCache.set(key, entry);
+}
+
+function isEmptyPayload(data: unknown): boolean {
+  if (data === undefined || data === null || data === '') return true;
+  if (
+    typeof data === 'object' &&
+    !Array.isArray(data) &&
+    Object.keys(data as Record<string, unknown>).length === 0
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function clearApiResponseCache(): void {
+  getEtagCache.clear();
+}
+
 /**
  * Native fetch()-backed Axios adapter for React Native (Android OkHttp / iOS NSURLSession).
  * Avoids axios XHR adapter issues on RN 0.86 while preserving interceptors, timeouts, and AxiosError shape.
@@ -30,6 +91,18 @@ async function reactNativeFetchAdapter(
       if (val !== undefined && val !== null) {
         headers[key] = String(val);
       }
+    }
+  }
+
+  const cacheKey = method === 'GET' ? buildGetCacheKey(fullUrl, headers) : null;
+  if (
+    cacheKey &&
+    !readHeaderCaseInsensitive(headers, 'If-None-Match') &&
+    !(reqConfig as any)._skipEtagCache
+  ) {
+    const cached = getEtagCache.get(cacheKey);
+    if (cached?.etag) {
+      headers['If-None-Match'] = cached.etag;
     }
   }
 
@@ -86,6 +159,25 @@ async function reactNativeFetchAdapter(
       // Ignore header iteration quirks in RN fetch polyfills
     }
 
+    if (cacheKey && res.status >= 200 && res.status < 300) {
+      const responseEtag = readHeaderCaseInsensitive(resHeaders, 'etag');
+      if (responseEtag) {
+        setCachedGetEntry(cacheKey, {
+          etag: responseEtag,
+          data: parsedData,
+          headers: resHeaders,
+          status: res.status,
+        });
+      }
+    }
+
+    if (cacheKey && res.status === 304) {
+      const cached = getEtagCache.get(cacheKey);
+      if (cached && isEmptyPayload(parsedData)) {
+        parsedData = cached.data;
+      }
+    }
+
     const axiosRes: AxiosResponse = {
       data: parsedData,
       status: res.status,
@@ -98,7 +190,8 @@ async function reactNativeFetchAdapter(
     const isValidStatus =
       typeof reqConfig.validateStatus === 'function'
         ? reqConfig.validateStatus(res.status)
-        : res.status >= 200 && res.status < 300;
+        : (res.status >= 200 && res.status < 300) ||
+          (method === 'GET' && res.status === 304);
 
     if (!isValidStatus) {
       throw new AxiosError(
@@ -351,6 +444,12 @@ class ApiClient {
           );
         }
 
+        // Allow HTTP 304 Not Modified for GET requests so cached ETag responses never throw
+        if (method === 'GET' && !axiosConfig.validateStatus) {
+          axiosConfig.validateStatus = status =>
+            (status >= 200 && status < 300) || status === 304;
+        }
+
         // Respect configured API_TIMEOUT (45s for Render cold starts) unless explicitly overridden
         if (!axiosConfig.timeout) {
           axiosConfig.timeout = config.API_TIMEOUT || 45000;
@@ -384,8 +483,41 @@ class ApiClient {
     this.client.interceptors.response.use(
       response => {
         const reqUrl = response.config.url ?? '';
+        const method = (response.config.method ?? 'GET').toUpperCase();
+
+        if (method === 'GET') {
+          const fullUrl = this.client.getUri(response.config);
+          const rawReqHeaders = response.config.headers as
+            Record<string, any> | undefined;
+          const reqHeaders: Record<string, string> = {};
+          if (rawReqHeaders) {
+            for (const [k, v] of Object.entries(rawReqHeaders)) {
+              if (v !== undefined && v !== null) reqHeaders[k] = String(v);
+            }
+          }
+          const cacheKey = buildGetCacheKey(fullUrl, reqHeaders);
+          if (response.status >= 200 && response.status < 300) {
+            const etag = readHeaderCaseInsensitive(
+              response.headers as Record<string, any> | undefined,
+              'etag',
+            );
+            if (etag && !isEmptyPayload(response.data)) {
+              setCachedGetEntry(cacheKey, {
+                etag,
+                data: response.data,
+                headers: (response.headers as Record<string, string>) || {},
+                status: response.status,
+              });
+            }
+          } else if (response.status === 304) {
+            const cached = getEtagCache.get(cacheKey);
+            if (cached && isEmptyPayload(response.data)) {
+              response.data = cached.data;
+            }
+          }
+        }
+
         if (!reqUrl.includes('/dev/logs')) {
-          const method = (response.config.method ?? 'GET').toUpperCase();
           const startedAt = (response.config as any)._reqStartedAt;
           const durationMs =
             typeof startedAt === 'number' ? Date.now() - startedAt : undefined;

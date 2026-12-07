@@ -158,7 +158,15 @@ export const queryKeys = {
     vendorLedger: (page?: number) =>
       ['local', 'vendor', 'ledger', page] as const,
     vendorGstStatements: ['local', 'vendor', 'gst-statements'] as const,
+    vendorDashboardSummary: [
+      'local',
+      'vendor',
+      'dashboard',
+      'summary',
+    ] as const,
     vendorBusinesses: ['local', 'vendor', 'businesses'] as const,
+    vendorBusinessesSummary: (params?: Record<string, any>) =>
+      ['local', 'vendor', 'businesses', 'summary', params || {}] as const,
     vendorBusiness: (id: string) =>
       ['local', 'vendor', 'business', id] as const,
     vendorOverview: (id: string) =>
@@ -192,16 +200,36 @@ export const queryKeys = {
       ] as const,
 
     // Admin Operational
-    adminBusinesses: (page?: number) =>
-      ['local', 'admin', 'businesses', page] as const,
+    adminOverview: ['local', 'admin', 'overview'] as const,
+    adminBusinesses: (pageOrParams?: number | Record<string, any>) =>
+      ['local', 'admin', 'businesses', pageOrParams] as const,
     adminBusiness: (id: string) => ['local', 'admin', 'business', id] as const,
-    adminMediaQueue: ['local', 'admin', 'media'] as const,
-    adminReviewReports: ['local', 'admin', 'review-reports'] as const,
-    adminVendors: (page?: number) =>
-      ['local', 'admin', 'vendors', page] as const,
-    adminBookingQueue: ['local', 'admin', 'booking-queue'] as const,
-    adminReservations: ['local', 'admin', 'reservations'] as const,
-    adminCampaigns: ['local', 'admin', 'campaigns'] as const,
+    adminBusinessSection: (id: string, section: string, page?: number) =>
+      ['local', 'admin', 'business', id, section, page ?? 1] as const,
+    adminMediaQueue: (params?: Record<string, any>) =>
+      params
+        ? (['local', 'admin', 'media', params] as const)
+        : (['local', 'admin', 'media'] as const),
+    adminReviewReports: (params?: Record<string, any>) =>
+      params
+        ? (['local', 'admin', 'review-reports', params] as const)
+        : (['local', 'admin', 'review-reports'] as const),
+    adminReviewDetail: (reviewId: string) =>
+      ['local', 'admin', 'review', reviewId] as const,
+    adminVendors: (pageOrParams?: number | Record<string, any>) =>
+      ['local', 'admin', 'vendors', pageOrParams] as const,
+    adminBookingQueue: (params?: Record<string, any>) =>
+      params
+        ? (['local', 'admin', 'booking-queue', params] as const)
+        : (['local', 'admin', 'booking-queue'] as const),
+    adminReservations: (params?: Record<string, any>) =>
+      params
+        ? (['local', 'admin', 'reservations', params] as const)
+        : (['local', 'admin', 'reservations'] as const),
+    adminCampaigns: (params?: Record<string, any>) =>
+      params
+        ? (['local', 'admin', 'campaigns', params] as const)
+        : (['local', 'admin', 'campaigns'] as const),
     adminAuditLogs: (page?: number) =>
       ['local', 'admin', 'audit-logs', page] as const,
     adminDemandInsights: ['local', 'admin', 'demand-insights'] as const,

@@ -154,11 +154,52 @@ export const localDiscoverApi = {
       { type, interactionType: type },
     ),
 
-  reportBusiness: (id: string, reason: string, details?: string) =>
-    apiClient.post<{ success: boolean }>(`/discover/businesses/${id}/report`, {
-      reason,
-      details,
-    }),
+  reportBusiness: (
+    id: string,
+    issueTypeOrReason:
+      'fake_info' | 'closed' | 'inappropriate' | 'other' | string,
+    details?: string,
+  ) => {
+    const normalized = String(issueTypeOrReason || 'other').toLowerCase();
+    let issueType: 'fake_info' | 'closed' | 'inappropriate' | 'other' = 'other';
+    if (
+      normalized === 'fake_info' ||
+      normalized === 'closed' ||
+      normalized === 'inappropriate' ||
+      normalized === 'other'
+    ) {
+      issueType = normalized;
+    } else if (
+      normalized.includes('closed') ||
+      normalized.includes('address')
+    ) {
+      issueType = 'closed';
+    } else if (
+      normalized.includes('fake') ||
+      normalized.includes('misleading') ||
+      normalized.includes('price')
+    ) {
+      issueType = 'fake_info';
+    } else if (
+      normalized.includes('inappropriate') ||
+      normalized.includes('safety') ||
+      normalized.includes('unresponsive')
+    ) {
+      issueType = 'inappropriate';
+    }
+    const mergedDetails =
+      details ||
+      (normalized !== issueType && normalized !== 'other'
+        ? String(issueTypeOrReason)
+        : undefined);
+    return apiClient.post<{ success: boolean }>(
+      `/discover/businesses/${id}/report`,
+      {
+        issueType,
+        ...(mergedDetails ? { details: mergedDetails } : {}),
+      },
+    );
+  },
 
   checkAvailability: (
     businessId: string,

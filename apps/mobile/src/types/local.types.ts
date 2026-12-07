@@ -239,6 +239,16 @@ export interface Business {
   services?: BusinessService[];
   reviews?: BusinessReview[];
   counts?: BusinessCounts;
+  _count?: {
+    services?: number;
+    media?: number;
+    offers?: number;
+    reviews?: number;
+    leads?: number;
+    bookingRequests?: number;
+    verifications?: number;
+    campaigns?: number;
+  };
   completeness?: BusinessCompleteness;
   completenessScore?: number;
   servicesCount?: number;
@@ -825,7 +835,15 @@ export interface VendorDashboardAttentionItem {
   businessId?: string;
 }
 
-export interface VendorDashboardData {
+export interface LocalPaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasMore?: boolean;
+}
+
+export interface VendorDashboardSummary {
   todayNewRequests: number;
   pendingRequestsTotal: number;
   upcomingBookings: number;
@@ -837,8 +855,46 @@ export interface VendorDashboardData {
   businessesCount: number;
   verifiedCount: number;
   underReviewCount: number;
+}
+
+export interface VendorDashboardData extends VendorDashboardSummary {
   needsAttention: VendorDashboardAttentionItem[];
   businesses: Business[];
+}
+
+export interface AdminOverview {
+  totalBusinesses: number;
+  verifiedBusinesses: number;
+  pendingBusinesses: number;
+  activeBusinesses: number;
+  totalVendors: number;
+  pendingCampaigns: number;
+  activeCampaigns: number;
+  pendingMedia: number;
+  openReviewReports: number;
+  pendingBookings: number;
+  recentAudits: number;
+  masterCategories: number;
+  masterItems: number;
+  activeMasterItems: number;
+}
+
+export interface AdminReviewReportRow {
+  id: string;
+  businessId: string;
+  rating: number;
+  title?: string | null;
+  comment?: string | null;
+  status: string;
+  createdAt: string;
+  business?: { id: string; businessName: string } | null;
+  reports?: Array<{
+    id: string;
+    reason?: string | null;
+    status: string;
+    createdAt: string;
+  }>;
+  _count?: { reports: number };
 }
 
 export interface Campaign {
