@@ -42,7 +42,7 @@ export default function EditProfileScreen() {
   const { mutate: updateProfile, isPending } = useUpdateProfile();
 
   const [displayName, setDisplayName] = useState(user?.displayName || '');
-  const [avatar, setAvatar] = useState(user?.avatar || '');
+  const [avatar, setAvatar] = useState(user?.photoURL || user?.avatar || '');
   const [phoneNumber, setPhoneNumber] = useState(user?.phoneNumber || '');
   const [bio, setBio] = useState(user?.bio || '');
 
@@ -80,9 +80,11 @@ export default function EditProfileScreen() {
   };
 
   const handleSave = useCallback(() => {
+    if (isPending) return;
     const normalizedName = displayName.trim();
     const normalizedPhone = phoneNumber.trim();
     const normalizedBio = bio.trim();
+    const normalizedAvatar = avatar.trim();
 
     if (normalizedName.length < 2 || normalizedName.length > 80) {
       appAlert(
@@ -103,10 +105,12 @@ export default function EditProfileScreen() {
       return;
     }
 
+    const existingAvatar = user?.photoURL || user?.avatar || '';
     const updates: any = {};
     if (normalizedName !== (user?.displayName || ''))
       updates.displayName = normalizedName;
-    if (avatar.trim() !== (user?.avatar || '')) updates.avatar = avatar.trim();
+    if (normalizedAvatar && normalizedAvatar !== existingAvatar)
+      updates.photoURL = normalizedAvatar;
     if (normalizedPhone !== (user?.phoneNumber || ''))
       updates.phoneNumber = normalizedPhone;
     if (normalizedBio !== (user?.bio || '')) updates.bio = normalizedBio;
@@ -128,7 +132,7 @@ export default function EditProfileScreen() {
       onError: (error: any) =>
         appAlert('Notice', error.message || 'Failed to update profile.'),
     });
-  }, [displayName, phoneNumber, bio, avatar, user, updateProfile]);
+  }, [displayName, phoneNumber, bio, avatar, user, updateProfile, isPending]);
 
   return (
     <View style={styles.root}>

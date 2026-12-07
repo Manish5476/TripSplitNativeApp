@@ -217,11 +217,29 @@ export function normalizeApiError(err: unknown): NormalizedError {
   let field: string | undefined = undefined;
 
   if (resData) {
-    // Backend standard format: { success, message, code, details, error: { code, message, details } }
+    // Backend standard format: { success, message, code, details, errors: [{ field, message }], error: { code, message, details } }
     if (typeof resData === 'string') {
       rawMessage = resData;
     } else if (typeof resData === 'object') {
+      const rawErrors = Array.isArray(resData.errors)
+        ? resData.errors
+        : undefined;
+      const validationSummary =
+        rawErrors && rawErrors.length > 0
+          ? rawErrors
+              .map((e: any) =>
+                typeof e === 'string'
+                  ? e
+                  : e?.field && e?.message
+                    ? `${e.field}: ${e.message}`
+                    : e?.message,
+              )
+              .filter(Boolean)
+              .join('; ')
+          : '';
+
       rawMessage =
+        validationSummary ||
         resData.message ||
         (typeof resData.error === 'string'
           ? resData.error
@@ -235,6 +253,7 @@ export function normalizeApiError(err: unknown): NormalizedError {
 
       details =
         resData.details ||
+        (rawErrors ? { errors: rawErrors } : undefined) ||
         (typeof resData.error === 'object'
           ? resData.error?.details
           : undefined) ||
@@ -242,6 +261,8 @@ export function normalizeApiError(err: unknown): NormalizedError {
 
       if (details?.field) {
         field = details.field;
+      } else if (rawErrors?.[0]?.field) {
+        field = rawErrors[0].field;
       }
     }
   }

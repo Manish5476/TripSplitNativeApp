@@ -264,7 +264,7 @@ export function ExpenseDetailsModal({
     <BottomSheet
       visible={!!expense}
       onClose={closeSheet}
-      title={expense.description || catConfig.label}
+      title={expense.title || expense.description || catConfig.label}
       subtitle={`${tripTitle} · ${formattedDate}`}
       snapPoints={['88%', '95%']}
       scrollable={false}
@@ -855,7 +855,7 @@ export function ExpenseDetailsModal({
                   color="textPrimary"
                   numberOfLines={1}
                 >
-                  {getSplitTypeLabel(expense.splitType)}
+                  {getSplitTypeLabel(expense.splitMethod || expense.splitType)}
                 </Typography>
               </View>
             </View>
@@ -937,12 +937,62 @@ export function ExpenseDetailsModal({
                   color="textPrimary"
                   numberOfLines={1}
                 >
-                  {expense.localCurrency || 'INR'} ({splitsList.length}{' '}
-                  {splitsList.length === 1 ? 'share' : 'shares'})
+                  {expense.localCurrency || 'INR'}
                 </Typography>
               </View>
             </View>
           </View>
+
+          {expense.location &&
+            typeof expense.location.latitude === 'number' &&
+            typeof expense.location.longitude === 'number' && (
+              <View
+                style={[
+                  sheetStyles.cardContainer,
+                  {
+                    backgroundColor: cardBg,
+                    borderColor,
+                    marginTop: 10,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 10,
+                  },
+                ]}
+              >
+                <AppIcon name="map-pin" size={16} color={theme.colors.accent} />
+                <View style={{ flex: 1 }}>
+                  <Typography
+                    variant="caption"
+                    color="textTertiary"
+                    weight="bold"
+                    style={sheetStyles.kpiLabel}
+                  >
+                    LOCATION
+                    {expense.location.source === 'gps'
+                      ? ' • GPS'
+                      : expense.location.source === 'manual'
+                        ? ' • PINNED'
+                        : ''}
+                  </Typography>
+                  <Typography
+                    variant="bodySm"
+                    weight="semibold"
+                    color="textPrimary"
+                    numberOfLines={2}
+                  >
+                    {expense.location.name ||
+                      expense.location.address ||
+                      [
+                        expense.location.placeName || expense.location.city,
+                        expense.location.country,
+                      ]
+                        .filter(Boolean)
+                        .join(', ') ||
+                      `${expense.location.latitude.toFixed(4)}, ${expense.location.longitude.toFixed(4)}`}
+                  </Typography>
+                </View>
+              </View>
+            )}
         </View>
 
         {/* ── 5. NOTES SECTION ── */}

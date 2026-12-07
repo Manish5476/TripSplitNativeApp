@@ -1,12 +1,12 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@tripsplit/design-system';
 import { useThemeStore } from '../../state/theme.store';
 import { FeatureFlagProvider } from '../../core/feature-flags';
 import { DIContainer } from '../../core/di';
 import { NavigationRoot } from './NavigationRoot';
 import { AppServicesProvider } from './AppServices';
+import { QueryProvider } from '../../providers/QueryProvider';
 
 export function ProviderComposer() {
   const mode = useThemeStore(s => s.mode) || 'system';
@@ -15,20 +15,6 @@ export function ProviderComposer() {
   const fontPreset = useThemeStore(s => s.fontPreset);
   const cardStyle = useThemeStore(s => s.cardStyle);
   const backgroundBlur = useThemeStore(s => s.backgroundBlur);
-
-  const queryClient = useMemo(
-    () =>
-      new QueryClient({
-        defaultOptions: {
-          queries: {
-            retry: 2,
-            retryDelay: attempt => Math.min(1000 * 2 ** attempt, 8000),
-          },
-          mutations: { retry: 0 },
-        },
-      }),
-    [],
-  );
 
   return (
     <SafeAreaProvider>
@@ -40,7 +26,7 @@ export function ProviderComposer() {
         cardStyle={cardStyle}
         backgroundBlur={backgroundBlur}
       >
-        <QueryClientProvider client={queryClient}>
+        <QueryProvider>
           <AppServicesProvider>
             <FeatureFlagProvider
               service={DIContainer.resolve('FeatureFlagService')}
@@ -48,7 +34,7 @@ export function ProviderComposer() {
               <NavigationRoot />
             </FeatureFlagProvider>
           </AppServicesProvider>
-        </QueryClientProvider>
+        </QueryProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );

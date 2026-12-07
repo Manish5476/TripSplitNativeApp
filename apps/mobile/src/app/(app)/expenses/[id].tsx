@@ -833,6 +833,53 @@ export default function ExpenseDetailScreen() {
                   </Text>
                 </View>
 
+                {expense.location &&
+                typeof expense.location.latitude === 'number' &&
+                typeof expense.location.longitude === 'number' ? (
+                  <>
+                    <View style={styles.metaDivider} />
+                    <View style={styles.metaRow}>
+                      <View style={styles.metaLabelGroup}>
+                        <AppIcon
+                          name="map-pin"
+                          size={16}
+                          color={theme.colors.textSecondary}
+                        />
+                        <Text
+                          style={[
+                            styles.metaLabel,
+                            { color: theme.colors.textSecondary },
+                          ]}
+                        >
+                          Location
+                        </Text>
+                      </View>
+                      <Text
+                        style={[
+                          styles.metaValueText,
+                          { color: theme.colors.textPrimary, maxWidth: '60%' },
+                        ]}
+                        numberOfLines={2}
+                      >
+                        {expense.location.name ||
+                          expense.location.address ||
+                          [
+                            expense.location.placeName || expense.location.city,
+                            expense.location.country,
+                          ]
+                            .filter(Boolean)
+                            .join(', ') ||
+                          `${expense.location.latitude.toFixed(4)}, ${expense.location.longitude.toFixed(4)}`}
+                        {expense.location.source === 'gps'
+                          ? ' (GPS)'
+                          : expense.location.source === 'manual'
+                            ? ' (Pinned)'
+                            : ''}
+                      </Text>
+                    </View>
+                  </>
+                ) : null}
+
                 {expense.notes ? (
                   <>
                     <View style={styles.metaDivider} />

@@ -87,8 +87,10 @@ export class SQLiteDatabaseAdapter implements ILocalDatabase {
         date TEXT NOT NULL,
         notes TEXT,
         receipt_images_json TEXT,
-          latitude REAL,
-          longitude REAL,
+        latitude REAL,
+        longitude REAL,
+        location_json TEXT,
+        tags_json TEXT,
         is_settled INTEGER NOT NULL DEFAULT 0,
         is_archived INTEGER NOT NULL DEFAULT 0,
         sync_status TEXT NOT NULL DEFAULT 'PENDING',
@@ -160,6 +162,10 @@ export class SQLiteDatabaseAdapter implements ILocalDatabase {
     }
 
     const receiptColumns = [
+      { name: 'latitude', type: 'REAL' },
+      { name: 'longitude', type: 'REAL' },
+      { name: 'location_json', type: 'TEXT' },
+      { name: 'tags_json', type: 'TEXT' },
       { name: 'receipt_hash', type: 'TEXT' },
       { name: 'receipt_number', type: 'TEXT' },
       { name: 'receipt_merchant', type: 'TEXT' },
@@ -398,6 +404,7 @@ export class SQLiteDatabaseAdapter implements ILocalDatabase {
               amount_base_minor as amountBaseMinor, base_currency as baseCurrency,
               exchange_rate as exchangeRateUsed, paid_by as paidBy, paid_by_name as paidByName,
               split_method as splitMethod, date, notes, receipt_images_json as receiptImagesJson,
+              latitude, longitude, location_json as locationJson, tags_json as tagsJson,
               is_settled as isSettled, is_archived as isArchived, sync_status as syncStatus,
               created_at as createdAt, updated_at as updatedAt, raw_json as rawJson,
               receipt_hash as receiptHash, receipt_number as receiptNumber,
@@ -421,6 +428,7 @@ export class SQLiteDatabaseAdapter implements ILocalDatabase {
               amount_base_minor as amountBaseMinor, base_currency as baseCurrency,
               exchange_rate as exchangeRateUsed, paid_by as paidBy, paid_by_name as paidByName,
               split_method as splitMethod, date, notes, receipt_images_json as receiptImagesJson,
+              latitude, longitude, location_json as locationJson, tags_json as tagsJson,
               is_settled as isSettled, is_archived as isArchived, sync_status as syncStatus,
               created_at as createdAt, updated_at as updatedAt, raw_json as rawJson,
               receipt_hash as receiptHash, receipt_number as receiptNumber,
@@ -444,6 +452,7 @@ export class SQLiteDatabaseAdapter implements ILocalDatabase {
               amount_base_minor as amountBaseMinor, base_currency as baseCurrency,
               exchange_rate as exchangeRateUsed, paid_by as paidBy, paid_by_name as paidByName,
               split_method as splitMethod, date, notes, receipt_images_json as receiptImagesJson,
+              latitude, longitude, location_json as locationJson, tags_json as tagsJson,
               is_settled as isSettled, is_archived as isArchived, sync_status as syncStatus,
               created_at as createdAt, updated_at as updatedAt, raw_json as rawJson,
               receipt_hash as receiptHash, receipt_number as receiptNumber,
@@ -471,6 +480,7 @@ export class SQLiteDatabaseAdapter implements ILocalDatabase {
               amount_base_minor as amountBaseMinor, base_currency as baseCurrency,
               exchange_rate as exchangeRateUsed, paid_by as paidBy, paid_by_name as paidByName,
               split_method as splitMethod, date, notes, receipt_images_json as receiptImagesJson,
+              latitude, longitude, location_json as locationJson, tags_json as tagsJson,
               is_settled as isSettled, is_archived as isArchived, sync_status as syncStatus,
               created_at as createdAt, updated_at as updatedAt, raw_json as rawJson,
               receipt_hash as receiptHash, receipt_number as receiptNumber,
@@ -519,8 +529,16 @@ export class SQLiteDatabaseAdapter implements ILocalDatabase {
       splitMethod: expense.splitMethod ?? existing?.splitMethod ?? 'equal',
       date: expense.date ?? existing?.date ?? now,
       notes: expense.notes ?? existing?.notes ?? '',
-      latitude: expense.latitude ?? existing?.latitude ?? null,
-      longitude: expense.longitude ?? existing?.longitude ?? null,
+      latitude:
+        expense.latitude !== undefined
+          ? expense.latitude
+          : (existing?.latitude ?? null),
+      longitude:
+        expense.longitude !== undefined
+          ? expense.longitude
+          : (existing?.longitude ?? null),
+      locationJson: expense.locationJson ?? existing?.locationJson,
+      tagsJson: expense.tagsJson ?? existing?.tagsJson,
       receiptImagesJson:
         expense.receiptImagesJson ?? existing?.receiptImagesJson ?? '[]',
       receiptHash: expense.receiptHash ?? existing?.receiptHash,
@@ -541,11 +559,12 @@ export class SQLiteDatabaseAdapter implements ILocalDatabase {
       `INSERT OR REPLACE INTO expenses (
         id, client_operation_id, trip_id, stop_id, title, category,
         amount_minor, currency, amount_base_minor, base_currency, exchange_rate,
-        paid_by, paid_by_name, split_method, date, notes, receipt_images_json, latitude, longitude,
+        paid_by, paid_by_name, split_method, date, notes, receipt_images_json,
+        latitude, longitude, location_json, tags_json,
         is_settled, is_archived, sync_status, created_at, updated_at, raw_json,
         receipt_hash, receipt_number, receipt_merchant, receipt_date,
         ocr_parser_version, receipt_image_uri
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         merged.id,
         merged.clientOperationId,
@@ -564,8 +583,10 @@ export class SQLiteDatabaseAdapter implements ILocalDatabase {
         merged.date,
         merged.notes || '',
         merged.receiptImagesJson || '[]',
-        merged.latitude || null,
-        merged.longitude || null,
+        merged.latitude ?? null,
+        merged.longitude ?? null,
+        merged.locationJson || null,
+        merged.tagsJson || null,
         merged.isSettled ? 1 : 0,
         merged.isArchived ? 1 : 0,
         merged.syncStatus,
@@ -655,7 +676,14 @@ export class SQLiteDatabaseAdapter implements ILocalDatabase {
     await db.runAsync(`DELETE FROM expense_splits WHERE expense_id = ?`, [
       localId,
     ]);
-    await this.removeSyncQueueByEntityId(localId);
+    await db.runAsync(
+      `DELETE FROM sync_queue WHERE entity_type = 'expense' AND entity_id = ? AND operation_type = 'CREATE'`,
+      [localId],
+    );
+    await db.runAsync(
+      `UPDATE sync_queue SET entity_id = ? WHERE entity_type = 'expense' AND entity_id = ?`,
+      [serverId, localId],
+    );
   }
 
   // ----------------------------------------------------------

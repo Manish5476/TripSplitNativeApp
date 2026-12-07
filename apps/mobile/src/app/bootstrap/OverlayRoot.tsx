@@ -4,6 +4,7 @@ import { AuthSessionProvider } from '@/features/authentication/presentation/hook
 import { RootNavigator } from '@/navigation';
 import { AppDialogHost } from '../../components/ui/AppDialogHost';
 import Toast from 'react-native-toast-message';
+import { toastConfig } from '../../components/common/ToastConfig';
 
 export function OverlayRoot() {
   return (
@@ -12,7 +13,7 @@ export function OverlayRoot() {
         <RootNavigator />
         <AppDialogHost />
       </AuthSessionProvider>
-      <Toast />
+      <Toast config={toastConfig} />
     </AppErrorBoundary>
   );
 }

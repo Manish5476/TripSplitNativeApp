@@ -17,7 +17,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
-import * as Location from 'expo-location';
 import { LinearGradient } from 'expo-linear-gradient';
 import { GlobalBackground } from '../../../../components/ui/GlobalBackground';
 import { BottomSheet } from '../../../../components/ui/BottomSheet';
@@ -38,6 +37,14 @@ import { TagSelector } from '../../../../components/expense/TagSelector';
 import { getCurrencySymbol } from '../../../../formatters/currency';
 import { showToast } from '../../../../utils/toast';
 import { receiptImageService } from '../../../../services/image/receiptImageService';
+import {
+  sanitizeMoneyInput,
+  validateExpenseAmount,
+  validateAndBuildSplitPayload,
+  captureCurrentExpenseLocation,
+  formatExpenseLocationLabel,
+} from '../../../../utils/expenseFormValidation';
+import { IExpenseLocation } from '../../../../types/expense.types';
 
 // Safe web pressable type
 type WebPressableState = PressableStateCallbackType & { hovered?: boolean };
@@ -58,7 +65,7 @@ interface ExpenseFormData {
   date: Date;
   notes: string;
   tags: string[];
-  location?: { latitude: number; longitude: number };
+  location?: IExpenseLocation;
   splitMethod: SplitMethod;
   splitData: any;
 }
@@ -493,10 +500,9 @@ export default function AddExpenseScreen({
   }, [activeMembers, user]);
 
   const [showMapPicker, setShowMapPicker] = useState(false);
-  const [tempLocation, setTempLocation] = useState<{
-    latitude: number;
-    longitude: number;
-  } | null>(null);
+  const [tempLocation, setTempLocation] = useState<IExpenseLocation | null>(
+    null,
+  );
 
   // Focus States
   const [isTitleFocused, setIsTitleFocused] = useState(false);
@@ -686,6 +692,19 @@ export default function AddExpenseScreen({
     }));
   };
 
+  const validateExpenseTitle = (): string | null => {
+    const title =
+      typeof formData.title === 'string' ? formData.title.trim() : '';
+    if (!title) {
+      showToast.warning(
+        'Missing Title',
+        'Please enter what this expense was for.',
+      );
+      return null;
+    }
+    return title;
+  };
+
   const handleNext = () => {
     haptics.medium();
     if (currentStep === 0) {
@@ -696,13 +715,7 @@ export default function AddExpenseScreen({
         );
         return;
       }
-      if (!formData.title.trim()) {
-        showToast.warning(
-          'Missing Title',
-          'Please enter what this expense was for.',
-        );
-        return;
-      }
+      if (!validateExpenseTitle()) return;
       if (!formData.amountLocal || parseFloat(formData.amountLocal) <= 0) {
         showToast.warning(
           'Invalid Amount',
@@ -723,44 +736,40 @@ export default function AddExpenseScreen({
       }
     } else if (currentStep === 1) {
       const amount = parseFloat(formData.amountLocal) || 0;
-      if (formData.splitMethod === 'equal') {
-        if (
-          !formData.splitData.memberIds ||
-          formData.splitData.memberIds.length === 0
-        ) {
-          showToast.warning(
-            'Select Members',
-            'Please select at least one member to split this expense with.',
-          );
-          return;
-        }
-      } else if (formData.splitMethod === 'percentage') {
-        const totalPercent = (formData.splitData.members || []).reduce(
-          (acc: number, m: any) => acc + (m.percentage || 0),
-          0,
-        );
-        if (Math.abs(totalPercent - 100) > 0.05) {
-          showToast.warning(
-            'Invalid Percentage',
-            `Percentages must add up to 100%. (Current total: ${totalPercent}%)`,
-          );
-          return;
-        }
-      } else if (formData.splitMethod === 'exact') {
-        const totalExact = (formData.splitData.members || []).reduce(
-          (acc: number, m: any) => acc + (m.amountLocal || 0),
-          0,
-        );
-        if (Math.abs(totalExact - amount) > 0.05) {
-          showToast.warning(
-            'Amount Mismatch',
-            `Split amounts must sum to ${amount}. (Current sum: ${totalExact})`,
-          );
-          return;
-        }
+      const splitCheck = validateAndBuildSplitPayload({
+        splitMethod: formData.splitMethod,
+        amountLocal: amount,
+        memberIds: formData.splitData?.memberIds,
+        members: formData.splitData?.members,
+      });
+      if (!splitCheck.valid) {
+        showToast.warning(splitCheck.title, splitCheck.message);
+        return;
       }
     }
     if (currentStep < 2) setCurrentStep(prev => prev + 1);
+  };
+
+  const [isCapturingLocation, setIsCapturingLocation] = useState(false);
+
+  const handleUseCurrentGps = async () => {
+    if (isCapturingLocation) return;
+    haptics.light();
+    setIsCapturingLocation(true);
+    try {
+      const result = await captureCurrentExpenseLocation();
+      if (result.ok) {
+        handleUpdate('location', result.location);
+        showToast.success(
+          'Location Attached',
+          formatExpenseLocationLabel(result.location),
+        );
+      } else {
+        showToast.warning('Location Unavailable', result.message);
+      }
+    } finally {
+      setIsCapturingLocation(false);
+    }
   };
 
   const handleSubmit = () => {
@@ -772,47 +781,43 @@ export default function AddExpenseScreen({
       );
       return;
     }
+    const title = validateExpenseTitle();
+    if (!title) return;
+    const amountCheck = validateExpenseAmount(formData.amountLocal);
+    if (!amountCheck.valid) {
+      showToast.warning(
+        amountCheck.title || 'Invalid Amount',
+        amountCheck.message || 'Please enter a valid expense amount.',
+      );
+      return;
+    }
     haptics.medium();
-    if (
-      formData.splitMethod !== 'personal' &&
-      formData.splitMethod !== 'equal'
-    ) {
-      if (
-        !formData.splitData.members ||
-        formData.splitData.members.length === 0
-      ) {
-        showToast.warning(
-          'Invalid Split',
-          'Please configure the split details before saving.',
-        );
-        return;
-      }
+    const splitCheck = validateAndBuildSplitPayload({
+      splitMethod: formData.splitMethod,
+      amountLocal: amountCheck.value,
+      memberIds: formData.splitData?.memberIds,
+      members: formData.splitData?.members,
+    });
+    if (!splitCheck.valid) {
+      showToast.warning(splitCheck.title, splitCheck.message);
+      return;
     }
 
     setIsSubmitting(true);
 
-    // Submit immediately with the manually pinned location (map picker).
-    // GPS auto-fetch is skipped from the critical path to avoid blocking submission.
+    // Submit immediately with pinned/GPS location without blocking submission.
     const payload = {
       tripId,
       stopId: formData.stopId,
-      title: formData.title.trim(),
+      title,
       category: formData.category,
-      amountLocal: parseFloat(formData.amountLocal),
+      amountLocal: amountCheck.value,
       paidBy: formData.paidBy,
       date: formData.date.toISOString(),
       notes: formData.notes || undefined,
       tags: formData.tags.length > 0 ? formData.tags : undefined,
       location: formData.location || undefined,
-      split:
-        formData.splitMethod === 'equal'
-          ? { method: 'equal', memberIds: formData.splitData.memberIds }
-          : formData.splitMethod === 'personal'
-            ? { method: 'personal' }
-            : {
-                method: formData.splitMethod,
-                members: formData.splitData.members,
-              },
+      split: splitCheck.split,
     };
 
     createExpense(payload, {
@@ -1082,10 +1087,7 @@ export default function AddExpenseScreen({
                       placeholderTextColor={theme.colors.textTertiary}
                       value={formData.amountLocal}
                       onChangeText={text =>
-                        handleUpdate(
-                          'amountLocal',
-                          text.replace(/[^0-9.]/g, ''),
-                        )
+                        handleUpdate('amountLocal', sanitizeMoneyInput(text))
                       }
                       onFocus={() => {
                         haptics.light();
@@ -1537,10 +1539,9 @@ export default function AddExpenseScreen({
                                   : theme.colors.textTertiary,
                               },
                             ]}
+                            numberOfLines={1}
                           >
-                            {formData.location
-                              ? 'Location selected'
-                              : 'Drop a pin on the map'}
+                            {formatExpenseLocationLabel(formData.location)}
                           </Text>
                         </View>
                         {formData.location ? (
@@ -1560,6 +1561,74 @@ export default function AddExpenseScreen({
                           />
                         )}
                       </Pressable>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          gap: 8,
+                          marginTop: 8,
+                        }}
+                      >
+                        <Pressable
+                          testID="add-expense-use-gps"
+                          onPress={handleUseCurrentGps}
+                          disabled={isCapturingLocation}
+                          style={{
+                            flex: 1,
+                            paddingVertical: 8,
+                            paddingHorizontal: 12,
+                            borderRadius: 10,
+                            borderWidth: 1,
+                            borderColor: theme.colors.borderLight,
+                            backgroundColor: theme.colors.surface,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 6,
+                          }}
+                        >
+                          <AppIcon
+                            name="navigation"
+                            size={14}
+                            color={theme.colors.primary}
+                          />
+                          <Text
+                            style={{
+                              fontSize: 12,
+                              fontWeight: '600',
+                              color: theme.colors.primary,
+                            }}
+                          >
+                            {isCapturingLocation
+                              ? 'Locating...'
+                              : 'Use Current GPS'}
+                          </Text>
+                        </Pressable>
+                        {formData.location && (
+                          <Pressable
+                            testID="add-expense-clear-location"
+                            onPress={() => handleUpdate('location', undefined)}
+                            style={{
+                              paddingVertical: 8,
+                              paddingHorizontal: 12,
+                              borderRadius: 10,
+                              borderWidth: 1,
+                              borderColor: theme.colors.borderLight,
+                              backgroundColor: theme.colors.surface,
+                              justifyContent: 'center',
+                            }}
+                          >
+                            <Text
+                              style={{
+                                fontSize: 12,
+                                fontWeight: '600',
+                                color: theme.colors.textSecondary,
+                              }}
+                            >
+                              Clear
+                            </Text>
+                          </Pressable>
+                        )}
+                      </View>
                     </View>
 
                     {/* Notes */}
@@ -1982,7 +2051,7 @@ export default function AddExpenseScreen({
                                 onChangeText={text =>
                                   handleExactChange(
                                     m.userId,
-                                    parseFloat(text) || 0,
+                                    parseFloat(sanitizeMoneyInput(text)) || 0,
                                   )
                                 }
                                 keyboardType="decimal-pad"
@@ -2242,7 +2311,7 @@ export default function AddExpenseScreen({
                             { color: theme.colors.textPrimary },
                           ]}
                         >
-                          📍 Added
+                          📍 {formatExpenseLocationLabel(formData.location)}
                         </Text>
                       </View>
                     )}
@@ -2470,7 +2539,13 @@ export default function AddExpenseScreen({
                 : []
             }
             interactive={true}
-            onMapPress={coord => setTempLocation(coord)}
+            onMapPress={coord =>
+              setTempLocation({
+                latitude: coord.latitude,
+                longitude: coord.longitude,
+                source: 'manual',
+              })
+            }
             darkMode={theme.isDark}
           />
         </View>

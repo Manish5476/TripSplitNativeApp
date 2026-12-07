@@ -14,6 +14,17 @@ export interface ISplit {
   paymentId?: string;
 }
 
+export interface IExpenseLocation {
+  latitude: number;
+  longitude: number;
+  name?: string;
+  address?: string;
+  placeName?: string;
+  city?: string;
+  country?: string;
+  source?: 'gps' | 'manual' | 'unavailable';
+}
+
 export interface IExpense {
   comments: any;
   _id: string;
@@ -22,6 +33,8 @@ export interface IExpense {
   title: string;
   category: ExpenseCategory;
   notes?: string;
+  tags?: string[];
+  location?: IExpenseLocation;
   receiptImages: string[];
   date: string;
   amountLocal: number;
@@ -35,6 +48,8 @@ export interface IExpense {
   splits: ISplit[];
   isSettled: boolean;
   isArchived: boolean;
+  clientOperationId?: string;
+  syncStatus?: 'SYNCED' | 'PENDING' | 'SYNCING' | 'FAILED' | 'CONFLICT';
   addedBy: string;
   editedBy?: string;
   editedAt?: string;

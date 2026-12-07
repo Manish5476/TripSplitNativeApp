@@ -145,9 +145,24 @@ export default function CreateTransactionScreen() {
   });
 
   const handleSave = () => {
+    if (mutation.isPending) return;
     haptics.heavy();
-    if (!amount || !title) {
-      appAlert('Missing Info', 'Please enter an amount and title.');
+    const trimmedTitle = title.trim();
+    const trimmedAmount = amount.trim();
+    if (!trimmedAmount || !trimmedTitle) {
+      appAlert('Missing Info', 'Please enter a valid amount and title.');
+      return;
+    }
+    if (!/^\d+(\.\d{1,2})?$/.test(trimmedAmount)) {
+      appAlert(
+        'Invalid Amount',
+        'Amount must be a positive number with at most two decimal places.',
+      );
+      return;
+    }
+    const parsedAmount = parseFloat(trimmedAmount);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      appAlert('Invalid Amount', 'Amount must be greater than zero.');
       return;
     }
     if (type === 'expense' && !category) {
@@ -159,12 +174,13 @@ export default function CreateTransactionScreen() {
       return;
     }
     mutation.mutate({
-      title,
-      amount: parseFloat(amount),
+      title: trimmedTitle,
+      amount: parsedAmount,
       type,
       category: type === 'expense' ? category : 'Income',
-      paymentMethod: type === 'expense' ? paymentMethod : 'N/A',
-      notes,
+      paymentMethod:
+        type === 'expense' ? paymentMethod : paymentMethod || 'Other',
+      notes: notes.trim() || undefined,
     });
   };
 

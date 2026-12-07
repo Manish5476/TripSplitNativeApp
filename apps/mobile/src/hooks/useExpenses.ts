@@ -9,6 +9,25 @@ import { expensesApi } from '../services/api';
 import { queryKeys } from './queryKeys';
 import { expenseRepository } from '../repositories/expense.repository';
 import { tripRepository } from '../repositories/trip.repository';
+import { syncEngine } from '../sync/syncEngine';
+
+function isTransientOfflineError(error: any): boolean {
+  if (!error) return false;
+  if (
+    error.code === 'NETWORK_OFFLINE' ||
+    error.code === 'NETWORK_ERROR' ||
+    error.code === 'TIMEOUT' ||
+    error.code === 'ECONNABORTED' ||
+    error.code === 'ERR_NETWORK'
+  ) {
+    return true;
+  }
+  const status = error.statusCode ?? error.response?.status;
+  if (typeof status === 'number') {
+    return status === 0;
+  }
+  return !error.response;
+}
 
 // ============================================================
 // Stop Expenses (Paginated)
@@ -264,8 +283,6 @@ export function useExpense(expenseId: string) {
   });
 }
 
-import { syncEngine } from '../sync/syncEngine';
-
 // ============================================================
 // Create Expense
 // ============================================================
@@ -358,10 +375,50 @@ export function useCreateExpense() {
         }
 
         return serverExpense;
-      } catch {
-        // 6. Network offline/failed: trigger background sync engine to push queued operation later
-        syncEngine.sync(data.tripId).catch(() => {});
-        return localExpense;
+      } catch (error) {
+        if (isTransientOfflineError(error)) {
+          // 6. Network offline/failed: trigger background sync engine to push queued operation later
+          syncEngine.sync(data.tripId).catch(() => {});
+          return localExpense;
+        }
+
+        // Server validation / authorization / domain rejection (4xx/5xx): roll back optimistic local state & queue
+        await expenseRepository
+          .rollbackLocalCreate(localExpense._id, clientOpId)
+          .catch(() => {});
+
+        if (data.tripId) {
+          queryClient.setQueriesData(
+            { queryKey: queryKeys.expenses.byTrip(data.tripId) },
+            (old: any) => {
+              if (!old) return old;
+              if (old.pages && Array.isArray(old.pages)) {
+                return {
+                  ...old,
+                  pages: old.pages.map((page: any) => ({
+                    ...page,
+                    expenses: (page?.expenses || []).filter(
+                      (e: any) =>
+                        e._id !== localExpense._id &&
+                        e.clientOperationId !== clientOpId,
+                    ),
+                  })),
+                };
+              }
+              if (!old.expenses) return old;
+              return {
+                ...old,
+                expenses: old.expenses.filter(
+                  (e: any) =>
+                    e._id !== localExpense._id &&
+                    e.clientOperationId !== clientOpId,
+                ),
+              };
+            },
+          );
+        }
+
+        throw error;
       }
     },
     onSuccess: (expense, variables) => {
@@ -421,12 +478,43 @@ export function useUpdateExpense() {
       expenseId: string;
       data: any;
     }) => {
-      await expenseRepository.updateExpenseLocally(expenseId, data);
+      const { previousSnapshot } = await expenseRepository.updateExpenseLocally(
+        expenseId,
+        data,
+        {
+          enqueueSync: false,
+          autoSync: false,
+        },
+      );
       try {
         const response = await expensesApi.updateExpense(expenseId, data);
-        return response.data?.expense;
-      } catch {
-        return (await expenseRepository.getExpenseById(expenseId)) as any;
+        const serverExpense = response.data?.expense;
+        if (serverExpense) {
+          await expenseRepository
+            .confirmServerExpense(expenseId, serverExpense)
+            .catch(() => {});
+        }
+        return serverExpense;
+      } catch (error) {
+        if (isTransientOfflineError(error)) {
+          await expenseRepository
+            .enqueueUpdateSync(
+              expenseId,
+              data,
+              previousSnapshot?.expense.tripId || data?.tripId,
+            )
+            .catch(() => {});
+          return (await expenseRepository.getExpenseById(expenseId)) as any;
+        }
+        if (previousSnapshot) {
+          await expenseRepository
+            .restoreLocalSnapshot(
+              previousSnapshot.expense,
+              previousSnapshot.splits,
+            )
+            .catch(() => {});
+        }
+        throw error;
       }
     },
     onSuccess: (expense, variables) => {
@@ -486,11 +574,31 @@ export function useArchiveExpense() {
   return useMutation({
     mutationFn: async (expenseId: string) => {
       const expense = await expenseRepository.getExpenseById(expenseId);
-      await expenseRepository.deleteExpenseLocally(expenseId);
+      const { previousSnapshot } = await expenseRepository.deleteExpenseLocally(
+        expenseId,
+        {
+          enqueueSync: false,
+          autoSync: false,
+        },
+      );
       try {
         await expensesApi.archiveExpense(expenseId);
-      } catch {
-        // Background sync will process the deletion
+      } catch (error) {
+        if (isTransientOfflineError(error)) {
+          await expenseRepository
+            .enqueueDeleteSync(expenseId, expense?.tripId)
+            .catch(() => {});
+          return expense;
+        }
+        if (previousSnapshot) {
+          await expenseRepository
+            .restoreLocalSnapshot(
+              previousSnapshot.expense,
+              previousSnapshot.splits,
+            )
+            .catch(() => {});
+        }
+        throw error;
       }
       return expense;
     },
@@ -603,11 +711,31 @@ export function useDeleteExpensePermanent() {
   return useMutation({
     mutationFn: async (expenseId: string) => {
       const expense = await expenseRepository.getExpenseById(expenseId);
-      await expenseRepository.deleteExpenseLocally(expenseId);
+      const { previousSnapshot } = await expenseRepository.deleteExpenseLocally(
+        expenseId,
+        {
+          enqueueSync: false,
+          autoSync: false,
+        },
+      );
       try {
         await expensesApi.deleteExpensePermanent(expenseId);
-      } catch {
-        // Background sync
+      } catch (error) {
+        if (isTransientOfflineError(error)) {
+          await expenseRepository
+            .enqueueDeleteSync(expenseId, expense?.tripId)
+            .catch(() => {});
+          return expense;
+        }
+        if (previousSnapshot) {
+          await expenseRepository
+            .restoreLocalSnapshot(
+              previousSnapshot.expense,
+              previousSnapshot.splits,
+            )
+            .catch(() => {});
+        }
+        throw error;
       }
       return expense;
     },

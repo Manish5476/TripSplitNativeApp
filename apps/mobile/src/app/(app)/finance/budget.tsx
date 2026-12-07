@@ -601,26 +601,47 @@ export default function BudgetScreen() {
   const budgetRemaining = currentTotalBudget - currentSpent;
 
   const handleSave = useCallback(async () => {
-    if (!totalBudget || parseFloat(totalBudget) <= 0) {
-      appAlert('Invalid Budget', 'Please enter a valid total budget amount.');
+    if (setBudgetMutation.isPending) return;
+    const trimmedTotal = totalBudget.trim();
+    const parsedTotal = parseFloat(trimmedTotal);
+    if (
+      !trimmedTotal ||
+      !/^\d+(\.\d{1,2})?$/.test(trimmedTotal) ||
+      !Number.isFinite(parsedTotal) ||
+      parsedTotal <= 0
+    ) {
+      appAlert(
+        'Invalid Budget',
+        'Please enter a valid positive total budget with at most two decimal places.',
+      );
       return;
     }
 
-    const categoryBudgetArray = Object.entries(categoryBudgets)
-      .filter(([_, amount]) => amount && parseFloat(amount) > 0)
-      .map(([category, amount]) => ({
-        category,
-        amount: parseFloat(amount),
-      }));
+    const categoryBudgetArray: Array<{ category: string; amount: number }> = [];
+    for (const [category, rawAmount] of Object.entries(categoryBudgets)) {
+      const trimmedCat = (rawAmount || '').trim();
+      if (!trimmedCat) continue;
+      if (!/^\d+(\.\d{1,2})?$/.test(trimmedCat)) {
+        appAlert(
+          'Invalid Category Budget',
+          `Budget for ${category} must be a valid non-negative number with at most two decimal places.`,
+        );
+        return;
+      }
+      const parsedCat = parseFloat(trimmedCat);
+      if (parsedCat > 0) {
+        categoryBudgetArray.push({ category, amount: parsedCat });
+      }
+    }
 
     const sumOfCategories = categoryBudgetArray.reduce(
       (acc, curr) => acc + curr.amount,
       0,
     );
-    if (sumOfCategories > parseFloat(totalBudget)) {
+    if (sumOfCategories > parsedTotal + 0.01) {
       appAlert(
         'Budget Exceeded',
-        `Category budgets total ${safeFormatCurrency(sumOfCategories)}, exceeding your overall budget of ${safeFormatCurrency(parseFloat(totalBudget))}.`,
+        `Category budgets total ${safeFormatCurrency(sumOfCategories)}, exceeding your overall budget of ${safeFormatCurrency(parsedTotal)}.`,
       );
       return;
     }
@@ -629,7 +650,7 @@ export default function BudgetScreen() {
       haptics.success();
       await setBudgetMutation.mutateAsync({
         month: currentMonth,
-        totalBudget: parseFloat(totalBudget),
+        totalBudget: parsedTotal,
         categoryBudgets: categoryBudgetArray,
       });
       appAlert('Success', 'Budget updated successfully', [

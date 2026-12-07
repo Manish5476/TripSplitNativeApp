@@ -112,6 +112,7 @@ export default function TripMapScreen() {
   const {
     data: expensesData,
     hasNextPage,
+    isFetchingNextPage,
     fetchNextPage,
   } = useInfiniteTripExpenses(id, { search: debouncedSearch });
   const { mutate: deleteExpense } = useDeleteExpensePermanent();
@@ -123,10 +124,10 @@ export default function TripMapScreen() {
   const mapRef = useRef<LeafletMapRef>(null);
 
   React.useEffect(() => {
-    if (hasNextPage) {
+    if (hasNextPage && !isFetchingNextPage) {
       fetchNextPage();
     }
-  }, [hasNextPage, fetchNextPage]);
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   // Filter & Map Layer states
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
@@ -261,11 +262,15 @@ export default function TripMapScreen() {
   };
 
   // Derived Data with Multi-Format Coordinate Resolution + Free Photon Geocoding
-  const stops = trip?.stops || [];
+  const stops = useMemo(() => trip?.stops || [], [trip?.stops]);
+  const attemptedGeocodeIdsRef = useRef<Set<string>>(new Set());
 
   // Free Photon (OpenStreetMap) geocoder fallback for stops missing lat/lng
   useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
+
     const missing = stops.filter((s: any) => {
       const hasRaw =
         (s.location?.lat && s.location?.lng) ||
@@ -273,19 +278,27 @@ export default function TripMapScreen() {
         (Array.isArray(s.location?.coordinates) &&
           s.location.coordinates.length >= 2);
       return (
-        !hasRaw && !geocodedStops[s._id] && (s.name || s.city || s.address)
+        !hasRaw &&
+        !geocodedStops[s._id] &&
+        !attemptedGeocodeIdsRef.current.has(s._id) &&
+        (s.name || s.city || s.address)
       );
     });
-    if (missing.length === 0) return;
+    if (missing.length === 0) {
+      clearTimeout(timeoutId);
+      return;
+    }
 
     (async () => {
       const updates: Record<string, { lat: number; lng: number }> = {};
       for (const s of missing.slice(0, 6)) {
+        attemptedGeocodeIdsRef.current.add(s._id);
         const query = [s.name, s.city, s.address].filter(Boolean).join(', ');
         if (!query) continue;
         try {
           const res = await fetch(
             `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=1`,
+            { signal: controller.signal },
           );
           if (!res.ok) continue;
           const json = await res.json();
@@ -300,12 +313,14 @@ export default function TripMapScreen() {
       if (!cancelled && Object.keys(updates).length > 0) {
         setGeocodedStops(prev => ({ ...prev, ...updates }));
       }
-    })();
+    })().finally(() => clearTimeout(timeoutId));
 
     return () => {
       cancelled = true;
+      clearTimeout(timeoutId);
+      controller.abort();
     };
-  }, [stops]);
+  }, [stops, geocodedStops]);
 
   const stopsWithLocation = useMemo(
     () =>
@@ -337,17 +352,21 @@ export default function TripMapScreen() {
   useEffect(() => {
     let cancelled = false;
     if (stopsWithLocation.length < 2) {
-      setOsrmRoute(null);
+      setOsrmRoute(prev => (prev ? null : prev));
       return;
     }
     const coordStr = stopsWithLocation
       .map((s: any) => `${s.location.lng},${s.location.lat}`)
       .join(';');
 
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
+
     (async () => {
       try {
         const res = await fetch(
           `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson`,
+          { signal: controller.signal },
         );
         if (!res.ok) return;
         const json = await res.json();
@@ -372,10 +391,12 @@ export default function TripMapScreen() {
       } catch {
         // Fallback to straight stop-to-stop polyline
       }
-    })();
+    })().finally(() => clearTimeout(timeoutId));
 
     return () => {
       cancelled = true;
+      clearTimeout(timeoutId);
+      controller.abort();
     };
   }, [stopsWithLocation]);
 

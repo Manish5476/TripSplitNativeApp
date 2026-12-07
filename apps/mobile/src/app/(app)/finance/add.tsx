@@ -298,11 +298,18 @@ export default function AddTransactionScreen() {
   }, [type]);
 
   const handleSubmit = async () => {
-    if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) {
+    if (isSubmitting) return;
+    const trimmedAmount = amount.trim();
+    if (
+      !trimmedAmount ||
+      !/^\d+(\.\d{1,2})?$/.test(trimmedAmount) ||
+      !Number.isFinite(Number(trimmedAmount)) ||
+      Number(trimmedAmount) <= 0
+    ) {
       haptics.warning();
       appAlert(
         'Amount Required',
-        'Please enter a valid amount greater than 0.',
+        'Please enter a valid positive amount with at most two decimal places.',
       );
       return;
     }

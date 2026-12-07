@@ -363,6 +363,16 @@ export class WebDatabaseAdapter implements ILocalDatabase {
       splitMethod: expense.splitMethod ?? existing?.splitMethod ?? 'equal',
       date: expense.date ?? existing?.date ?? now,
       notes: expense.notes ?? existing?.notes ?? '',
+      latitude:
+        expense.latitude !== undefined
+          ? expense.latitude
+          : (existing?.latitude ?? null),
+      longitude:
+        expense.longitude !== undefined
+          ? expense.longitude
+          : (existing?.longitude ?? null),
+      locationJson: expense.locationJson ?? existing?.locationJson,
+      tagsJson: expense.tagsJson ?? existing?.tagsJson,
       receiptImagesJson:
         expense.receiptImagesJson ?? existing?.receiptImagesJson ?? '[]',
       receiptHash: expense.receiptHash ?? existing?.receiptHash,

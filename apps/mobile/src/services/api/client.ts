@@ -684,8 +684,24 @@ class ApiClient {
       const data = error.response.data as any;
       const errData = data.error;
 
-      // Backend might send { message: "..." } or { error: "..." } or { error: { message: "..." } }
+      // Backend might send { message: "...", errors: [{ field, message }] } or { error: "..." } or { error: { message: "..." } }
+      const rawErrors = Array.isArray(data.errors) ? data.errors : undefined;
+      const firstValidationMsg =
+        rawErrors && rawErrors.length > 0
+          ? rawErrors
+              .map((e: any) =>
+                typeof e === 'string'
+                  ? e
+                  : e?.field && e?.message
+                    ? `${e.field}: ${e.message}`
+                    : e?.message,
+              )
+              .filter(Boolean)
+              .join('; ')
+          : undefined;
+
       let message =
+        firstValidationMsg ||
         data.message ||
         (typeof errData === 'string' ? errData : errData?.message);
 
@@ -702,9 +718,12 @@ class ApiClient {
       const code =
         data.code ||
         (typeof errData === 'object' ? errData?.code : undefined) ||
-        'UNKNOWN_ERROR';
+        (error.response.status === 400 && rawErrors
+          ? 'VALIDATION_ERROR'
+          : 'UNKNOWN_ERROR');
       const details =
         data.details ||
+        (rawErrors ? { errors: rawErrors } : undefined) ||
         (typeof errData === 'object' ? errData?.details : undefined) ||
         undefined;
 

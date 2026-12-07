@@ -54,14 +54,192 @@ export interface CreateExpensePayload {
       userId: string;
       displayName?: string;
       amount?: number;
+      amountLocal?: number;
       percentage?: number;
       shares?: number;
     }>;
   };
 }
 
+function parseJsonSafe<T>(raw?: string): T | undefined {
+  if (!raw) return undefined;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return undefined;
+  }
+}
+
 export class ExpenseRepository {
   private db = getLocalDatabase();
+
+  private computeLocalSplits(
+    expenseId: string,
+    currency: string,
+    exchangeRate: number,
+    amountMinor: number,
+    amountBaseMinor: number,
+    paidBy: string,
+    paidByName: string,
+    splitDef: CreateExpensePayload['split'],
+    members: LocalTripMember[],
+  ): LocalSplit[] {
+    const splitMethod = splitDef?.method || 'equal';
+    const localSplits: LocalSplit[] = [];
+
+    if (splitMethod === 'equal') {
+      const targetUserIds =
+        splitDef?.memberIds && splitDef.memberIds.length > 0
+          ? Array.from(new Set(splitDef.memberIds))
+          : members.length > 0
+            ? members.map(m => m.userId)
+            : [paidBy];
+
+      const splitMembers = targetUserIds.map(id => ({
+        userId: id,
+        displayName:
+          members.find(m => m.userId === id)?.displayName || 'Member',
+      }));
+
+      const splitShares = splitEqual(amountMinor, splitMembers);
+      for (const share of splitShares) {
+        const memberInfo = members.find(m => m.userId === share.userId);
+        const shareBaseMinor = Math.round(share.amountMinor * exchangeRate);
+        localSplits.push({
+          id: generateUUID(),
+          expenseId,
+          userId: share.userId,
+          displayName: memberInfo?.displayName || share.displayName || 'Member',
+          amountMinor: share.amountMinor,
+          amountBaseMinor: shareBaseMinor,
+          isPaid: share.userId === paidBy,
+        });
+      }
+      return localSplits;
+    }
+
+    if (splitMethod === 'percentage' && splitDef?.members?.length) {
+      const totalPct = splitDef.members.reduce(
+        (sum, m) => sum + (Number(m.percentage) || 0),
+        0,
+      );
+      if (Math.abs(totalPct - 100) > 0.01) {
+        throw new Error(
+          `Percentages must sum to 100% (got ${totalPct.toFixed(2)}%)`,
+        );
+      }
+
+      const splitMembers = splitDef.members.map(m => ({
+        userId: m.userId,
+        displayName:
+          m.displayName ||
+          members.find(mb => mb.userId === m.userId)?.displayName ||
+          'Member',
+        percentage: m.percentage || 0,
+      }));
+
+      const splitShares = splitByPercentage(amountMinor, splitMembers);
+      for (const share of splitShares) {
+        const memberInfo = members.find(m => m.userId === share.userId);
+        const shareBaseMinor = Math.round(share.amountMinor * exchangeRate);
+        localSplits.push({
+          id: generateUUID(),
+          expenseId,
+          userId: share.userId,
+          displayName: memberInfo?.displayName || share.displayName || 'Member',
+          amountMinor: share.amountMinor,
+          amountBaseMinor: shareBaseMinor,
+          percentage: share.percentage,
+          isPaid: share.userId === paidBy,
+        });
+      }
+      return localSplits;
+    }
+
+    if (splitMethod === 'shares' && splitDef?.members?.length) {
+      const splitMembers = splitDef.members.map(m => {
+        const shares = Number(m.shares);
+        if (!Number.isFinite(shares) || shares <= 0) {
+          throw new Error('Each member share count must be greater than zero');
+        }
+        return {
+          userId: m.userId,
+          displayName:
+            m.displayName ||
+            members.find(mb => mb.userId === m.userId)?.displayName ||
+            'Member',
+          shares,
+        };
+      });
+
+      const splitShares = splitByShares(amountMinor, splitMembers);
+      for (const share of splitShares) {
+        const memberInfo = members.find(m => m.userId === share.userId);
+        const shareBaseMinor = Math.round(share.amountMinor * exchangeRate);
+        localSplits.push({
+          id: generateUUID(),
+          expenseId,
+          userId: share.userId,
+          displayName: memberInfo?.displayName || share.displayName || 'Member',
+          amountMinor: share.amountMinor,
+          amountBaseMinor: shareBaseMinor,
+          shares: share.shares,
+          isPaid: share.userId === paidBy,
+        });
+      }
+      return localSplits;
+    }
+
+    if (splitMethod === 'exact' && splitDef?.members?.length) {
+      const exactAmounts = splitDef.members.map(m => {
+        const major = m.amountLocal ?? m.amount ?? 0;
+        if (typeof major !== 'number' || !Number.isFinite(major) || major < 0) {
+          throw new Error('Exact split amounts cannot be negative');
+        }
+        return {
+          userId: m.userId,
+          displayName:
+            m.displayName ||
+            members.find(mb => mb.userId === m.userId)?.displayName ||
+            'Member',
+          amountMinor: toMinorUnits(major, currency),
+        };
+      });
+
+      const exactResult = validateExactSplit(amountMinor, exactAmounts);
+      if (!exactResult.isValid) {
+        throw new Error(
+          `Exact split amounts must equal the expense total (difference: ${toMajorUnits(Math.abs(exactResult.differenceMinor), currency)})`,
+        );
+      }
+
+      for (const item of exactAmounts) {
+        const memberInfo = members.find(m => m.userId === item.userId);
+        const shareBaseMinor = Math.round(item.amountMinor * exchangeRate);
+        localSplits.push({
+          id: generateUUID(),
+          expenseId,
+          userId: item.userId,
+          displayName: memberInfo?.displayName || item.displayName || 'Member',
+          amountMinor: item.amountMinor,
+          amountBaseMinor: shareBaseMinor,
+          isPaid: item.userId === paidBy,
+        });
+      }
+      return localSplits;
+    }
+
+    localSplits.push({
+      id: generateUUID(),
+      expenseId,
+      userId: paidBy,
+      displayName: paidByName || 'Me',
+      amountMinor,
+      amountBaseMinor,
+      isPaid: true,
+    });
+    return localSplits;
+  }
 
   /**
    * Helper to map a local DB expense and splits to the application's IExpense format.
@@ -80,15 +258,27 @@ export class ExpenseRepository {
       isPaid: s.isPaid,
     }));
 
+    const parsedLocation = parseJsonSafe<IExpense['location']>(
+      local.locationJson,
+    );
+    const location =
+      parsedLocation ||
+      (typeof local.latitude === 'number' && typeof local.longitude === 'number'
+        ? { latitude: local.latitude, longitude: local.longitude }
+        : undefined);
+    const tags = parseJsonSafe<string[]>(local.tagsJson);
+
     return {
       _id: local.id,
       tripId: local.tripId,
       stopId: local.stopId || '',
-      title: local.title,
+      title: local.title || 'Untitled Expense',
       category: local.category as any,
       notes: local.notes,
+      tags,
+      location,
       receiptImages: local.receiptImagesJson
-        ? JSON.parse(local.receiptImagesJson)
+        ? parseJsonSafe<string[]>(local.receiptImagesJson) || []
         : [],
       date: local.date,
       amountLocal: toMajorUnits(local.amountMinor, currency),
@@ -102,6 +292,8 @@ export class ExpenseRepository {
       splits: mappedSplits,
       isSettled: local.isSettled,
       isArchived: local.isArchived,
+      clientOperationId: local.clientOperationId,
+      syncStatus: local.syncStatus,
       addedBy: local.paidBy,
       receiptHash: local.receiptHash,
       receiptNumber: local.receiptNumber,
@@ -204,6 +396,10 @@ export class ExpenseRepository {
         splitMethod: exp.splitMethod || 'equal',
         date: exp.date || new Date().toISOString(),
         notes: exp.notes || '',
+        latitude: exp.location?.latitude ?? null,
+        longitude: exp.location?.longitude ?? null,
+        locationJson: exp.location ? JSON.stringify(exp.location) : undefined,
+        tagsJson: exp.tags ? JSON.stringify(exp.tags) : undefined,
         receiptImagesJson: JSON.stringify(exp.receiptImages || []),
         receiptHash: exp.receiptHash,
         receiptNumber: exp.receiptNumber,
@@ -235,6 +431,19 @@ export class ExpenseRepository {
     data: CreateExpensePayload,
     autoSync: boolean = true,
   ): Promise<IExpense> {
+    const trimmedTitle =
+      typeof data.title === 'string' ? data.title.trim() : '';
+    if (!trimmedTitle) {
+      throw new Error('Expense title is required');
+    }
+    if (
+      typeof data.amountLocal !== 'number' ||
+      !Number.isFinite(data.amountLocal) ||
+      data.amountLocal <= 0
+    ) {
+      throw new Error('Expense amount must be greater than zero');
+    }
+
     const expenseId = generateUUID();
     const clientOperationId = generateUUID();
     const now = new Date().toISOString();
@@ -257,135 +466,29 @@ export class ExpenseRepository {
     const amountBaseMinor = Math.round(amountMinor * exchangeRate);
 
     // Calculate splits with exact zero-remainder allocation
-    const splitMethod = data.split.method || 'equal';
+    const splitMethod = data.split?.method || 'equal';
     const members = tripId ? await this.db.getTripMembers(tripId) : [];
-    const localSplits: LocalSplit[] = [];
-
-    if (splitMethod === 'equal') {
-      const targetUserIds =
-        data.split.memberIds && data.split.memberIds.length > 0
-          ? data.split.memberIds
-          : members.length > 0
-            ? members.map(m => m.userId)
-            : [data.paidBy];
-
-      const splitMembers = targetUserIds.map(id => ({
-        userId: id,
-        displayName:
-          members.find(m => m.userId === id)?.displayName || 'Member',
-      }));
-
-      // Exact zero-loss split
-      const splitShares = splitEqual(amountMinor, splitMembers);
-
-      for (const share of splitShares) {
-        const memberInfo = members.find(m => m.userId === share.userId);
-        const shareBaseMinor = Math.round(share.amountMinor * exchangeRate);
-        localSplits.push({
-          id: generateUUID(),
-          expenseId,
-          userId: share.userId,
-          displayName: memberInfo?.displayName || share.displayName || 'Member',
-          amountMinor: share.amountMinor,
-          amountBaseMinor: shareBaseMinor,
-          isPaid: share.userId === data.paidBy,
-        });
-      }
-    } else if (splitMethod === 'percentage' && data.split.members) {
-      const splitMembers = data.split.members.map(m => ({
-        userId: m.userId,
-        displayName:
-          m.displayName ||
-          members.find(mb => mb.userId === m.userId)?.displayName ||
-          'Member',
-        percentage: m.percentage || 0,
-      }));
-
-      const splitShares = splitByPercentage(amountMinor, splitMembers);
-      for (const share of splitShares) {
-        const memberInfo = members.find(m => m.userId === share.userId);
-        const shareBaseMinor = Math.round(share.amountMinor * exchangeRate);
-        localSplits.push({
-          id: generateUUID(),
-          expenseId,
-          userId: share.userId,
-          displayName: memberInfo?.displayName || share.displayName || 'Member',
-          amountMinor: share.amountMinor,
-          amountBaseMinor: shareBaseMinor,
-          percentage: share.percentage,
-          isPaid: share.userId === data.paidBy,
-        });
-      }
-    } else if (splitMethod === 'shares' && data.split.members) {
-      const splitMembers = data.split.members.map(m => ({
-        userId: m.userId,
-        displayName:
-          m.displayName ||
-          members.find(mb => mb.userId === m.userId)?.displayName ||
-          'Member',
-        shares: m.shares || 1,
-      }));
-
-      const splitShares = splitByShares(amountMinor, splitMembers);
-      for (const share of splitShares) {
-        const memberInfo = members.find(m => m.userId === share.userId);
-        const shareBaseMinor = Math.round(share.amountMinor * exchangeRate);
-        localSplits.push({
-          id: generateUUID(),
-          expenseId,
-          userId: share.userId,
-          displayName: memberInfo?.displayName || share.displayName || 'Member',
-          amountMinor: share.amountMinor,
-          amountBaseMinor: shareBaseMinor,
-          shares: share.shares,
-          isPaid: share.userId === data.paidBy,
-        });
-      }
-    } else if (splitMethod === 'exact' && data.split.members) {
-      const exactAmounts: Array<{ userId: string; amountMinor: number }> =
-        data.split.members.map(m => ({
-          userId: m.userId,
-          amountMinor: toMinorUnits(m.amount || 0, currency),
-        }));
-
-      // Validate exact match
-      validateExactSplit(amountMinor, exactAmounts);
-
-      for (const item of exactAmounts) {
-        const memberInfo = members.find(m => m.userId === item.userId);
-        const shareBaseMinor = Math.round(item.amountMinor * exchangeRate);
-        localSplits.push({
-          id: generateUUID(),
-          expenseId,
-          userId: item.userId,
-          displayName: memberInfo?.displayName || 'Member',
-          amountMinor: item.amountMinor,
-          amountBaseMinor: shareBaseMinor,
-          isPaid: item.userId === data.paidBy,
-        });
-      }
-    } else {
-      // Personal or single payer
-      localSplits.push({
-        id: generateUUID(),
-        expenseId,
-        userId: data.paidBy,
-        displayName: data.paidByName || 'Me',
-        amountMinor,
-        amountBaseMinor,
-        isPaid: true,
-      });
-    }
-
     const payerMember = members.find(m => m.userId === data.paidBy);
     const paidByName = data.paidByName || payerMember?.displayName || 'Me';
+
+    const localSplits = this.computeLocalSplits(
+      expenseId,
+      currency,
+      exchangeRate,
+      amountMinor,
+      amountBaseMinor,
+      data.paidBy,
+      paidByName,
+      data.split,
+      members,
+    );
 
     const localExpense: LocalExpense = {
       id: expenseId,
       clientOperationId,
       tripId,
       stopId: data.stopId || '',
-      title: data.title,
+      title: trimmedTitle,
       category: data.category,
       amountMinor,
       currency,
@@ -397,6 +500,10 @@ export class ExpenseRepository {
       splitMethod,
       date: data.date,
       notes: data.notes || '',
+      latitude: data.location?.latitude ?? null,
+      longitude: data.location?.longitude ?? null,
+      locationJson: data.location ? JSON.stringify(data.location) : undefined,
+      tagsJson: data.tags ? JSON.stringify(data.tags) : undefined,
       receiptImagesJson: data.receiptMetadata?.receiptImageUri
         ? JSON.stringify([data.receiptMetadata.receiptImageUri])
         : '[]',
@@ -462,7 +569,7 @@ export class ExpenseRepository {
     const queuePayload = {
       tripId,
       stopId: data.stopId,
-      title: data.title,
+      title: trimmedTitle,
       category: data.category,
       amountLocal: data.amountLocal,
       currency,
@@ -472,6 +579,8 @@ export class ExpenseRepository {
       paidByName,
       date: data.date,
       notes: data.notes,
+      tags: data.tags,
+      location: data.location,
       split: data.split,
       clientOperationId,
       receiptMetadata: data.receiptMetadata,
@@ -562,68 +671,347 @@ export class ExpenseRepository {
   }
 
   /**
-   * Updates an expense locally and queues sync.
+   * Rolls back an optimistic local expense creation after a non-retryable server error.
+   */
+  async rollbackLocalCreate(
+    expenseId: string,
+    clientOperationId?: string,
+  ): Promise<void> {
+    const existing = await this.db.getExpenseById(expenseId);
+    const existingSplits = existing
+      ? await this.db.getExpenseSplits(expenseId)
+      : [];
+
+    if (clientOperationId) {
+      await this.db
+        .removeSyncQueueByOperationId(clientOperationId)
+        .catch(() => {});
+    }
+    await this.db.removeSyncQueueByEntityId(expenseId).catch(() => {});
+
+    if (existing) {
+      if (existing.tripId) {
+        const trip = await this.db.getTripById(existing.tripId);
+        if (trip) {
+          await this.db.saveTrip({
+            id: trip.id,
+            totalSpentMinor: Math.max(
+              0,
+              (trip.totalSpentMinor || 0) - existing.amountBaseMinor,
+            ),
+            updatedAt: new Date().toISOString(),
+          });
+        }
+        const members = await this.db.getTripMembers(existing.tripId);
+        if (members.length > 0) {
+          const reverted = members.map(m => {
+            const paidDelta =
+              m.userId === existing.paidBy ? existing.amountBaseMinor : 0;
+            const split = existingSplits.find(s => s.userId === m.userId);
+            const owesDelta = split ? split.amountBaseMinor : 0;
+            return {
+              ...m,
+              totalPaidMinor: Math.max(0, (m.totalPaidMinor || 0) - paidDelta),
+              totalOwesMinor: Math.max(0, (m.totalOwesMinor || 0) - owesDelta),
+            };
+          });
+          await this.db.saveTripMembers(existing.tripId, reverted);
+        }
+      }
+      await this.db.deleteExpense(expenseId, false);
+    }
+
+    await getWidgetService()
+      .updateAllWidgets()
+      .catch(() => {});
+  }
+
+  /**
+   * Restores a local expense & its splits (used to roll back optimistic edits/deletes on 4xx/5xx server rejection).
+   */
+  async restoreLocalSnapshot(
+    localExpense: LocalExpense,
+    splits: LocalSplit[],
+  ): Promise<void> {
+    await this.db.saveExpense(localExpense, splits);
+    await getWidgetService()
+      .updateAllWidgets()
+      .catch(() => {});
+  }
+
+  async getLocalSnapshot(
+    expenseId: string,
+  ): Promise<{ expense: LocalExpense; splits: LocalSplit[] } | null> {
+    const expense = await this.db.getExpenseById(expenseId);
+    if (!expense) return null;
+    const splits = await this.db.getExpenseSplits(expenseId);
+    return { expense, splits };
+  }
+
+  /**
+   * Updates an expense locally and optionally queues offline sync.
    */
   async updateExpenseLocally(
     expenseId: string,
     updates: Partial<CreateExpensePayload>,
-  ): Promise<void> {
+    options: { enqueueSync?: boolean; autoSync?: boolean } = {},
+  ): Promise<{
+    previousSnapshot: { expense: LocalExpense; splits: LocalSplit[] } | null;
+  }> {
+    if (updates.title !== undefined && !String(updates.title).trim()) {
+      throw new Error('Expense title cannot be empty');
+    }
+    if (
+      updates.amountLocal !== undefined &&
+      (typeof updates.amountLocal !== 'number' ||
+        !Number.isFinite(updates.amountLocal) ||
+        updates.amountLocal <= 0)
+    ) {
+      throw new Error('Expense amount must be greater than zero');
+    }
+
     const existing = await this.db.getExpenseById(expenseId);
-    if (!existing) return;
+    if (!existing) {
+      if (options.enqueueSync !== false) {
+        const clientOperationId = generateUUID();
+        await syncQueue.enqueue(
+          clientOperationId,
+          'expense',
+          expenseId,
+          'UPDATE',
+          updates,
+          updates.tripId,
+        );
+        if (options.autoSync !== false) {
+          getSyncEngine()
+            .sync(updates.tripId)
+            .catch(() => {});
+        }
+      }
+      return { previousSnapshot: null };
+    }
+
+    const existingSplits = await this.db.getExpenseSplits(expenseId);
+    const previousSnapshot = {
+      expense: { ...existing },
+      splits: existingSplits.map(s => ({ ...s })),
+    };
 
     const clientOperationId = generateUUID();
     const now = new Date().toISOString();
+    const currency = existing.currency || 'INR';
+    const exchangeRate = existing.exchangeRateUsed || 1;
+    const newAmountMinor =
+      updates.amountLocal !== undefined
+        ? toMinorUnits(updates.amountLocal, currency)
+        : existing.amountMinor;
+    const newAmountBaseMinor = Math.round(newAmountMinor * exchangeRate);
+    const members = existing.tripId
+      ? await this.db.getTripMembers(existing.tripId)
+      : [];
+    const newPaidBy = updates.paidBy ?? existing.paidBy;
+    const payerMember = members.find(m => m.userId === newPaidBy);
+    const newPaidByName =
+      updates.paidByName ||
+      payerMember?.displayName ||
+      existing.paidByName ||
+      'Me';
 
-    const localUpdates: Partial<LocalExpense> = {
+    const localUpdates: LocalExpense = {
       ...existing,
       syncStatus: 'PENDING',
       updatedAt: now,
     };
 
-    if (updates.title) localUpdates.title = updates.title;
-    if (updates.category) localUpdates.category = updates.category;
+    if (updates.title !== undefined) {
+      localUpdates.title = updates.title.trim();
+    }
+    if (updates.category !== undefined)
+      localUpdates.category = updates.category;
     if (updates.notes !== undefined) localUpdates.notes = updates.notes;
-    if (updates.date) localUpdates.date = updates.date;
+    if (updates.date !== undefined) localUpdates.date = updates.date;
+    if (updates.stopId !== undefined) localUpdates.stopId = updates.stopId;
+    if (updates.tags !== undefined) {
+      localUpdates.tagsJson = JSON.stringify(updates.tags);
+    }
+    if (updates.location !== undefined) {
+      localUpdates.latitude = updates.location?.latitude ?? null;
+      localUpdates.longitude = updates.location?.longitude ?? null;
+      localUpdates.locationJson = updates.location
+        ? JSON.stringify(updates.location)
+        : undefined;
+    }
 
-    await this.db.updateExpense(expenseId, localUpdates);
+    localUpdates.amountMinor = newAmountMinor;
+    localUpdates.amountBaseMinor = newAmountBaseMinor;
+    localUpdates.paidBy = newPaidBy;
+    localUpdates.paidByName = newPaidByName;
+    if (updates.split?.method) {
+      localUpdates.splitMethod = updates.split.method;
+    }
 
+    let updatedSplits: LocalSplit[] | undefined;
+    if (
+      updates.split !== undefined ||
+      updates.amountLocal !== undefined ||
+      updates.paidBy !== undefined
+    ) {
+      const effectiveSplit: CreateExpensePayload['split'] = updates.split || {
+        method: existing.splitMethod || 'equal',
+        memberIds:
+          existing.splitMethod === 'equal'
+            ? existingSplits.map(s => s.userId)
+            : undefined,
+        members:
+          existing.splitMethod !== 'equal' &&
+          existing.splitMethod !== 'personal'
+            ? existingSplits.map(s => ({
+                userId: s.userId,
+                displayName: s.displayName,
+                percentage: s.percentage,
+                shares: s.shares,
+                amountLocal: toMajorUnits(s.amountMinor, currency),
+              }))
+            : undefined,
+      };
+      updatedSplits = this.computeLocalSplits(
+        expenseId,
+        currency,
+        exchangeRate,
+        newAmountMinor,
+        newAmountBaseMinor,
+        newPaidBy,
+        newPaidByName,
+        effectiveSplit,
+        members,
+      );
+    }
+
+    await this.db.saveExpense(localUpdates, updatedSplits);
+
+    if (options.enqueueSync !== false) {
+      await syncQueue.enqueue(
+        clientOperationId,
+        'expense',
+        expenseId,
+        'UPDATE',
+        updates,
+        existing.tripId,
+      );
+    }
+
+    await getWidgetService()
+      .updateAllWidgets()
+      .catch(() => {});
+    if (options.enqueueSync !== false && options.autoSync !== false) {
+      getSyncEngine()
+        .sync(existing.tripId)
+        .catch(() => {});
+    }
+
+    return { previousSnapshot };
+  }
+
+  /**
+   * Queues an UPDATE sync operation after an online request failed due to offline/network error.
+   */
+  async enqueueUpdateSync(
+    expenseId: string,
+    updates: Partial<CreateExpensePayload>,
+    tripId?: string,
+  ): Promise<void> {
+    const clientOperationId = generateUUID();
     await syncQueue.enqueue(
       clientOperationId,
       'expense',
       expenseId,
       'UPDATE',
       updates,
+      tripId,
     );
-
-    await getWidgetService()
-      .updateAllWidgets()
-      .catch(() => {});
     getSyncEngine()
-      .sync(existing.tripId)
+      .sync(tripId)
       .catch(() => {});
   }
 
   /**
-   * Deletes (archives) an expense locally and queues sync.
+   * Deletes (archives) an expense locally and optionally queues sync.
    */
-  async deleteExpenseLocally(expenseId: string): Promise<void> {
+  async deleteExpenseLocally(
+    expenseId: string,
+    options: { enqueueSync?: boolean; autoSync?: boolean } = {},
+  ): Promise<{
+    previousSnapshot: { expense: LocalExpense; splits: LocalSplit[] } | null;
+  }> {
     const existing = await this.db.getExpenseById(expenseId);
-    if (!existing) return;
+    if (!existing) {
+      if (options.enqueueSync !== false) {
+        const clientOperationId = generateUUID();
+        await syncQueue.enqueue(
+          clientOperationId,
+          'expense',
+          expenseId,
+          'DELETE',
+          { expenseId },
+        );
+        if (options.autoSync !== false) {
+          getSyncEngine()
+            .sync()
+            .catch(() => {});
+        }
+      }
+      return { previousSnapshot: null };
+    }
+
+    const existingSplits = await this.db.getExpenseSplits(expenseId);
+    const previousSnapshot = {
+      expense: { ...existing },
+      splits: existingSplits.map(s => ({ ...s })),
+    };
 
     const clientOperationId = generateUUID();
 
     // Soft delete locally
     await this.db.deleteExpense(expenseId, true);
 
-    await syncQueue.enqueue(clientOperationId, 'expense', expenseId, 'DELETE', {
-      expenseId,
-    });
+    if (options.enqueueSync !== false) {
+      await syncQueue.enqueue(
+        clientOperationId,
+        'expense',
+        expenseId,
+        'DELETE',
+        { expenseId },
+        existing.tripId,
+      );
+    }
 
     await getWidgetService()
       .updateAllWidgets()
       .catch(() => {});
+    if (options.enqueueSync !== false && options.autoSync !== false) {
+      getSyncEngine()
+        .sync(existing.tripId)
+        .catch(() => {});
+    }
+
+    return { previousSnapshot };
+  }
+
+  /**
+   * Queues a DELETE sync operation after an online archive/delete failed due to network error.
+   */
+  async enqueueDeleteSync(expenseId: string, tripId?: string): Promise<void> {
+    const clientOperationId = generateUUID();
+    await syncQueue.enqueue(
+      clientOperationId,
+      'expense',
+      expenseId,
+      'DELETE',
+      { expenseId },
+      tripId,
+    );
     getSyncEngine()
-      .sync(existing.tripId)
+      .sync(tripId)
       .catch(() => {});
   }
 

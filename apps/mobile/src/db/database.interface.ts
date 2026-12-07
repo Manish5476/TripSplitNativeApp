@@ -52,6 +52,8 @@ export interface LocalExpense {
   receiptImagesJson?: string;
   latitude?: number | null;
   longitude?: number | null;
+  locationJson?: string;
+  tagsJson?: string;
   isSettled: boolean;
   isArchived: boolean;
   syncStatus: SyncStatus;

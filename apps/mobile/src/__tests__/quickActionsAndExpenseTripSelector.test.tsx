@@ -253,6 +253,30 @@ describe('Add Expense Trip Selector & Quick Actions Fixes', () => {
     );
   });
 
+  it('blocks empty or whitespace-only expense titles without advancing or saving', () => {
+    const { getByPlaceholderText, getByText, queryByText } = renderWithQuery(
+      <AddExpenseScreen />,
+    );
+
+    fireEvent.press(getByText('Continue'));
+    expect(mockToastWarning).toHaveBeenLastCalledWith(
+      'Missing Title',
+      'Please enter what this expense was for.',
+    );
+    expect(queryByText('How do you want to split it?')).toBeNull();
+
+    fireEvent.changeText(
+      getByPlaceholderText('e.g., Desert Safari, Hotel Taj'),
+      '   ',
+    );
+    fireEvent.press(getByText('Continue'));
+    expect(mockToastWarning).toHaveBeenLastCalledWith(
+      'Missing Title',
+      'Please enter what this expense was for.',
+    );
+    expect(queryByText('How do you want to split it?')).toBeNull();
+  });
+
   it('routes Quick Actions Preferences -> /appearance, Privacy -> /privacy, and Add Expense -> /expenses/create', () => {
     const { getByTestId } = renderWithQuery(<QuickActionsScreen />);
 

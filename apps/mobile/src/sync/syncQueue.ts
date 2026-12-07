@@ -39,9 +39,12 @@ export class SyncQueueManager {
   ): Promise<LocalSyncQueueItem[]> {
     const items = await this.db.getPendingSyncQueue(forceRetry);
     const now = Date.now();
+    const MAX_AUTO_RETRIES = 5;
 
     return items.filter(item => {
+      if (item.status === 'CONFLICT') return false;
       if (forceRetry) return true;
+      if (item.retryCount >= MAX_AUTO_RETRIES) return false;
       if (!item.lastAttemptAt) return true;
       const lastAttempt = new Date(item.lastAttemptAt).getTime();
       const delay = SyncQueueManager.getBackoffDelayMs(item.retryCount);

@@ -31,6 +31,8 @@ export type SyncListener = (
 export class SyncEngine {
   private db = getLocalDatabase();
   private isSyncing = false;
+  private activeSyncPromise: Promise<SyncResult> | null = null;
+  private idleNotifyTimer: ReturnType<typeof setTimeout> | null = null;
   private listeners: Set<SyncListener> = new Set();
 
   subscribe(listener: SyncListener): () => void {
@@ -224,7 +226,16 @@ export class SyncEngine {
               ...cleanExpense,
               tripId: parentTripId,
               amountLocal,
-              split: cleanExpense.split || 'EQUAL',
+              split:
+                cleanExpense.split && typeof cleanExpense.split === 'object'
+                  ? cleanExpense.split
+                  : {
+                      method: 'equal',
+                      memberIds:
+                        Array.isArray(splits) && splits.length > 0
+                          ? splits.map((s: any) => s.userId)
+                          : undefined,
+                    },
             };
 
             // If stopId is temporary or invalid, omit it
@@ -290,15 +301,28 @@ export class SyncEngine {
             pushedCount++;
           } else if (op.operationType === 'UPDATE') {
             const canonicalExpenseId = idMap.get(op.entityId) || op.entityId;
-            const { _id, id, ...cleanPayload } = payload;
+            const { _id, id, tripId: _tripId, ...cleanPayload } = payload;
             const res = await expensesApi.updateExpense(
               canonicalExpenseId,
               cleanPayload,
             );
+            const serverExpense = res.data?.expense;
             const httpStatus = res.status || 200;
             console.log(
               `[HTTP_STATUS]: ${httpStatus} [SERVER_ID]: ${canonicalExpenseId} [RESPONSE_BODY]: ${JSON.stringify(res.data || {}).slice(0, 200)}`,
             );
+            if (serverExpense) {
+              await getExpenseRepository().confirmServerExpense(
+                canonicalExpenseId,
+                serverExpense,
+                op.clientOperationId,
+              );
+              if (parentTripId) {
+                queryClient.invalidateQueries({
+                  queryKey: queryKeys.expenses.byTrip(parentTripId),
+                });
+              }
+            }
             await syncQueue.markSuccess(op.id);
             console.log(
               `[QUEUE_STATUS_UPDATE] [OPERATION_ID]: ${op.id} status: SUCCESS [OPERATION_STATE]: COMPLETED`,
@@ -383,21 +407,40 @@ export class SyncEngine {
 
         if (
           errCode === 'NETWORK_OFFLINE' ||
-          errMsg.includes('offline') ||
-          errMsg.includes('Network Error')
+          errCode === 'NETWORK_ERROR' ||
+          errCode === 'TIMEOUT' ||
+          errMsg.toLowerCase().includes('offline') ||
+          errMsg.toLowerCase().includes('network error')
         ) {
-          // Device went offline mid-sync: keep operation for later retry
-          await syncQueue.markFailed(
-            op.id,
-            op.retryCount,
-            'Offline, will retry when connected',
-          );
+          // Device went offline mid-sync: revert queue status without consuming retry count
+          await this.db.updateSyncQueueItem(op.id, {
+            status: 'PENDING',
+            lastError: 'Offline, will retry when connected',
+          });
           errors.push(errMsg);
           break; // Stop iterating through remaining operations while offline
         }
 
-        // If 4xx client validation error or server error, mark failed with incremented retry count
-        await syncQueue.markFailed(op.id, op.retryCount + 1, errMsg);
+        // Permanent 4xx client validation / authorization errors should not retry endlessly
+        if (
+          httpStatus >= 400 &&
+          httpStatus < 500 &&
+          httpStatus !== 408 &&
+          httpStatus !== 429
+        ) {
+          await syncQueue.markConflict(op.id, errMsg);
+          if (op.entityType === 'expense') {
+            await this.db
+              .updateExpense(op.entityId, { syncStatus: 'CONFLICT' })
+              .catch(() => {});
+          }
+          conflicts++;
+          errors.push(errMsg);
+          continue;
+        }
+
+        // Transient 5xx or 408/429 rate-limit error: mark failed once (+1 retryCount via syncQueue.markFailed)
+        await syncQueue.markFailed(op.id, op.retryCount, errMsg);
         errors.push(errMsg);
       }
     }
@@ -490,6 +533,10 @@ export class SyncEngine {
               splitMethod: e.splitMethod || 'equal',
               date: e.date,
               notes: e.notes || '',
+              latitude: e.location?.latitude ?? null,
+              longitude: e.location?.longitude ?? null,
+              locationJson: e.location ? JSON.stringify(e.location) : undefined,
+              tagsJson: e.tags ? JSON.stringify(e.tags) : undefined,
               isSettled: Boolean(e.isSettled),
               isArchived: Boolean(e.isArchived),
               syncStatus: 'SYNCED',
@@ -532,67 +579,74 @@ export class SyncEngine {
     tripId?: string,
     forceRetry: boolean = false,
   ): Promise<SyncResult> {
-    if (this.isSyncing) {
-      if (forceRetry) {
-        // Unlock stuck synchronization on explicit manual retry or reconnect
-        this.isSyncing = false;
-      } else {
-        return {
-          pushedCount: 0,
-          pulledCount: 0,
-          conflictsCount: 0,
-          errors: [],
-        };
-      }
+    if (this.isSyncing && this.activeSyncPromise) {
+      // Coalesce concurrent sync triggers rather than corrupting in-flight mutual exclusion
+      return this.activeSyncPromise;
+    }
+
+    if (this.idleNotifyTimer) {
+      clearTimeout(this.idleNotifyTimer);
+      this.idleNotifyTimer = null;
     }
 
     this.isSyncing = true;
     this.notify('SYNCING');
 
-    const result: SyncResult = {
-      pushedCount: 0,
-      pulledCount: 0,
-      conflictsCount: 0,
-      errors: [],
-    };
+    const run = async (): Promise<SyncResult> => {
+      const result: SyncResult = {
+        pushedCount: 0,
+        pulledCount: 0,
+        conflictsCount: 0,
+        errors: [],
+      };
 
-    try {
-      const pushRes = await this.pushPendingChanges(forceRetry);
-      result.pushedCount = pushRes.pushedCount;
-      result.conflictsCount = pushRes.conflicts;
-      result.errors.push(...pushRes.errors);
+      try {
+        const pushRes = await this.pushPendingChanges(forceRetry);
+        result.pushedCount = pushRes.pushedCount;
+        result.conflictsCount = pushRes.conflicts;
+        result.errors.push(...pushRes.errors);
 
-      const pullRes = await this.pullRemoteChanges(tripId);
-      result.pulledCount = pullRes.pulledCount;
-      result.errors.push(...pullRes.errors);
+        const pullRes = await this.pullRemoteChanges(tripId);
+        result.pulledCount = pullRes.pulledCount;
+        result.errors.push(...pullRes.errors);
 
-      // Refresh Android home-screen widgets with fresh local data
-      await getWidgetService()
-        .updateAllWidgets()
-        .catch(() => {});
+        // Refresh Android home-screen widgets with fresh local data
+        await getWidgetService()
+          .updateAllWidgets()
+          .catch(() => {});
 
-      // Invalidate relevant React Query caches
-      queryClient.invalidateQueries({ queryKey: queryKeys.trips.all });
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      if (tripId) {
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.trips.detail(tripId),
-        });
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.expenses.byTrip(tripId),
-        });
+        // Invalidate relevant React Query caches
+        queryClient.invalidateQueries({ queryKey: queryKeys.trips.all });
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+        if (tripId) {
+          queryClient.invalidateQueries({
+            queryKey: queryKeys.trips.detail(tripId),
+          });
+          queryClient.invalidateQueries({
+            queryKey: queryKeys.expenses.byTrip(tripId),
+          });
+        }
+
+        this.notify(result.errors.length > 0 ? 'ERROR' : 'SYNCED');
+      } catch (err: any) {
+        result.errors.push(err?.message || 'Sync error');
+        this.notify('ERROR');
+      } finally {
+        this.isSyncing = false;
+        this.activeSyncPromise = null;
+        this.idleNotifyTimer = setTimeout(() => {
+          this.idleNotifyTimer = null;
+          if (!this.isSyncing) {
+            this.notify('IDLE');
+          }
+        }, 4000);
       }
 
-      this.notify(result.errors.length > 0 ? 'ERROR' : 'SYNCED');
-    } catch (err: any) {
-      result.errors.push(err?.message || 'Sync error');
-      this.notify('ERROR');
-    } finally {
-      this.isSyncing = false;
-      setTimeout(() => this.notify('IDLE'), 4000);
-    }
+      return result;
+    };
 
-    return result;
+    this.activeSyncPromise = run();
+    return this.activeSyncPromise;
   }
 }
 

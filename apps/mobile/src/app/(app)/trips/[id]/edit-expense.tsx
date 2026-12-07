@@ -18,7 +18,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
-import * as Location from 'expo-location';
 import { LinearGradient } from 'expo-linear-gradient';
 import { GlobalBackground } from '../../../../components/ui/GlobalBackground';
 import Animated, {
@@ -35,6 +34,14 @@ import { haptics } from '../../../../utils/haptics';
 import { GlassCard } from '../../../../components/ui/GlassCard';
 import { Badge } from '../../../../components/ui/Badge';
 import { showToast } from '../../../../utils/toast';
+import {
+  sanitizeMoneyInput,
+  validateExpenseAmount,
+  validateAndBuildSplitPayload,
+  captureCurrentExpenseLocation,
+  formatExpenseLocationLabel,
+} from '../../../../utils/expenseFormValidation';
+import { IExpenseLocation } from '../../../../types/expense.types';
 
 // Safe web pressable type
 type WebPressableState = PressableStateCallbackType & { hovered?: boolean };
@@ -54,7 +61,7 @@ interface ExpenseFormData {
   paidBy: string;
   date: Date;
   notes: string;
-  location?: { latitude: number; longitude: number };
+  location?: IExpenseLocation;
   splitMethod: SplitMethod;
   splitData: any;
 }
@@ -297,55 +304,10 @@ export default function AddExpenseScreen() {
     useExpense(expenseId);
   const expenseToEdit = expenseResponse;
 
-  useEffect(() => {
-    if (expenseToEdit) {
-      let splitData = {
-        method: expenseToEdit.splitMethod,
-        memberIds: [] as string[],
-        exactAmounts: {},
-        percentages: {},
-        shares: {},
-      };
-      if (expenseToEdit.splitMethod === 'equal') {
-        splitData.memberIds = expenseToEdit.splits.map((s: any) => s.userId);
-      } else if (expenseToEdit.splitMethod === 'exact') {
-        splitData.exactAmounts = expenseToEdit.splits.reduce(
-          (acc: any, s: any) => {
-            acc[s.userId] = s.amountLocal.toString();
-            return acc;
-          },
-          {},
-        );
-      } else if (expenseToEdit.splitMethod === 'percentage') {
-        splitData.percentages = expenseToEdit.splits.reduce(
-          (acc: any, s: any) => {
-            acc[s.userId] = s.percentage.toString();
-            return acc;
-          },
-          {},
-        );
-      } else if (expenseToEdit.splitMethod === 'shares') {
-        splitData.shares = expenseToEdit.splits.reduce((acc: any, s: any) => {
-          acc[s.userId] = s.shares.toString();
-          return acc;
-        }, {});
-      }
-
-      setFormData(prev => ({
-        ...prev,
-        stopId: expenseToEdit.stopId,
-        title: expenseToEdit.title,
-        category: (expenseToEdit.category || 'other').toLowerCase(),
-        amountLocal: expenseToEdit.amountLocal.toString(),
-        paidBy: expenseToEdit.paidBy,
-        date: new Date(expenseToEdit.date),
-        notes: expenseToEdit.notes || '',
-        splitMethod: expenseToEdit.splitMethod,
-        splitData,
-      }));
-    }
-  }, [expenseToEdit]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isCapturingLocation, setIsCapturingLocation] = useState(false);
+  const hasHydratedRef = React.useRef<string | null>(null);
+  const hasUserEditedRef = React.useRef(false);
   const isLoading = isPending || isSubmitting || isLoadingExpense;
 
   const activeMembers = useMemo(
@@ -353,6 +315,78 @@ export default function AddExpenseScreen() {
     [trip],
   );
   const stops = useMemo(() => trip?.stops || [], [trip]);
+
+  useEffect(() => {
+    if (!expenseToEdit || hasUserEditedRef.current) return;
+    const hydrationKey = `${expenseToEdit._id}:${activeMembers.length}`;
+    if (hasHydratedRef.current === hydrationKey) return;
+    hasHydratedRef.current = hydrationKey;
+
+    const existingSplits = Array.isArray(expenseToEdit.splits)
+      ? expenseToEdit.splits
+      : [];
+    const splitByUser = new Map(existingSplits.map((s: any) => [s.userId, s]));
+    const splitMembersSource =
+      activeMembers.length > 0 ? activeMembers : existingSplits;
+
+    const method = (expenseToEdit.splitMethod || 'equal') as SplitMethod;
+    const splitData: any = {
+      method,
+      memberIds: [] as string[],
+      members: undefined as any[] | undefined,
+    };
+
+    if (method === 'equal') {
+      splitData.memberIds = existingSplits.map((s: any) => s.userId);
+    } else if (method === 'percentage') {
+      splitData.members = splitMembersSource.map((m: any) => ({
+        userId: m.userId,
+        displayName: m.displayName || 'Member',
+        percentage: splitByUser.get(m.userId)?.percentage ?? 0,
+      }));
+    } else if (method === 'exact') {
+      splitData.members = splitMembersSource.map((m: any) => ({
+        userId: m.userId,
+        displayName: m.displayName || 'Member',
+        amountLocal: splitByUser.get(m.userId)?.amountLocal ?? 0,
+      }));
+    } else if (method === 'shares') {
+      splitData.members = splitMembersSource.map((m: any) => ({
+        userId: m.userId,
+        displayName: m.displayName || 'Member',
+        shares: splitByUser.get(m.userId)?.shares ?? 1,
+      }));
+    }
+
+    const paidById =
+      typeof expenseToEdit.paidBy === 'string'
+        ? expenseToEdit.paidBy
+        : (expenseToEdit.paidBy as any)?.userId ||
+          (expenseToEdit.paidBy as any)?._id ||
+          '';
+
+    const parsedDate = expenseToEdit.date
+      ? new Date(expenseToEdit.date)
+      : new Date();
+
+    setFormData(prev => ({
+      ...prev,
+      stopId: expenseToEdit.stopId || prev.stopId,
+      title: expenseToEdit.title || '',
+      category: (expenseToEdit.category || 'other').toLowerCase(),
+      amountLocal:
+        expenseToEdit.amountLocal !== undefined &&
+        expenseToEdit.amountLocal !== null
+          ? String(expenseToEdit.amountLocal)
+          : '',
+      paidBy: paidById || prev.paidBy,
+      date: Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate,
+      notes: expenseToEdit.notes || '',
+      location: expenseToEdit.location || undefined,
+      splitMethod: method,
+      splitData,
+    }));
+  }, [expenseToEdit, activeMembers]);
 
   const [formData, setFormData] = useState<ExpenseFormData>({
     stopId: stops[0]?._id || '',
@@ -389,10 +423,9 @@ export default function AddExpenseScreen() {
   }, [trip, stops, activeMembers, expenseToEdit]);
 
   const [showMapPicker, setShowMapPicker] = useState(false);
-  const [tempLocation, setTempLocation] = useState<{
-    latitude: number;
-    longitude: number;
-  } | null>(null);
+  const [tempLocation, setTempLocation] = useState<IExpenseLocation | null>(
+    null,
+  );
 
   // Focus States
   const [isTitleFocused, setIsTitleFocused] = useState(false);
@@ -492,11 +525,13 @@ export default function AddExpenseScreen() {
   }, [formData, activeMembers, exchangeRate]);
 
   const handleUpdate = (field: keyof ExpenseFormData, value: any) => {
+    hasUserEditedRef.current = true;
     haptics.light();
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
   const handleToggleMember = (userId: string) => {
+    hasUserEditedRef.current = true;
     haptics.light();
     const current = formData.splitData.memberIds || [];
     const newIds = current.includes(userId)
@@ -506,15 +541,20 @@ export default function AddExpenseScreen() {
   };
 
   const handlePercentageChange = (userId: string, percentage: number) => {
+    hasUserEditedRef.current = true;
+    const clamped = Math.max(
+      0,
+      Math.min(100, Number.isFinite(percentage) ? percentage : 0),
+    );
     const members =
       formData.splitData.members ||
       activeMembers.map((m: any) => ({
         userId: m.userId,
-        displayName: m.displayName,
+        displayName: m.displayName || 'Member',
         percentage: 0,
       }));
     const updated = members.map((m: any) =>
-      m.userId === userId ? { ...m, percentage } : m,
+      m.userId === userId ? { ...m, percentage: clamped } : m,
     );
     setFormData(prev => ({
       ...prev,
@@ -523,15 +563,17 @@ export default function AddExpenseScreen() {
   };
 
   const handleExactChange = (userId: string, amountLocal: number) => {
+    hasUserEditedRef.current = true;
+    const safeVal = Math.max(0, Number.isFinite(amountLocal) ? amountLocal : 0);
     const members =
       formData.splitData.members ||
       activeMembers.map((m: any) => ({
         userId: m.userId,
-        displayName: m.displayName,
+        displayName: m.displayName || 'Member',
         amountLocal: 0,
       }));
     const updated = members.map((m: any) =>
-      m.userId === userId ? { ...m, amountLocal } : m,
+      m.userId === userId ? { ...m, amountLocal: safeVal } : m,
     );
     setFormData(prev => ({
       ...prev,
@@ -540,15 +582,20 @@ export default function AddExpenseScreen() {
   };
 
   const handleSharesChange = (userId: string, shares: number) => {
+    hasUserEditedRef.current = true;
+    const safeShares = Math.max(
+      1,
+      Number.isFinite(shares) ? Math.floor(shares) : 1,
+    );
     const members =
       formData.splitData.members ||
       activeMembers.map((m: any) => ({
         userId: m.userId,
-        displayName: m.displayName,
+        displayName: m.displayName || 'Member',
         shares: 1,
       }));
     const updated = members.map((m: any) =>
-      m.userId === userId ? { ...m, shares } : m,
+      m.userId === userId ? { ...m, shares: safeShares } : m,
     );
     setFormData(prev => ({
       ...prev,
@@ -556,20 +603,42 @@ export default function AddExpenseScreen() {
     }));
   };
 
+  const handleUseCurrentGps = async () => {
+    if (isCapturingLocation) return;
+    haptics.light();
+    setIsCapturingLocation(true);
+    try {
+      const result = await captureCurrentExpenseLocation();
+      if (result.ok) {
+        hasUserEditedRef.current = true;
+        handleUpdate('location', result.location);
+        showToast.success(
+          'Location Attached',
+          formatExpenseLocationLabel(result.location),
+        );
+      } else {
+        showToast.warning('Location Unavailable', result.message);
+      }
+    } finally {
+      setIsCapturingLocation(false);
+    }
+  };
+
   const handleNext = () => {
     haptics.medium();
     if (currentStep === 0) {
-      if (!formData.title.trim()) {
+      if (!formData.title?.trim()) {
         showToast.warning(
           'Missing Title',
           'Please enter what this expense was for.',
         );
         return;
       }
-      if (!formData.amountLocal || parseFloat(formData.amountLocal) <= 0) {
+      const amountCheck = validateExpenseAmount(formData.amountLocal);
+      if (!amountCheck.valid) {
         showToast.warning(
-          'Invalid Amount',
-          'Please enter a valid expense amount.',
+          amountCheck.title || 'Invalid Amount',
+          amountCheck.message || 'Please enter a valid expense amount.',
         );
         return;
       }
@@ -586,104 +655,66 @@ export default function AddExpenseScreen() {
       }
     } else if (currentStep === 1) {
       const amount = parseFloat(formData.amountLocal) || 0;
-      if (formData.splitMethod === 'equal') {
-        if (
-          !formData.splitData.memberIds ||
-          formData.splitData.memberIds.length === 0
-        ) {
-          showToast.warning(
-            'Select Members',
-            'Please select at least one member to split this expense with.',
-          );
-          return;
-        }
-      } else if (formData.splitMethod === 'percentage') {
-        const totalPercent = (formData.splitData.members || []).reduce(
-          (acc: number, m: any) => acc + (m.percentage || 0),
-          0,
-        );
-        if (Math.abs(totalPercent - 100) > 0.05) {
-          showToast.warning(
-            'Invalid Percentage',
-            `Percentages must add up to 100%. (Current total: ${totalPercent}%)`,
-          );
-          return;
-        }
-      } else if (formData.splitMethod === 'exact') {
-        const totalExact = (formData.splitData.members || []).reduce(
-          (acc: number, m: any) => acc + (m.amountLocal || 0),
-          0,
-        );
-        if (Math.abs(totalExact - amount) > 0.05) {
-          showToast.warning(
-            'Amount Mismatch',
-            `Split amounts must sum to ${amount}. (Current sum: ${totalExact})`,
-          );
-          return;
-        }
+      const splitCheck = validateAndBuildSplitPayload({
+        splitMethod: formData.splitMethod,
+        amountLocal: amount,
+        memberIds: formData.splitData?.memberIds,
+        members: formData.splitData?.members,
+      });
+      if (!splitCheck.valid) {
+        showToast.warning(splitCheck.title, splitCheck.message);
+        return;
       }
     }
     if (currentStep < 2) setCurrentStep(prev => prev + 1);
   };
 
   const handleSubmit = async () => {
+    if (isLoading || isSubmitting) return;
     haptics.medium();
-    if (
-      formData.splitMethod !== 'personal' &&
-      formData.splitMethod !== 'equal'
-    ) {
-      if (
-        !formData.splitData.members ||
-        formData.splitData.members.length === 0
-      ) {
-        showToast.warning(
-          'Invalid Split',
-          'Please configure the split details before saving.',
-        );
-        return;
-      }
+
+    const trimmedTitle = (formData.title || '').trim();
+    if (!trimmedTitle) {
+      showToast.warning(
+        'Missing Title',
+        'Please enter what this expense was for.',
+      );
+      return;
+    }
+
+    const amountCheck = validateExpenseAmount(formData.amountLocal);
+    if (!amountCheck.valid) {
+      showToast.warning(
+        amountCheck.title || 'Invalid Amount',
+        amountCheck.message || 'Please enter a valid expense amount.',
+      );
+      return;
+    }
+
+    const splitCheck = validateAndBuildSplitPayload({
+      splitMethod: formData.splitMethod,
+      amountLocal: amountCheck.value,
+      memberIds: formData.splitData?.memberIds,
+      members: formData.splitData?.members,
+    });
+    if (!splitCheck.valid) {
+      showToast.warning(splitCheck.title, splitCheck.message);
+      return;
     }
 
     setIsSubmitting(true);
 
-    let locationData:
-      { latitude: number; longitude: number; name?: string } | undefined =
-      undefined;
-
-    try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status === 'granted') {
-        const location = await Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.Balanced,
-        });
-        locationData = {
-          latitude: location.coords.latitude,
-          longitude: location.coords.longitude,
-        };
-      }
-    } catch (error) {
-      console.log('Location fetch skipped/failed');
-    }
-
+    // Preserve existing or user-edited location cleanly; do not overwrite with GPS on submit
     const payload = {
       tripId,
-      stopId: formData.stopId,
-      title: formData.title.trim(),
+      title: trimmedTitle,
       category: formData.category,
-      amountLocal: parseFloat(formData.amountLocal),
+      amountLocal: amountCheck.value,
       paidBy: formData.paidBy,
       date: formData.date.toISOString(),
       notes: formData.notes || undefined,
-      location: formData.location || locationData,
-      split:
-        formData.splitMethod === 'equal'
-          ? { method: 'equal', memberIds: formData.splitData.memberIds }
-          : formData.splitMethod === 'personal'
-            ? { method: 'personal' }
-            : {
-                method: formData.splitMethod,
-                members: formData.splitData.members,
-              },
+      location: formData.location,
+      split: splitCheck.split,
     };
 
     updateExpense(
@@ -812,10 +843,7 @@ export default function AddExpenseScreen() {
                       placeholderTextColor={theme.colors.textTertiary}
                       value={formData.amountLocal}
                       onChangeText={text =>
-                        handleUpdate(
-                          'amountLocal',
-                          text.replace(/[^0-9.]/g, ''),
-                        )
+                        handleUpdate('amountLocal', sanitizeMoneyInput(text))
                       }
                       onFocus={() => {
                         haptics.light();
@@ -1099,7 +1127,7 @@ export default function AddExpenseScreen() {
                                 ]}
                                 numberOfLines={1}
                               >
-                                {member.displayName.split(' ')[0]}
+                                {(member.displayName || 'Member').split(' ')[0]}
                               </Text>
                             </Pressable>
                           );
@@ -1107,7 +1135,7 @@ export default function AddExpenseScreen() {
                       </ScrollView>
                     </View>
 
-                    {/* Location Map Picker Button */}
+                    {/* Location Map Picker & GPS Button */}
                     <View style={styles.fieldWrapper}>
                       <Text
                         style={[
@@ -1159,10 +1187,9 @@ export default function AddExpenseScreen() {
                                   : theme.colors.textTertiary,
                               },
                             ]}
+                            numberOfLines={1}
                           >
-                            {formData.location
-                              ? 'Location selected'
-                              : 'Drop a pin on the map'}
+                            {formatExpenseLocationLabel(formData.location)}
                           </Text>
                         </View>
                         {formData.location ? (
@@ -1182,6 +1209,74 @@ export default function AddExpenseScreen() {
                           />
                         )}
                       </Pressable>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          gap: 8,
+                          marginTop: 8,
+                        }}
+                      >
+                        <Pressable
+                          testID="edit-expense-use-gps"
+                          onPress={handleUseCurrentGps}
+                          disabled={isCapturingLocation}
+                          style={{
+                            flex: 1,
+                            paddingVertical: 8,
+                            paddingHorizontal: 12,
+                            borderRadius: 10,
+                            borderWidth: 1,
+                            borderColor: theme.colors.borderLight,
+                            backgroundColor: theme.colors.surface,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 6,
+                          }}
+                        >
+                          <AppIcon
+                            name="navigation"
+                            size={14}
+                            color={theme.colors.primary}
+                          />
+                          <Text
+                            style={{
+                              fontSize: 12,
+                              fontWeight: '600',
+                              color: theme.colors.primary,
+                            }}
+                          >
+                            {isCapturingLocation
+                              ? 'Locating...'
+                              : 'Use Current GPS'}
+                          </Text>
+                        </Pressable>
+                        {formData.location && (
+                          <Pressable
+                            testID="edit-expense-clear-location"
+                            onPress={() => handleUpdate('location', undefined)}
+                            style={{
+                              paddingVertical: 8,
+                              paddingHorizontal: 12,
+                              borderRadius: 10,
+                              borderWidth: 1,
+                              borderColor: theme.colors.borderLight,
+                              backgroundColor: theme.colors.surface,
+                              justifyContent: 'center',
+                            }}
+                          >
+                            <Text
+                              style={{
+                                fontSize: 12,
+                                fontWeight: '600',
+                                color: theme.colors.textSecondary,
+                              }}
+                            >
+                              Clear
+                            </Text>
+                          </Pressable>
+                        )}
+                      </View>
                     </View>
 
                     {/* Notes */}
@@ -1604,7 +1699,7 @@ export default function AddExpenseScreen() {
                                 onChangeText={text =>
                                   handleExactChange(
                                     m.userId,
-                                    parseFloat(text) || 0,
+                                    parseFloat(sanitizeMoneyInput(text)) || 0,
                                   )
                                 }
                                 keyboardType="decimal-pad"
@@ -1864,7 +1959,7 @@ export default function AddExpenseScreen() {
                             { color: theme.colors.textPrimary },
                           ]}
                         >
-                          📍 Added
+                          📍 {formatExpenseLocationLabel(formData.location)}
                         </Text>
                       </View>
                     )}
@@ -2092,7 +2187,13 @@ export default function AddExpenseScreen() {
                 : []
             }
             interactive={true}
-            onMapPress={coord => setTempLocation(coord)}
+            onMapPress={coord =>
+              setTempLocation({
+                latitude: coord.latitude,
+                longitude: coord.longitude,
+                source: 'manual',
+              })
+            }
             darkMode={theme.isDark}
           />
         </View>

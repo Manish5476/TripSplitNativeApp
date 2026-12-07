@@ -745,7 +745,10 @@ export default function CreateTripScreen() {
       setIsSearchingDestination(true);
       try {
         const res = (await locationApi.searchLocations(text.trim())) as any;
-        setDestinationResults(res?.data?.results || []);
+        const list = Array.isArray(res?.data)
+          ? res.data
+          : res?.data?.results || res?.data?.data || [];
+        setDestinationResults(list);
       } catch {
         setDestinationResults([]);
       } finally {
@@ -803,13 +806,14 @@ export default function CreateTripScreen() {
             name:
               place.city ||
               place.state ||
+              place.formattedAddress ||
               place.displayName ||
               'Pinned Destination',
             city: place.city,
             state: place.state,
             countryCode: place.countryCode,
             currency: place.currency,
-            address: place.displayName,
+            address: place.formattedAddress || place.displayName,
           });
           if (!formData.title.trim()) {
             handleUpdateField(
@@ -857,7 +861,9 @@ export default function CreateTripScreen() {
   });
 
   const currencies = useMemo(() => {
-    const raw = countriesResponse?.data?.data || [];
+    const raw = Array.isArray(countriesResponse?.data)
+      ? countriesResponse.data
+      : countriesResponse?.data?.data || [];
     const map = new Map<string, any>();
 
     // Seed with high-quality supported currencies
@@ -947,6 +953,35 @@ export default function CreateTripScreen() {
   };
 
   const handleCreate = async (status: 'planning' | 'active') => {
+    if (isSubmitting || isPending) return;
+    if (!formData.title.trim()) {
+      haptics.warning();
+      appAlert('Trip Name Required', 'Please enter a name for your journey.');
+      return;
+    }
+    if (formData.endDate < formData.startDate) {
+      haptics.warning();
+      appAlert(
+        'Invalid Timeline',
+        'Return date must be on or after your departure date.',
+      );
+      return;
+    }
+    const rawBudget = formData.totalBudget?.trim();
+    if (rawBudget) {
+      if (
+        !/^\d+(\.\d{1,2})?$/.test(rawBudget) ||
+        !Number.isFinite(parseFloat(rawBudget)) ||
+        parseFloat(rawBudget) < 0
+      ) {
+        haptics.warning();
+        appAlert(
+          'Invalid Budget',
+          'Trip budget must be a valid non-negative number with at most two decimal places.',
+        );
+        return;
+      }
+    }
     haptics.medium();
     setIsSubmitting(true);
 

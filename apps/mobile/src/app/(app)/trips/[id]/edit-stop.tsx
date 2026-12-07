@@ -100,7 +100,9 @@ export default function EditStopScreen() {
   });
 
   const COUNTRY_CURRENCY_MAP = useMemo(() => {
-    const raw = countriesResponse?.data?.data || [];
+    const raw = Array.isArray(countriesResponse?.data)
+      ? countriesResponse.data
+      : countriesResponse?.data?.data || [];
     const map: Record<
       string,
       { currency: string; emoji: string; name: string }
@@ -206,7 +208,10 @@ export default function EditStopScreen() {
       setIsSearchingLocation(true);
       try {
         const res = (await locationApi.searchLocations(text.trim())) as any;
-        setLocationResults(res?.data?.results || []);
+        const list = Array.isArray(res?.data)
+          ? res.data
+          : res?.data?.results || res?.data?.data || [];
+        setLocationResults(list);
       } catch {
         setLocationResults([]);
       } finally {
@@ -254,6 +259,7 @@ export default function EditStopScreen() {
   };
 
   const handleSubmit = () => {
+    if (isPending) return;
     haptics.medium();
     if (!name.trim()) {
       showToast.warning('Missing Name', 'Please enter a stop name.');
@@ -266,6 +272,33 @@ export default function EditStopScreen() {
       );
       return;
     }
+    if (endDate < startDate) {
+      showToast.warning(
+        'Invalid Dates',
+        'End date must be on or after the start date.',
+      );
+      return;
+    }
+    const parsedRate = parseFloat(exchangeRate);
+    if (!Number.isFinite(parsedRate) || parsedRate <= 0) {
+      showToast.warning(
+        'Invalid Exchange Rate',
+        'Exchange rate must be a positive number.',
+      );
+      return;
+    }
+    const trimmedBudget = budget.trim();
+    if (
+      trimmedBudget &&
+      (!/^\d+(\.\d{1,2})?$/.test(trimmedBudget) ||
+        parseFloat(trimmedBudget) < 0)
+    ) {
+      showToast.warning(
+        'Invalid Budget',
+        'Stop budget must be a valid non-negative number with at most two decimal places.',
+      );
+      return;
+    }
 
     const stopData = {
       name: [city, name].filter(Boolean).join(', ') || name.trim(),
@@ -273,8 +306,8 @@ export default function EditStopScreen() {
       emoji: selectedCountry?.emoji || stop?.emoji || '📍',
       country: country || undefined,
       currency: currency,
-      currentExchangeRate: parseFloat(exchangeRate) || 1.0,
-      budget: budget ? parseFloat(budget) : undefined,
+      currentExchangeRate: parsedRate,
+      budget: trimmedBudget ? parseFloat(trimmedBudget) : undefined,
       startDate: startDate.toISOString(),
       endDate: endDate.toISOString(),
       notes: notes.trim() || undefined,

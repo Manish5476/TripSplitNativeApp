@@ -236,14 +236,20 @@ export function LocationPrompt({
         }
       }
     } catch (error: any) {
-      const errorMessage = error.message || 'Could not detect location';
-      setError(errorMessage);
+      const code = error?.code;
+      const friendlyMsg =
+        code === 'LOCATION_SERVICES_DISABLED'
+          ? 'Location services are disabled on your device. Enable GPS and try again.'
+          : code === 'LOCATION_TIMEOUT'
+            ? 'GPS request timed out. Please move to an open area or try again.'
+            : code === 'LOCATION_PERMISSION_DENIED'
+              ? 'Location permission denied. Enable location access in Settings.'
+              : error?.message ||
+                'Could not detect your location. Please try again.';
+      setError(friendlyMsg);
       haptics.error?.();
 
-      appAlert(
-        'Location Error',
-        'Could not detect your location. Please try again.',
-      );
+      appAlert('Location Error', friendlyMsg);
     } finally {
       setLoading(false);
     }
