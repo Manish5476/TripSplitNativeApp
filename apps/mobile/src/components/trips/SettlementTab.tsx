@@ -11,8 +11,10 @@ import {
   useWindowDimensions,
   Pressable,
   PressableStateCallbackType,
+  Share,
 } from 'react-native';
 import { appAlert, showConfirmDialog } from '../../utils/dialog';
+import { showToast } from '../../utils/toast';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   FadeInDown,
@@ -26,10 +28,13 @@ import {
   useInitiatePayment,
   useConfirmPayment,
   useDisputePayment,
+  useSettlementHistory,
+  useRetryPayment,
   useTrip,
   useInfiniteTripExpenses,
   useTripSummary,
 } from '../../hooks';
+import { settlementsApi } from '../../services/api';
 import { useAuthStore } from '../../stores/auth.store';
 import { format } from 'date-fns';
 import { formatCurrency } from '../../utils/formatters';
@@ -40,6 +45,7 @@ import { useGlobalStyles } from '../../hooks/useGlobalStyles';
 import { useCreateSettlementReminder } from '../../hooks/useReminders';
 import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
+import { BottomSheet } from '../ui/BottomSheet';
 
 type WebPressableState = PressableStateCallbackType & { hovered?: boolean };
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -57,7 +63,7 @@ const CATEGORY_EMOJIS: Record<string, string> = {
 function StatusPill({
   status,
 }: {
-  status: 'pending' | 'initiated' | 'confirmed' | 'disputed';
+  status: 'pending' | 'initiated' | 'confirmed' | 'disputed' | 'rejected';
 }) {
   const theme = useTheme();
 
@@ -72,8 +78,8 @@ function StatusPill({
     label = 'Processing';
     variant = 'info';
   }
-  if (status === 'disputed') {
-    label = 'Disputed';
+  if (status === 'disputed' || status === 'rejected') {
+    label = status === 'rejected' ? 'Rejected' : 'Disputed';
     variant = 'danger';
   }
 
@@ -107,12 +113,27 @@ export default function SettlementTab({ tripId }: { tripId: string }) {
     useConfirmPayment();
   const { mutate: disputePayment, isPending: isDisputing } =
     useDisputePayment();
+  const { mutate: retryPayment, isPending: isRetrying } = useRetryPayment();
   const { mutate: createSettlementReminder, isPending: isPinging } =
     useCreateSettlementReminder();
 
-  const isProcessing = isInitiating || isConfirming || isDisputing || isPinging;
+  const isProcessing =
+    isInitiating || isConfirming || isDisputing || isRetrying || isPinging;
 
   const [expandedTxn, setExpandedTxn] = useState<string | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+
+  const { data: historyData, isLoading: isLoadingHistory } =
+    useSettlementHistory(tripId, { enabled: showHistory });
+  const settlementHistory = useMemo(() => {
+    if (Array.isArray(historyData)) return historyData;
+    if (Array.isArray((historyData as any)?.data))
+      return (historyData as any).data;
+    if (Array.isArray((historyData as any)?.history))
+      return (historyData as any).history;
+    return [];
+  }, [historyData]);
 
   const settlement = settlementData?.settlement;
   const transactions = settlement?.transactions || [];
@@ -313,6 +334,75 @@ export default function SettlementTab({ tripId }: { tripId: string }) {
           appAlert('Error', error.message || 'Failed to send reminder.'),
       },
     );
+  };
+
+  const handleRetry = (txnId: string) => {
+    if (isProcessing) return;
+    haptics.selection();
+    retryPayment(
+      { tripId, transactionId: txnId },
+      {
+        onSuccess: (data: any) => {
+          if (data?.upiDeepLink) {
+            showConfirmDialog({
+              title: 'Retry Payment',
+              message: 'Open UPI app to retry this settlement payment?',
+              confirmLabel: 'Pay Now',
+              onConfirm: () => openUPIApp(data.upiDeepLink),
+            });
+          } else {
+            showToast.success(
+              'Payment Reset',
+              'Transaction is ready to retry.',
+            );
+          }
+        },
+        onError: (error: any) =>
+          showToast.fromError(error, 'Failed to retry settlement payment.'),
+      },
+    );
+  };
+
+  const handleExport = async () => {
+    if (isExporting) return;
+    haptics.selection();
+    setIsExporting(true);
+    try {
+      const res: any = await settlementsApi.exportSettlement(tripId, 'csv');
+      const payload = res?.data ?? res;
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        if (payload?.url) {
+          window.open(payload.url, '_blank');
+        } else if (payload) {
+          const csvText =
+            typeof payload === 'string'
+              ? payload
+              : JSON.stringify(payload, null, 2);
+          const blob = new Blob([csvText], { type: 'text/csv' });
+          const url = window.URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `trip_${tripId}_settlements.csv`;
+          a.click();
+          window.URL.revokeObjectURL(url);
+        }
+        showToast.success('Export Ready', 'Settlement CSV downloaded.');
+      } else if (typeof payload === 'string' && payload.trim().length > 0) {
+        await Share.share({
+          title: 'Trip Settlement Export',
+          message: payload,
+        });
+      } else {
+        showToast.success(
+          'Export Ready',
+          'Your settlement CSV report has been generated.',
+        );
+      }
+    } catch (err: any) {
+      showToast.fromError(err, 'Could not export settlements');
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   if (isLoading) {
@@ -530,6 +620,7 @@ export default function SettlementTab({ tripId }: { tripId: string }) {
                       setExpandedTxn(expandedTxn === txn._id ? null : txn._id)
                     }
                     onPay={() => handlePay(txn._id)}
+                    onRetry={() => handleRetry(txn._id)}
                     onConfirm={() => handleConfirm(txn._id)}
                     onDispute={() => handleDispute(txn._id)}
                     onPing={() => handlePing(txn)}
@@ -569,6 +660,7 @@ export default function SettlementTab({ tripId }: { tripId: string }) {
                       setExpandedTxn(expandedTxn === txn._id ? null : txn._id)
                     }
                     onPay={() => {}}
+                    onRetry={() => {}}
                     onConfirm={() => {}}
                     onDispute={() => {}}
                     onPing={() => {}}
@@ -644,13 +736,22 @@ export default function SettlementTab({ tripId }: { tripId: string }) {
                   hovered &&
                   ({ backgroundColor: theme.colors.overlayLight } as any),
               ]}
-              onPress={() => appAlert('Export', 'Coming Soon!')}
+              onPress={handleExport}
+              disabled={isExporting}
             >
-              <AppIcon
-                name="download"
-                size={16}
-                color={theme.colors.textSecondary}
-              />
+              {isExporting ? (
+                <GlobalLoader
+                  variant="inline"
+                  size="small"
+                  color={theme.colors.textSecondary}
+                />
+              ) : (
+                <AppIcon
+                  name="download"
+                  size={16}
+                  color={theme.colors.textSecondary}
+                />
+              )}
               <Text
                 style={[
                   styles.actionItemText,
@@ -671,7 +772,10 @@ export default function SettlementTab({ tripId }: { tripId: string }) {
                   hovered &&
                   ({ backgroundColor: theme.colors.overlayLight } as any),
               ]}
-              onPress={() => appAlert('History', 'Coming Soon!')}
+              onPress={() => {
+                haptics.selection();
+                setShowHistory(true);
+              }}
             >
               <AppIcon
                 name="clock"
@@ -691,6 +795,132 @@ export default function SettlementTab({ tripId }: { tripId: string }) {
         </Card>
         {renderContent()}
       </View>
+
+      <BottomSheet
+        visible={showHistory}
+        onClose={() => setShowHistory(false)}
+        title="Settlement Timeline"
+        subtitle={`${settlementHistory.length} recorded audit events`}
+        snapPoints={['70%', '90%']}
+        scrollable={false}
+      >
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingBottom: 24, gap: 10 }}
+        >
+          {isLoadingHistory ? (
+            <View style={{ alignItems: 'center', paddingVertical: 28, gap: 8 }}>
+              <GlobalLoader
+                variant="inline"
+                size="small"
+                color={theme.colors.primary}
+              />
+              <Text style={{ fontSize: 13, color: theme.colors.textSecondary }}>
+                Fetching event timeline...
+              </Text>
+            </View>
+          ) : settlementHistory.length === 0 ? (
+            <View style={{ alignItems: 'center', paddingVertical: 32, gap: 8 }}>
+              <AppIcon
+                name="calendar"
+                size={28}
+                color={theme.colors.textTertiary}
+              />
+              <Text
+                style={{
+                  fontSize: 15,
+                  fontWeight: '700',
+                  color: theme.colors.textPrimary,
+                }}
+              >
+                No Settlement Events
+              </Text>
+              <Text
+                style={{
+                  fontSize: 13,
+                  color: theme.colors.textTertiary,
+                  textAlign: 'center',
+                }}
+              >
+                Transfers, confirmations, and recalculations will appear here.
+              </Text>
+            </View>
+          ) : (
+            settlementHistory.map((h: any, idx: number) => (
+              <View
+                key={h._id || idx}
+                style={{
+                  padding: 12,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: theme.colors.borderLight,
+                  backgroundColor: theme.colors.surface,
+                  gap: 4,
+                }}
+              >
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 14,
+                      fontWeight: '700',
+                      color: theme.colors.textPrimary,
+                    }}
+                  >
+                    {h.action === 'calculated'
+                      ? 'Balances Recalculated'
+                      : h.action === 'payment_initiated'
+                        ? 'Payment Dispatched'
+                        : h.action === 'settle_all_initiated'
+                          ? 'Bulk Payments Dispatched'
+                          : h.action === 'payment_confirmed'
+                            ? 'Payment Confirmed'
+                            : h.action === 'payment_rejected'
+                              ? 'Payment Rejected'
+                              : h.action === 'payment_disputed'
+                                ? 'Dispute Flagged'
+                                : h.action === 'payment_reverted'
+                                  ? 'Payment Reverted'
+                                  : h.action}
+                  </Text>
+                  {h.amount ? (
+                    <Text
+                      style={{
+                        fontSize: 13,
+                        fontWeight: '800',
+                        color: theme.colors.accent,
+                      }}
+                    >
+                      {formatCurrency(
+                        Number(h.amount) || 0,
+                        settlement?.baseCurrency || trip?.baseCurrency || 'INR',
+                      )}
+                    </Text>
+                  ) : null}
+                </View>
+                <Text
+                  style={{ fontSize: 12, color: theme.colors.textSecondary }}
+                >
+                  By {h.actorName || 'System'} ·{' '}
+                  {h.timestamp
+                    ? format(new Date(h.timestamp), 'MMM d, h:mm a')
+                    : 'Recent'}
+                </Text>
+                {h.metadata?.reason ? (
+                  <Text style={{ fontSize: 12, color: theme.colors.danger }}>
+                    Reason: {h.metadata.reason}
+                  </Text>
+                ) : null}
+              </View>
+            ))
+          )}
+        </ScrollView>
+      </BottomSheet>
     </View>
   );
 }
@@ -704,6 +934,7 @@ function PaymentRow({
   expanded,
   onToggle,
   onPay,
+  onRetry,
   onConfirm,
   onDispute,
   onPing,
@@ -716,6 +947,7 @@ function PaymentRow({
   expanded: boolean;
   onToggle: () => void;
   onPay: () => void;
+  onRetry: () => void;
   onConfirm: () => void;
   onDispute: () => void;
   onPing: () => void;
@@ -732,6 +964,8 @@ function PaymentRow({
   const isConfirmed = txn.status === 'confirmed';
   const isPending = txn.status === 'pending';
   const isInitiated = txn.status === 'initiated';
+  const isRejectedOrDisputed =
+    txn.status === 'rejected' || txn.status === 'disputed';
 
   // Use multi-alias check: currentUserId may be firebaseUid or _id depending on auth state.
   // Build a small alias set just like the parent does, so the comparison is consistent.
@@ -905,6 +1139,19 @@ function PaymentRow({
                   >
                     Pay via UPI
                   </Text>
+                </Pressable>
+              )}
+
+              {amIPaying && isRejectedOrDisputed && (
+                <Pressable
+                  style={[
+                    styles.primaryButton,
+                    { backgroundColor: theme.colors.warning },
+                  ]}
+                  onPress={onRetry}
+                  disabled={isProcessing}
+                >
+                  <Text style={styles.primaryButtonText}>Retry Payment</Text>
                 </Pressable>
               )}
 

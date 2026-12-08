@@ -146,7 +146,23 @@ export default function UploadReceiptScreen() {
             >
               Upload Receipt
             </Text>
-            <View style={{ width: 40 }} />
+            <Pressable
+              onPress={() => router.push('/(app)/receipts' as never)}
+              style={[
+                styles.backBtnWrap,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.borderLight,
+                },
+              ]}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <AppIcon
+                name="folder"
+                size={18}
+                color={theme.colors.textSecondary}
+              />
+            </Pressable>
           </View>
 
           <ScrollView

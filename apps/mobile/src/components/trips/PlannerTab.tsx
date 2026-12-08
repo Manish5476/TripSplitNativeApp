@@ -23,6 +23,7 @@ import { format } from 'date-fns';
 
 import { CenterDialog } from '../ui/CenterDialog';
 import { appAlert, showConfirmDialog } from '../../utils/dialog';
+import { showToast } from '../../utils/toast';
 import { TripHero } from './planner/TripHero';
 import { PremiumSegmentedTabs, TabItem } from './planner/PremiumSegmentedTabs';
 import { PlannerProgressCard } from './planner/PlannerProgressCard';
@@ -39,7 +40,14 @@ import {
   useCreateBudgetReminder,
 } from '../../hooks/useReminders';
 import { useResponsive } from '../../hooks/useResponsive';
-import { useTravelPlan, usePlanMutations } from '../../hooks/useTravelPlan';
+import {
+  useTravelPlan,
+  usePlanMutations,
+  useUrgentChecklistItems,
+  useUpcomingFlights,
+  useExpiringDocuments,
+  useValidateTripActivation,
+} from '../../hooks/useTravelPlan';
 import {
   useBusinessDetail,
   useBusinessServices,
@@ -69,6 +77,7 @@ const TABS: TabItem[] = [
   { id: 'Itinerary', label: 'Itinerary', icon: 'calendar-days' },
   { id: 'Bookings', label: 'Bookings', icon: 'ticket' },
   { id: 'Packing', label: 'Packing & Tasks', icon: 'check-square' },
+  { id: 'Documents', label: 'Docs', icon: 'file-text' },
   { id: 'Contacts', label: 'Contacts', icon: 'phone' },
 ];
 
@@ -550,9 +559,16 @@ export default function PlannerTab({
     updateContact,
     deleteContact,
     setPrimaryContact,
+    addDocument,
+    verifyDocument,
     activateTrip,
+    completeTrip,
     isMutating,
   } = usePlanMutations(tripId);
+
+  const { data: urgentChecklist = [] } = useUrgentChecklistItems(tripId);
+  const { data: upcomingFlights = [] } = useUpcomingFlights(tripId);
+  const { data: expiringDocs = [] } = useExpiringDocuments(tripId);
 
   const { mutate: createBudgetReminder } = useCreateBudgetReminder();
 
@@ -561,6 +577,10 @@ export default function PlannerTab({
   const [notesText, setNotesText] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [showActivationModal, setShowActivationModal] = useState(false);
+  const [showCompleteModal, setShowCompleteModal] = useState(false);
+  const { data: activationValidation } = useValidateTripActivation(tripId, {
+    enabled: showActivationModal,
+  });
   const [editingContact, setEditingContact] = useState<IContact | null>(null);
   const [selectedDayFilter, setSelectedDayFilter] = useState<string | null>(
     null,
@@ -648,6 +668,7 @@ export default function PlannerTab({
   };
 
   const contacts = plan?.importantContacts || [];
+  const documents = plan?.documents || [];
   const flights = plan?.flightDetails || [];
   const hotels = plan?.accommodationDetails || [];
   const transports = plan?.transportDetails || [];
@@ -677,6 +698,7 @@ export default function PlannerTab({
         if (tab.id === 'Bookings') badge = bookingsCount;
         if (tab.id === 'Itinerary') badge = itinerary.length;
         if (tab.id === 'Packing') badge = checkItems.length + packTotal;
+        if (tab.id === 'Documents') badge = documents.length;
         if (tab.id === 'Contacts') badge = contacts.length;
         return { ...tab, badge };
       }),
@@ -685,6 +707,7 @@ export default function PlannerTab({
       itinerary.length,
       checkItems.length,
       packTotal,
+      documents.length,
       contacts.length,
     ],
   );
@@ -1501,6 +1524,87 @@ export default function PlannerTab({
         return;
       }
 
+      // ─── Document ────────────────────────────────────────────
+      if (type === 'document') {
+        setWizardConfig({
+          title: 'Add Travel Document',
+          icon: 'file-text',
+          iconColor: theme.colors.warning,
+          fields: [
+            {
+              key: 'type',
+              label: 'Document Type',
+              icon: 'list',
+              placeholder: 'Select Type',
+              type: 'select',
+              options: [
+                'passport',
+                'visa',
+                'insurance',
+                'ticket',
+                'reservation',
+                'other',
+              ],
+            },
+            {
+              key: 'name',
+              label: 'Document Name',
+              icon: 'file-text',
+              placeholder: 'e.g. India Passport',
+            },
+            {
+              key: 'number',
+              label: 'Document Number',
+              icon: 'hash',
+              placeholder: 'Optional ID / Policy #',
+              halfWidth: true,
+            },
+            {
+              key: 'expiryDate',
+              label: 'Expiry Date',
+              icon: 'calendar',
+              placeholder: 'YYYY-MM-DD',
+              type: 'date',
+              halfWidth: true,
+            },
+            {
+              key: 'notes',
+              label: 'Notes',
+              icon: 'edit-3',
+              placeholder: 'Embassy / policy notes',
+            },
+          ],
+          initialValues: { type: 'passport' },
+          onSave: v => {
+            if (!v.name?.trim()) {
+              showToast.warning(
+                'Missing Name',
+                'Please enter a document name.',
+              );
+              return;
+            }
+            addDocument(
+              {
+                type: (v.type as any) || 'other',
+                name: v.name.trim(),
+                number: v.number?.trim() || undefined,
+                expiryDate: v.expiryDate?.trim() || undefined,
+                notes: v.notes?.trim() || undefined,
+              },
+              {
+                onSuccess: () => {
+                  setWizardConfig(null);
+                  showToast.success('Document Saved', 'Added to travel vault.');
+                },
+                onError: (err: any) =>
+                  showToast.fromError(err, 'Could not add document'),
+              },
+            );
+          },
+        });
+        return;
+      }
+
       // ─── Budget ──────────────────────────────────────────────
       if (type === 'budget') {
         setWizardConfig({
@@ -1612,6 +1716,7 @@ export default function PlannerTab({
       addChecklistItem,
       updateChecklistItem,
       addPackingItem,
+      addDocument,
       updateBudget,
     ],
   );
@@ -1729,6 +1834,125 @@ export default function PlannerTab({
             </Text>
           </Pressable>
         </View>
+      )}
+
+      {plan?.tripStatus === 'active' && (
+        <View
+          style={[
+            layoutStyles(theme).launchBanner,
+            {
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.border,
+            },
+          ]}
+        >
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 12,
+              flex: 1,
+            }}
+          >
+            <View
+              style={[
+                layoutStyles(theme).launchIcon,
+                { backgroundColor: theme.colors.success },
+              ]}
+            >
+              <AppIcon name="check-circle" size={16} color="#FFFFFF" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text
+                style={[
+                  layoutStyles(theme).launchTitle,
+                  { color: theme.colors.textPrimary },
+                ]}
+              >
+                Trip in Progress
+              </Text>
+              <Text
+                style={[
+                  layoutStyles(theme).launchSub,
+                  { color: theme.colors.textSecondary },
+                ]}
+              >
+                Wrap up itinerary, final settlements, and mark trip completed.
+              </Text>
+            </View>
+          </View>
+          <Pressable
+            onPress={() => setShowCompleteModal(true)}
+            style={[
+              layoutStyles(theme).launchBtn,
+              { backgroundColor: theme.colors.success },
+            ]}
+          >
+            <Text
+              style={[layoutStyles(theme).launchBtnText, { color: '#FFFFFF' }]}
+            >
+              Complete Trip
+            </Text>
+          </Pressable>
+        </View>
+      )}
+
+      {(urgentChecklist.length > 0 ||
+        upcomingFlights.length > 0 ||
+        expiringDocs.length > 0) && (
+        <Card variant="outlined" padding={14} style={{ gap: 8 }}>
+          <SectionHeader
+            title="Pre-Departure Signals"
+            icon="alert-triangle"
+            iconColor={theme.colors.warning}
+          />
+          {urgentChecklist.length > 0 && (
+            <Pressable
+              onPress={() => setActiveTab('Packing')}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
+            >
+              <Badge
+                label={`${urgentChecklist.length} urgent`}
+                variant="danger"
+              />
+              <Text style={{ fontSize: 13, color: theme.colors.textSecondary }}>
+                High-priority tasks due within 3 days
+              </Text>
+            </Pressable>
+          )}
+          {upcomingFlights.length > 0 && (
+            <Pressable
+              onPress={() => setActiveTab('Bookings')}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
+            >
+              <Badge
+                label={`${upcomingFlights.length} upcoming`}
+                variant="info"
+              />
+              <Text
+                style={{ fontSize: 13, color: theme.colors.textSecondary }}
+                numberOfLines={1}
+              >
+                Next: {upcomingFlights[0]?.airline || 'Flight'}{' '}
+                {upcomingFlights[0]?.flightNo || ''}
+              </Text>
+            </Pressable>
+          )}
+          {expiringDocs.length > 0 && (
+            <Pressable
+              onPress={() => setActiveTab('Documents')}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
+            >
+              <Badge
+                label={`${expiringDocs.length} expiring`}
+                variant="warning"
+              />
+              <Text style={{ fontSize: 13, color: theme.colors.textSecondary }}>
+                Documents expiring within 30 days
+              </Text>
+            </Pressable>
+          )}
+        </Card>
       )}
 
       {/* KPI Progress Strip */}
@@ -3404,7 +3628,145 @@ export default function PlannerTab({
     );
   };
 
-  // 5. CONTACTS VIEW
+  // 5. DOCUMENTS VAULT VIEW
+  const renderDocuments = () => (
+    <Animated.View entering={FadeIn} style={{ gap: 14 }}>
+      <SectionHeader
+        title="Travel Documents Vault"
+        icon="file-text"
+        iconColor={theme.colors.warning}
+        count={documents.length}
+        action={{
+          label: 'Add Document',
+          onPress: () => openWizard('document'),
+        }}
+      />
+      {expiringDocs.length > 0 && (
+        <Card
+          variant="outlined"
+          padding={12}
+          style={{
+            borderColor: theme.colors.warning,
+            backgroundColor: theme.colors.surface,
+          }}
+        >
+          <Text
+            style={{
+              fontSize: 13,
+              fontWeight: '700',
+              color: theme.colors.warning,
+            }}
+          >
+            {expiringDocs.length} document(s) expiring within 30 days
+          </Text>
+        </Card>
+      )}
+      {documents.length === 0 ? (
+        <EmptyState
+          icon="file-text"
+          title="No Travel Documents"
+          description="Store passports, visas, travel insurance, and reservation confirmations here."
+          actionLabel="Add Document"
+          onAction={() => openWizard('document')}
+        />
+      ) : (
+        <View style={{ gap: 10 }}>
+          {documents.map((doc: any, idx: number) => (
+            <Card key={doc._id || idx} variant="outlined" padding={14}>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 10,
+                }}
+              >
+                <View style={{ flex: 1, gap: 4 }}>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 8,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 15,
+                        fontWeight: '700',
+                        color: theme.colors.textPrimary,
+                      }}
+                    >
+                      {doc.name}
+                    </Text>
+                    <Badge
+                      label={String(doc.type || 'other').toUpperCase()}
+                      variant="info"
+                    />
+                  </View>
+                  {doc.number ? (
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        color: theme.colors.textSecondary,
+                      }}
+                    >
+                      Ref: {doc.number}
+                    </Text>
+                  ) : null}
+                  {doc.expiryDate ? (
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        color: theme.colors.textTertiary,
+                      }}
+                    >
+                      Expires: {new Date(doc.expiryDate).toLocaleDateString()}
+                    </Text>
+                  ) : null}
+                </View>
+
+                {doc.verified ? (
+                  <Badge label="Verified" variant="success" />
+                ) : (
+                  <Pressable
+                    onPress={() => {
+                      if (!doc._id) return;
+                      haptics.selection();
+                      verifyDocument(doc._id, {
+                        onSuccess: () =>
+                          showToast.success(
+                            'Verified',
+                            `${doc.name} marked verified.`,
+                          ),
+                      });
+                    }}
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 8,
+                      borderRadius: 10,
+                      backgroundColor: theme.colors.accent,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: '700',
+                        color: theme.colors.accentOn,
+                      }}
+                    >
+                      Verify
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+            </Card>
+          ))}
+        </View>
+      )}
+    </Animated.View>
+  );
+
+  // 6. CONTACTS VIEW
   const renderContacts = () => (
     <Animated.View entering={FadeIn} style={{ gap: 14 }}>
       <SectionHeader
@@ -3475,6 +3837,8 @@ export default function PlannerTab({
         return renderBookings();
       case 'Packing':
         return renderPacking();
+      case 'Documents':
+        return renderDocuments();
       case 'Contacts':
         return renderContacts();
       default:
@@ -3737,8 +4101,18 @@ export default function PlannerTab({
         visible={showActivationModal}
         onClose={() => setShowActivationModal(false)}
         title="Activate Your Trip"
-        description="This will transition your itinerary into active mode and unlock real-time trip alerts."
-        tone="default"
+        description={[
+          'This will transition your itinerary into active mode and unlock real-time trip alerts.',
+          ...(activationValidation?.issues?.length
+            ? [`\nBlockers:\n• ${activationValidation.issues.join('\n• ')}`]
+            : []),
+          ...(activationValidation?.warnings?.length
+            ? [
+                `\nRecommendations:\n• ${activationValidation.warnings.join('\n• ')}`,
+              ]
+            : []),
+        ].join('\n')}
+        tone={activationValidation?.issues?.length ? 'warning' : 'default'}
         primaryAction={{
           label: 'Activate Now',
           variant: 'primary',
@@ -3753,6 +4127,35 @@ export default function PlannerTab({
           onPress: () => setShowActivationModal(false),
         }}
         testID="planner-activation-dialog"
+      />
+
+      {/* Complete Trip Dialog */}
+      <CenterDialog
+        visible={showCompleteModal}
+        onClose={() => setShowCompleteModal(false)}
+        title="Complete Trip?"
+        description="Mark this trip as completed and archive its active travel plan summary."
+        tone="success"
+        primaryAction={{
+          label: 'Complete Trip',
+          variant: 'primary',
+          onPress: () => {
+            haptics.medium();
+            completeTrip(undefined, {
+              onSuccess: () => {
+                showToast.success('Trip Completed', 'Marked as completed.');
+              },
+              onError: (err: any) =>
+                showToast.fromError(err, 'Could not complete trip'),
+            });
+            setShowCompleteModal(false);
+          },
+        }}
+        secondaryAction={{
+          label: 'Cancel',
+          onPress: () => setShowCompleteModal(false),
+        }}
+        testID="planner-complete-dialog"
       />
     </View>
   );

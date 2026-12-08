@@ -326,6 +326,13 @@ export default function QuickActionsScreen() {
       onPress: handleScanReceipt,
     },
     {
+      icon: 'file-text',
+      title: 'Receipts Vault',
+      subtitle: 'Review & convert scans',
+      testID: 'quick-action-receipts-vault',
+      onPress: () => handleAction('/receipts'),
+    },
+    {
       icon: 'check-circle',
       title: 'Settle Balances',
       subtitle: 'Clear pending IOUs',

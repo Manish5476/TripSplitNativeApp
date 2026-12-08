@@ -76,4 +76,26 @@ export const uploadApi = {
   ): Promise<ApiResponse<any>> => {
     return apiClient.post(`/receipts/${receiptId}/convert`, { tripId });
   },
+
+  updateReceipt: async (
+    receiptId: string,
+    data: {
+      ocrData?: Record<string, any>;
+      status?: string;
+      message?: string;
+    },
+  ): Promise<ApiResponse<any>> => {
+    return apiClient.put(`/receipts/${receiptId}`, data);
+  },
+
+  validateReceiptExpense: async (data: {
+    tripId: string;
+    amountMinor?: number;
+    totalMinor?: number;
+    currency?: string;
+    splits?: { userId: string; amountMinor?: number; amountLocal?: number }[];
+    receiptHash?: string;
+  }): Promise<ApiResponse<any>> => {
+    return apiClient.post('/receipts/validate', data);
+  },
 };

@@ -108,8 +108,62 @@ export function useReprocessReceipt() {
       const response = await uploadApi.reprocessReceipt(receiptId);
       return response.data;
     },
-    onSuccess: () => {
+    onSuccess: (_, receiptId) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.receipts.all() });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.receipts.detail(receiptId),
+      });
+    },
+  });
+}
+
+// ============================================================
+// Update Receipt OCR / Status
+// ============================================================
+
+export function useUpdateReceipt() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      receiptId,
+      data,
+    }: {
+      receiptId: string;
+      data: {
+        ocrData?: Record<string, any>;
+        status?: string;
+        message?: string;
+      };
+    }) => {
+      const response = await uploadApi.updateReceipt(receiptId, data);
+      return response.data;
+    },
+    onSuccess: (_, { receiptId }) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.receipts.all() });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.receipts.detail(receiptId),
+      });
+    },
+  });
+}
+
+// ============================================================
+// Validate Receipt Expense Pre-flight
+// ============================================================
+
+export function useValidateReceiptExpense() {
+  return useMutation({
+    mutationFn: async (data: {
+      tripId: string;
+      amountMinor?: number;
+      totalMinor?: number;
+      currency?: string;
+      splits?: { userId: string; amountMinor?: number; amountLocal?: number }[];
+      receiptHash?: string;
+    }) => {
+      const response = await uploadApi.validateReceiptExpense(data);
+      return response.data;
     },
   });
 }

@@ -592,9 +592,64 @@ export function usePlanningProgress(tripId: string) {
     queryKey: [...queryKeys.trips.detail(tripId), 'progress'],
     queryFn: async () => {
       const response = await tripsApi.getPlanningProgress(tripId);
-      return response.data?.data;
+      return response.data?.data ?? response.data;
     },
     enabled: !!tripId,
+  });
+}
+
+export function useUrgentChecklistItems(tripId: string) {
+  return useQuery({
+    queryKey: [...queryKeys.trips.detail(tripId), 'urgentChecklist'],
+    queryFn: async () => {
+      const response = await tripsApi.getUrgentChecklistItems(tripId);
+      const raw = (response as any)?.data ?? response;
+      return Array.isArray(raw) ? raw : [];
+    },
+    enabled: !!tripId,
+  });
+}
+
+export function useUpcomingFlights(tripId: string) {
+  return useQuery({
+    queryKey: [...queryKeys.trips.detail(tripId), 'upcomingFlights'],
+    queryFn: async () => {
+      const response = await tripsApi.getUpcomingFlights(tripId);
+      const raw = (response as any)?.data ?? response;
+      return Array.isArray(raw) ? raw : [];
+    },
+    enabled: !!tripId,
+  });
+}
+
+export function useExpiringDocuments(tripId: string) {
+  return useQuery({
+    queryKey: [...queryKeys.trips.detail(tripId), 'expiringDocuments'],
+    queryFn: async () => {
+      const response = await tripsApi.getExpiringDocuments(tripId);
+      const raw = (response as any)?.data ?? response;
+      return Array.isArray(raw) ? raw : [];
+    },
+    enabled: !!tripId,
+  });
+}
+
+export function useValidateTripActivation(
+  tripId: string,
+  options?: { enabled?: boolean },
+) {
+  return useQuery({
+    queryKey: [...queryKeys.trips.detail(tripId), 'validateActivation'],
+    queryFn: async () => {
+      const response = await tripsApi.validateTripActivation(tripId);
+      const raw = (response as any)?.data ?? response;
+      return (raw || { ready: true, issues: [], warnings: [] }) as {
+        ready: boolean;
+        issues: string[];
+        warnings: string[];
+      };
+    },
+    enabled: (options?.enabled ?? true) && !!tripId,
   });
 }
 
@@ -678,6 +733,8 @@ export function usePlanMutations(tripId: string) {
   const updateContact = useUpdateContact(tripId);
   const deleteContact = useDeleteContact(tripId);
   const setPrimaryContact = useSetPrimaryContact(tripId);
+  const addDocument = useAddDocument(tripId);
+  const verifyDocument = useVerifyDocument(tripId);
   const activateTrip = useActivateTrip(tripId);
   const completeTrip = useCompleteTrip(tripId);
   const initializePacking = useInitializePackingList(tripId);
@@ -716,6 +773,10 @@ export function usePlanMutations(tripId: string) {
     deletePackingItem: deletePacking.mutate,
     initializePackingList: initializePacking.mutate,
 
+    // Documents
+    addDocument: addDocument.mutate,
+    verifyDocument: verifyDocument.mutate,
+
     // Contacts
     addContact: addContact.mutate,
     updateContact: updateContact.mutate,
@@ -749,6 +810,8 @@ export function usePlanMutations(tripId: string) {
       addPacking.isPending ||
       togglePacking.isPending ||
       deletePacking.isPending ||
+      addDocument.isPending ||
+      verifyDocument.isPending ||
       addContact.isPending ||
       updateContact.isPending ||
       deleteContact.isPending ||

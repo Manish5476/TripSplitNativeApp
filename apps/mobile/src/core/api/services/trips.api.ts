@@ -298,6 +298,12 @@ export const tripsApi = {
     return apiClient.delete(`/trips/${tripId}/plan/checklist/${itemId}`);
   },
 
+  getUrgentChecklistItems: async (
+    tripId: string,
+  ): Promise<ApiResponse<any[]>> => {
+    return apiClient.get(`/trips/${tripId}/plan/checklist/urgent`);
+  },
+
   // ───────────────────────────────────────────────────────────────────────────
   // ITINERARY
   // ───────────────────────────────────────────────────────────────────────────
@@ -354,6 +360,10 @@ export const tripsApi = {
     flightId: string,
   ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
     return apiClient.delete(`/trips/${tripId}/plan/flights/${flightId}`);
+  },
+
+  getUpcomingFlights: async (tripId: string): Promise<ApiResponse<any[]>> => {
+    return apiClient.get(`/trips/${tripId}/plan/flights/upcoming`);
   },
 
   addAccommodation: async (
@@ -454,6 +464,10 @@ export const tripsApi = {
     );
   },
 
+  getExpiringDocuments: async (tripId: string): Promise<ApiResponse<any[]>> => {
+    return apiClient.get(`/trips/${tripId}/plan/documents/expiring`);
+  },
+
   // ───────────────────────────────────────────────────────────────────────────
   // CONTACTS API
   // ───────────────────────────────────────────────────────────────────────────
@@ -517,6 +531,14 @@ export const tripsApi = {
   // ───────────────────────────────────────────────────────────────────────────
   // PLAN ACTIVATION & COMPLETION
   // ───────────────────────────────────────────────────────────────────────────
+
+  validateTripActivation: async (
+    tripId: string,
+  ): Promise<
+    ApiResponse<{ ready: boolean; issues: string[]; warnings: string[] }>
+  > => {
+    return apiClient.get(`/trips/${tripId}/plan/validate-activation`);
+  },
 
   activateTravelPlan: async (
     tripId: string,

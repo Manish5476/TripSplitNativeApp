@@ -476,6 +476,20 @@ function AppShellContent({
               }}
             />
             <Stack.Screen
+              name="receipts/index"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="receipts/[id]"
+              options={{
+                headerShown: false,
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
               name="receipts/upload"
               options={{
                 headerShown: false,
