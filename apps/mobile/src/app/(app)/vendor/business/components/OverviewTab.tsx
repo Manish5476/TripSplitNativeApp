@@ -1,24 +1,39 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   StyleSheet,
   TouchableOpacity,
   Text,
+  TextInput,
   Image,
   ActivityIndicator,
   Platform,
 } from 'react-native';
+import { router } from 'expo-router';
 import { useTheme } from '../../../../../providers/ThemeProvider';
 import AppIcon from '../../../../../components/common/AppIcon';
 import { Badge } from '../../../../../components/ui/Badge';
-import { ChecklistRow, RetryErrorState } from '../../../../../components/ui';
+import {
+  ChecklistRow,
+  RetryErrorState,
+  StatusChip,
+} from '../../../../../components/ui';
 import {
   Business,
   BusinessOffer,
   BusinessReview,
   BusinessService,
+  VendorSetupChecklistSummary,
 } from '../../../../../types/local.types';
+import {
+  useSendVendorPhoneOtp,
+  useVerifyVendorPhoneOtp,
+} from '../../../../../hooks/useLocal';
+import { appAlert } from '../../../../../utils/dialog';
+import { normalizeApiError } from '../../../../../utils/error';
+import { showToast } from '../../../../../utils/toast';
 import { haptics } from '../../../../../utils/haptics';
+import { resolveUnifiedBusinessLifecycle } from '../../../../../utils/statusModel';
 import {
   getBusinessCompleteness,
   getBusinessCounts,
@@ -33,6 +48,8 @@ interface OverviewTabProps {
   offers: BusinessOffer[];
   reviews: BusinessReview[];
   completeness?: any;
+  setupChecklist?: VendorSetupChecklistSummary | null;
+  onRefreshChecklist?: () => void;
   isUploadingCover: boolean;
   coverUploadError?: string | null;
   onQuickChangeCover: () => void;
@@ -52,6 +69,8 @@ export function OverviewTab({
   offers,
   reviews,
   completeness,
+  setupChecklist,
+  onRefreshChecklist,
   isUploadingCover,
   coverUploadError,
   onQuickChangeCover,
@@ -63,6 +82,14 @@ export function OverviewTab({
   onAddPhoto,
 }: OverviewTabProps) {
   const theme = useTheme();
+  const sendOtpMutation = useSendVendorPhoneOtp();
+  const verifyOtpMutation = useVerifyVendorPhoneOtp();
+
+  const [otpPhone, setOtpPhone] = useState(
+    setupChecklist?.vendorPhone || business.phone || '',
+  );
+  const [otpCode, setOtpCode] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
 
   const counts = getBusinessCounts(business, {
     services,
@@ -72,7 +99,49 @@ export function OverviewTab({
   });
   const completenessState = getBusinessCompleteness(business, completeness);
   const statusDisplay = getBusinessStatusDisplay(business);
+  const lifecycle =
+    setupChecklist?.lifecycle || resolveUnifiedBusinessLifecycle(business);
   const coverUri = resolveBusinessCoverUrl({ ...business, media });
+
+  const handleSendOtp = async () => {
+    const cleanPhone = (otpPhone || business.phone || '').trim();
+    if (cleanPhone.length < 7) {
+      appAlert('Phone Required', 'Enter a valid business phone number first.');
+      return;
+    }
+    try {
+      const res = await sendOtpMutation.mutateAsync(cleanPhone);
+      setOtpSent(true);
+      const devOtp = res?.data?.devOtpCode;
+      showToast.success(
+        devOtp
+          ? `Verification code sent (Dev OTP: ${devOtp})`
+          : 'OTP sent to phone',
+      );
+    } catch (err) {
+      appAlert('OTP Error', normalizeApiError(err).message);
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    const code = otpCode.trim();
+    if (code.length < 4) {
+      appAlert('Invalid Code', 'Enter the 6-digit verification code.');
+      return;
+    }
+    try {
+      await verifyOtpMutation.mutateAsync({
+        code,
+        phone: (otpPhone || business.phone || '').trim() || undefined,
+      });
+      setOtpCode('');
+      setOtpSent(false);
+      onRefreshChecklist?.();
+      showToast.success('Phone number verified');
+    } catch (err) {
+      appAlert('Verification Failed', normalizeApiError(err).message);
+    }
+  };
 
   return (
     <View style={styles.container}>
@@ -159,6 +228,196 @@ export function OverviewTab({
           </View>
         </View>
       </View>
+
+      {/* 1.5 Guided Setup Checklist & Phone OTP Verification (Phase 4) */}
+      {setupChecklist ? (
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: theme.colors.card,
+              borderColor: theme.colors.borderLight,
+            },
+          ]}
+        >
+          <View style={styles.rowBetween}>
+            <View style={{ flex: 1, marginRight: 8 }}>
+              <Text
+                style={[
+                  styles.sectionTitle,
+                  { color: theme.colors.textPrimary },
+                ]}
+              >
+                Onboarding Checklist ({setupChecklist.completedCount} of{' '}
+                {setupChecklist.totalSteps} done)
+              </Text>
+              <Text
+                style={[
+                  styles.scoreSubtitle,
+                  { color: theme.colors.textSecondary },
+                ]}
+              >
+                {lifecycle.description}
+              </Text>
+            </View>
+            <StatusChip
+              label={lifecycle.label.toUpperCase()}
+              variant={
+                lifecycle.tone === 'success'
+                  ? 'verified'
+                  : lifecycle.tone === 'danger'
+                    ? 'suspended'
+                    : lifecycle.tone === 'warning' || lifecycle.tone === 'info'
+                      ? 'under_review'
+                      : 'neutral'
+              }
+            />
+          </View>
+
+          <View style={{ marginTop: 10 }}>
+            {setupChecklist.steps.map((step, idx, arr) => (
+              <ChecklistRow
+                key={step.key}
+                completed={step.completed}
+                label={step.label}
+                subtitle={step.description}
+                actionLabel={
+                  step.key === 'submit_review'
+                    ? lifecycle.canSubmitForReview
+                      ? 'Submit'
+                      : lifecycle.label
+                    : step.completed
+                      ? 'Done'
+                      : 'Complete'
+                }
+                onPress={() => {
+                  if (step.key === 'business_profile') onNavigateTab('PROFILE');
+                  else if (step.key === 'documents') onRequestVerification();
+                  else if (step.key === 'services') onAddService();
+                  else if (step.key === 'payout_details') {
+                    router.push('/(app)/vendor/payouts' as any);
+                  } else if (step.key === 'submit_review') {
+                    onRequestVerification();
+                  }
+                }}
+                showDivider={idx < arr.length - 1}
+              />
+            ))}
+          </View>
+
+          {!setupChecklist.phoneVerified ? (
+            <View
+              style={[
+                styles.verificationBox,
+                {
+                  flexDirection: 'column',
+                  alignItems: 'stretch',
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.borderLight,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.verificationTitle,
+                  { color: theme.colors.textPrimary },
+                ]}
+              >
+                Verify Merchant Phone via OTP
+              </Text>
+              <Text
+                style={[
+                  styles.verificationSub,
+                  { color: theme.colors.textSecondary },
+                ]}
+              >
+                Required before going live so guests & ops can reach you.
+              </Text>
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+                <TextInput
+                  style={{
+                    flex: 1,
+                    borderWidth: 1,
+                    borderColor: theme.colors.border,
+                    borderRadius: 10,
+                    paddingHorizontal: 10,
+                    paddingVertical: 8,
+                    color: theme.colors.textPrimary,
+                    backgroundColor: theme.colors.surfaceElevated,
+                    fontSize: 13,
+                  }}
+                  value={otpPhone}
+                  onChangeText={setOtpPhone}
+                  placeholder="+91 98XXXXXXXX"
+                  placeholderTextColor={theme.colors.textTertiary}
+                  keyboardType="phone-pad"
+                />
+                <TouchableOpacity
+                  onPress={handleSendOtp}
+                  disabled={sendOtpMutation.isPending}
+                  style={[
+                    styles.verifyBtn,
+                    {
+                      backgroundColor: theme.colors.primary,
+                      justifyContent: 'center',
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.verifyBtnText,
+                      { color: theme.colors.textInverse },
+                    ]}
+                  >
+                    {sendOtpMutation.isPending
+                      ? 'Sending...'
+                      : otpSent
+                        ? 'Resend OTP'
+                        : 'Send OTP'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+              {otpSent ? (
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+                  <TextInput
+                    style={{
+                      flex: 1,
+                      borderWidth: 1,
+                      borderColor: theme.colors.border,
+                      borderRadius: 10,
+                      paddingHorizontal: 10,
+                      paddingVertical: 8,
+                      color: theme.colors.textPrimary,
+                      backgroundColor: theme.colors.surfaceElevated,
+                      fontSize: 13,
+                    }}
+                    value={otpCode}
+                    onChangeText={setOtpCode}
+                    placeholder="Enter 6-digit OTP"
+                    placeholderTextColor={theme.colors.textTertiary}
+                    keyboardType="number-pad"
+                  />
+                  <TouchableOpacity
+                    onPress={handleVerifyOtp}
+                    disabled={verifyOtpMutation.isPending}
+                    style={[
+                      styles.verifyBtn,
+                      {
+                        backgroundColor: theme.colors.success,
+                        justifyContent: 'center',
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.verifyBtnText, { color: '#FFFFFF' }]}>
+                      {verifyOtpMutation.isPending ? 'Verifying...' : 'Verify'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
 
       {/* 2. Profile Completeness Card (Single source of truth between score and copy) */}
       <View
@@ -328,11 +587,11 @@ export function OverviewTab({
               Status
             </Text>
             <Badge
-              label={statusDisplay.label}
+              label={lifecycle.label}
               variant={
-                statusDisplay.tone === 'verified'
+                lifecycle.tone === 'success'
                   ? 'verified'
-                  : statusDisplay.tone === 'danger'
+                  : lifecycle.tone === 'danger'
                     ? 'danger'
                     : 'warning'
               }

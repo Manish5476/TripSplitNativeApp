@@ -45,6 +45,7 @@ export default function ReservationDetailScreen() {
     (Array.isArray(myTripsData) ? myTripsData : []);
 
   const [showPinModal, setShowPinModal] = useState(false);
+  const [showSplitModal, setShowSplitModal] = useState(false);
   const [isPinning, setIsPinning] = useState(false);
   const [isOnline, setIsOnline] = useState(
     () => networkStateService.getStatus().isOnline,
@@ -160,8 +161,6 @@ export default function ReservationDetailScreen() {
     biz?.location?.address ||
     (reservation as any).businessAddress ||
     (reservation as any).businessLocation;
-
-  const [showSplitModal, setShowSplitModal] = useState(false);
 
   // Status & Presentation Resolution
   const normalizedStatus = (reservation.status || 'CONFIRMED').toUpperCase();

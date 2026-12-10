@@ -2,10 +2,12 @@ import { useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import { appAlert, showConfirmDialog } from '../../../../../utils/dialog';
 import { usersApi } from '../../../../../services/api/users.api';
+import { localVendorApi } from '../../../../../services/api/local/vendor.api';
 import {
   useVendorBusinessDetail,
   useVendorOverview,
   useVendorCompleteness,
+  useVendorSetupChecklist,
   useVendorBookingRequests,
   useVendorReservations,
   useVendorLeads,
@@ -70,6 +72,8 @@ export function useVendorBusinessController(id?: string) {
   );
   const { data: completeness, refetch: refetchCompleteness } =
     useVendorCompleteness(id, isOverviewTab || activeTab === 'PROFILE');
+  const { data: setupChecklist, refetch: refetchChecklist } =
+    useVendorSetupChecklist(id, isOverviewTab);
   const { data: rawBookingRequests = [], refetch: refetchBookings } =
     useVendorBookingRequests(id, needBookings);
   const { data: rawReservations = [], refetch: refetchReservations } =
@@ -217,6 +221,9 @@ export function useVendorBusinessController(id?: string) {
       if (isOverviewTab || activeTab === 'PROFILE') {
         tasks.push(refetchCompleteness());
       }
+      if (isOverviewTab) {
+        tasks.push(refetchChecklist());
+      }
       if (needBookings) {
         tasks.push(refetchBookings(), refetchReservations());
       }
@@ -331,19 +338,8 @@ export function useVendorBusinessController(id?: string) {
 
       if (!result.canceled && result.assets?.[0]?.uri) {
         setIsUploadingQuickCover(true);
-        const res = await usersApi.uploadProfilePicture(result.assets[0].uri);
-        const uploadedUrl = res.data?.photoURL || res.data?.url;
-        if (!uploadedUrl) {
-          throw new Error('Upload succeeded without an image URL.');
-        }
-        await uploadMediaMutation.mutateAsync({
-          businessId: id,
-          data: {
-            url: uploadedUrl,
-            mediaType: 'cover',
-            isCover: true,
-            provider: 'url',
-          },
+        await localVendorApi.uploadMediaFile(id, result.assets[0].uri, {
+          mediaType: 'cover',
         });
         refetchMedia();
         refetchBusiness();
@@ -952,6 +948,8 @@ export function useVendorBusinessController(id?: string) {
     handleRefresh,
     overview,
     completeness,
+    setupChecklist,
+    refetchChecklist,
     services,
     offers,
     media,

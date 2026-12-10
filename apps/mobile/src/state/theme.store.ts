@@ -22,6 +22,10 @@ type BackgroundType = 'color' | 'image' | 'video';
 export type CardStyle = 'solid' | 'glass' | 'soft' | 'outlined';
 export type CardSurfaceStyle = CardStyle;
 export type ImagePosition = { x: number; y: number; scale: number };
+export interface BackgroundPatternPreference {
+  enabled: boolean;
+  style: 'geometric-orbit';
+}
 
 interface ThemeStore {
   mode: ThemeMode;
@@ -37,6 +41,7 @@ interface ThemeStore {
   backgroundVideo: string | null;
   backgroundBlur: number;
   backgroundImagePosition: ImagePosition;
+  backgroundPattern: BackgroundPatternPreference;
 
   setMode: (mode: ThemeMode) => void;
   setPreset: (preset: ThemePreset) => void;
@@ -52,6 +57,7 @@ interface ThemeStore {
   setBackgroundVideo: (video: string | null) => void;
   setBackgroundBlur: (blur: number) => void;
   setBackgroundImagePosition: (position: ImagePosition) => void;
+  setBackgroundPatternEnabled: (enabled: boolean) => void;
   resetToDefaults: () => void;
   rehydrateFromStorage: () => void;
   hydrateFromBackend: (appearance?: any, themeMode?: ThemeMode) => void;
@@ -172,6 +178,8 @@ if (
 const storedBackgroundImage = storage.getString('backgroundImage') || 'cover_1';
 const storedBackgroundVideo = storage.getString('backgroundVideo') || null;
 const storedBackgroundBlur = storage.getNumber('backgroundBlur') ?? 50; // Default blur (50%)
+const storedBackgroundPatternEnabled =
+  storage.getBoolean('backgroundPatternEnabled') ?? false;
 let storedBackgroundImagePosition: ImagePosition = { x: 0, y: 0, scale: 1 };
 try {
   const parsed = storage.getString('backgroundImagePosition');
@@ -203,6 +211,7 @@ const syncWithBackend = (state: ThemeStore) => {
           backgroundVideo: state.backgroundVideo,
           backgroundBlur: state.backgroundBlur,
           backgroundImagePosition: state.backgroundImagePosition,
+          backgroundPattern: state.backgroundPattern,
         },
       });
     } catch (e) {
@@ -230,6 +239,10 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
   backgroundVideo: storedBackgroundVideo,
   backgroundBlur: storedBackgroundBlur,
   backgroundImagePosition: storedBackgroundImagePosition,
+  backgroundPattern: {
+    enabled: storedBackgroundPatternEnabled,
+    style: 'geometric-orbit',
+  },
 
   setMode: (mode: ThemeMode) => {
     storage.setString('themeMode', mode);
@@ -387,6 +400,17 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
     syncWithBackend(get());
   },
 
+  setBackgroundPatternEnabled: (enabled: boolean) => {
+    storage.setBoolean('backgroundPatternEnabled', enabled);
+    set({
+      backgroundPattern: {
+        enabled: Boolean(enabled),
+        style: 'geometric-orbit',
+      },
+    });
+    syncWithBackend(get());
+  },
+
   resetToDefaults: () => {
     cancelThemePreferenceSync();
     storage.delete('themePreset');
@@ -400,6 +424,7 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
     storage.delete('backgroundVideo');
     storage.delete('backgroundBlur');
     storage.delete('backgroundImagePosition');
+    storage.setBoolean('backgroundPatternEnabled', false);
 
     const defaultMode: ThemeMode = 'system';
     const defaultPreset: ThemePreset = resolveIsDark(defaultMode)
@@ -426,6 +451,7 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
       backgroundBlur: 50,
       backgroundType: 'color',
       backgroundImagePosition: { x: 0, y: 0, scale: 1 },
+      backgroundPattern: { enabled: false, style: 'geometric-orbit' },
       isDark: resolveIsDark(defaultMode),
       theme: resolveTheme(defaultMode, defaultPreset, null, defaultFont),
     });
@@ -487,6 +513,10 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
       backgroundVideo: storedBackgroundVideo,
       backgroundBlur: storedBackgroundBlur,
       backgroundImagePosition: storedBackgroundImagePosition,
+      backgroundPattern: {
+        enabled: storage.getBoolean('backgroundPatternEnabled') ?? false,
+        style: 'geometric-orbit',
+      },
       isDark,
       theme,
     });
@@ -579,6 +609,15 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
           'backgroundImagePosition',
           JSON.stringify(appearance.backgroundImagePosition),
         );
+        hasUpdates = true;
+      }
+      if (appearance.backgroundPattern !== undefined) {
+        const bpEnabled = Boolean(appearance.backgroundPattern?.enabled);
+        updates.backgroundPattern = {
+          enabled: bpEnabled,
+          style: 'geometric-orbit',
+        };
+        storage.setBoolean('backgroundPatternEnabled', bpEnabled);
         hasUpdates = true;
       }
     }

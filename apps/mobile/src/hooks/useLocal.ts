@@ -2074,9 +2074,88 @@ export function useReviewMedia() {
 export function useSuspendVendor() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => localAdminApi.suspendVendor(id),
+    mutationFn: (input: string | { id: string; reason?: string }) => {
+      const id = typeof input === 'string' ? input : input.id;
+      const reason = typeof input === 'string' ? undefined : input.reason;
+      return localAdminApi.suspendVendor(id, reason);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['local', 'admin'] });
+    },
+  });
+}
+
+export function useReinstateVendor() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason?: string }) =>
+      localAdminApi.reinstateVendor(id, reason),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['local', 'admin'] });
+    },
+  });
+}
+
+export function useReviewAdminVerificationDocument() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      documentId,
+      status,
+      rejectionNote,
+    }: {
+      documentId: string;
+      status: 'verified' | 'rejected';
+      rejectionNote?: string;
+    }) =>
+      localAdminApi.reviewVerificationDocument(documentId, {
+        status,
+        rejectionNote,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['local', 'admin'] });
+    },
+  });
+}
+
+export function useAdminServicesQueue(params?: {
+  page?: number;
+  limit?: number;
+  status?: string;
+  businessId?: string;
+  search?: string;
+  enabled?: boolean;
+}) {
+  return useQuery({
+    queryKey: queryKeys.local.adminServicesQueue(params),
+    queryFn: async () => {
+      const res = await localAdminApi.getServicesQueue(params);
+      const raw = res as any;
+      return {
+        items: Array.isArray(raw?.data) ? raw.data : [],
+        pagination: raw?.pagination,
+      };
+    },
+    enabled: params?.enabled !== false,
+    staleTime: 15 * 1000,
+  });
+}
+
+export function useReviewAdminService() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      serviceId,
+      action,
+      reason,
+    }: {
+      serviceId: string;
+      action: 'approve' | 'reject';
+      reason?: string;
+    }) => localAdminApi.reviewService(serviceId, action, reason),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['local', 'admin'] });
+      queryClient.invalidateQueries({ queryKey: ['local', 'vendor'] });
     },
   });
 }
@@ -2601,6 +2680,447 @@ export function useUpsertVendorTimeSlots() {
     onSuccess: (_res, vars) => {
       queryClient.invalidateQueries({
         queryKey: queryKeys.local.serviceTimeSlots(vars.serviceId),
+      });
+    },
+  });
+}
+
+// ============================================================
+// Phases 3-5: Guided Setup, Phone OTP, RBAC, Support & Payouts
+// ============================================================
+
+export function useVendorSetupChecklist(businessId?: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.local.vendorSetupChecklist(businessId || ''),
+    queryFn: async () => {
+      if (!businessId) return null;
+      const res = await localVendorApi.getSetupChecklist(businessId);
+      return (res as any)?.data ?? null;
+    },
+    enabled: Boolean(businessId) && enabled,
+    staleTime: 20 * 1000,
+  });
+}
+
+export function useVendorVerificationStatus(
+  businessId?: string,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.local.vendorVerification(businessId || ''),
+    queryFn: async () => {
+      if (!businessId) return null;
+      const res = await localVendorApi.getVerification(businessId);
+      return (res as any)?.data ?? null;
+    },
+    enabled: Boolean(businessId) && enabled,
+    staleTime: 15 * 1000,
+  });
+}
+
+export function useSendVendorPhoneOtp() {
+  return useMutation({
+    mutationFn: (phone: string) => localVendorApi.sendPhoneOtp(phone),
+  });
+}
+
+export function useVerifyVendorPhoneOtp() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ code, phone }: { code: string; phone?: string }) =>
+      localVendorApi.verifyPhoneOtp(code, phone),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['local', 'vendor'] });
+    },
+  });
+}
+
+export function useUploadKycDocumentFile() {
+  return useMutation({
+    mutationFn: ({
+      businessId,
+      fileUri,
+      documentType,
+      issuedAt,
+      expiresAt,
+      onProgress,
+    }: {
+      businessId: string;
+      fileUri: string;
+      documentType: string;
+      issuedAt?: string;
+      expiresAt?: string;
+      onProgress?: (p: number) => void;
+    }) =>
+      localVendorApi.uploadKycDocumentFile(
+        businessId,
+        fileUri,
+        { documentType, issuedAt, expiresAt },
+        onProgress,
+      ),
+  });
+}
+
+export function useUploadVendorMediaFile() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      businessId,
+      fileUri,
+      mediaType,
+      caption,
+      onProgress,
+    }: {
+      businessId: string;
+      fileUri: string;
+      mediaType?: 'image' | 'cover' | 'logo';
+      caption?: string;
+      onProgress?: (p: number) => void;
+    }) =>
+      localVendorApi.uploadMediaFile(
+        businessId,
+        fileUri,
+        { mediaType, caption },
+        onProgress,
+      ),
+    onSuccess: (_res, vars) => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorMedia(vars.businessId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorBusiness(vars.businessId),
+      });
+    },
+  });
+}
+
+export function useVendorTeamMembers(businessId?: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.local.vendorTeamMembers(businessId || ''),
+    queryFn: async () => {
+      if (!businessId) return null;
+      const res = await localVendorApi.getBusinessMembers(businessId);
+      return (res as any)?.data ?? null;
+    },
+    enabled: Boolean(businessId) && enabled,
+    staleTime: 20 * 1000,
+  });
+}
+
+export function useInviteBusinessMember(businessId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { email: string; role: 'manager' | 'staff' }) =>
+      localVendorApi.inviteBusinessMember(businessId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorTeamMembers(businessId),
+      });
+    },
+  });
+}
+
+export function useUpdateBusinessMember(businessId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      memberId,
+      data,
+    }: {
+      memberId: string;
+      data: { role?: 'manager' | 'staff'; status?: 'active' | 'suspended' };
+    }) => localVendorApi.updateBusinessMember(businessId, memberId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorTeamMembers(businessId),
+      });
+    },
+  });
+}
+
+export function useRemoveBusinessMember(businessId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (memberId: string) =>
+      localVendorApi.removeBusinessMember(businessId, memberId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorTeamMembers(businessId),
+      });
+    },
+  });
+}
+
+export function useVendorInvoices(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.local.vendorInvoices,
+    queryFn: async () => {
+      const res = await localVendorApi.getInvoices();
+      const raw = (res as any)?.data;
+      return Array.isArray(raw) ? raw : [];
+    },
+    enabled,
+    staleTime: 30 * 1000,
+  });
+}
+
+export function useVendorSupportTickets(
+  params?: { status?: string; page?: number; limit?: number },
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.local.vendorSupportTickets(params),
+    queryFn: async () => {
+      const res = await localVendorApi.listSupportTickets(params);
+      const raw = (res as any)?.data;
+      return Array.isArray(raw) ? raw : [];
+    },
+    enabled,
+    staleTime: 15 * 1000,
+  });
+}
+
+export function useVendorSupportTicketDetail(ticketId?: string) {
+  return useQuery({
+    queryKey: queryKeys.local.vendorSupportTicket(ticketId || ''),
+    queryFn: async () => {
+      if (!ticketId) return null;
+      const res = await localVendorApi.getSupportTicketDetail(ticketId);
+      return (res as any)?.data ?? null;
+    },
+    enabled: Boolean(ticketId),
+    staleTime: 10 * 1000,
+  });
+}
+
+export function useCreateVendorSupportTicket() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: {
+      businessId?: string;
+      bookingRequestId?: string;
+      category?: string;
+      priority?: string;
+      subject: string;
+      description: string;
+    }) => localVendorApi.createSupportTicket(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ['local', 'vendor', 'support'],
+      });
+    },
+  });
+}
+
+export function useReplyVendorSupportTicket(ticketId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: string) =>
+      localVendorApi.replySupportTicket(ticketId, body),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorSupportTicket(ticketId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['local', 'vendor', 'support'],
+      });
+    },
+  });
+}
+
+export function useCloseVendorSupportTicket() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (ticketId: string) =>
+      localVendorApi.closeSupportTicket(ticketId),
+    onSuccess: (_res, ticketId) => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorSupportTicket(ticketId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['local', 'vendor', 'support'],
+      });
+    },
+  });
+}
+
+export function useAdminPayoutAccounts(
+  params?: {
+    kycStatus?: string;
+    search?: string;
+    page?: number;
+    limit?: number;
+  },
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.local.adminPayoutAccounts(params),
+    queryFn: async () => {
+      const res = await localAdminApi.getPayoutAccounts(params);
+      const raw = res as any;
+      return {
+        items: Array.isArray(raw?.data) ? raw.data : [],
+        pagination: raw?.pagination,
+      };
+    },
+    enabled,
+    staleTime: 15 * 1000,
+  });
+}
+
+export function useReviewAdminPayoutAccountKyc() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      accountId,
+      status,
+      payoutsEnabled,
+      reason,
+    }: {
+      accountId: string;
+      status: 'VERIFIED' | 'REJECTED';
+      payoutsEnabled?: boolean;
+      reason?: string;
+    }) =>
+      localAdminApi.reviewPayoutAccountKyc(accountId, {
+        status,
+        payoutsEnabled,
+        reason,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['local', 'admin'] });
+    },
+  });
+}
+
+export function useAdminPayoutBatches(
+  params?: {
+    status?: string;
+    vendorAccountId?: string;
+    page?: number;
+    limit?: number;
+  },
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.local.adminPayoutBatches(params),
+    queryFn: async () => {
+      const res = await localAdminApi.getPayoutBatches(params);
+      const raw = res as any;
+      return {
+        items: Array.isArray(raw?.data) ? raw.data : [],
+        pagination: raw?.pagination,
+      };
+    },
+    enabled,
+    staleTime: 15 * 1000,
+  });
+}
+
+export function useUpdateAdminPayoutBatchStatus() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      batchId,
+      status,
+      providerPayoutId,
+    }: {
+      batchId: string;
+      status: 'PROCESSING' | 'PAID_OUT' | 'FAILED';
+      providerPayoutId?: string;
+    }) =>
+      localAdminApi.updatePayoutBatchStatus(batchId, {
+        status,
+        providerPayoutId,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['local', 'admin'] });
+    },
+  });
+}
+
+export function useGenerateAdminBatchInvoice() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (batchId: string) =>
+      localAdminApi.generatePayoutBatchInvoice(batchId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['local', 'admin'] });
+    },
+  });
+}
+
+export function useAdminSupportTickets(
+  params?: {
+    status?: string;
+    priority?: string;
+    category?: string;
+    search?: string;
+    page?: number;
+    limit?: number;
+  },
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.local.adminSupportTickets(params),
+    queryFn: async () => {
+      const res = await localAdminApi.listSupportTickets(params);
+      const raw = res as any;
+      return {
+        items: Array.isArray(raw?.data) ? raw.data : [],
+        pagination: raw?.pagination,
+      };
+    },
+    enabled,
+    staleTime: 15 * 1000,
+  });
+}
+
+export function useAdminSupportTicketDetail(ticketId?: string) {
+  return useQuery({
+    queryKey: queryKeys.local.adminSupportTicket(ticketId || ''),
+    queryFn: async () => {
+      if (!ticketId) return null;
+      const res = await localAdminApi.getSupportTicketDetail(ticketId);
+      return (res as any)?.data ?? null;
+    },
+    enabled: Boolean(ticketId),
+    staleTime: 10 * 1000,
+  });
+}
+
+export function useReplyAdminSupportTicket(ticketId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      body,
+      isInternal = false,
+    }: {
+      body: string;
+      isInternal?: boolean;
+    }) => localAdminApi.replySupportTicket(ticketId, body, isInternal),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.adminSupportTicket(ticketId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['local', 'admin', 'support'],
+      });
+    },
+  });
+}
+
+export function useUpdateAdminSupportTicketStatus(ticketId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { status: string; resolutionNote?: string }) =>
+      localAdminApi.updateSupportTicketStatus(ticketId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.adminSupportTicket(ticketId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['local', 'admin', 'support'],
       });
     },
   });

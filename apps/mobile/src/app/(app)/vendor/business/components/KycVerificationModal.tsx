@@ -17,6 +17,7 @@ import { BottomSheet } from '../../../../../components/ui/BottomSheet';
 import { Button } from '../../../../../components/ui/Button';
 import AppIcon from '../../../../../components/common/AppIcon';
 import { usersApi } from '../../../../../services/api/users.api';
+import { localVendorApi } from '../../../../../services/api/local/vendor.api';
 import { appAlert } from '../../../../../utils/dialog';
 import { formatDate } from '../../../../../utils/formatters';
 import { normalizeApiError } from '../../../../../utils/error';
@@ -32,6 +33,7 @@ export interface KycDocumentDraft {
 
 interface KycVerificationModalProps {
   visible: boolean;
+  businessId?: string;
   businessName?: string;
   category?: string;
   onClose: () => void;
@@ -41,6 +43,7 @@ interface KycVerificationModalProps {
 
 export function KycVerificationModal({
   visible,
+  businessId,
   businessName,
   category,
   onClose,
@@ -97,8 +100,19 @@ export function KycVerificationModal({
       });
       if (!result.canceled && result.assets?.[0]?.uri) {
         setIsUploading(true);
-        const res = await usersApi.uploadProfilePicture(result.assets[0].uri);
-        const uploadedUrl = res.data?.photoURL || res.data?.url;
+        const expiryIso = hasExpiry ? expiryDate.toISOString() : undefined;
+        let uploadedUrl: string | undefined;
+        if (businessId) {
+          const res = await localVendorApi.uploadKycDocumentFile(
+            businessId,
+            result.assets[0].uri,
+            { documentType, expiresAt: expiryIso },
+          );
+          uploadedUrl = res.data?.documentUrl;
+        } else {
+          const res = await usersApi.uploadProfilePicture(result.assets[0].uri);
+          uploadedUrl = res.data?.photoURL || res.data?.url;
+        }
         if (!uploadedUrl) {
           throw new Error('Upload succeeded without a document URL.');
         }

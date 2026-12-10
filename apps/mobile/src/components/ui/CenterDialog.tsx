@@ -75,17 +75,26 @@ export function CenterDialog({
   const reducedMotion = useReducedMotion();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const [rendered, setRendered] = useState(visible);
+  const renderedRef = useRef(visible);
+  const seqRef = useRef(0);
+  const openSeqRef = useRef(0);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const backdropOpacity = useSharedValue(0);
-  const cardOpacity = useSharedValue(0);
-  const cardScale = useSharedValue(0.95);
-  const isClosingRef = useRef(false);
+  const backdropOpacity = useSharedValue(visible && reducedMotion ? 1 : 0);
+  const cardOpacity = useSharedValue(visible && reducedMotion ? 1 : 0);
+  const cardScale = useSharedValue(visible && reducedMotion ? 1 : 0.95);
 
-  useEffect(() => {
-    const duration = reducedMotion ? 0 : ANIM_DURATION_MS;
-    if (visible) {
-      isClosingRef.current = false;
-      setRendered(true);
+  const runOpenAnimation = React.useCallback(
+    (seq: number) => {
+      if (seqRef.current !== seq || openSeqRef.current === seq) return;
+      openSeqRef.current = seq;
+      const duration = reducedMotion ? 0 : ANIM_DURATION_MS;
+      if (duration === 0) {
+        backdropOpacity.value = 1;
+        cardOpacity.value = 1;
+        cardScale.value = 1;
+        return;
+      }
       backdropOpacity.value = withTiming(1, {
         duration,
         easing: Easing.out(Easing.cubic),
@@ -98,32 +107,79 @@ export function CenterDialog({
         duration,
         easing: Easing.out(Easing.cubic),
       });
-    } else if (rendered && !isClosingRef.current) {
-      isClosingRef.current = true;
-      backdropOpacity.value = withTiming(0, {
-        duration: Math.min(180, duration),
+    },
+    [reducedMotion, backdropOpacity, cardOpacity, cardScale],
+  );
+
+  const finalizeClose = React.useCallback((seq: number) => {
+    if (seqRef.current !== seq) return;
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    renderedRef.current = false;
+    setRendered(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    if (visible) {
+      const seq = ++seqRef.current;
+      if (!renderedRef.current) {
+        backdropOpacity.value = reducedMotion ? 1 : 0;
+        cardOpacity.value = reducedMotion ? 1 : 0;
+        cardScale.value = reducedMotion ? 1 : 0.95;
+        renderedRef.current = true;
+        setRendered(true);
+      }
+      const rafId = requestAnimationFrame(() => {
+        runOpenAnimation(seq);
       });
-      cardOpacity.value = withTiming(0, { duration: Math.min(180, duration) });
+      return () => cancelAnimationFrame(rafId);
+    } else if (renderedRef.current) {
+      const seq = ++seqRef.current;
+      const closeDuration = reducedMotion ? 0 : Math.min(180, ANIM_DURATION_MS);
+      if (closeDuration === 0) {
+        backdropOpacity.value = 0;
+        cardOpacity.value = 0;
+        finalizeClose(seq);
+        return;
+      }
+      backdropOpacity.value = withTiming(0, { duration: closeDuration });
+      cardOpacity.value = withTiming(0, { duration: closeDuration });
       cardScale.value = withTiming(
         0.96,
-        { duration: Math.min(180, duration) },
+        { duration: closeDuration },
         finished => {
           if (finished) {
-            runOnJS(setRendered)(false);
+            runOnJS(finalizeClose)(seq);
           }
         },
       );
-      if (duration === 0) {
-        setRendered(false);
-      }
+      closeTimerRef.current = setTimeout(() => {
+        finalizeClose(seq);
+      }, closeDuration + 80);
     }
   }, [
     visible,
-    rendered,
     reducedMotion,
     backdropOpacity,
     cardOpacity,
     cardScale,
+    runOpenAnimation,
+    finalizeClose,
   ]);
 
   useEffect(() => {
@@ -198,6 +254,11 @@ export function CenterDialog({
         </Animated.View>
 
         <Animated.View
+          onLayout={() => {
+            if (visible) {
+              runOpenAnimation(seqRef.current);
+            }
+          }}
           style={[
             styles.card,
             {

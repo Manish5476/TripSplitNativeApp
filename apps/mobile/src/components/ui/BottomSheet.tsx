@@ -113,6 +113,10 @@ export const BottomSheet = forwardRef<BottomSheetModal, AppBottomSheetProps>(
     // ─── Declarative Modal Sheet Mode (visible !== undefined) ─────────
     const isDeclarative = typeof visible === 'boolean';
     const [rendered, setRendered] = useState(Boolean(visible));
+    const renderedRef = useRef(Boolean(visible));
+    const animSeqRef = useRef(0);
+    const animatedOpenSeqRef = useRef(0);
+    const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [snapIndex, setSnapIndex] = useState(0);
     const windowHeight = Dimensions.get('window').height;
 
@@ -125,19 +129,33 @@ export const BottomSheet = forwardRef<BottomSheetModal, AppBottomSheetProps>(
       [snapIndex, userSnapPoints, windowHeight],
     );
 
-    const translateY = useSharedValue(windowHeight);
-    const backdropOpacity = useSharedValue(0);
+    const translateY = useSharedValue(
+      Boolean(visible)
+        ? reducedMotion
+          ? 0
+          : Math.min(360, windowHeight)
+        : windowHeight,
+    );
+    const backdropOpacity = useSharedValue(
+      Boolean(visible) && reducedMotion ? 1 : 0,
+    );
 
     const requestClose = useCallback(() => {
       onClose?.();
     }, [onClose]);
 
-    useEffect(() => {
-      if (!isDeclarative) return;
-      const dur = reducedMotion ? 0 : SHEET_ANIM_MS;
-      if (visible) {
-        setSnapIndex(0);
-        setRendered(true);
+    const runOpenAnimation = useCallback(
+      (seq: number) => {
+        if (animSeqRef.current !== seq || animatedOpenSeqRef.current === seq) {
+          return;
+        }
+        animatedOpenSeqRef.current = seq;
+        const dur = reducedMotion ? 0 : SHEET_ANIM_MS;
+        if (dur === 0) {
+          translateY.value = 0;
+          backdropOpacity.value = 1;
+          return;
+        }
         translateY.value = withTiming(0, {
           duration: dur,
           easing: Easing.out(Easing.cubic),
@@ -146,30 +164,81 @@ export const BottomSheet = forwardRef<BottomSheetModal, AppBottomSheetProps>(
           duration: dur,
           easing: Easing.out(Easing.cubic),
         });
-      } else if (rendered) {
-        const closeDur = Math.min(200, dur);
+      },
+      [reducedMotion, translateY, backdropOpacity],
+    );
+
+    const finalizeClose = useCallback((seq: number) => {
+      if (animSeqRef.current !== seq) return;
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+      renderedRef.current = false;
+      setRendered(false);
+    }, []);
+
+    useEffect(() => {
+      return () => {
+        if (closeTimerRef.current) {
+          clearTimeout(closeTimerRef.current);
+          closeTimerRef.current = null;
+        }
+      };
+    }, []);
+
+    useEffect(() => {
+      if (!isDeclarative) return;
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+
+      if (visible) {
+        const seq = ++animSeqRef.current;
+        setSnapIndex(0);
+        if (!renderedRef.current) {
+          translateY.value = reducedMotion ? 0 : Math.min(360, windowHeight);
+          backdropOpacity.value = reducedMotion ? 1 : 0;
+          renderedRef.current = true;
+          setRendered(true);
+        }
+        const rafId = requestAnimationFrame(() => {
+          runOpenAnimation(seq);
+        });
+        return () => cancelAnimationFrame(rafId);
+      } else if (renderedRef.current) {
+        const seq = ++animSeqRef.current;
+        const closeDur = reducedMotion ? 0 : 180;
+        if (closeDur === 0) {
+          translateY.value = windowHeight;
+          backdropOpacity.value = 0;
+          finalizeClose(seq);
+          return;
+        }
         backdropOpacity.value = withTiming(0, { duration: closeDur });
         translateY.value = withTiming(
           windowHeight,
           { duration: closeDur, easing: Easing.in(Easing.cubic) },
           finished => {
             if (finished) {
-              runOnJS(setRendered)(false);
+              runOnJS(finalizeClose)(seq);
             }
           },
         );
-        if (dur === 0) {
-          setRendered(false);
-        }
+        closeTimerRef.current = setTimeout(() => {
+          finalizeClose(seq);
+        }, closeDur + 80);
       }
     }, [
       isDeclarative,
       visible,
-      rendered,
       reducedMotion,
       windowHeight,
       translateY,
       backdropOpacity,
+      runOpenAnimation,
+      finalizeClose,
     ]);
 
     useEffect(() => {
@@ -255,7 +324,7 @@ export const BottomSheet = forwardRef<BottomSheetModal, AppBottomSheetProps>(
         >
           <KeyboardAvoidingView
             style={styles.modalRoot}
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           >
             {showBackdrop ? (
               <Animated.View
@@ -275,6 +344,11 @@ export const BottomSheet = forwardRef<BottomSheetModal, AppBottomSheetProps>(
             ) : null}
 
             <Animated.View
+              onLayout={() => {
+                if (visible) {
+                  runOpenAnimation(animSeqRef.current);
+                }
+              }}
               style={[
                 styles.sheetPanel,
                 {

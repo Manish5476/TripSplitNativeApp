@@ -80,7 +80,8 @@ export interface BusinessOffer {
   createdAt: string;
 }
 
-export type ServiceStatus = 'draft' | 'published' | 'paused' | 'archived';
+export type ServiceStatus =
+  'draft' | 'pending_review' | 'published' | 'paused' | 'rejected' | 'archived';
 
 export interface BusinessService {
   id: string;
@@ -1033,4 +1034,227 @@ export interface ServiceAvailabilityOverride {
   } | null;
   createdAt?: string;
   updatedAt?: string;
+}
+
+// ============================================================
+// Phases 2-5 Vendor Governance, Guided Journey & Scale Types
+// ============================================================
+
+export type UnifiedBusinessLifecycleStage =
+  | 'draft'
+  | 'submitted'
+  | 'under_review'
+  | 'changes_requested'
+  | 'approved'
+  | 'live'
+  | 'suspended'
+  | 'closed';
+
+export interface UnifiedBusinessLifecycleState {
+  stage: UnifiedBusinessLifecycleStage;
+  label: string;
+  description: string;
+  tone: 'neutral' | 'warning' | 'info' | 'success' | 'danger';
+  isPubliclyVisible: boolean;
+  canSubmitForReview: boolean;
+  isLiveOrApproved: boolean;
+}
+
+export interface VendorSetupChecklistStep {
+  key:
+    | 'account_verified'
+    | 'business_profile'
+    | 'documents'
+    | 'services'
+    | 'payout_details'
+    | 'submit_review';
+  label: string;
+  completed: boolean;
+  description: string;
+  actionHint?: string;
+}
+
+export interface VendorSetupChecklistSummary {
+  businessId: string;
+  completedCount: number;
+  totalSteps: number;
+  canSubmitForReview: boolean;
+  nextStepKey: string | null;
+  phoneVerified: boolean;
+  vendorPhone?: string | null;
+  steps: VendorSetupChecklistStep[];
+  lifecycle: UnifiedBusinessLifecycleState;
+}
+
+export interface PhoneOtpSendResponse {
+  phone: string;
+  expiresAt: string;
+  resendCooldownSeconds: number;
+  devOtpCode?: string;
+}
+
+export interface PhoneOtpVerifyResponse {
+  phoneVerified: boolean;
+  phone: string;
+}
+
+export interface AdminServiceQueueItem {
+  id: string;
+  businessId: string;
+  serviceName: string;
+  serviceType: string;
+  description?: string | null;
+  basePriceMinor: number;
+  currency: string;
+  priceUnit: string;
+  status: ServiceStatus | string;
+  isAvailable: boolean;
+  createdAt: string;
+  business?: {
+    id: string;
+    businessName: string;
+    category: string;
+    city: string;
+    verificationStatus: string;
+    status: string;
+  } | null;
+}
+
+export type VendorMemberRole = 'owner' | 'manager' | 'staff';
+
+export interface BusinessMemberRecord {
+  id: string;
+  businessId: string;
+  vendorAccountId?: string | null;
+  inviteEmail: string;
+  role: VendorMemberRole;
+  status: 'invited' | 'active' | 'suspended' | string;
+  permissions?: string[];
+  invitedAt?: string;
+  acceptedAt?: string | null;
+  createdAt?: string;
+}
+
+export interface BusinessTeamRoster {
+  businessId: string;
+  owner: {
+    vendorAccountId: string;
+    name?: string | null;
+    email?: string | null;
+    role: 'owner';
+  };
+  members: BusinessMemberRecord[];
+  actorRole: VendorMemberRole | string;
+  actorPermissions: string[];
+}
+
+export type SupportTicketStatus =
+  'open' | 'in_progress' | 'waiting_vendor' | 'resolved' | 'closed';
+
+export type SupportTicketCategory =
+  | 'kyc_verification'
+  | 'service_approval'
+  | 'payout_billing'
+  | 'booking_dispute'
+  | 'account_suspension'
+  | 'technical'
+  | 'other';
+
+export interface SupportTicketMessage {
+  id: string;
+  ticketId: string;
+  senderRole: 'vendor' | 'traveler' | 'admin' | 'system' | string;
+  senderId: string;
+  senderName?: string | null;
+  body: string;
+  isInternal?: boolean;
+  createdAt: string;
+}
+
+export interface SupportTicket {
+  id: string;
+  ticketNumber: string;
+  reporterType: 'vendor' | 'traveler' | string;
+  reporterUserId: string;
+  vendorAccountId?: string | null;
+  businessId?: string | null;
+  bookingRequestId?: string | null;
+  category: SupportTicketCategory | string;
+  priority: 'low' | 'medium' | 'high' | 'urgent' | string;
+  status: SupportTicketStatus | string;
+  subject: string;
+  description: string;
+  resolutionNote?: string | null;
+  resolvedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  business?: {
+    id: string;
+    businessName: string;
+    category?: string;
+    city?: string;
+  } | null;
+  messages?: SupportTicketMessage[];
+}
+
+export interface VendorInvoice {
+  id: string;
+  invoiceNumber: string;
+  vendorAccountId: string;
+  payoutBatchId?: string | null;
+  periodStart?: string | null;
+  periodEnd?: string | null;
+  currency: string;
+  grossBookingMinor: string;
+  commissionFeeMinor: string;
+  gstRateBps: number;
+  gstAmountMinor: string;
+  netPayoutMinor: string;
+  sacCode: string;
+  vendorLegalName?: string | null;
+  vendorGstin?: string | null;
+  status: 'issued' | 'void' | string;
+  issuedAt: string;
+  createdAt?: string;
+}
+
+export interface AdminPayoutAccountRecord {
+  id: string;
+  vendorAccountId: string;
+  accountHolderName?: string | null;
+  upiId?: string | null;
+  bankName?: string | null;
+  accountNumberLast4?: string | null;
+  ifscCode?: string | null;
+  kycStatus: 'PENDING' | 'VERIFIED' | 'REJECTED' | string;
+  payoutsEnabled: boolean;
+  payoutSchedule: string;
+  payoutCurrency: string;
+  walletBalanceMinor: string;
+  pendingEscrowMinor: string;
+  vendorAccount?: {
+    id: string;
+    name?: string | null;
+    email?: string | null;
+    phone?: string | null;
+    status?: string;
+  } | null;
+}
+
+export interface AdminPayoutBatchRecord {
+  id: string;
+  vendorAccountId: string;
+  payoutAccountId: string;
+  amountMinor: string;
+  currency: string;
+  status: 'PENDING' | 'PROCESSING' | 'PAID_OUT' | 'FAILED' | string;
+  providerPayoutId?: string | null;
+  createdAt: string;
+  processedAt?: string | null;
+  vendorAccount?: {
+    id: string;
+    name?: string | null;
+    email?: string | null;
+  } | null;
+  invoice?: VendorInvoice | null;
 }

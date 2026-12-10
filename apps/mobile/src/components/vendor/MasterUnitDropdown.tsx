@@ -23,6 +23,8 @@ interface MasterUnitDropdownProps {
   serviceType?: string;
   businessCategory?: string;
   placeholder?: string;
+  /** Expand options inline instead of mounting a nested Modal inside a BottomSheet. */
+  inline?: boolean;
 }
 
 /**
@@ -35,6 +37,7 @@ export function MasterUnitDropdown({
   serviceType,
   businessCategory,
   placeholder = 'Select billing unit',
+  inline = false,
 }: MasterUnitDropdownProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -92,11 +95,136 @@ export function MasterUnitDropdown({
       : value;
   }, [value, allMasterUnits, getOptionById, resolveLabel]);
 
+  const dropdownContent = (
+    <>
+      <View style={styles.scopeToggleRow}>
+        <Pressable
+          onPress={() => setShowAllMasterUnits(false)}
+          style={[
+            styles.scopeChip,
+            {
+              backgroundColor: !showAllMasterUnits
+                ? theme.colors.primaryBg
+                : theme.colors.surfaceMuted,
+              borderColor: !showAllMasterUnits
+                ? theme.colors.primary
+                : theme.colors.border,
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.scopeChipText,
+              {
+                color: !showAllMasterUnits
+                  ? theme.colors.primary
+                  : theme.colors.textSecondary,
+              },
+            ]}
+          >
+            Recommended ({mappedOptions.length})
+          </Text>
+        </Pressable>
+        <Pressable
+          onPress={() => setShowAllMasterUnits(true)}
+          style={[
+            styles.scopeChip,
+            {
+              backgroundColor: showAllMasterUnits
+                ? theme.colors.primaryBg
+                : theme.colors.surfaceMuted,
+              borderColor: showAllMasterUnits
+                ? theme.colors.primary
+                : theme.colors.border,
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.scopeChipText,
+              {
+                color: showAllMasterUnits
+                  ? theme.colors.primary
+                  : theme.colors.textSecondary,
+              },
+            ]}
+          >
+            All Master Units ({allMasterUnits.length})
+          </Text>
+        </Pressable>
+      </View>
+
+      <ScrollView
+        style={inline ? styles.inlineListScroll : styles.listScroll}
+        nestedScrollEnabled={inline}
+        showsVerticalScrollIndicator={false}
+      >
+        {displayedOptions.map(opt => {
+          const selected =
+            value.trim().toLowerCase() === opt.name.toLowerCase();
+          return (
+            <Pressable
+              key={opt.slug || opt.name}
+              onPress={() => {
+                haptics.selection();
+                onChange(opt.name);
+                setVisible(false);
+              }}
+              style={[
+                styles.optionRow,
+                {
+                  backgroundColor: selected
+                    ? theme.colors.primaryBg
+                    : 'transparent',
+                  borderColor: selected
+                    ? theme.colors.primary
+                    : theme.colors.borderLight,
+                },
+              ]}
+            >
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={[
+                    styles.optionTitle,
+                    {
+                      color: selected
+                        ? theme.colors.primary
+                        : theme.colors.textPrimary,
+                    },
+                  ]}
+                >
+                  {opt.name}
+                </Text>
+                {opt.description ? (
+                  <Text
+                    style={[
+                      styles.optionDesc,
+                      { color: theme.colors.textSecondary },
+                    ]}
+                  >
+                    {opt.description}
+                  </Text>
+                ) : null}
+              </View>
+              {selected ? (
+                <AppIcon name="check" size={18} color={theme.colors.primary} />
+              ) : null}
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </>
+  );
+
   return (
     <>
       <Pressable
         onPress={() => {
           haptics.selection();
+          if (inline) {
+            setVisible(prev => !prev);
+            return;
+          }
           setShowAllMasterUnits(false);
           setVisible(true);
         }}
@@ -127,184 +255,81 @@ export function MasterUnitDropdown({
           </Text>
         </View>
         <AppIcon
-          name="chevron-down"
+          name={inline && visible ? 'chevron-up' : 'chevron-down'}
           size={16}
           color={theme.colors.textTertiary}
         />
       </Pressable>
 
-      <Modal
-        visible={visible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setVisible(false)}
-      >
-        <Pressable style={styles.backdrop} onPress={() => setVisible(false)}>
-          <Pressable
-            onPress={() => {}}
-            style={[
-              styles.sheet,
-              {
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.border,
-                paddingBottom: Math.max(insets.bottom, 16) + 8,
-              },
-            ]}
-          >
-            <View style={styles.sheetHeader}>
-              <View style={{ flex: 1 }}>
-                <Text
-                  style={[
-                    styles.sheetTitle,
-                    { color: theme.colors.textPrimary },
-                  ]}
-                >
-                  Select Standardized Billing Unit
-                </Text>
-                <Text
-                  style={[
-                    styles.sheetSubtitle,
-                    { color: theme.colors.textSecondary },
-                  ]}
-                >
-                  Managed by Master Catalog for consistent pricing
-                </Text>
-              </View>
-              <Pressable
-                onPress={() => setVisible(false)}
-                hitSlop={10}
-                accessibilityLabel="Close unit picker"
-              >
-                <AppIcon
-                  name="x"
-                  size={20}
-                  color={theme.colors.textSecondary}
-                />
-              </Pressable>
-            </View>
+      {inline && visible ? (
+        <View
+          style={[
+            styles.inlineDropdown,
+            {
+              backgroundColor: theme.colors.surfaceElevated,
+              borderColor: theme.colors.border,
+            },
+          ]}
+        >
+          {dropdownContent}
+        </View>
+      ) : null}
 
-            <View style={styles.scopeToggleRow}>
-              <Pressable
-                onPress={() => setShowAllMasterUnits(false)}
-                style={[
-                  styles.scopeChip,
-                  {
-                    backgroundColor: !showAllMasterUnits
-                      ? theme.colors.primaryBg
-                      : theme.colors.surfaceMuted,
-                    borderColor: !showAllMasterUnits
-                      ? theme.colors.primary
-                      : theme.colors.border,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.scopeChipText,
-                    {
-                      color: !showAllMasterUnits
-                        ? theme.colors.primary
-                        : theme.colors.textSecondary,
-                    },
-                  ]}
-                >
-                  Recommended ({mappedOptions.length})
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={() => setShowAllMasterUnits(true)}
-                style={[
-                  styles.scopeChip,
-                  {
-                    backgroundColor: showAllMasterUnits
-                      ? theme.colors.primaryBg
-                      : theme.colors.surfaceMuted,
-                    borderColor: showAllMasterUnits
-                      ? theme.colors.primary
-                      : theme.colors.border,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.scopeChipText,
-                    {
-                      color: showAllMasterUnits
-                        ? theme.colors.primary
-                        : theme.colors.textSecondary,
-                    },
-                  ]}
-                >
-                  All Master Units ({allMasterUnits.length})
-                </Text>
-              </Pressable>
-            </View>
-
-            <ScrollView
-              style={styles.listScroll}
-              showsVerticalScrollIndicator={false}
+      {!inline ? (
+        <Modal
+          visible={visible}
+          transparent
+          animationType="slide"
+          onRequestClose={() => setVisible(false)}
+        >
+          <Pressable style={styles.backdrop} onPress={() => setVisible(false)}>
+            <Pressable
+              onPress={() => {}}
+              style={[
+                styles.sheet,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.border,
+                  paddingBottom: Math.max(insets.bottom, 16) + 8,
+                },
+              ]}
             >
-              {displayedOptions.map(opt => {
-                const selected =
-                  value.trim().toLowerCase() === opt.name.toLowerCase();
-                return (
-                  <Pressable
-                    key={opt.slug || opt.name}
-                    onPress={() => {
-                      haptics.selection();
-                      onChange(opt.name);
-                      setVisible(false);
-                    }}
+              <View style={styles.sheetHeader}>
+                <View style={{ flex: 1 }}>
+                  <Text
                     style={[
-                      styles.optionRow,
-                      {
-                        backgroundColor: selected
-                          ? theme.colors.primaryBg
-                          : 'transparent',
-                        borderColor: selected
-                          ? theme.colors.primary
-                          : theme.colors.borderLight,
-                      },
+                      styles.sheetTitle,
+                      { color: theme.colors.textPrimary },
                     ]}
                   >
-                    <View style={{ flex: 1 }}>
-                      <Text
-                        style={[
-                          styles.optionTitle,
-                          {
-                            color: selected
-                              ? theme.colors.primary
-                              : theme.colors.textPrimary,
-                          },
-                        ]}
-                      >
-                        {opt.name}
-                      </Text>
-                      {opt.description ? (
-                        <Text
-                          style={[
-                            styles.optionDesc,
-                            { color: theme.colors.textSecondary },
-                          ]}
-                        >
-                          {opt.description}
-                        </Text>
-                      ) : null}
-                    </View>
-                    {selected ? (
-                      <AppIcon
-                        name="check"
-                        size={18}
-                        color={theme.colors.primary}
-                      />
-                    ) : null}
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
+                    Select Standardized Billing Unit
+                  </Text>
+                  <Text
+                    style={[
+                      styles.sheetSubtitle,
+                      { color: theme.colors.textSecondary },
+                    ]}
+                  >
+                    Managed by Master Catalog for consistent pricing
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => setVisible(false)}
+                  hitSlop={10}
+                  accessibilityLabel="Close unit picker"
+                >
+                  <AppIcon
+                    name="x"
+                    size={20}
+                    color={theme.colors.textSecondary}
+                  />
+                </Pressable>
+              </View>
+              {dropdownContent}
+            </Pressable>
           </Pressable>
-        </Pressable>
-      </Modal>
+        </Modal>
+      ) : null}
     </>
   );
 }
@@ -375,6 +400,15 @@ const styles = StyleSheet.create({
   },
   listScroll: {
     maxHeight: 340,
+  },
+  inlineDropdown: {
+    marginTop: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 10,
+  },
+  inlineListScroll: {
+    maxHeight: 200,
   },
   optionRow: {
     flexDirection: 'row',

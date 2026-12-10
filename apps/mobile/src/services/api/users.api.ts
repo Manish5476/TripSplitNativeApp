@@ -1,6 +1,28 @@
 import apiClient, { ApiResponse, PaginatedResponse } from './client';
 import { Platform } from 'react-native';
 
+export interface IUserConsentState {
+  essential: true;
+  location: boolean;
+  camera: boolean;
+  contacts: boolean;
+  marketing: boolean;
+  analytics: boolean;
+  hasRecordedDecision: boolean;
+  source: 'default' | 'banner' | 'settings';
+  storage?: 'neondb' | 'mongodb_fallback';
+  updatedAt: string | null;
+}
+
+export interface IUpdateUserConsentPayload {
+  location?: boolean;
+  camera?: boolean;
+  contacts?: boolean;
+  marketing?: boolean;
+  analytics?: boolean;
+  source?: 'banner' | 'settings';
+}
+
 export const usersApi = {
   searchUsers: async (
     query: string,
@@ -101,5 +123,20 @@ export const usersApi = {
   },
   updateProfile: async (data: any): Promise<ApiResponse<any>> => {
     return apiClient.put('/users/profile', data);
+  },
+  getConsent: async (): Promise<
+    ApiResponse<{ consent: IUserConsentState }>
+  > => {
+    return apiClient.get('/users/consent');
+  },
+  updateConsent: async (
+    payload: IUpdateUserConsentPayload,
+  ): Promise<ApiResponse<{ consent: IUserConsentState }>> => {
+    return apiClient.put('/users/consent', payload);
+  },
+  exportMyData: async (): Promise<
+    ApiResponse<{ archive: Record<string, unknown> }>
+  > => {
+    return apiClient.get('/users/export-data');
   },
 };

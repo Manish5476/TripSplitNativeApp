@@ -198,6 +198,19 @@ export const queryKeys = {
         'analytics',
         timeframe,
       ] as const,
+    vendorSetupChecklist: (businessId: string) =>
+      ['local', 'vendor', 'business', businessId, 'setup-checklist'] as const,
+    vendorVerification: (businessId: string) =>
+      ['local', 'vendor', 'business', businessId, 'verification'] as const,
+    vendorTeamMembers: (businessId: string) =>
+      ['local', 'vendor', 'business', businessId, 'members'] as const,
+    vendorInvoices: ['local', 'vendor', 'invoices'] as const,
+    vendorSupportTickets: (params?: Record<string, any>) =>
+      params
+        ? (['local', 'vendor', 'support', 'tickets', params] as const)
+        : (['local', 'vendor', 'support', 'tickets'] as const),
+    vendorSupportTicket: (ticketId: string) =>
+      ['local', 'vendor', 'support', 'ticket', ticketId] as const,
 
     // Admin Operational
     adminOverview: ['local', 'admin', 'overview'] as const,
@@ -210,6 +223,10 @@ export const queryKeys = {
       params
         ? (['local', 'admin', 'media', params] as const)
         : (['local', 'admin', 'media'] as const),
+    adminServicesQueue: (params?: Record<string, any>) =>
+      params
+        ? (['local', 'admin', 'services', params] as const)
+        : (['local', 'admin', 'services'] as const),
     adminReviewReports: (params?: Record<string, any>) =>
       params
         ? (['local', 'admin', 'review-reports', params] as const)
@@ -218,6 +235,20 @@ export const queryKeys = {
       ['local', 'admin', 'review', reviewId] as const,
     adminVendors: (pageOrParams?: number | Record<string, any>) =>
       ['local', 'admin', 'vendors', pageOrParams] as const,
+    adminPayoutAccounts: (params?: Record<string, any>) =>
+      params
+        ? (['local', 'admin', 'payout-accounts', params] as const)
+        : (['local', 'admin', 'payout-accounts'] as const),
+    adminPayoutBatches: (params?: Record<string, any>) =>
+      params
+        ? (['local', 'admin', 'payout-batches', params] as const)
+        : (['local', 'admin', 'payout-batches'] as const),
+    adminSupportTickets: (params?: Record<string, any>) =>
+      params
+        ? (['local', 'admin', 'support', 'tickets', params] as const)
+        : (['local', 'admin', 'support', 'tickets'] as const),
+    adminSupportTicket: (ticketId: string) =>
+      ['local', 'admin', 'support', 'ticket', ticketId] as const,
     adminBookingQueue: (params?: Record<string, any>) =>
       params
         ? (['local', 'admin', 'booking-queue', params] as const)

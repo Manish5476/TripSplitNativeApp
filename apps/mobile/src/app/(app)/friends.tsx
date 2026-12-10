@@ -18,7 +18,7 @@ export default function FriendsScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const styles = React.useMemo(() => createStyles(theme), [theme]);
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
 
   // Responsive Layout breakpoints
   const isSplitView = width >= 768;
@@ -152,7 +152,9 @@ export default function FriendsScreen() {
           scrollable={false}
           testID="mobile-friend-details-sheet"
         >
-          <View style={{ flex: 1 }}>
+          <View
+            style={{ height: Math.round(height * 0.78), maxHeight: '100%' }}
+          >
             <FriendDetailsPanel
               userId={selectedUserId}
               onClose={() => setIsMobileDetailsOpen(false)}

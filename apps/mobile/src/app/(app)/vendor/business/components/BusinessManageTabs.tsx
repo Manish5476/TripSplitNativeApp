@@ -20,6 +20,8 @@ export type VendorManageTabKey =
   | 'REVIEWS'
   | 'BOOKINGS'
   | 'LEADS'
+  | 'TEAM'
+  | 'SUPPORT'
   | 'SETTINGS';
 
 interface BusinessManageTabsProps {
@@ -68,6 +70,16 @@ export function BusinessManageTabs({
       key: 'LEADS',
       label: 'Traveler Activity & Leads',
       subtitle: `${counts.leads ?? 0} call, WhatsApp & direction clicks`,
+    },
+    {
+      key: 'TEAM',
+      label: 'Team & Staff Roles',
+      subtitle: 'Invite managers & front-desk staff with scoped permissions',
+    },
+    {
+      key: 'SUPPORT',
+      label: 'Support & Disputes',
+      subtitle: 'Open tickets for KYC, payouts, services, or booking issues',
     },
     {
       key: 'AVAILABILITY',

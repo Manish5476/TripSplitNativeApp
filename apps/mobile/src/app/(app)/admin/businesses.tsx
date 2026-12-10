@@ -25,6 +25,7 @@ import {
   useVerifyBusiness,
   useReviewMedia,
   useSuspendVendor,
+  useReinstateVendor,
 } from '../../../hooks/useLocal';
 import {
   Business,
@@ -41,6 +42,9 @@ import { VendorInspectModal } from './components/VendorInspectModal';
 import { AdminRejectDialog } from './components/AdminRejectDialog';
 import { MediaQueueView } from './components/MediaQueueView';
 import { VendorsListView } from './components/VendorsListView';
+import { AdminServicesQueueView } from './components/AdminServicesQueueView';
+import { AdminPayoutsView } from './components/AdminPayoutsView';
+import { AdminSupportView } from './components/AdminSupportView';
 
 type BusinessStatusFilter = 'ALL' | 'PENDING' | 'VERIFIED' | 'REJECTED';
 type VendorStatusFilter = 'ALL' | 'ACTIVE' | 'SUSPENDED';
@@ -178,6 +182,35 @@ export default function AdminPortalScreen() {
   const verifyMutation = useVerifyBusiness();
   const reviewMediaMutation = useReviewMedia();
   const suspendVendorMutation = useSuspendVendor();
+  const reinstateVendorMutation = useReinstateVendor();
+
+  const handleReinstateVendor = useCallback(
+    (vendor: VendorProfile) => {
+      showConfirmDialog({
+        title: 'Reinstate Merchant Account',
+        message: `Restore "${vendor.name}" (${vendor.email}) and reinstate their suspended business listings?`,
+        cancelLabel: 'Cancel',
+        confirmLabel: 'Reinstate',
+        onConfirm: async () => {
+          try {
+            setProcessingVendorId(vendor.id);
+            await reinstateVendorMutation.mutateAsync({ id: vendor.id });
+            refetchVendors();
+            refetchBiz();
+            appAlert(
+              'Merchant Reinstated',
+              `${vendor.name} has been restored.`,
+            );
+          } catch (err: any) {
+            appAlert('Error', err.message || 'Vendor reinstatement failed.');
+          } finally {
+            setProcessingVendorId(null);
+          }
+        },
+      });
+    },
+    [reinstateVendorMutation, refetchVendors, refetchBiz],
+  );
 
   // Vendor Lookup Map
   const vendorMap = useMemo(() => {
@@ -662,6 +695,7 @@ export default function AdminPortalScreen() {
                 processingVendorId={processingVendorId}
                 onInspectVendor={vendor => setSelectedInspectVendor(vendor)}
                 onSuspendVendor={handleSuspendVendor}
+                onReinstateVendor={handleReinstateVendor}
               />
               {hasMoreVendors ? (
                 <Button
@@ -675,6 +709,19 @@ export default function AdminPortalScreen() {
               ) : null}
             </View>
           )}
+
+          {/* TAB 4: PENDING SERVICES APPROVAL */}
+          {activeTab === 'SERVICES' && (
+            <AdminServicesQueueView
+              onInspectBusiness={bizId => setSelectedInspectBusinessId(bizId)}
+            />
+          )}
+
+          {/* TAB 5: PAYOUT KYC & BATCHES */}
+          {activeTab === 'PAYOUTS' && <AdminPayoutsView />}
+
+          {/* TAB 6: SUPPORT TICKETS */}
+          {activeTab === 'SUPPORT' && <AdminSupportView />}
         </ScrollView>
 
         {/* Full Business Dossier Inspection Modal */}
@@ -697,6 +744,7 @@ export default function AdminPortalScreen() {
           businesses={businesses}
           onInspectBusiness={bizId => setSelectedInspectBusinessId(bizId)}
           onSuspendVendor={handleSuspendVendor}
+          onReinstateVendor={handleReinstateVendor}
         />
 
         {/* Rejection Preset Dialog */}

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Dimensions,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -45,6 +46,8 @@ interface LocationCascadingPickerProps {
   cityError?: string;
   allowCustomCityFallback?: boolean;
   testIDPrefix?: string;
+  /** Render the selector inline inside a parent modal/sheet instead of opening a nested Modal. */
+  inlineMode?: boolean;
 }
 
 type ActiveLevel = 'country' | 'state' | 'city' | null;
@@ -63,6 +66,7 @@ export function LocationCascadingPicker({
   cityError,
   allowCustomCityFallback = true,
   testIDPrefix = 'geo-picker',
+  inlineMode = false,
 }: LocationCascadingPickerProps) {
   const theme = useTheme();
   const [activeLevel, setActiveLevel] = useState<ActiveLevel>(null);
@@ -177,6 +181,238 @@ export function LocationCascadingPicker({
   const filteredCities = useMemo(
     () => (q ? cities.filter(ci => ci.name.toLowerCase().includes(q)) : cities),
     [cities, q],
+  );
+
+  const selectorBody = (
+    <View style={inlineMode ? styles.inlineSheetBody : styles.sheetBody}>
+      <View
+        style={[
+          styles.searchBox,
+          {
+            backgroundColor: theme.colors.surfaceMuted,
+            borderColor: theme.colors.border,
+          },
+        ]}
+      >
+        <AppIcon name="search" size={15} color={theme.colors.textTertiary} />
+        <TextInput
+          value={search}
+          onChangeText={setSearch}
+          placeholder={
+            activeLevel === 'country'
+              ? 'Search country or ISO code...'
+              : activeLevel === 'state'
+                ? 'Search state or province...'
+                : 'Search city or town...'
+          }
+          placeholderTextColor={theme.colors.textTertiary}
+          style={[styles.searchInput, { color: theme.colors.textPrimary }]}
+          autoFocus={false}
+        />
+        {search.length > 0 ? (
+          <Pressable onPress={() => setSearch('')} hitSlop={8}>
+            <AppIcon name="x" size={15} color={theme.colors.textTertiary} />
+          </Pressable>
+        ) : null}
+      </View>
+
+      <ScrollView
+        nestedScrollEnabled={inlineMode}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.listContent}
+      >
+        {activeLevel === 'country' &&
+          filteredCountries.map(c => {
+            const selected = c.iso2 === effectiveIso2;
+            return (
+              <TouchableOpacity
+                key={c.iso2}
+                activeOpacity={0.8}
+                onPress={() => handleSelectCountry(c)}
+                style={[
+                  styles.optionRow,
+                  {
+                    backgroundColor: selected
+                      ? theme.colors.primaryBg
+                      : theme.colors.surfaceElevated,
+                    borderColor: selected
+                      ? theme.colors.primaryBorder
+                      : theme.colors.border,
+                  },
+                ]}
+              >
+                <Text style={styles.rowEmoji}>{c.emoji || '🌐'}</Text>
+                <View style={{ flex: 1 }}>
+                  <Typography
+                    variant="body"
+                    weight={selected ? 'bold' : 'semibold'}
+                    style={{ color: theme.colors.textPrimary }}
+                  >
+                    {c.name}
+                  </Typography>
+                  <Typography
+                    variant="caption"
+                    style={{ color: theme.colors.textSecondary }}
+                  >
+                    {c.iso2} · {c.currency} · {c.phoneCode}
+                  </Typography>
+                </View>
+                {selected ? (
+                  <AppIcon
+                    name="check"
+                    size={16}
+                    color={theme.colors.primary}
+                  />
+                ) : null}
+              </TouchableOpacity>
+            );
+          })}
+
+        {activeLevel === 'state' &&
+          filteredStates.map(s => {
+            const selected = s.stateCode === effectiveStateCode;
+            return (
+              <TouchableOpacity
+                key={`${s.countryIso2}-${s.stateCode}`}
+                activeOpacity={0.8}
+                onPress={() => handleSelectState(s)}
+                style={[
+                  styles.optionRow,
+                  {
+                    backgroundColor: selected
+                      ? theme.colors.primaryBg
+                      : theme.colors.surfaceElevated,
+                    borderColor: selected
+                      ? theme.colors.primaryBorder
+                      : theme.colors.border,
+                  },
+                ]}
+              >
+                <View style={{ flex: 1 }}>
+                  <Typography
+                    variant="body"
+                    weight={selected ? 'bold' : 'semibold'}
+                    style={{ color: theme.colors.textPrimary }}
+                  >
+                    {s.name}
+                  </Typography>
+                  <Typography
+                    variant="caption"
+                    style={{ color: theme.colors.textSecondary }}
+                  >
+                    {s.countryIso2}-{s.stateCode}
+                  </Typography>
+                </View>
+                {selected ? (
+                  <AppIcon
+                    name="check"
+                    size={16}
+                    color={theme.colors.primary}
+                  />
+                ) : null}
+              </TouchableOpacity>
+            );
+          })}
+
+        {activeLevel === 'city' && (
+          <>
+            {filteredCities.map(ci => {
+              const selected =
+                Boolean(city) && city?.toLowerCase() === ci.name.toLowerCase();
+              return (
+                <TouchableOpacity
+                  key={`${ci.countryIso2}-${ci.stateCode}-${ci.name}`}
+                  activeOpacity={0.8}
+                  onPress={() => handleSelectCity(ci)}
+                  style={[
+                    styles.optionRow,
+                    {
+                      backgroundColor: selected
+                        ? theme.colors.primaryBg
+                        : theme.colors.surfaceElevated,
+                      borderColor: selected
+                        ? theme.colors.primaryBorder
+                        : theme.colors.border,
+                    },
+                  ]}
+                >
+                  <AppIcon
+                    name="map-pin"
+                    size={15}
+                    color={
+                      selected
+                        ? theme.colors.primary
+                        : theme.colors.textSecondary
+                    }
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Typography
+                      variant="body"
+                      weight={selected ? 'bold' : 'semibold'}
+                      style={{ color: theme.colors.textPrimary }}
+                    >
+                      {ci.name}
+                    </Typography>
+                    <Typography
+                      variant="caption"
+                      style={{ color: theme.colors.textSecondary }}
+                    >
+                      {ci.stateName || state} · Pin {ci.lat.toFixed(2)},{' '}
+                      {ci.lng.toFixed(2)}
+                    </Typography>
+                  </View>
+                  {selected ? (
+                    <AppIcon
+                      name="check"
+                      size={16}
+                      color={theme.colors.primary}
+                    />
+                  ) : null}
+                </TouchableOpacity>
+              );
+            })}
+
+            {allowCustomCityFallback && search.trim().length >= 2 ? (
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => {
+                  haptics.selection();
+                  setActiveLevel(null);
+                  onChange({
+                    country: resolvedCountry?.name || country || 'India',
+                    countryIso2: effectiveIso2,
+                    state: resolvedState?.name || state || '',
+                    stateCode: effectiveStateCode,
+                    city: search.trim(),
+                  });
+                }}
+                style={[
+                  styles.optionRow,
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.primaryBorder,
+                  },
+                ]}
+              >
+                <AppIcon
+                  name="plus-circle"
+                  size={16}
+                  color={theme.colors.primary}
+                />
+                <Typography
+                  variant="body"
+                  weight="semibold"
+                  style={{ color: theme.colors.primary, flex: 1 }}
+                >
+                  Use custom town "{search.trim()}"
+                </Typography>
+              </TouchableOpacity>
+            ) : null}
+          </>
+        )}
+      </ScrollView>
+    </View>
   );
 
   return (
@@ -307,256 +543,58 @@ export function LocationCascadingPicker({
         ) : null}
       </View>
 
-      {/* Searchable Selector Sheet */}
-      <BottomSheet
-        visible={activeLevel !== null}
-        onClose={() => setActiveLevel(null)}
-        title={
-          activeLevel === 'country'
-            ? 'Select Country'
-            : activeLevel === 'state'
-              ? `States in ${resolvedCountry?.name || effectiveIso2}`
-              : `Cities in ${resolvedState?.name || effectiveStateCode}`
-        }
-        subtitle="Master geo catalog with auto-coordinates"
-        snapPoints={['72%', '90%']}
-        scrollable={false}
-        testID={`${testIDPrefix}-sheet`}
-      >
-        <View style={styles.sheetBody}>
-          <View
-            style={[
-              styles.searchBox,
-              {
-                backgroundColor: theme.colors.surfaceMuted,
-                borderColor: theme.colors.border,
-              },
-            ]}
-          >
-            <AppIcon
-              name="search"
-              size={15}
-              color={theme.colors.textTertiary}
-            />
-            <TextInput
-              value={search}
-              onChangeText={setSearch}
-              placeholder={
-                activeLevel === 'country'
-                  ? 'Search country or ISO code...'
-                  : activeLevel === 'state'
-                    ? 'Search state or province...'
-                    : 'Search city or town...'
-              }
-              placeholderTextColor={theme.colors.textTertiary}
-              style={[styles.searchInput, { color: theme.colors.textPrimary }]}
-              autoFocus={false}
-            />
-            {search.length > 0 ? (
-              <Pressable onPress={() => setSearch('')} hitSlop={8}>
-                <AppIcon name="x" size={15} color={theme.colors.textTertiary} />
-              </Pressable>
-            ) : null}
+      {/* Inline Mode renders directly without nested Modal over BottomSheet */}
+      {inlineMode && activeLevel !== null ? (
+        <View
+          style={[
+            styles.inlinePanel,
+            {
+              backgroundColor: theme.colors.surfaceElevated,
+              borderColor: theme.colors.border,
+            },
+          ]}
+          testID={`${testIDPrefix}-inline-panel`}
+        >
+          <View style={styles.inlinePanelHeader}>
+            <Typography
+              variant="caption"
+              weight="bold"
+              style={{ color: theme.colors.textPrimary }}
+            >
+              {activeLevel === 'country'
+                ? 'Select Country'
+                : activeLevel === 'state'
+                  ? `States in ${resolvedCountry?.name || effectiveIso2}`
+                  : `Cities in ${resolvedState?.name || effectiveStateCode}`}
+            </Typography>
+            <Pressable onPress={() => setActiveLevel(null)} hitSlop={8}>
+              <AppIcon name="x" size={16} color={theme.colors.textSecondary} />
+            </Pressable>
           </View>
-
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={styles.listContent}
-          >
-            {activeLevel === 'country' &&
-              filteredCountries.map(c => {
-                const selected = c.iso2 === effectiveIso2;
-                return (
-                  <TouchableOpacity
-                    key={c.iso2}
-                    activeOpacity={0.8}
-                    onPress={() => handleSelectCountry(c)}
-                    style={[
-                      styles.optionRow,
-                      {
-                        backgroundColor: selected
-                          ? theme.colors.primaryBg
-                          : theme.colors.surfaceElevated,
-                        borderColor: selected
-                          ? theme.colors.primaryBorder
-                          : theme.colors.border,
-                      },
-                    ]}
-                  >
-                    <Text style={styles.rowEmoji}>{c.emoji || '🌐'}</Text>
-                    <View style={{ flex: 1 }}>
-                      <Typography
-                        variant="body"
-                        weight={selected ? 'bold' : 'semibold'}
-                        style={{ color: theme.colors.textPrimary }}
-                      >
-                        {c.name}
-                      </Typography>
-                      <Typography
-                        variant="caption"
-                        style={{ color: theme.colors.textSecondary }}
-                      >
-                        {c.iso2} · {c.currency} · {c.phoneCode}
-                      </Typography>
-                    </View>
-                    {selected ? (
-                      <AppIcon
-                        name="check"
-                        size={16}
-                        color={theme.colors.primary}
-                      />
-                    ) : null}
-                  </TouchableOpacity>
-                );
-              })}
-
-            {activeLevel === 'state' &&
-              filteredStates.map(s => {
-                const selected = s.stateCode === effectiveStateCode;
-                return (
-                  <TouchableOpacity
-                    key={`${s.countryIso2}-${s.stateCode}`}
-                    activeOpacity={0.8}
-                    onPress={() => handleSelectState(s)}
-                    style={[
-                      styles.optionRow,
-                      {
-                        backgroundColor: selected
-                          ? theme.colors.primaryBg
-                          : theme.colors.surfaceElevated,
-                        borderColor: selected
-                          ? theme.colors.primaryBorder
-                          : theme.colors.border,
-                      },
-                    ]}
-                  >
-                    <View style={{ flex: 1 }}>
-                      <Typography
-                        variant="body"
-                        weight={selected ? 'bold' : 'semibold'}
-                        style={{ color: theme.colors.textPrimary }}
-                      >
-                        {s.name}
-                      </Typography>
-                      <Typography
-                        variant="caption"
-                        style={{ color: theme.colors.textSecondary }}
-                      >
-                        {s.countryIso2}-{s.stateCode}
-                      </Typography>
-                    </View>
-                    {selected ? (
-                      <AppIcon
-                        name="check"
-                        size={16}
-                        color={theme.colors.primary}
-                      />
-                    ) : null}
-                  </TouchableOpacity>
-                );
-              })}
-
-            {activeLevel === 'city' && (
-              <>
-                {filteredCities.map(ci => {
-                  const selected =
-                    Boolean(city) &&
-                    city?.toLowerCase() === ci.name.toLowerCase();
-                  return (
-                    <TouchableOpacity
-                      key={`${ci.countryIso2}-${ci.stateCode}-${ci.name}`}
-                      activeOpacity={0.8}
-                      onPress={() => handleSelectCity(ci)}
-                      style={[
-                        styles.optionRow,
-                        {
-                          backgroundColor: selected
-                            ? theme.colors.primaryBg
-                            : theme.colors.surfaceElevated,
-                          borderColor: selected
-                            ? theme.colors.primaryBorder
-                            : theme.colors.border,
-                        },
-                      ]}
-                    >
-                      <AppIcon
-                        name="map-pin"
-                        size={15}
-                        color={
-                          selected
-                            ? theme.colors.primary
-                            : theme.colors.textSecondary
-                        }
-                      />
-                      <View style={{ flex: 1 }}>
-                        <Typography
-                          variant="body"
-                          weight={selected ? 'bold' : 'semibold'}
-                          style={{ color: theme.colors.textPrimary }}
-                        >
-                          {ci.name}
-                        </Typography>
-                        <Typography
-                          variant="caption"
-                          style={{ color: theme.colors.textSecondary }}
-                        >
-                          {ci.stateName || state} · Pin {ci.lat.toFixed(2)},{' '}
-                          {ci.lng.toFixed(2)}
-                        </Typography>
-                      </View>
-                      {selected ? (
-                        <AppIcon
-                          name="check"
-                          size={16}
-                          color={theme.colors.primary}
-                        />
-                      ) : null}
-                    </TouchableOpacity>
-                  );
-                })}
-
-                {allowCustomCityFallback && search.trim().length >= 2 ? (
-                  <TouchableOpacity
-                    activeOpacity={0.8}
-                    onPress={() => {
-                      haptics.selection();
-                      setActiveLevel(null);
-                      onChange({
-                        country: resolvedCountry?.name || country || 'India',
-                        countryIso2: effectiveIso2,
-                        state: resolvedState?.name || state || '',
-                        stateCode: effectiveStateCode,
-                        city: search.trim(),
-                      });
-                    }}
-                    style={[
-                      styles.optionRow,
-                      {
-                        backgroundColor: theme.colors.surface,
-                        borderColor: theme.colors.primaryBorder,
-                      },
-                    ]}
-                  >
-                    <AppIcon
-                      name="plus-circle"
-                      size={16}
-                      color={theme.colors.primary}
-                    />
-                    <Typography
-                      variant="body"
-                      weight="semibold"
-                      style={{ color: theme.colors.primary, flex: 1 }}
-                    >
-                      Use custom town "{search.trim()}"
-                    </Typography>
-                  </TouchableOpacity>
-                ) : null}
-              </>
-            )}
-          </ScrollView>
+          {selectorBody}
         </View>
-      </BottomSheet>
+      ) : null}
+
+      {/* Searchable Selector Sheet */}
+      {!inlineMode ? (
+        <BottomSheet
+          visible={activeLevel !== null}
+          onClose={() => setActiveLevel(null)}
+          title={
+            activeLevel === 'country'
+              ? 'Select Country'
+              : activeLevel === 'state'
+                ? `States in ${resolvedCountry?.name || effectiveIso2}`
+                : `Cities in ${resolvedState?.name || effectiveStateCode}`
+          }
+          subtitle="Master geo catalog with auto-coordinates"
+          snapPoints={['72%', '90%']}
+          scrollable={false}
+          testID={`${testIDPrefix}-sheet`}
+        >
+          {selectorBody}
+        </BottomSheet>
+      ) : null}
     </View>
   );
 }
@@ -727,6 +765,7 @@ export function DestinationCascadeSheet({
           state={cascade.state}
           stateCode={cascade.stateCode}
           city={cascade.city}
+          inlineMode
           testIDPrefix="explore-dest-cascade"
           onChange={next => {
             setCascade(next);
@@ -779,7 +818,29 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginTop: 2,
   },
-  sheetBody: { flex: 1, paddingHorizontal: 16, gap: 12 },
+  sheetBody: {
+    height: Math.round(Dimensions.get('window').height * 0.56),
+    maxHeight: '100%',
+    paddingHorizontal: 4,
+    gap: 12,
+  },
+  inlinePanel: {
+    marginTop: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 10,
+    gap: 8,
+  },
+  inlinePanelHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 4,
+  },
+  inlineSheetBody: {
+    maxHeight: 260,
+    gap: 8,
+  },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',

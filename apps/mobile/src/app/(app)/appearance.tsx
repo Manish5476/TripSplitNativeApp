@@ -11,6 +11,7 @@ import {
   TextInput,
   useWindowDimensions,
   Pressable,
+  Switch,
 } from 'react-native';
 import { Stack, router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -388,6 +389,8 @@ export default function AppearanceScreen() {
     setFontPreset,
     cardStyle,
     setCardStyle,
+    backgroundPattern,
+    setBackgroundPatternEnabled,
     resetToDefaults,
   } = useThemeStore();
 
@@ -1372,6 +1375,51 @@ export default function AppearanceScreen() {
                 { label: 'Photo Wallpaper', value: 'image', icon: 'image' },
               ]}
             />
+
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+                marginTop: 14,
+                paddingTop: 14,
+                borderTopWidth: 1,
+                borderTopColor: theme.colors.borderLight,
+              }}
+            >
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={[
+                    styles.panelTitle,
+                    { color: theme.colors.textPrimary, fontSize: 13.5 },
+                  ]}
+                >
+                  Decorative Background Patterns
+                </Text>
+                <Text
+                  style={[
+                    styles.panelSub,
+                    { color: theme.colors.textTertiary },
+                  ]}
+                >
+                  Add subtle geometric orbital curves across your Wakeru canvas
+                </Text>
+              </View>
+              <Switch
+                value={Boolean(backgroundPattern?.enabled)}
+                onValueChange={val => {
+                  haptics.selection();
+                  setBackgroundPatternEnabled(val);
+                }}
+                trackColor={{
+                  false: theme.colors.borderStrong,
+                  true: theme.colors.accent,
+                }}
+                thumbColor="#FFFFFF"
+                testID="appearance-bg-pattern-switch"
+              />
+            </View>
           </AppearancePanel>
 
           {/* Photo Wallpaper Controls */}

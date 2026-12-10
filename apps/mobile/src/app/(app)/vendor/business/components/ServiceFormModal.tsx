@@ -231,6 +231,7 @@ export const ServiceFormModal: React.FC<ServiceFormModalProps> = ({
               onChange={setServiceUnit}
               serviceType={serviceType}
               businessCategory={businessCategory}
+              inline
             />
           </View>
         </View>

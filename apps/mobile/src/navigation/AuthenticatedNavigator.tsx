@@ -475,94 +475,92 @@ export function AuthenticatedNavigator() {
       value={{ onMenuPress: !isDesktop ? toggleSidebar : undefined }}
     >
       <GlobalBackground disableWallpaper={isBusinessRoute}>
-        <GestureHandlerRootView style={{ flex: 1 }}>
-          <BottomSheetModalProvider>
-            <ModeFlipProvider>
-              <AuthenticatedNavigatorBody
-                styles={styles}
-                sidebarOpen={sidebarOpen}
-                sidebarCollapsed={sidebarCollapsed}
-                isDesktop={isDesktop}
-                sidebarOffset={sidebarOffset}
-                toggleSidebarCollapsed={toggleSidebarCollapsed}
-                closeSidebar={() => setSidebarOpen(false)}
-                initialModeRoute={initialModeRoute}
-                shouldShowGlobalBottomBar={shouldShowGlobalBottomBar}
-              />
-            </ModeFlipProvider>
-          </BottomSheetModalProvider>
-          <BiometricLockOverlay
-            visible={biometricLock.isLocked}
-            isChecking={biometricLock.isChecking}
-            status={biometricLock.status}
-            statusMessage={biometricLock.statusMessage}
-            biometryLabel={biometricLock.biometryLabel}
-            userEmail={user?.email}
-            canUsePasswordFallback={Boolean(user?.hasPassword)}
-            onUnlockBiometric={biometricLock.unlock}
-            onUnlockPassword={biometricLock.unlockWithPassword}
-            onSignOut={biometricLock.signOutToPasswordLogin}
-          />
-          {showReaskPrompt && !biometricLock.isLocked ? (
-            <View
+        <BottomSheetModalProvider>
+          <ModeFlipProvider>
+            <AuthenticatedNavigatorBody
+              styles={styles}
+              sidebarOpen={sidebarOpen}
+              sidebarCollapsed={sidebarCollapsed}
+              isDesktop={isDesktop}
+              sidebarOffset={sidebarOffset}
+              toggleSidebarCollapsed={toggleSidebarCollapsed}
+              closeSidebar={() => setSidebarOpen(false)}
+              initialModeRoute={initialModeRoute}
+              shouldShowGlobalBottomBar={shouldShowGlobalBottomBar}
+            />
+          </ModeFlipProvider>
+        </BottomSheetModalProvider>
+        <BiometricLockOverlay
+          visible={biometricLock.isLocked}
+          isChecking={biometricLock.isChecking}
+          status={biometricLock.status}
+          statusMessage={biometricLock.statusMessage}
+          biometryLabel={biometricLock.biometryLabel}
+          userEmail={user?.email}
+          canUsePasswordFallback={Boolean(user?.hasPassword)}
+          onUnlockBiometric={biometricLock.unlock}
+          onUnlockPassword={biometricLock.unlockWithPassword}
+          onSignOut={biometricLock.signOutToPasswordLogin}
+        />
+        {showReaskPrompt && !biometricLock.isLocked ? (
+          <View
+            style={{
+              position: 'absolute',
+              left: 16,
+              right: 16,
+              bottom: 96,
+              zIndex: 500,
+            }}
+            testID="biometric-reask-card"
+          >
+            <Card
+              variant="elevated"
+              padding={16}
               style={{
-                position: 'absolute',
-                left: 16,
-                right: 16,
-                bottom: 96,
-                zIndex: 500,
+                borderColor: theme.colors.accent,
+                gap: 12,
               }}
-              testID="biometric-reask-card"
             >
-              <Card
-                variant="elevated"
-                padding={16}
-                style={{
-                  borderColor: theme.colors.accent,
-                  gap: 12,
-                }}
-              >
-                <View style={{ gap: 4 }}>
-                  <Typography
-                    variant="subtitle"
-                    weight="bold"
-                    color="textPrimary"
-                  >
-                    Re-enable {reaskCaps?.label || 'Biometric'} Unlock?
-                  </Typography>
-                  <Typography variant="caption" color="textSecondary">
-                    Biometric lock was turned off for security after your recent
-                    account change.
-                  </Typography>
+              <View style={{ gap: 4 }}>
+                <Typography
+                  variant="subtitle"
+                  weight="bold"
+                  color="textPrimary"
+                >
+                  Re-enable {reaskCaps?.label || 'Biometric'} Unlock?
+                </Typography>
+                <Typography variant="caption" color="textSecondary">
+                  Biometric lock was turned off for security after your recent
+                  account change.
+                </Typography>
+              </View>
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <Button
+                    title="Not Now"
+                    variant="secondary"
+                    size="sm"
+                    onPress={handleDismissReask}
+                    disabled={reaskLoading}
+                    fullWidth
+                    testID="biometric-reask-dismiss"
+                  />
                 </View>
-                <View style={{ flexDirection: 'row', gap: 10 }}>
-                  <View style={{ flex: 1 }}>
-                    <Button
-                      title="Not Now"
-                      variant="secondary"
-                      size="sm"
-                      onPress={handleDismissReask}
-                      disabled={reaskLoading}
-                      fullWidth
-                      testID="biometric-reask-dismiss"
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Button
-                      title="Enable"
-                      size="sm"
-                      onPress={() => void handleEnableFromReask()}
-                      loading={reaskLoading}
-                      disabled={reaskLoading}
-                      fullWidth
-                      testID="biometric-reask-enable"
-                    />
-                  </View>
+                <View style={{ flex: 1 }}>
+                  <Button
+                    title="Enable"
+                    size="sm"
+                    onPress={() => void handleEnableFromReask()}
+                    loading={reaskLoading}
+                    disabled={reaskLoading}
+                    fullWidth
+                    testID="biometric-reask-enable"
+                  />
                 </View>
-              </Card>
-            </View>
-          ) : null}
-        </GestureHandlerRootView>
+              </View>
+            </Card>
+          </View>
+        ) : null}
       </GlobalBackground>
     </SidebarMenuContext.Provider>
   );

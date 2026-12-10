@@ -28,6 +28,8 @@ import {
   ReviewsTab,
   BookingsTab,
   LeadsTab,
+  TeamTab,
+  SupportTab,
   SettingsTab,
   EditBusinessProfileModal,
   ServiceFormModal,
@@ -223,6 +225,8 @@ function VendorBusinessManageInner() {
                 offers={c.offers}
                 reviews={c.reviews}
                 completeness={c.completeness}
+                setupChecklist={c.setupChecklist}
+                onRefreshChecklist={() => c.refetchChecklist()}
                 isUploadingCover={c.isUploadingQuickCover}
                 coverUploadError={c.coverUploadError}
                 onQuickChangeCover={() => c.handleQuickChangeCover(false)}
@@ -293,6 +297,12 @@ function VendorBusinessManageInner() {
             )}
 
             {c.activeTab === 'LEADS' && <LeadsTab leads={c.leads} />}
+
+            {c.activeTab === 'TEAM' && <TeamTab businessId={c.business.id} />}
+
+            {c.activeTab === 'SUPPORT' && (
+              <SupportTab businessId={c.business.id} />
+            )}
 
             {c.activeTab === 'SETTINGS' && (
               <SettingsTab
@@ -415,6 +425,7 @@ function VendorBusinessManageInner() {
 
         <KycVerificationModal
           visible={c.isKycModalOpen}
+          businessId={c.business.id}
           businessName={c.business.businessName}
           category={c.business.category}
           onClose={() => c.setIsKycModalOpen(false)}

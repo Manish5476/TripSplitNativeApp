@@ -15,6 +15,7 @@ interface VendorsListViewProps {
   processingVendorId: string | null;
   onInspectVendor: (vendor: VendorProfile) => void;
   onSuspendVendor: (vendor: VendorProfile) => void;
+  onReinstateVendor?: (vendor: VendorProfile) => void;
 }
 
 export function VendorsListView({
@@ -23,6 +24,7 @@ export function VendorsListView({
   processingVendorId,
   onInspectVendor,
   onSuspendVendor,
+  onReinstateVendor,
 }: VendorsListViewProps) {
   const theme = useTheme();
 
@@ -190,7 +192,7 @@ export function VendorsListView({
                   }
                 />
 
-                {isActive && (
+                {isActive ? (
                   <Button
                     title="Suspend"
                     variant="danger"
@@ -202,7 +204,19 @@ export function VendorsListView({
                       <AppIcon name="slash" size={13} color="#FFFFFF" />
                     }
                   />
-                )}
+                ) : onReinstateVendor ? (
+                  <Button
+                    title="Reinstate"
+                    variant="primary"
+                    size="sm"
+                    loading={isBusy}
+                    onPress={() => onReinstateVendor(vendor)}
+                    style={{ flex: 0.75 }}
+                    leftIcon={
+                      <AppIcon name="check-circle" size={13} color="#FFFFFF" />
+                    }
+                  />
+                ) : null}
               </View>
             </GlassCard>
           </TouchableOpacity>

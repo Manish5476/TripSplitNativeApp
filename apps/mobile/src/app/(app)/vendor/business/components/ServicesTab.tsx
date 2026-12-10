@@ -30,7 +30,8 @@ interface ServicesTabProps {
   onDeleteService: (serviceId: string) => void;
 }
 
-type ServiceStatusFilter = 'all' | 'published' | 'draft' | 'paused';
+type ServiceStatusFilter =
+  'all' | 'published' | 'pending_review' | 'draft' | 'paused' | 'rejected';
 type ServiceCategoryFilter =
   'all' | 'rooms' | 'dining' | 'packages' | 'rentals';
 
@@ -118,8 +119,13 @@ export function ServicesTab({
       all: safeServices.length,
       published: safeServices.filter(s => getServiceStatus(s) === 'published')
         .length,
+      pending_review: safeServices.filter(
+        s => getServiceStatus(s) === 'pending_review',
+      ).length,
       draft: safeServices.filter(s => getServiceStatus(s) === 'draft').length,
       paused: safeServices.filter(s => getServiceStatus(s) === 'paused').length,
+      rejected: safeServices.filter(s => getServiceStatus(s) === 'rejected')
+        .length,
     }),
     [safeServices],
   );
@@ -185,8 +191,18 @@ export function ServicesTab({
               label: 'Published',
               count: statusCounts.published,
             },
+            {
+              key: 'pending_review',
+              label: 'Pending Review',
+              count: statusCounts.pending_review,
+            },
             { key: 'draft', label: 'Drafts', count: statusCounts.draft },
             { key: 'paused', label: 'Paused', count: statusCounts.paused },
+            {
+              key: 'rejected',
+              label: 'Changes Requested',
+              count: statusCounts.rejected,
+            },
           ]}
         />
       )}

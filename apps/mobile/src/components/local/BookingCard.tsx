@@ -273,6 +273,20 @@ export function BookingCard({
     }
   }, [resolvedPriceMinor, booking?.currency]);
 
+  const netHostPayoutMinor =
+    booking?.priceBreakdown?.hostReceivesMinor ??
+    (booking as any)?.hostReceivesMinor ??
+    resolvedPriceMinor;
+
+  const formattedHostPayout = useMemo(() => {
+    const amount = netHostPayoutMinor / 100;
+    try {
+      return formatCurrency(amount, booking?.currency || 'INR');
+    } catch {
+      return formatAmount(amount, booking?.currency || 'INR');
+    }
+  }, [netHostPayoutMinor, booking?.currency]);
+
   if (!booking) {
     return null;
   }
@@ -302,20 +316,6 @@ export function BookingCard({
       (booking as any)?.business?.media?.[0]?.url ||
         (booking as any)?.service?.images?.[0]?.url,
     ) || categoryMeta.fallbackImage;
-
-  const netHostPayoutMinor =
-    booking?.priceBreakdown?.hostReceivesMinor ??
-    (booking as any)?.hostReceivesMinor ??
-    resolvedPriceMinor;
-
-  const formattedHostPayout = useMemo(() => {
-    const amount = netHostPayoutMinor / 100;
-    try {
-      return formatCurrency(amount, booking?.currency || 'INR');
-    } catch {
-      return formatAmount(amount, booking?.currency || 'INR');
-    }
-  }, [netHostPayoutMinor, booking?.currency]);
 
   const guestCount =
     (booking as any)?.guestCount ||

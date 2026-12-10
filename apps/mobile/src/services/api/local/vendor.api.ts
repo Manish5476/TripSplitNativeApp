@@ -1,32 +1,97 @@
+import { Platform } from 'react-native';
 import apiClient, { ApiError } from '../client';
 import {
   buildVendorStatusUpdatePayload,
   VendorStatusActionInput,
 } from '../../../utils/bookingHelpers';
 import {
+  AdminPayoutAccountRecord,
+  AdminPayoutBatchRecord,
+  AdminServiceQueueItem,
   Business,
   BusinessMedia,
+  BusinessMemberRecord,
   BusinessOffer,
   BusinessService,
+  BusinessTeamRoster,
   BookingRequest,
   Reservation,
   BusinessReview,
   BusinessLead,
   Campaign,
   LocalPaginationMeta,
+  PhoneOtpSendResponse,
+  PhoneOtpVerifyResponse,
+  SupportTicket,
+  SupportTicketMessage,
   VendorDashboardData,
   VendorDashboardSummary,
   VendorProfile,
   BusinessConversation,
   BusinessMessage,
   VendorPayoutsResponse,
+  VendorSetupChecklistSummary,
   ServiceAvailabilityOverride,
   ServiceTimeSlot,
   VendorOrganizationPortfolio,
   VendorWalletSummary,
   VendorWalletLedgerEntry,
   VendorGstStatement,
+  VendorInvoice,
+  VendorMemberRole,
 } from '../../../types/local.types';
+
+async function buildVendorUploadFormData(
+  fileUri: string,
+  prefix: string,
+  extraFields?: Record<string, string | undefined>,
+): Promise<FormData> {
+  const formData = new FormData();
+  const extensionMatch = fileUri.match(/\.([a-zA-Z0-9]+)(\?.*)?$/);
+  const rawExt = (
+    extensionMatch ? extensionMatch[1].toLowerCase() : 'jpg'
+  ).replace('jpeg', 'jpg');
+  const allowedExt = ['png', 'jpg', 'webp', 'heic', 'pdf'];
+  const ext = allowedExt.includes(rawExt) ? rawExt : 'jpg';
+  const mimeType =
+    ext === 'pdf'
+      ? 'application/pdf'
+      : ext === 'png'
+        ? 'image/png'
+        : ext === 'webp'
+          ? 'image/webp'
+          : ext === 'heic'
+            ? 'image/heic'
+            : 'image/jpeg';
+  const filename = `${prefix}-${Date.now()}.${ext}`;
+
+  if (Platform.OS === 'web') {
+    const res = await fetch(fileUri);
+    const blob = await res.blob();
+    formData.append('file', blob, filename);
+  } else {
+    const cleanUri =
+      Platform.OS === 'android' &&
+      !fileUri.startsWith('file://') &&
+      !fileUri.startsWith('content://')
+        ? `file://${fileUri}`
+        : fileUri;
+    formData.append('file', {
+      uri: cleanUri,
+      type: mimeType,
+      name: filename,
+    } as any);
+  }
+
+  if (extraFields) {
+    for (const [k, v] of Object.entries(extraFields)) {
+      if (v !== undefined && v !== '') {
+        formData.append(k, v);
+      }
+    }
+  }
+  return formData;
+}
 
 function mapVendorOwnershipForbidden(err: unknown): never {
   if (err instanceof ApiError && err.statusCode === 403) {
@@ -136,6 +201,23 @@ export const localVendorApi = {
       data: { score: number; missingFields: string[] };
     }>(`/vendor/businesses/${id}/completeness`),
 
+  getSetupChecklist: (businessId: string) =>
+    apiClient.get<{ success: boolean; data: VendorSetupChecklistSummary }>(
+      `/vendor/businesses/${businessId}/setup-checklist`,
+    ),
+
+  sendPhoneOtp: (phone: string) =>
+    apiClient.post<{ success: boolean; data: PhoneOtpSendResponse }>(
+      '/vendor/phone/otp/send',
+      { phone },
+    ),
+
+  verifyPhoneOtp: (code: string, phone?: string) =>
+    apiClient.post<{ success: boolean; data: PhoneOtpVerifyResponse }>(
+      '/vendor/phone/otp/verify',
+      { code, ...(phone ? { phone } : {}) },
+    ),
+
   requestVerification: (
     businessId: string,
     documents: {
@@ -145,11 +227,72 @@ export const localVendorApi = {
       expiresAt?: string;
       metadataJson?: Record<string, unknown>;
     }[] = [],
+    enforceRequiredDocs = true,
   ) =>
     apiClient.post<{ success: boolean; data: any }>(
       `/vendor/businesses/${businessId}/verification`,
-      { documents },
+      { documents, enforceRequiredDocs },
     ),
+
+  uploadKycDocumentFile: async (
+    businessId: string,
+    fileUri: string,
+    opts: { documentType: string; issuedAt?: string; expiresAt?: string },
+    onProgress?: (progress: number) => void,
+  ) => {
+    const formData = await buildVendorUploadFormData(fileUri, 'kyc-doc', {
+      documentType: opts.documentType,
+      issuedAt: opts.issuedAt,
+      expiresAt: opts.expiresAt,
+    });
+    return apiClient.upload<{
+      success: boolean;
+      data: {
+        documentType: string;
+        documentUrl: string;
+        issuedAt?: string;
+        expiresAt?: string;
+        metadataJson?: Record<string, unknown>;
+        signedPreviewUrl?: string;
+        signedExpiresAt?: string;
+      };
+    }>(
+      `/vendor/businesses/${businessId}/verification/documents/upload`,
+      formData,
+      onProgress,
+    );
+  },
+
+  getKycDocumentSignedUrl: (businessId: string, documentId: string) =>
+    apiClient.get<{
+      success: boolean;
+      data: { signedUrl: string; expiresAt: string; isPrivate: boolean };
+    }>(
+      `/vendor/businesses/${businessId}/verification/documents/${documentId}/signed-url`,
+    ),
+
+  uploadMediaFile: async (
+    businessId: string,
+    fileUri: string,
+    opts?: { mediaType?: 'image' | 'cover' | 'logo'; caption?: string },
+    onProgress?: (progress: number) => void,
+  ) => {
+    const formData = await buildVendorUploadFormData(fileUri, 'biz-media', {
+      mediaType: opts?.mediaType || 'image',
+      caption: opts?.caption,
+    });
+    return apiClient.upload<{ success: boolean; data: BusinessMedia }>(
+      `/vendor/businesses/${businessId}/media/upload`,
+      formData,
+      onProgress,
+    );
+  },
+
+  getMediaSignedUrl: (mediaId: string) =>
+    apiClient.get<{
+      success: boolean;
+      data: { signedUrl: string; expiresAt: string; isPrivate: boolean };
+    }>(`/vendor/media/${mediaId}/signed-url`),
 
   getVerification: async (businessId: string) => {
     try {
@@ -483,6 +626,89 @@ export const localVendorApi = {
     apiClient.get<{ success: boolean; data: VendorGstStatement }>(
       '/vendor/gst-statements',
       params ? { params } : undefined,
+    ),
+
+  getInvoices: () =>
+    apiClient.get<{ success: boolean; data: VendorInvoice[] }>(
+      '/vendor/invoices',
+    ),
+
+  getInvoiceDetail: (invoiceId: string) =>
+    apiClient.get<{ success: boolean; data: VendorInvoice }>(
+      `/vendor/invoices/${invoiceId}`,
+    ),
+
+  getBusinessMembers: (businessId: string) =>
+    apiClient.get<{ success: boolean; data: BusinessTeamRoster }>(
+      `/vendor/businesses/${businessId}/members`,
+    ),
+
+  inviteBusinessMember: (
+    businessId: string,
+    data: { email: string; role: Exclude<VendorMemberRole, 'owner'> },
+  ) =>
+    apiClient.post<{ success: boolean; data: BusinessMemberRecord }>(
+      `/vendor/businesses/${businessId}/members`,
+      data,
+    ),
+
+  updateBusinessMember: (
+    businessId: string,
+    memberId: string,
+    data: {
+      role?: Exclude<VendorMemberRole, 'owner'>;
+      status?: 'active' | 'suspended';
+    },
+  ) =>
+    apiClient.patch<{ success: boolean; data: BusinessMemberRecord }>(
+      `/vendor/businesses/${businessId}/members/${memberId}`,
+      data,
+    ),
+
+  removeBusinessMember: (businessId: string, memberId: string) =>
+    apiClient.delete<{ success: boolean; data: BusinessMemberRecord }>(
+      `/vendor/businesses/${businessId}/members/${memberId}`,
+    ),
+
+  listSupportTickets: (params?: {
+    status?: string;
+    page?: number;
+    limit?: number;
+  }) =>
+    apiClient.get<{
+      success: boolean;
+      data: SupportTicket[];
+      pagination?: LocalPaginationMeta;
+    }>('/vendor/support/tickets', params ? { params } : undefined),
+
+  createSupportTicket: (data: {
+    businessId?: string;
+    bookingRequestId?: string;
+    category?: string;
+    priority?: string;
+    subject: string;
+    description: string;
+  }) =>
+    apiClient.post<{ success: boolean; data: SupportTicket }>(
+      '/vendor/support/tickets',
+      data,
+    ),
+
+  getSupportTicketDetail: (ticketId: string) =>
+    apiClient.get<{ success: boolean; data: SupportTicket }>(
+      `/vendor/support/tickets/${ticketId}`,
+    ),
+
+  replySupportTicket: (ticketId: string, body: string) =>
+    apiClient.post<{ success: boolean; data: SupportTicketMessage }>(
+      `/vendor/support/tickets/${ticketId}/messages`,
+      { body },
+    ),
+
+  closeSupportTicket: (ticketId: string) =>
+    apiClient.patch<{ success: boolean; data: SupportTicket }>(
+      `/vendor/support/tickets/${ticketId}/close`,
+      {},
     ),
 
   getAvailabilityOverrides: (

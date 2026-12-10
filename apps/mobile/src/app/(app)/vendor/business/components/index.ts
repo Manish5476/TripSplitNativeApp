@@ -9,6 +9,8 @@ export * from './AvailabilityTab';
 export * from './ReviewsTab';
 export * from './BookingsTab';
 export * from './LeadsTab';
+export * from './TeamTab';
+export * from './SupportTab';
 export * from './SettingsTab';
 export * from './EditBusinessProfileModal';
 export * from './CreateOfferModal';

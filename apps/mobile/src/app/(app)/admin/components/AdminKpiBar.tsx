@@ -11,13 +11,14 @@ import { useTheme } from '../../../../providers/ThemeProvider';
 import { Typography } from '../../../../components/ui/Typography';
 import { GlassCard } from '../../../../components/ui/GlassCard';
 import AppIcon from '../../../../components/common/AppIcon';
+import type { AdminTab } from './AdminTabBar';
 
 interface AdminKpiBarProps {
   pendingCount: number;
   mediaCount: number;
   verifiedCount: number;
   vendorCount: number;
-  activeTab: 'VERIFY' | 'MEDIA' | 'VENDORS';
+  activeTab: AdminTab;
   bizFilter: 'ALL' | 'PENDING' | 'VERIFIED' | 'REJECTED';
   onSelectPending: () => void;
   onSelectMedia: () => void;

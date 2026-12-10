@@ -17,6 +17,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 
 import { useTheme } from '../../providers/ThemeProvider';
 import { useAuthStore } from '../../stores/auth.store';
+import { usersApi, type IUserConsentState } from '../../services/api/users.api';
+import { Share } from 'react-native';
 import {
   biometricAuth,
   BIOMETRIC_TIMEOUT_OPTIONS,
@@ -217,6 +219,19 @@ export default function PrivacyScreen() {
   const [lockTimeoutMs, setLockTimeoutMs] = useState(
     biometricAuth.getLockTimeoutMs(),
   );
+  const [consent, setConsent] = useState<IUserConsentState>({
+    essential: true,
+    location: false,
+    camera: false,
+    contacts: false,
+    marketing: false,
+    analytics: false,
+    hasRecordedDecision: false,
+    source: 'default',
+    updatedAt: null,
+  });
+  const [consentSaving, setConsentSaving] = useState(false);
+  const [exportingData, setExportingData] = useState(false);
   const [reaskReason, setReaskReason] = useState<
     BiometricSecurityReason | undefined
   >(biometricAuth.getReaskReason());
@@ -235,8 +250,59 @@ export default function PrivacyScreen() {
     useCallback(() => {
       void syncBiometricState();
       void refreshProfile();
+      usersApi
+        .getConsent()
+        .then(res => {
+          if (res?.data?.consent) setConsent(res.data.consent);
+        })
+        .catch(() => {});
     }, [refreshProfile, syncBiometricState]),
   );
+
+  const handleToggleConsent = async (
+    key: 'location' | 'camera' | 'contacts' | 'marketing' | 'analytics',
+    val: boolean,
+  ) => {
+    const prev = consent;
+    setConsent(c => ({ ...c, [key]: val }));
+    setConsentSaving(true);
+    try {
+      const res = await usersApi.updateConsent({
+        [key]: val,
+        source: 'settings',
+      });
+      if (res?.data?.consent) setConsent(res.data.consent);
+      showToast.success('Privacy preference saved');
+    } catch {
+      setConsent(prev);
+      appAlert('Save Failed', 'Could not update consent preference.');
+    } finally {
+      setConsentSaving(false);
+    }
+  };
+
+  const handleExportMyData = async () => {
+    setExportingData(true);
+    try {
+      const res = await usersApi.exportMyData();
+      const jsonStr = JSON.stringify(
+        res?.data?.archive || res?.data || {},
+        null,
+        2,
+      );
+      await Share.share({
+        title: 'My Wakeru Personal Data Export',
+        message: jsonStr.slice(0, 8000),
+      });
+    } catch {
+      appAlert(
+        'Export Failed',
+        'Unable to prepare your personal data export right now.',
+      );
+    } finally {
+      setExportingData(false);
+    }
+  };
 
   useEffect(() => {
     void syncBiometricState();
@@ -671,13 +737,68 @@ export default function PrivacyScreen() {
                   { color: theme.colors.textTertiary },
                 ]}
               >
-                DATA & SYSTEM CONTROLS
+                DPDP CONSENT & DATA PRIVACY
               </Text>
 
               <GlassCard
                 style={styles.bentoCardPanel}
                 intensity={theme.isDark ? 18 : 30}
               >
+                <SettingToggle
+                  icon="shield"
+                  title="Essential Account & Security"
+                  description="Required for authentication, ledger sync & fraud prevention"
+                  value={true}
+                  onToggle={() => {}}
+                  disabled
+                />
+                <SettingToggle
+                  icon="map-pin"
+                  title="Location Access"
+                  description="Show nearby verified stays, transport & experiences"
+                  value={consent.location}
+                  onToggle={val => void handleToggleConsent('location', val)}
+                  disabled={consentSaving}
+                />
+                <SettingToggle
+                  icon="camera"
+                  title="Camera & Receipt OCR"
+                  description="Scan bills & KYC verification uploads"
+                  value={consent.camera}
+                  onToggle={val => void handleToggleConsent('camera', val)}
+                  disabled={consentSaving}
+                />
+                <SettingToggle
+                  icon="users"
+                  title="Contacts Discovery"
+                  description="Match trip companions & friend invitations"
+                  value={consent.contacts}
+                  onToggle={val => void handleToggleConsent('contacts', val)}
+                  disabled={consentSaving}
+                />
+                <SettingToggle
+                  icon="bar-chart-2"
+                  title="Anonymized Analytics"
+                  description="Help improve app reliability and performance"
+                  value={consent.analytics}
+                  onToggle={val => void handleToggleConsent('analytics', val)}
+                  disabled={consentSaving}
+                />
+                <SettingButton
+                  icon="download"
+                  title={
+                    exportingData ? 'Preparing Export...' : 'Request My Data'
+                  }
+                  description="Export your Wakeru account & expense archive (DPDP Right to Access)"
+                  onPress={() => void handleExportMyData()}
+                  disabled={exportingData}
+                />
+                <SettingButton
+                  icon="file-text"
+                  title="Privacy Policy"
+                  description="View DPDP Act 2023 disclosures & retention schedule"
+                  onPress={() => router.push('/privacy-policy' as any)}
+                />
                 <SettingButton
                   icon="trash-2"
                   title="Clear Local Cache"

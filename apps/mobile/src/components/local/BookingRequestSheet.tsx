@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -6,7 +6,6 @@ import {
   TextInput,
   ActivityIndicator,
 } from 'react-native';
-import { BottomSheetModal, BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import { useTheme } from '../../providers/ThemeProvider';
 import { Typography } from '../ui/Typography';
 import { Button } from '../ui/Button';
@@ -45,7 +44,6 @@ export function BookingRequestSheet({
   onAction,
 }: BookingRequestSheetProps) {
   const theme = useTheme();
-  const sheetRef = useRef<BottomSheetModal>(null);
   const [reasonMode, setReasonMode] = useState<'none' | 'decline' | 'cancel'>(
     'none',
   );
@@ -55,9 +53,6 @@ export function BookingRequestSheet({
     if (visible && booking) {
       setReasonMode('none');
       setReasonText('');
-      sheetRef.current?.present();
-    } else {
-      sheetRef.current?.dismiss();
     }
   }, [visible, booking]);
 
@@ -116,16 +111,15 @@ export function BookingRequestSheet({
 
   return (
     <BottomSheet
-      ref={sheetRef}
+      visible={visible && Boolean(booking)}
+      onClose={onClose}
       snapPoints={snapPoints}
-      onDismiss={onClose}
+      scrollable
       enablePanDownToClose={!isSubmitting}
+      testID="booking-request-sheet"
     >
       {booking ? (
-        <BottomSheetScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-        >
+        <View style={styles.scrollContent}>
           {/* Header */}
           <View style={styles.headerRow}>
             <View style={{ flex: 1 }}>
@@ -492,7 +486,7 @@ export function BookingRequestSheet({
               <ActivityIndicator size="small" color={theme.colors.accent} />
             </View>
           ) : null}
-        </BottomSheetScrollView>
+        </View>
       ) : null}
     </BottomSheet>
   );

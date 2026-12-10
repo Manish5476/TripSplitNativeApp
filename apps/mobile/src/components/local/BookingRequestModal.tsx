@@ -584,7 +584,7 @@ export function BookingRequestModal({
   return (
     <>
       <BottomSheet
-        visible={visible}
+        visible={visible && !gatewaySheet}
         onClose={handleCloseModal}
         title={selectedService?.name || business.businessName}
         subtitle={`📍 ${business.address ? `${business.address}, ` : ''}${

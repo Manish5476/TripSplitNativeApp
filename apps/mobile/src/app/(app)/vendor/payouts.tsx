@@ -19,11 +19,13 @@ import {
   useCreateVendorPayoutBatch,
   useUpdateVendorPayouts,
   useVendorGstStatements,
+  useVendorInvoices,
   useVendorLedger,
   useVendorPayouts,
   useVendorWallet,
 } from '../../../hooks/useLocal';
 import {
+  BottomSheet,
   Card,
   EmptyState,
   RetryErrorState,
@@ -47,6 +49,7 @@ import {
 import { haptics } from '../../../utils/haptics';
 import { showToast } from '../../../utils/toast';
 import {
+  VendorInvoice,
   VendorPayoutSettlementItem,
   VendorWalletLedgerEntry,
 } from '../../../types/local.types';
@@ -82,7 +85,11 @@ function VendorPayoutsInner() {
   const { data: walletData } = useVendorWallet();
   const { data: ledgerData } = useVendorLedger(1, 15);
   const { data: gstData } = useVendorGstStatements();
+  const { data: invoices = [] } = useVendorInvoices();
   const createPayoutBatchMutation = useCreateVendorPayoutBatch();
+  const [selectedInvoice, setSelectedInvoice] = useState<VendorInvoice | null>(
+    null,
+  );
 
   const existing = payoutsData?.payoutAccount;
   const summary = payoutsData?.summary;
@@ -918,8 +925,205 @@ function VendorPayoutsInner() {
                 : null}
             </Card>
           ) : null}
+
+          {/* GST Settlement Invoices (Phase 5) */}
+          <Card variant="outlined" padding={16}>
+            <SectionHeader
+              title="GST Settlement Invoices"
+              subtitle="Tax breakdown & SAC 998559 statements"
+            />
+            {invoices.length === 0 ? (
+              <EmptyState
+                icon="file-text"
+                title="No GST invoices issued yet"
+                description="Invoices generate when admin settles a payout batch."
+              />
+            ) : (
+              invoices.map((inv: VendorInvoice) => (
+                <Pressable
+                  key={inv.id}
+                  onPress={() => setSelectedInvoice(inv)}
+                  style={styles.ledgerRow}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={[
+                        styles.ledgerTitle,
+                        { color: theme.colors.textPrimary },
+                      ]}
+                    >
+                      {inv.invoiceNumber}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.ledgerSub,
+                        { color: theme.colors.textSecondary },
+                      ]}
+                    >
+                      SAC {inv.sacCode} · {formatDate(inv.issuedAt)}
+                    </Text>
+                  </View>
+                  <View style={styles.ledgerRight}>
+                    <Text
+                      style={[
+                        styles.ledgerAmount,
+                        { color: theme.colors.textPrimary },
+                      ]}
+                    >
+                      {formatAmount(
+                        minorStringToMajor(inv.netPayoutMinor),
+                        inv.currency || currency,
+                      )}
+                    </Text>
+                    <StatusChip
+                      label={inv.status.toUpperCase()}
+                      variant={inv.status === 'issued' ? 'verified' : 'neutral'}
+                    />
+                  </View>
+                </Pressable>
+              ))
+            )}
+          </Card>
         </ScrollView>
       )}
+
+      <BottomSheet
+        visible={Boolean(selectedInvoice)}
+        onClose={() => setSelectedInvoice(null)}
+        title={selectedInvoice?.invoiceNumber || 'Tax Invoice'}
+        subtitle={
+          selectedInvoice
+            ? `SAC ${selectedInvoice.sacCode} · Issued ${formatDate(selectedInvoice.issuedAt)}`
+            : undefined
+        }
+        snapPoints={['65%', '85%']}
+        scrollable
+        testID="vendor-invoice-detail-sheet"
+      >
+        {selectedInvoice ? (
+          <View style={{ gap: 10, paddingBottom: 24 }}>
+            <View style={styles.ledgerRow}>
+              <Text
+                style={[
+                  styles.ledgerSub,
+                  { color: theme.colors.textSecondary },
+                ]}
+              >
+                Legal Entity
+              </Text>
+              <Text
+                style={[
+                  styles.ledgerTitle,
+                  { color: theme.colors.textPrimary },
+                ]}
+              >
+                {selectedInvoice.vendorLegalName || 'Partner Account'}
+              </Text>
+            </View>
+            {selectedInvoice.vendorGstin ? (
+              <View style={styles.ledgerRow}>
+                <Text
+                  style={[
+                    styles.ledgerSub,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  GSTIN
+                </Text>
+                <Text
+                  style={[
+                    styles.ledgerTitle,
+                    { color: theme.colors.textPrimary },
+                  ]}
+                >
+                  {selectedInvoice.vendorGstin}
+                </Text>
+              </View>
+            ) : null}
+            <View style={styles.ledgerRow}>
+              <Text
+                style={[
+                  styles.ledgerSub,
+                  { color: theme.colors.textSecondary },
+                ]}
+              >
+                Gross Booking Volume
+              </Text>
+              <Text
+                style={[
+                  styles.ledgerAmount,
+                  { color: theme.colors.textPrimary },
+                ]}
+              >
+                {formatAmount(
+                  minorStringToMajor(selectedInvoice.grossBookingMinor),
+                  selectedInvoice.currency || currency,
+                )}
+              </Text>
+            </View>
+            <View style={styles.ledgerRow}>
+              <Text
+                style={[
+                  styles.ledgerSub,
+                  { color: theme.colors.textSecondary },
+                ]}
+              >
+                Platform Commission
+              </Text>
+              <Text
+                style={[
+                  styles.ledgerAmount,
+                  { color: theme.colors.textPrimary },
+                ]}
+              >
+                {formatAmount(
+                  minorStringToMajor(selectedInvoice.commissionFeeMinor),
+                  selectedInvoice.currency || currency,
+                )}
+              </Text>
+            </View>
+            <View style={styles.ledgerRow}>
+              <Text
+                style={[
+                  styles.ledgerSub,
+                  { color: theme.colors.textSecondary },
+                ]}
+              >
+                GST ({(selectedInvoice.gstRateBps / 100).toFixed(2)}%)
+              </Text>
+              <Text
+                style={[
+                  styles.ledgerAmount,
+                  { color: theme.colors.textPrimary },
+                ]}
+              >
+                {formatAmount(
+                  minorStringToMajor(selectedInvoice.gstAmountMinor),
+                  selectedInvoice.currency || currency,
+                )}
+              </Text>
+            </View>
+            <View style={styles.ledgerRow}>
+              <Text
+                style={[
+                  styles.ledgerTitle,
+                  { color: theme.colors.textPrimary },
+                ]}
+              >
+                Net Settlement Payout
+              </Text>
+              <Text
+                style={[styles.ledgerAmount, { color: theme.colors.success }]}
+              >
+                {formatAmount(
+                  minorStringToMajor(selectedInvoice.netPayoutMinor),
+                  selectedInvoice.currency || currency,
+                )}
+              </Text>
+            </View>
+          </View>
+        ) : null}
+      </BottomSheet>
     </KeyboardAvoidingView>
   );
 }

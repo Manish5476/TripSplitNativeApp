@@ -1,7 +1,10 @@
 import apiClient from '../client';
 import {
   AdminOverview,
+  AdminPayoutAccountRecord,
+  AdminPayoutBatchRecord,
   AdminReviewReportRow,
+  AdminServiceQueueItem,
   AuditLog,
   BookingRequest,
   Business,
@@ -10,6 +13,9 @@ import {
   DemandInsight,
   LocalPaginationMeta,
   Reservation,
+  SupportTicket,
+  SupportTicketMessage,
+  VendorInvoice,
   VendorProfile,
 } from '../../../types/local.types';
 
@@ -201,10 +207,75 @@ export const localAdminApi = {
     });
   },
 
-  suspendVendor: (id: string) =>
-    apiClient.patch<{ success: boolean }>(`/admin/vendors/${id}/suspend`, {
+  suspendVendor: (id: string, reason?: string) =>
+    apiClient.patch<{
+      success: boolean;
+      data?: {
+        cascadedBusinessesCount?: number;
+        activeReservationsCount?: number;
+      };
+    }>(`/admin/vendors/${id}/suspend`, {
       action: 'suspend',
+      ...(reason?.trim() ? { reason: reason.trim() } : {}),
     }),
+
+  reinstateVendor: (id: string, reason?: string) =>
+    apiClient.patch<{
+      success: boolean;
+      data?: { restoredBusinessesCount?: number };
+    }>(`/admin/vendors/${id}/reinstate`, {
+      action: 'reinstate',
+      ...(reason?.trim() ? { reason: reason.trim() } : {}),
+    }),
+
+  reviewVerificationDocument: (
+    documentId: string,
+    data: { status: 'verified' | 'rejected'; rejectionNote?: string },
+  ) =>
+    apiClient.patch<{ success: boolean; data: Record<string, unknown> }>(
+      `/admin/verifications/documents/${documentId}/review`,
+      data,
+    ),
+
+  getVerificationDocumentSignedUrl: (documentId: string) =>
+    apiClient.get<{
+      success: boolean;
+      data: { signedUrl: string; expiresAt: string; isPrivate: boolean };
+    }>(`/admin/verifications/documents/${documentId}/signed-url`),
+
+  getServicesQueue: (params?: {
+    page?: number;
+    limit?: number;
+    status?: string;
+    businessId?: string;
+    search?: string;
+  }) =>
+    apiClient.get<{
+      success: boolean;
+      data: AdminServiceQueueItem[];
+      pagination?: LocalPaginationMeta;
+    }>('/admin/services', {
+      params: {
+        page: params?.page ?? 1,
+        limit: Math.min(50, Math.max(1, params?.limit ?? 20)),
+        ...(params?.status ? { status: params.status } : {}),
+        ...(params?.businessId ? { businessId: params.businessId } : {}),
+        ...(params?.search ? { search: params.search } : {}),
+      },
+    }),
+
+  reviewService: (
+    serviceId: string,
+    action: 'approve' | 'reject',
+    reason?: string,
+  ) =>
+    apiClient.patch<{ success: boolean; data: AdminServiceQueueItem }>(
+      `/admin/services/${serviceId}/review`,
+      {
+        action,
+        ...(reason ? { reason } : {}),
+      },
+    ),
 
   getBookingQueue: (pageOrParams: number | AdminListParams = 1) => {
     const opts: AdminListParams =
@@ -332,5 +403,129 @@ export const localAdminApi = {
   getDemandInsights: () =>
     apiClient.get<{ success: boolean; data: DemandInsight[] }>(
       '/admin/demand-insights',
+    ),
+
+  getPayoutAccounts: (params?: {
+    kycStatus?: string;
+    search?: string;
+    page?: number;
+    limit?: number;
+  }) =>
+    apiClient.get<{
+      success: boolean;
+      data: AdminPayoutAccountRecord[];
+      pagination?: LocalPaginationMeta;
+    }>('/admin/payouts/accounts', {
+      params: {
+        page: params?.page ?? 1,
+        limit: Math.min(50, Math.max(1, params?.limit ?? 20)),
+        ...(params?.kycStatus && params.kycStatus !== 'ALL'
+          ? { kycStatus: params.kycStatus }
+          : {}),
+        ...(params?.search ? { search: params.search } : {}),
+      },
+    }),
+
+  reviewPayoutAccountKyc: (
+    accountId: string,
+    data: {
+      status: 'VERIFIED' | 'REJECTED';
+      payoutsEnabled?: boolean;
+      reason?: string;
+    },
+  ) =>
+    apiClient.patch<{ success: boolean; data: AdminPayoutAccountRecord }>(
+      `/admin/payouts/accounts/${accountId}/kyc`,
+      data,
+    ),
+
+  getPayoutBatches: (params?: {
+    status?: string;
+    vendorAccountId?: string;
+    page?: number;
+    limit?: number;
+  }) =>
+    apiClient.get<{
+      success: boolean;
+      data: AdminPayoutBatchRecord[];
+      pagination?: LocalPaginationMeta;
+    }>('/admin/payouts/batches', {
+      params: {
+        page: params?.page ?? 1,
+        limit: Math.min(50, Math.max(1, params?.limit ?? 20)),
+        ...(params?.status && params.status !== 'ALL'
+          ? { status: params.status }
+          : {}),
+        ...(params?.vendorAccountId
+          ? { vendorAccountId: params.vendorAccountId }
+          : {}),
+      },
+    }),
+
+  updatePayoutBatchStatus: (
+    batchId: string,
+    data: {
+      status: 'PROCESSING' | 'PAID_OUT' | 'FAILED';
+      providerPayoutId?: string;
+    },
+  ) =>
+    apiClient.patch<{ success: boolean; data: AdminPayoutBatchRecord }>(
+      `/admin/payouts/batches/${batchId}/status`,
+      data,
+    ),
+
+  generatePayoutBatchInvoice: (batchId: string) =>
+    apiClient.post<{ success: boolean; data: VendorInvoice }>(
+      `/admin/payouts/batches/${batchId}/invoice`,
+      {},
+    ),
+
+  listSupportTickets: (params?: {
+    status?: string;
+    priority?: string;
+    category?: string;
+    search?: string;
+    page?: number;
+    limit?: number;
+  }) =>
+    apiClient.get<{
+      success: boolean;
+      data: SupportTicket[];
+      pagination?: LocalPaginationMeta;
+    }>('/admin/support/tickets', {
+      params: {
+        page: params?.page ?? 1,
+        limit: Math.min(50, Math.max(1, params?.limit ?? 20)),
+        ...(params?.status && params.status !== 'ALL'
+          ? { status: params.status }
+          : {}),
+        ...(params?.priority && params.priority !== 'ALL'
+          ? { priority: params.priority }
+          : {}),
+        ...(params?.category && params.category !== 'ALL'
+          ? { category: params.category }
+          : {}),
+        ...(params?.search ? { search: params.search } : {}),
+      },
+    }),
+
+  getSupportTicketDetail: (ticketId: string) =>
+    apiClient.get<{ success: boolean; data: SupportTicket }>(
+      `/admin/support/tickets/${ticketId}`,
+    ),
+
+  replySupportTicket: (ticketId: string, body: string, isInternal = false) =>
+    apiClient.post<{ success: boolean; data: SupportTicketMessage }>(
+      `/admin/support/tickets/${ticketId}/messages`,
+      { body, isInternal },
+    ),
+
+  updateSupportTicketStatus: (
+    ticketId: string,
+    data: { status: string; resolutionNote?: string },
+  ) =>
+    apiClient.patch<{ success: boolean; data: SupportTicket }>(
+      `/admin/support/tickets/${ticketId}/status`,
+      data,
     ),
 };

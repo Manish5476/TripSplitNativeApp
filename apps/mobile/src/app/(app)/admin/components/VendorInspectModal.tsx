@@ -24,6 +24,7 @@ interface VendorInspectModalProps {
   businesses: Business[];
   onInspectBusiness: (bizId: string) => void;
   onSuspendVendor: (vendor: VendorProfile) => void;
+  onReinstateVendor?: (vendor: VendorProfile) => void;
 }
 
 function normalizeStatus(status?: string): 'VERIFIED' | 'REJECTED' | 'PENDING' {
@@ -49,6 +50,7 @@ export function VendorInspectModal({
   businesses,
   onInspectBusiness,
   onSuspendVendor,
+  onReinstateVendor,
 }: VendorInspectModalProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -287,7 +289,7 @@ export function VendorInspectModal({
             </View>
           )}
 
-          {vendor.status === 'ACTIVE' && (
+          {vendor.status === 'ACTIVE' ? (
             <Button
               title="Suspend Merchant Account"
               variant="danger"
@@ -299,7 +301,21 @@ export function VendorInspectModal({
               style={{ marginTop: 20 }}
               leftIcon={<AppIcon name="slash" size={16} color="#FFFFFF" />}
             />
-          )}
+          ) : onReinstateVendor ? (
+            <Button
+              title="Reinstate Merchant Account"
+              variant="primary"
+              size="md"
+              onPress={() => {
+                onClose();
+                onReinstateVendor(vendor);
+              }}
+              style={{ marginTop: 20 }}
+              leftIcon={
+                <AppIcon name="check-circle" size={16} color="#FFFFFF" />
+              }
+            />
+          ) : null}
         </ScrollView>
       </View>
     </Modal>

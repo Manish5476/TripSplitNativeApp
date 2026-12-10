@@ -1,9 +1,81 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View, ImageBackground } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useTheme } from '../../providers/ThemeProvider';
 import { useThemeStore } from '../../stores/theme.store';
 import { useShellMode } from '@tripsplit/design-system';
+
+function GeometricOrbitOverlay({ isDark }: { isDark: boolean }) {
+  const strokePrimary = isDark
+    ? 'rgba(45, 212, 191, 0.14)'
+    : 'rgba(13, 148, 136, 0.12)';
+  const strokeSecondary = isDark
+    ? 'rgba(56, 189, 248, 0.10)'
+    : 'rgba(6, 182, 212, 0.10)';
+  const dotFill = isDark
+    ? 'rgba(94, 234, 212, 0.22)'
+    : 'rgba(20, 184, 166, 0.20)';
+
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Svg
+        width="100%"
+        height="100%"
+        viewBox="0 0 400 800"
+        preserveAspectRatio="xMidYMid slice"
+      >
+        <Circle
+          cx="340"
+          cy="110"
+          r="150"
+          fill={
+            isDark ? 'rgba(20, 184, 166, 0.05)' : 'rgba(153, 246, 228, 0.22)'
+          }
+          stroke={strokePrimary}
+          strokeWidth="1"
+        />
+        <Circle
+          cx="340"
+          cy="110"
+          r="210"
+          fill="none"
+          stroke={strokeSecondary}
+          strokeWidth="1"
+          strokeDasharray="4 6"
+        />
+        <Circle
+          cx="55"
+          cy="680"
+          r="135"
+          fill={
+            isDark ? 'rgba(56, 189, 248, 0.04)' : 'rgba(165, 243, 252, 0.18)'
+          }
+          stroke={strokeSecondary}
+          strokeWidth="1"
+        />
+        <Circle
+          cx="55"
+          cy="680"
+          r="185"
+          fill="none"
+          stroke={strokePrimary}
+          strokeWidth="1"
+          strokeDasharray="3 7"
+        />
+        <Path
+          d="M -20 340 Q 180 260 420 390"
+          fill="none"
+          stroke={strokeSecondary}
+          strokeWidth="1"
+        />
+        <Circle cx="205" cy="195" r="4" fill={dotFill} />
+        <Circle cx="132" cy="542" r="3.5" fill={dotFill} />
+        <Circle cx="305" cy="495" r="3" fill={dotFill} />
+      </Svg>
+    </View>
+  );
+}
 
 export const imageMap: Record<string, string> = {
   cover_1:
@@ -105,6 +177,9 @@ export function GlobalBackground({
   const backgroundVideo = useThemeStore(s => s.backgroundVideo);
   const backgroundBlur = useThemeStore(s => s.backgroundBlur);
   const backgroundImagePosition = useThemeStore(s => s.backgroundImagePosition);
+  const patternEnabled = useThemeStore(
+    s => s.backgroundPattern?.enabled ?? false,
+  );
 
   const resolvedImageUri = useMemo(() => {
     if (
@@ -197,7 +272,10 @@ export function GlobalBackground({
   }
 
   return (
-    <View style={[styles.root, { backgroundColor: solidBg }]}>{children}</View>
+    <View style={[styles.root, { backgroundColor: solidBg }]}>
+      {patternEnabled ? <GeometricOrbitOverlay isDark={theme.isDark} /> : null}
+      {children}
+    </View>
   );
 }
 
